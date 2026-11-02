@@ -1,3 +1,80 @@
+## 2026-11-02 — Integration history, last-10 runs, quality bar (no dispatch)
+
+**SHA tip at write:** `2420c30` (+ #103–#110 on main). **No workflow run yet on this tip.**
+
+### What landed on main (code, not yet proven live)
+
+| PR | Intent |
+|----|--------|
+| #103–#104 | operator_summary placement; priority filter classify (unknown → inventory) |
+| #105 | naabu → nmap -sV → `live/services.jsonl` |
+| #106–#107 | recon complements doc; tlsx SAN script |
+| #108–#109 | extract Arjun seed / host filters from YAML heredocs |
+| #110 | **tls absorb same-run**; priority → katana → **re-filter** → gf; Easy-Wins feeds services/priority |
+
+### Data flow (code-intended, post-#110)
+
+```
+Scope → Subs/ASN → resolve → Live(httpx -td)
+  → Ports(naabu → services.jsonl → tls_sans)
+  → absorb_tls → live/hostname_targets
+  → URLs wide → priority_filter → katana(priority) → priority_filter again → gf(priority_params)
+  → archive/JS/disclosure(priority) → Arjun(priority hosts) → PI(priority_*)
+  → Easy-Wins + GATE + Desk + Hunter queue
+  → nuclei = NOT_RUN (VulnRadar)
+```
+
+**North Star in code:** authorized recon → honest phase health → triage surfaces an operator can open in minutes. **Not:** paid bounty guarantee, auto-CONFIRMED, bulk nuclei.
+
+### Last 10 Zero Track runs (artifacts reviewed)
+
+| Run | Target | Conc. | SHA | Notes |
+|-----|--------|-------|-----|-------|
+| #192 | doctolib.fr | success | `0960582` | FUNNEL_OK; urls~7.6k; **priority_high≈all (7709/7719)** = pre-#104 filter semantics; dork/gh **ERROR**; wolf UNAVAILABLE; no services/tls meta |
+| #191 | — | cancelled | `0960582` | no artifacts |
+| #190 | superdrug.com | success | `0960582` | FUNNEL_OK; all~96k; **priority_high=594588 on unique scan (broken filter)**; ASN inv 733→promoted 300; dork/gh ERROR; operator_summary present |
+| #189 | superdrug.com | success | `125494b` | FUNNEL_OK; smaller URL set; same dork/gh ERROR pattern |
+| #188 | superdrug.com | **failure** | `125494b` | PARTIAL; **0 subs/live/urls** — scope guard / early abort (no authorized_open_scan path) |
+| #187 | superdrug.com | success | `98a429e` | FUNNEL_OK; urls~4.5k; **no url_filter_stats**; gh RATE_LIMIT |
+| #186 | aiven.io | success | `98a429e` | FUNNEL_OK; urls~47k; gau large; ASN inv huge→cap 200; gh RATE_LIMIT |
+| #185 | ably.com | success | `98a429e` | (artifact present; not fully re-parsed here) |
+| #184 | superdrug.com | success | `98a429e` | success series |
+| #183 | superdrug.com | success | `fb675d6` | earlier tip |
+
+### Cross-run truths (not patch stories)
+
+1. **Pipeline completion ≠ quality.** success + FUNNEL_OK coexists with priority_high≡universe and GitHub ERROR.
+2. **GitHub/dork systematically non-OK** on these runs: ERROR or RATE_LIMIT → candidates 0. Root is **token/quota/scopes**, not missing query registry alone.
+3. **WOLF_UNAVAILABLE** repeats → smart fuzz uses fallback wordlist; still DIFFS_GENERATED.
+4. **#104–#110 never executed on Actions** in this set — all success runs are ≤ `0960582`. Cannot claim live improvement from those PRs yet.
+5. **URL count swings** (4.5k → 96k on superdrug) track collection/filter/source health and caps, not a single “ASN broken” narrative; GATE documents ASN promote caps explicitly on #190.
+6. **#188** is the control case for scope failure: empty surface, PARTIAL — do not read as target hardness.
+
+### Quality bar before next dispatch (anti-patchwork)
+
+Do **not** treat another tool PR as progress until:
+
+| Gate | Evidence required |
+|------|-------------------|
+| Q1 | Run on **tip ≥ `2420c30`** |
+| Q2 | `meta/url_filter_stats.json`: **priority_high << unique_urls_scanned** (inventory > 0 when noise exists) |
+| Q3 | `live/services.jsonl` exists when ports non-empty; optional `port_service_summary` |
+| Q4 | `meta/tls_san_summary` and/or `tls_absorb_summary` written (even EMPTY/tlsx_missing is honest) |
+| Q5 | GitHub/dork: either **candidates > 0** or status **RATE_LIMIT/ERROR with explicit reason** — not silent empty-as-clean |
+| Q6 | GATE_0 FUNNEL_OK or PARTIAL with reasons matching artifacts |
+| Q7 | operator_summary present with pipeline_state |
+
+If Q2 fails after #104 code: **bug in classify path on that tip**, not “run again.”  
+If Q5 always ERROR: **fix token scopes**, not expand dork registry.
+
+### Explicit non-goals this cycle
+
+- No bulk Nuclei return  
+- No “success + 0 confirmed = project failed”  
+- No run until operator accepts Q1–Q7 as the success definition for that run  
+
+---
+
 ## 2026-11-02 — Recon complementarity: tlsx / Arjun seed / gf priority / katana
 
 **PR:** feat recon complements on tip after #105.
