@@ -1,3 +1,14 @@
+## 2026-11-03 — Remaining flow fixes + full audit (post token rotate)
+
+- Smart fuzz hosts: `build_fuzz_host_list.py` (priority_api → login → hostname_targets)
+- target_profile hosts prefer priority_api/login when present
+- Arjun: crash budget (stop after 3); phase after passive_params (`DEGRADED_TOOL` if passive feeds PI)
+- Audit: 208 tests; integration hooks present; nuclei NOT_RUN heredoc only residual inline PY
+
+GitHub path: operator rotated token — verify on next live run (not code).
+
+---
+
 ## 2026-11-03 — Flow-wide discover→analyze (blocked surface, JS→priority, AC)
 
 Pattern same as naabu→nmap: fast surface then deeper use.
