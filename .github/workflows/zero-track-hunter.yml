@@ -1715,6 +1715,13 @@ jobs:
               cat "$RD/js/secrets_high.txt" "$RD/js/secrets_low.txt" 2>/dev/null | sort -u > "$RD/js/secrets.txt" || true
             fi
             echo "✅ API endpoints (from JS content): $(wc -l < "$RD/js/api_endpoints.txt" 2>/dev/null || echo 0) | Secrets: $(wc -l < "$RD/js/secrets.txt" 2>/dev/null || echo 0) | Total JS files analyzed: $(sort -u "$RD/js/files.txt" 2>/dev/null | wc -l || echo 0)"
+
+          # JS discover → URL priority analyze (refresh filter with in-scope JS paths)
+          python3 scripts/merge_js_into_url_surface.py --results-dir "$RD" --target "$TARGET" \
+            2>>"$RD/logs/js_url_merge.log" || true
+          if [ -s "$RD/urls/all.txt" ]; then
+            python3 scripts/url_priority_filter.py "$RD" 2>>"$RD/logs/url_priority_filter.log" || true
+          fi
           fi
           grep -iEo '/[0-9]+([/?][^ ]*)?$|[?&](id|user_id|uid|account_id|profile_id|order_id)=[0-9]+' "$INPUT" 2>/dev/null | sort -u > "$RD/js/idor_candidates.txt" || true
           echo "✅ IDOR candidates: $(wc -l < "$RD/js/idor_candidates.txt" 2>/dev/null || echo 0)"
