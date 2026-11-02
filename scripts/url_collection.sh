@@ -434,6 +434,17 @@ else
   echo "ℹ️ skip url_priority_filter (no URL inputs)"
 fi
 
+# Bounded katana on priority hosts, then REFRESH priority so gf/PI see new paths
+if command -v katana >/dev/null && [ -s "$RD/urls/priority_high.txt" ]; then
+  echo "🕷️ Priority-host katana (bounded)..."
+  python3 scripts/priority_katana_bounded.py --results-dir "$RD" \
+    2>>"$RD/logs/katana_priority.log" || echo "⚠️ priority katana soft-failed"
+  if [ -s "$RD/urls/all.txt" ]; then
+    echo "🔄 Re-run url_priority_filter after priority katana..."
+    python3 scripts/url_priority_filter.py "$RD" 2>>"$RD/logs/url_priority_filter.log" || true
+  fi
+fi
+
 echo "🎯 gf patterns on priority_params (fallback: capped all.txt)..."
 : > "$RD/urls/gf_categorized.txt"
 GF_SRC=""
@@ -453,14 +464,6 @@ if [ -n "$GF_SRC" ] && [ -s "$GF_SRC" ] && command -v gf >/dev/null; then
   sort -u -o "$RD/urls/gf_categorized.txt" "$RD/urls/gf_categorized.txt"
 fi
 echo "✅ gf-categorized candidates: $(wc -l < "$RD/urls/gf_categorized.txt" 2>/dev/null || echo 0) (src=$(basename "${GF_SRC:-none}"))"
-
-# Bounded katana deepen on priority hosts only (soft, optional)
-if command -v katana >/dev/null && [ -s "$RD/urls/priority_high.txt" ]; then
-  echo "🕷️ Priority-host katana (bounded)..."
-  python3 scripts/priority_katana_bounded.py --results-dir "$RD" \
-    2>>"$RD/logs/katana_priority.log" || echo "⚠️ priority katana soft-failed"
-fi
-
 
 echo "📊 URL source breakdown: wayback=$(wc -l < "$RD/urls/wayback.txt" 2>/dev/null || echo 0) js_cdx=$(wc -l < "$RD/urls/wayback_js.txt" 2>/dev/null || echo 0) otx=$(wc -l < "$RD/urls/otx.txt" 2>/dev/null || echo 0) urlscan=$(wc -l < "$RD/urls/urlscan.txt" 2>/dev/null || echo 0) katana=$(wc -l < "$RD/urls/katana.txt" 2>/dev/null || echo 0) html=$(wc -l < "$RD/urls/html_extract.txt" 2>/dev/null || echo 0) all=$(wc -l < "$RD/urls/all.txt" 2>/dev/null || echo 0)"
 
