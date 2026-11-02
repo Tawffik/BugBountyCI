@@ -1,3 +1,13 @@
+## 2026-11-02 — Surface integration Q-bar in GATE_0 / QUALITY_GATE
+
+Evidence: operators opened GATE but not meta/integration_quality.json.
+
+- GATE_0 counts: priority_high / priority_inventory; PARTIAL if integration_quality=FAIL or high≈all
+- QUALITY_GATE finding `integration_quality`; FAIL blocks clean verdict
+- github_exposure_slice prefers BBCI_GH_TOKEN in argparse defaults
+
+---
+
 ## 2026-11-02 — Series audit: priority honesty + integration Q-check
 
 Internal (runs #190/#192) + code: juicy→high and broad RE_PATH could keep high≈all even after unknown→inventory.
