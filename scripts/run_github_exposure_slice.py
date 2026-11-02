@@ -199,7 +199,7 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--results-dir", required=True)
     ap.add_argument("--target", required=True)
-    ap.add_argument("--token", default=os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN") or "")
+    ap.add_argument("--token", default=os.environ.get("BBCI_GH_TOKEN") or os.environ.get("WORKFLOW_PAT") or os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN") or "")
     ap.add_argument("--registry", default=str(Path(__file__).resolve().parents[1] / "config" / "github_exposure_queries.json"))
     ap.add_argument("--max-per-query", type=int, default=5)
     args = ap.parse_args()

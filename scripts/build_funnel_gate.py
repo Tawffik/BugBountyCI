@@ -69,6 +69,8 @@ def build(results_dir: Path) -> dict[str, Any]:
     js_files = _count_lines(results_dir / "js" / "files.txt")
     secrets_high = _count_lines(results_dir / "js" / "secrets_high.txt")
     ports_txt = _count_lines(results_dir / "live" / "ports.txt")
+    priority_high = _count_lines(results_dir / "urls" / "priority_high.txt")
+    priority_inventory = _count_lines(results_dir / "urls" / "priority_inventory.txt")
     asn_cidrs = _count_lines(results_dir / "subdomains" / "asn_cidrs.txt")
     asn_ips_file = _count_lines(results_dir / "subdomains" / "asn_ips.txt")
 
@@ -153,6 +155,25 @@ def build(results_dir: Path) -> dict[str, Any]:
             f"(asn_port_ip_cap={asn_port_cap}, ip_live_cap={ip_live_cap}) — expected, not ASN failure"
         )
 
+
+    iq = None
+    iq_path = results_dir / "meta" / "integration_quality.json"
+    if iq_path.is_file():
+        try:
+            iq = json.loads(iq_path.read_text(encoding="utf-8", errors="replace"))
+        except (OSError, json.JSONDecodeError, ValueError):
+            iq = None
+    if isinstance(iq, dict) and str(iq.get("verdict") or "").upper() == "FAIL":
+        reasons.append(
+            "integration_quality=FAIL — priority/filter Q-bar failed (see meta/integration_quality.json)"
+        )
+        if verdict == "FUNNEL_OK":
+            verdict = "PARTIAL"
+    elif priority_high > 0 and urls_all_lines > 100 and priority_high >= int(urls_all_lines * 0.9):
+        reasons.append(
+            f"priority_high ({priority_high}) ≈ urls/all ({urls_all_lines}) — filter may be too permissive"
+        )
+
     if not reasons and verdict == "FUNNEL_OK":
         reasons.append("DNS/live/URL counts look usable for operator review")
 
@@ -184,6 +205,8 @@ def build(results_dir: Path) -> dict[str, Any]:
             "js_files": js_files,
             "secrets_high": secrets_high,
             "ports_txt": ports_txt,
+            "priority_high": priority_high,
+            "priority_inventory": priority_inventory,
             "asn_cidrs": asn_cidrs,
             "asn_ips_file": asn_ips_file,
             "asn_ips_available": asn_ips_available,

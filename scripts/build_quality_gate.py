@@ -209,8 +209,22 @@ def build(rd: Path) -> dict[str, Any]:
                 }
             )
 
+    iq = _load(rd / "meta" / "integration_quality.json") or {}
+    if iq:
+        iv = str(iq.get("verdict") or "")
+        findings.append(
+            {
+                "severity": "high" if iv == "FAIL" else "info",
+                "code": "integration_quality",
+                "detail": f"verdict={iv} checks={len(iq.get('checks') or [])}",
+            }
+        )
+        if iv == "FAIL":
+            blocks_clean = True  # do not present as clean integrity
+
     # Verdict
     if blocks_clean:
+
         verdict = "BLOCKED"
         operator = "Do not treat run as CLEAN. Fix critical phase errors/partials first."
     elif any(f["code"] == "passive_source_failed" for f in findings):
