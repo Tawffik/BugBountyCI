@@ -52,13 +52,18 @@ def github_search(token: str, query: str, per_page: int = 5) -> tuple[str, list[
                 return "COMPLETED_ZERO", [], "total_count=%s" % body.get("total_count", 0)
             return "COMPLETED_WITH_CANDIDATES", items, "total_count=%s" % body.get("total_count", 0)
     except urllib.error.HTTPError as e:
+        body = ""
+        try:
+            body = e.read().decode("utf-8", errors="replace")[:200].replace("\n", " ")
+        except Exception:
+            body = ""
         if e.code == 401:
-            return "ERROR", [], "http_401"
+            return "ERROR", [], f"http_401_bad_token_or_missing_code_search {body}"
         if e.code in (403, 429):
-            return "RATE_LIMIT", [], f"http_{e.code}"
+            return "RATE_LIMIT", [], f"http_{e.code} {body}"
         if e.code == 422:
-            return "ERROR", [], "http_422"
-        return "ERROR", [], f"http_{e.code}"
+            return "ERROR", [], f"http_422 {body}"
+        return "ERROR", [], f"http_{e.code} {body}"
     except Exception as e:
         return "ERROR", [], type(e).__name__
 
