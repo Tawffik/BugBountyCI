@@ -108,13 +108,20 @@ def main():
     tech_json = read_ndjson(os.path.join(rd, "live", "tech.json"))
     technologies = extract_technologies(tech_json)
 
-    # Hostname-first (Intigriti-style: fuzz real app hosts, not CDN edge IPs).
-    # Prefer live/hostname_targets.txt; fall back to live.txt only if missing/empty.
-    hosts = read_lines(os.path.join(rd, "live", "hostname_targets.txt"))
-    hosts_source = "live/hostname_targets.txt"
-    if not hosts:
-        hosts = read_lines(os.path.join(rd, "live", "live.txt"))
-        hosts_source = "live/live.txt"
+    # Hostname-first (Intigriti-style). Prefer priority API/login hosts when present.
+    hosts = []
+    hosts_source = "none"
+    for rel, label in (
+        ("urls/priority_api.txt", "urls/priority_api"),
+        ("urls/login_flows.txt", "urls/login_flows"),
+        ("live/hostname_targets.txt", "live/hostname_targets.txt"),
+        ("live/live.txt", "live/live.txt"),
+    ):
+        chunk = read_lines(os.path.join(rd, rel))
+        if chunk:
+            hosts = chunk
+            hosts_source = label
+            break
     # Prefer non-IP URL hosts when mixed lists leak through
     def _is_ip_host(line: str) -> bool:
         s = line.strip().split("://")[-1].split("/")[0].split(":")[0]

@@ -1894,39 +1894,48 @@ jobs:
             ARJUN_LIST=/tmp/arjun_targets.txt
             python3 scripts/filter_arjun_targets.py --src "$ARJUN_INPUT" --dst "$ARJUN_LIST" --cap 15 \
               2>>"$RD/logs/arjun.log" || true
+            ARJUN_CRASH=0
             while IFS= read -r host; do
               [ -z "$host" ] && continue
+              [ "${ARJUN_CRASH:-0}" -ge 3 ] && echo "⚠️ Arjun: stopping after repeated tool crashes" && break
               : > /tmp/arjun_out.txt
-              arjun -u "$host" -t 10 --rate-limit 20 "${AUTH_ARGS[@]}" -oT /tmp/arjun_out.txt 2>>"$RD/logs/arjun.log" >/dev/null || true
+              ARJUN_ERR=/tmp/arjun_err.txt
+              : > "$ARJUN_ERR"
+              arjun -u "$host" -t 10 --rate-limit 20 "${AUTH_ARGS[@]}" -oT /tmp/arjun_out.txt 2>>"$ARJUN_ERR" >/dev/null || true
+              cat "$ARJUN_ERR" >> "$RD/logs/arjun.log" || true
+              if grep -q "AttributeError\|Traceback" "$ARJUN_ERR" 2>/dev/null; then
+                ARJUN_CRASH=$((ARJUN_CRASH + 1))
+              fi
               # Do not Tor-retry: proxychains path triggers AttributeError in arjun
-              # (request dict has no status_code) — see #108/#141 logs.
               [ -s /tmp/arjun_out.txt ] && sed "s#^#[$host] #" /tmp/arjun_out.txt >> "$RD/targeted/arjun_params.txt"
-              rm -f /tmp/arjun_out.txt
+              rm -f /tmp/arjun_out.txt "$ARJUN_ERR"
             done < "$ARJUN_LIST"
           else
             echo "⚠️ arjun not installed or no live hosts - skipping"
           fi
           arjun_n=$(wc -l < "$RD/targeted/arjun_params.txt" 2>/dev/null | tr -d ' ' || echo 0)
-          mkdir -p "$RD/meta/phases"
-          if grep -q "AttributeError\|Traceback" "$RD/logs/arjun.log" 2>/dev/null; then
-            if [ "${arjun_n:-0}" -gt 0 ]; then
-              echo "{\"phase\":\"arjun\",\"status\":\"PARTIAL\",\"detail\":\"params=${arjun_n}, tool errors in log\"}" > "$RD/meta/phases/arjun.json"
-            else
-              echo "{\"phase\":\"arjun\",\"status\":\"ERROR\",\"detail\":\"tool crash (see arjun.log); params=0\"}" > "$RD/meta/phases/arjun.json"
-            fi
-            echo "⚠️ Arjun phase=$(cat "$RD/meta/phases/arjun.json")"
-          elif [ ! -s "$ARJUN_INPUT" ] || ! command -v arjun >/dev/null 2>&1; then
-            echo '{"phase":"arjun","status":"NOT_RUN","detail":"no input or binary"}' > "$RD/meta/phases/arjun.json"
-          elif [ "${arjun_n:-0}" -gt 0 ]; then
-            echo "{\"phase\":\"arjun\",\"status\":\"OK\",\"detail\":\"params=${arjun_n}\"}" > "$RD/meta/phases/arjun.json"
-          else
-            echo '{"phase":"arjun","status":"EMPTY","detail":"ran, 0 params"}' > "$RD/meta/phases/arjun.json"
-          fi
           echo "✅ Arjun hidden parameters: ${arjun_n:-0}"
           # When Arjun crashes (#194), still feed PI from priority/gf params
           python3 scripts/passive_param_harvest.py --results-dir "$RD" --cap 500 \
             2>>"$RD/logs/passive_params.log" || true
-
+          passive_n=$(wc -l < "$RD/targeted/passive_params.txt" 2>/dev/null | tr -d ' ' || echo 0)
+          mkdir -p "$RD/meta/phases"
+          if grep -q "AttributeError\|Traceback" "$RD/logs/arjun.log" 2>/dev/null; then
+            if [ "${arjun_n:-0}" -gt 0 ]; then
+              echo "{\"phase\":\"arjun\",\"status\":\"PARTIAL\",\"detail\":\"params=${arjun_n}, tool errors, passive=${passive_n}\"}" > "$RD/meta/phases/arjun.json"
+            elif [ "${passive_n:-0}" -gt 0 ]; then
+              echo "{\"phase\":\"arjun\",\"status\":\"DEGRADED_TOOL\",\"detail\":\"arjun crash; passive_params=${passive_n} feeding PI\"}" > "$RD/meta/phases/arjun.json"
+            else
+              echo "{\"phase\":\"arjun\",\"status\":\"ERROR\",\"detail\":\"tool crash; params=0 passive=0\"}" > "$RD/meta/phases/arjun.json"
+            fi
+            echo "⚠️ Arjun phase=$(cat "$RD/meta/phases/arjun.json")"
+          elif [ ! -s "$ARJUN_INPUT" ] || ! command -v arjun >/dev/null 2>&1; then
+            echo "{\"phase\":\"arjun\",\"status\":\"NOT_RUN\",\"detail\":\"no arjun binary/input; passive=${passive_n}\"}" > "$RD/meta/phases/arjun.json"
+          elif [ "${arjun_n:-0}" -gt 0 ]; then
+            echo "{\"phase\":\"arjun\",\"status\":\"OK\",\"detail\":\"params=${arjun_n}\"}" > "$RD/meta/phases/arjun.json"
+          else
+            echo "{\"phase\":\"arjun\",\"status\":\"EMPTY\",\"detail\":\"ran 0 params; passive=${passive_n}\"}" > "$RD/meta/phases/arjun.json"
+          fi
 
           # --- Dalfox: dedicated reflected/stored/DOM XSS scanner, run against
           # the same [xss]-tagged URLs the gf-pattern step already

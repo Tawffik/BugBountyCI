@@ -81,8 +81,11 @@ if [ "$FAIL" = "1" ] || [ ! -s "$WORDLIST" ]; then
   exit 0
 fi
 
-# --- Host selection (same priority order as the existing fuzzing step) ---
-FUZZ_INPUT="$RD/live/hostname_targets.txt"
+# --- Host selection: priority API/login surface first (same logic as Arjun seed) ---
+FUZZ_INPUT=/tmp/smart_fuzz_hosts.txt
+python3 "$SCRIPT_DIR/build_fuzz_host_list.py" --results-dir "$RD" --out "$FUZZ_INPUT" --cap 40 \
+  2>>"$RD/logs/smart_ffuf.log" || true
+[ -s "$FUZZ_INPUT" ] || FUZZ_INPUT="$RD/live/hostname_targets.txt"
 [ -s "$FUZZ_INPUT" ] || FUZZ_INPUT="$RD/live/expensive_targets.txt"
 [ -s "$FUZZ_INPUT" ] || FUZZ_INPUT="$RD/live/scan_order.txt"
 [ -s "$FUZZ_INPUT" ] || FUZZ_INPUT="$RD/live/live.txt"
