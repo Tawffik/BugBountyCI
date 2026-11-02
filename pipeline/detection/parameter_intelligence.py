@@ -179,6 +179,15 @@ def build(results_dir: str, target_domain: str | None = None) -> dict[str, Any]:
             tok = tok.strip(",").split("=")[0]
             _add(store, ep, tok, "arjun")
 
+
+    for line in _read_lines(os.path.join(rd, "targeted", "passive_params.txt")):
+        # bare param names
+        if line.startswith("["):
+            parts = line.split("]", 1)
+            line = parts[1].strip() if len(parts) > 1 else line
+        if line and "?" not in line and "://" not in line:
+            _add(store, "_global", line, "passive_params")
+
     # urls/params.txt — mixed formats
     for line in _read_lines(os.path.join(rd, "urls", "params.txt")):
         for m in URL_RE.findall(line):

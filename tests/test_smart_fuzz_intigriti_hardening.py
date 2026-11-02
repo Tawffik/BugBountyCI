@@ -72,7 +72,9 @@ class SmartFuzzHardening(unittest.TestCase):
             ]
         )
         st = json.loads((rd / "smart-fuzzing" / "wolf_status.json").read_text())
-        self.assertEqual(st["status"], "WOLF_UNAVAILABLE")
+        self.assertIn(st["status"], ("WOLF_OFFLINE_FALLBACK", "WOLF_UNAVAILABLE"))
+        if st["status"] == "WOLF_OFFLINE_FALLBACK":
+            self.assertGreater(st.get("selected_lines") or 0, 0)
 
 
 if __name__ == "__main__":

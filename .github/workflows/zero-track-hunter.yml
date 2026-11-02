@@ -1916,6 +1916,10 @@ jobs:
             echo '{"phase":"arjun","status":"EMPTY","detail":"ran, 0 params"}' > "$RD/meta/phases/arjun.json"
           fi
           echo "✅ Arjun hidden parameters: ${arjun_n:-0}"
+          # When Arjun crashes (#194), still feed PI from priority/gf params
+          python3 scripts/passive_param_harvest.py --results-dir "$RD" --cap 500 \
+            2>>"$RD/logs/passive_params.log" || true
+
 
           # --- Dalfox: dedicated reflected/stored/DOM XSS scanner, run against
           # the same [xss]-tagged URLs the gf-pattern step already
