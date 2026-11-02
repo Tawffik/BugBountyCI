@@ -579,3 +579,9 @@ if type write_phase_status >/dev/null 2>&1; then
     write_phase_status "$RD" "url_collection" "ok" "urls=${_u}"
   fi
 fi
+
+# Integration quality bar (Q2–Q4 partial; Q5/Q7 may fill later in workflow)
+if [ -f scripts/integration_quality_check.py ]; then
+  python3 scripts/integration_quality_check.py --results-dir "$RD" \
+    2>>"$RD/logs/integration_quality.log" || echo "⚠️ integration_quality_check soft-failed"
+fi

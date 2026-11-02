@@ -68,3 +68,22 @@ def test_asn_priority_prefers_live_adjacent(tmp_path: Path):
     assert all(x.startswith("1.2.3.") for x in lines[:5])
     stats = json.loads((tmp_path / "meta" / "asn_priority_stats.json").read_text())
     assert stats["promoted"] == 8
+
+
+def test_juicy_does_not_promote_product_paths(tmp_path: Path):
+    urls = tmp_path / "urls"
+    urls.mkdir()
+    prod = "https://ex.com/products/shoes/red-nike-2024"
+    (urls / "all.txt").write_text(prod + "\n")
+    (urls / "juicy.txt").write_text(prod + "\n")  # broad grep false positive
+    r = subprocess.run(
+        [sys.executable, str(SCRIPT), str(tmp_path)],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert r.returncode == 0, r.stderr
+    high = (urls / "priority_high.txt").read_text()
+    assert "red-nike" not in high
+    inv = (urls / "priority_inventory.txt").read_text()
+    assert "red-nike" in inv
