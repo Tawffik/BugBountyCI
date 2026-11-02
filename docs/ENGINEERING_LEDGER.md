@@ -1,3 +1,17 @@
+## 2026-11-03 — Post-#194 proactive feeds (wolf offline, passive params)
+
+Evidence from cloudinary #194: priority/tls/services OK; Arjun ERROR; WOLF_UNAVAILABLE; GitHub 401 ops.
+
+**Code**
+- Wolf missing → `config/wordlists/offline_dirs_fallback.txt` (`WOLF_OFFLINE_FALLBACK`)
+- `passive_param_harvest.py` after Arjun → PI still gets params from priority/gf
+- GATE_0 MD shows priority_high / priority_inventory
+- PI reads `targeted/passive_params.txt`
+
+Not fixed here: GitHub token 401 (secrets), Arjun upstream AttributeError.
+
+---
+
 ## 2026-11-02 — Surface integration Q-bar in GATE_0 / QUALITY_GATE
 
 Evidence: operators opened GATE but not meta/integration_quality.json.

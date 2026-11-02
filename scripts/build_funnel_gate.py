@@ -256,6 +256,8 @@ def render_md(report: dict[str, Any]) -> str:
         f"| js/files | {c['js_files']} |",
         f"| secrets_high | {c['secrets_high']} |",
         f"| ports.txt | {c.get('ports_txt', 0)} |",
+        f"| priority_high | {c.get('priority_high', 0)} |",
+        f"| priority_inventory | {c.get('priority_inventory', 0)} |",
         "",
         "## ASN / CIDR vs caps (not a failure if inventory >> live)",
         "",

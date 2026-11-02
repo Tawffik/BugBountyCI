@@ -87,16 +87,37 @@ def main():
     os.makedirs(out_dir, exist_ok=True)
     out_path = os.path.join(out_dir, "wolf_selected.txt")
 
+    def _write_offline_fallback(reason: str) -> None:
+        """When Wolf checkout fails, still feed a curated path list (same role as DIRS generic)."""
+        candidates = [
+            os.path.join(os.path.dirname(__file__), "..", "..", "config", "wordlists", "offline_dirs_fallback.txt"),
+            os.path.join("config", "wordlists", "offline_dirs_fallback.txt"),
+        ]
+        lines = []
+        used = None
+        for c in candidates:
+            c = os.path.normpath(c)
+            if os.path.isfile(c):
+                used = c
+                with open(c, "r", errors="ignore") as fh:
+                    for line in fh:
+                        s = line.strip()
+                        if s and not s.startswith("#"):
+                            lines.append(s)
+                break
+        with open(out_path, "w", encoding="utf-8") as fh:
+            fh.write("\n".join(dict.fromkeys(lines)))
+            if lines:
+                fh.write("\n")
+        st = "WOLF_OFFLINE_FALLBACK" if lines else "WOLF_UNAVAILABLE"
+        write_wolf_status(out_dir, st, f"{reason}; fallback={used or 'none'}; n={len(lines)}", len(lines))
+        print(f"⚠️ Wolf unavailable ({reason}) — offline fallback {len(lines)} lines status={st}")
+
     if not os.path.isdir(args.wolf_dir):
-        print(f"⚠️ Wolf dir not found at {args.wolf_dir} — writing empty selection "
-              f"(target-specific wordlist will fall back to app vocabulary only).")
-        open(out_path, "w").close()
-        write_wolf_status(out_dir, "WOLF_UNAVAILABLE", f"dir_missing:{args.wolf_dir}", 0)
+        _write_offline_fallback(f"dir_missing:{args.wolf_dir}")
         return
     if not os.path.isdir(os.path.join(args.wolf_dir, "DIRS")):
-        print(f"⚠️ Wolf DIRS/ missing under {args.wolf_dir} — empty selection.")
-        open(out_path, "w").close()
-        write_wolf_status(out_dir, "WOLF_UNAVAILABLE", "DIRS_missing", 0)
+        _write_offline_fallback("DIRS_missing")
         return
 
     with open(args.target_profile, "r", errors="ignore") as f:
