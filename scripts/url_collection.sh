@@ -457,60 +457,10 @@ echo "✅ gf-categorized candidates: $(wc -l < "$RD/urls/gf_categorized.txt" 2>/
 # Bounded katana deepen on priority hosts only (soft, optional)
 if command -v katana >/dev/null && [ -s "$RD/urls/priority_high.txt" ]; then
   echo "🕷️ Priority-host katana (bounded)..."
-  python3 - "$RD" << 'PYK' || true
-import re, subprocess, shutil
-from pathlib import Path
-from urllib.parse import urlparse
-rd = Path(__import__("sys").argv[1])
-hosts = []
-seen = set()
-for line in (rd/"urls"/"priority_high.txt").read_text(errors="replace").splitlines():
-    u = line.strip()
-    if not u: continue
-    if "://" not in u: u = "https://" + u
-    try:
-        p = urlparse(u)
-        h = (p.hostname or "").lower()
-    except Exception:
-        continue
-    if not h or h in seen or re.fullmatch(r"\d{1,3}(?:\.\d{1,3}){3}", h):
-        continue
-    seen.add(h)
-    hosts.append(f"https://{h}/")
-    if len(hosts) >= 8:
-        break
-out = rd/"urls"/"katana_priority.txt"
-out.write_text("")
-if hosts and shutil.which("katana"):
-    for u in hosts:
-        try:
-            r = subprocess.run(
-                ["timeout", "40", "katana", "-u", u, "-d", "2", "-silent", "-jc"],
-                capture_output=True, text=True, timeout=45,
-            )
-            with out.open("a") as fh:
-                for line in (r.stdout or "").splitlines():
-                    if line.startswith("http"):
-                        fh.write(line.strip() + "\n")
-        except Exception:
-            pass
-    # merge into all without destroying
-    if out.stat().st_size > 0:
-        allp = rd/"urls"/"all.txt"
-        existing = set()
-        if allp.is_file():
-            existing = set(x.strip() for x in allp.read_text(errors="replace").splitlines() if x.strip())
-        add = [x.strip() for x in out.read_text(errors="replace").splitlines() if x.strip() and x.strip() not in existing]
-        if add:
-            with allp.open("a") as fh:
-                fh.write("\n".join(add) + "\n")
-        print(f"katana_priority urls={sum(1 for _ in out.open())} merged_new={len(add)}")
-    else:
-        print("katana_priority empty")
-else:
-    print("katana_priority skipped")
-PYK
+  python3 scripts/priority_katana_bounded.py --results-dir "$RD" \
+    2>>"$RD/logs/katana_priority.log" || echo "⚠️ priority katana soft-failed"
 fi
+
 
 echo "📊 URL source breakdown: wayback=$(wc -l < "$RD/urls/wayback.txt" 2>/dev/null || echo 0) js_cdx=$(wc -l < "$RD/urls/wayback_js.txt" 2>/dev/null || echo 0) otx=$(wc -l < "$RD/urls/otx.txt" 2>/dev/null || echo 0) urlscan=$(wc -l < "$RD/urls/urlscan.txt" 2>/dev/null || echo 0) katana=$(wc -l < "$RD/urls/katana.txt" 2>/dev/null || echo 0) html=$(wc -l < "$RD/urls/html_extract.txt" 2>/dev/null || echo 0) all=$(wc -l < "$RD/urls/all.txt" 2>/dev/null || echo 0)"
 
