@@ -1,4 +1,4 @@
-"""Unit tests for url_priority_filter — keep important paths without shrinking all.txt."""
+"""Unit tests for url_priority_filter — keep important paths; unknown ≠ all high."""
 from __future__ import annotations
 
 import json
@@ -21,6 +21,8 @@ def test_priority_filter_keeps_sensitive_drops_pure_static(tmp_path: Path):
                 "https://ex.com/static/logo.png",
                 "https://ex.com/app.js.map",
                 "https://ex.com/login",
+                "https://ex.com/products/shoes/red-nike-2024",
+                "https://ex.com/page?utm_source=x",
             ]
         )
         + "\n"
@@ -37,10 +39,12 @@ def test_priority_filter_keeps_sensitive_drops_pure_static(tmp_path: Path):
     assert "api/v1" in high
     assert "app.js.map" in high
     assert "login" in high
-    # inventory holds pure static when classified as such
+    assert "logo.png" not in high
+    assert "red-nike" not in high  # unknown product path → inventory
     inv = (urls / "priority_inventory.txt").read_text()
-    assert "logo.png" in inv or "logo.png" not in high
+    assert "logo.png" in inv or "red-nike" in inv
     stats = json.loads((tmp_path / "meta" / "url_filter_stats.json").read_text())
+    assert stats["priority_high"] < stats["unique_urls_scanned"]
     assert stats["priority_high"] >= 4
     assert (urls / "all.txt").read_text().count("http") >= 5
 
@@ -49,8 +53,6 @@ def test_asn_priority_prefers_live_adjacent(tmp_path: Path):
     script = ROOT / "scripts" / "asn_priority_select.py"
     (tmp_path / "subdomains").mkdir()
     (tmp_path / "live").mkdir()
-    ips = [f"10.0.0.{i}" for i in range(1, 5)] + [f"203.0.113.{i}" for i in range(1, 30)]
-    # use public-ish test nets in script - private skipped; use 8.8.8.x and 1.2.3.x
     inv = [f"1.2.3.{i}" for i in range(1, 40)] + [f"9.9.9.{i}" for i in range(1, 20)]
     (tmp_path / "subdomains" / "asn_ips.txt").write_text("\n".join(inv) + "\n")
     (tmp_path / "live" / "live.txt").write_text("https://1.2.3.7/\n")
