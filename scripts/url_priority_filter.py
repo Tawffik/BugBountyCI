@@ -29,14 +29,14 @@ RE_EXT = re.compile(
 
 RE_PATH = re.compile(
     r"(?i)/(?:api(?:/|$)|graphql|gql|swagger|openapi|api-docs|actuator|"
-    r"admin(?:istrator)?|dashboard|manage|console|portal|staff|internal|"
+    r"admin(?:istrator)?|dashboard|manage|console|internal|"
     r"login|logout|signin|sign-in|signup|register|auth|oauth2?|authorize|"
-    r"callback|sso|saml|oidc|token|session|password|reset|forgot|mfa|2fa|"
-    r"account|profile|/me(?:/|$)|users?|debug|trace|profiler|phpmyadmin|"
-    r"jenkins|gitlab|grafana|kibana|backup|backups|upload|download|export|"
-    r"import|webhook|proxy|fetch|redirect|config|settings|env(?:/|$)|"
-    r"metrics|health|status|booking|payment|checkout|invoice|patient|"
-    r"appointment|onlinedoctor)"
+    r"callback|sso|saml|oidc|/token(?:/|$)|session|password|reset|forgot|mfa|2fa|"
+    r"debug|trace|profiler|phpmyadmin|"
+    r"jenkins|gitlab|grafana|kibana|backup|backups|"
+    r"webhook|proxy|fetch|"
+    r"\.git|config(?:/|$)|settings(?:/|$)|env(?:/|$)|"
+    r"metrics(?:/|$)|phpinfo)"
 )
 
 SENSITIVE_PARAMS = {
@@ -174,16 +174,20 @@ def main() -> int:
                 if "high" not in tags:
                     inventory.append(u)
 
-    # Optional juicy boost into high
+    # Optional juicy boost: only if classify says high (juicy.txt is broad grep — #192 high≈all)
     juicy_p = os.path.join(urls_dir, "juicy.txt")
     if os.path.isfile(juicy_p):
         with open(juicy_p, "r", errors="replace") as f:
             for line in f:
                 u = line.strip()
-                if u and u not in seen:
+                if not u:
+                    continue
+                tags = classify(u)
+                if "high" not in tags:
+                    continue
+                if u not in seen:
                     seen.add(u)
-                    high.append(u)
-                elif u and u not in high:
+                if u not in high:
                     high.append(u)
 
     high_u = list(dict.fromkeys(high))

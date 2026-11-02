@@ -1,3 +1,16 @@
+## 2026-11-02 — Series audit: priority honesty + integration Q-check
+
+Internal (runs #190/#192) + code: juicy→high and broad RE_PATH could keep high≈all even after unknown→inventory.
+
+**Fixes**
+- `url_priority_filter`: tighten RE_PATH (drop booking/patient/users? marketing); **juicy only if classify=high**
+- `integration_quality_check.py`: Q2–Q5/Q7 → `meta/integration_quality.json`; hooked URL collection + pre-upload
+- External alignment: filter before heavy (PD-style) already; Q-bar enforces measurable high≪scanned
+
+**Still ops:** BBCI_GH_TOKEN code search for Q5≠ERROR
+
+---
+
 ## 2026-11-02 — Integration history, last-10 runs, quality bar (no dispatch)
 
 **SHA tip at write:** `2420c30` (+ #103–#110 on main). **No workflow run yet on this tip.**
