@@ -226,6 +226,34 @@ def build(rd: Path) -> dict[str, Any]:
             }
         )
 
+    # Port service layer (naabu → nmap -sV)
+    for row in _jsonl(rd / "live" / "services.jsonl", 40):
+        svc = str(row.get("service") or "unknown")
+        ver = str(row.get("product_version") or "")
+        if row.get("source") == "nmap-sV" or (svc and svc.lower() != "unknown"):
+            items.append(
+                {
+                    "kind": "port_service",
+                    "source": "live/services.jsonl",
+                    "value": f"{row.get('host')}:{row.get('port')} {svc} {ver}".strip(),
+                    "why": "Service fingerprint from open port — LEAD, not a vuln",
+                }
+            )
+            if sum(1 for i in items if i["kind"] == "port_service") >= 20:
+                break
+
+    # Priority high sample (post-filter)
+    for u in _lines(rd / "urls" / "priority_high.txt", 500)[:15]:
+        if SENS.search(u):
+            items.append(
+                {
+                    "kind": "priority_sensitive_url",
+                    "source": "urls/priority_high.txt",
+                    "value": u[:300],
+                    "why": "Priority-filtered sensitive path — probe/review first",
+                }
+            )
+
     # Smart dork pointer
     if (rd / "triage" / "SMART_DORK_BOARD.md").is_file():
         items.append(
@@ -262,6 +290,8 @@ def render_md(report: dict[str, Any]) -> str:
         "github_exposure",
         "derived_probe",
         "source_maps",
+        "port_service",
+        "priority_sensitive_url",
         "archive_live_probe",
         "archive_sensitive_url",
         "smart_fuzz_interesting",

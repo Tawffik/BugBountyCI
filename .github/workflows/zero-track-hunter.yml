@@ -1383,6 +1383,17 @@ jobs:
           chmod +x scripts/port_scan.sh
           bash scripts/port_scan.sh
 
+      - name: "🔐 Absorb TLS SAN hosts (same-run)"
+        continue-on-error: true
+        timeout-minutes: 3
+        env:
+          TIMESTAMP: ${{ env.TIMESTAMP }}
+          TARGET: ${{ env.TARGET }}
+        run: |
+          RD="results/${{ env.TIMESTAMP }}"
+          python3 scripts/absorb_tls_hosts.py --results-dir "$RD" --target "${{ env.TARGET }}" \
+            2>>"$RD/logs/tls_absorb.log" || echo "⚠️ tls absorb soft-failed"
+
       - name: "📜 URL Collection"
         continue-on-error: true
         timeout-minutes: 100
