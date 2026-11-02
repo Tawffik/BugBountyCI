@@ -1,3 +1,47 @@
+## 2026-11-02 — Runs #187–#190, priority tighten, port service layer
+
+**main tip:** `7f27987` (after **#104**, **#105**).
+
+### Live evidence (superdrug.com)
+
+| Run | SHA | urls/all | priority layer | GitHub phase honesty | engine_health | Notes |
+| --- | --- | --- | --- | --- | --- | --- |
+| **#187** | `98a429e` | ~4.5k | none | RATE_LIMIT labeled EMPTY_VALID | DEGRADED | Pre-priority stack |
+| **#189** | `125494b` | ~3.5k | none | ERROR → EMPTY_VALID | OK | operator_summary present |
+| **#190** | `0960582` | **~96k** | present but **~100% high** (bug) | ERROR → **ERROR** (#103) | OK | waymore huge; dorking ran ERROR/0 |
+
+### Code shipped after #190 analysis
+
+| PR | Intent |
+| --- | --- |
+| **#103** | `github_recon` phase respects RATE_LIMIT/ERROR (no false EMPTY_VALID) |
+| **#104** | `url_priority_filter`: unknown non-static → **inventory** not high; score + `URL_PRIORITY_HIGH_CAP` (25k); richer GitHub HTTP error detail |
+| **#105** | **Naabu → service analysis**: `port_service_enrich.py` (`nmap -sT -sV` on open ports only, soft-fail); `live/services.jsonl`; apt `nmap` |
+
+### Idea (operator): tool complementarity — discover fast, analyze deep
+
+Pattern: **tool A discovers surface quickly → tool B analyzes only that surface**.
+
+- **Ports:** Naabu (open) + Nmap -sV (service) — **implemented #105** (httpx nonstd ports already existed).
+- Same pattern applies across recon (see `docs/RECON_TOOL_COMPLEMENTARITY.md`).
+
+### Contracts held
+
+SI→Hunter OFF · bulk Nuclei NOT_RUN · no auto-CONFIRMED · soft-fail enrich · inventories retained · priority does not shrink `all.txt`.
+
+### Still open (ops / next research)
+
+1. Authorized run on `7f27987+` → verify `url_filter_stats` high << scanned; `services.jsonl`; dorking executions error body if still ERROR.
+2. **`BBCI_GH_TOKEN`** must allow **code search** (401/ERROR on #190).
+3. Optional next complements (not coded): tlsx after dnsx IPs; httpx tech on service LEADs only; Katana depth only on priority hosts.
+4. Full `dorking_engine.py` scrape remains non-default.
+
+### Non-goals
+
+Vanity caps · bulk Nuclei return · dork→Hunter · Nmap full ASN without cap.
+
+---
+
 ## 2026-10-30 — URL/ASN priority feeds + disclosure/dork wiring (#98–#100)
 
 **main tip after merges:** `6cb13b3` (PR **#100** on top of #98/#99).
