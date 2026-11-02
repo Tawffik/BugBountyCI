@@ -1,3 +1,18 @@
+## 2026-11-02 — Recon complementarity: tlsx / Arjun seed / gf priority / katana
+
+**PR:** feat recon complements on tip after #105.
+
+### Code
+- `scripts/tls_san_enrich.py` after port service: IPs → **tlsx** SAN/CN → `subdomains/tls_sans.txt` (merge all_subs); install **tlsx**
+- Arjun seed prefers **priority_api / priority_high / login_flows** hosts before hostname_targets
+- **gf** runs on **priority_params** (fallback capped all) after `url_priority_filter`
+- Bounded **katana** depth-2 on ≤8 priority hosts → `katana_priority.txt` merge into all
+
+### Contracts
+Soft-fail · LEAD/inventory · no bulk Nuclei · scope filter on tls hosts when TARGET set
+
+---
+
 ## 2026-11-02 — Runs #187–#190, priority tighten, port service layer
 
 **main tip:** `7f27987` (after **#104**, **#105**).

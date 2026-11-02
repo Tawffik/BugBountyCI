@@ -400,15 +400,7 @@ if [ ! -s "$RD/urls/all.txt" ] && [ -s /tmp/urls_merged.txt ]; then
 fi
 echo "✅ Final all.txt: $(wc -l < "$RD/urls/all.txt" 2>/dev/null || echo 0) URLs"
 
-echo "🎯 Categorizing URLs by vulnerability-relevant parameters (gf patterns)..."
-: > "$RD/urls/gf_categorized.txt"
-if [ -s "$RD/urls/all.txt" ] && command -v gf >/dev/null; then
-  for pat in xss sqli ssrf lfi ssti idor redirect; do
-    timeout 30 gf "$pat" < "$RD/urls/all.txt" 2>/dev/null | sed "s/^/[$pat] /" >> "$RD/urls/gf_categorized.txt" || true
-  done
-  sort -u -o "$RD/urls/gf_categorized.txt" "$RD/urls/gf_categorized.txt"
-fi
-echo "✅ gf-categorized candidates: $(wc -l < "$RD/urls/gf_categorized.txt" 2>/dev/null || echo 0)"
+# gf runs after url_priority_filter (prefer priority_params) — see below
 
 # High-value URL shortlist for hunters (params, admin, api, config, backup, js.map)
 : > "$RD/urls/juicy.txt"
@@ -440,6 +432,84 @@ if [ -s "$RD/urls/all.txt" ] || [ -s "$RD/urls/wayback.txt" ]; then
     echo "⚠️ url_priority_filter soft-failed" | tee -a "$RD/logs/url_priority_filter.log"
 else
   echo "ℹ️ skip url_priority_filter (no URL inputs)"
+fi
+
+echo "🎯 gf patterns on priority_params (fallback: capped all.txt)..."
+: > "$RD/urls/gf_categorized.txt"
+GF_SRC=""
+if [ -s "$RD/urls/priority_params.txt" ]; then
+  GF_SRC="$RD/urls/priority_params.txt"
+elif [ -s "$RD/urls/priority_high.txt" ]; then
+  head -n 50000 "$RD/urls/priority_high.txt" > /tmp/gf_src.txt 2>/dev/null || true
+  GF_SRC=/tmp/gf_src.txt
+elif [ -s "$RD/urls/all.txt" ]; then
+  head -n 80000 "$RD/urls/all.txt" > /tmp/gf_src.txt 2>/dev/null || true
+  GF_SRC=/tmp/gf_src.txt
+fi
+if [ -n "$GF_SRC" ] && [ -s "$GF_SRC" ] && command -v gf >/dev/null; then
+  for pat in xss sqli ssrf lfi ssti idor redirect; do
+    timeout 45 gf "$pat" < "$GF_SRC" 2>/dev/null | sed "s/^/[$pat] /" >> "$RD/urls/gf_categorized.txt" || true
+  done
+  sort -u -o "$RD/urls/gf_categorized.txt" "$RD/urls/gf_categorized.txt"
+fi
+echo "✅ gf-categorized candidates: $(wc -l < "$RD/urls/gf_categorized.txt" 2>/dev/null || echo 0) (src=$(basename "${GF_SRC:-none}"))"
+
+# Bounded katana deepen on priority hosts only (soft, optional)
+if command -v katana >/dev/null && [ -s "$RD/urls/priority_high.txt" ]; then
+  echo "🕷️ Priority-host katana (bounded)..."
+  python3 - "$RD" << 'PYK' || true
+import re, subprocess, shutil
+from pathlib import Path
+from urllib.parse import urlparse
+rd = Path(__import__("sys").argv[1])
+hosts = []
+seen = set()
+for line in (rd/"urls"/"priority_high.txt").read_text(errors="replace").splitlines():
+    u = line.strip()
+    if not u: continue
+    if "://" not in u: u = "https://" + u
+    try:
+        p = urlparse(u)
+        h = (p.hostname or "").lower()
+    except Exception:
+        continue
+    if not h or h in seen or re.fullmatch(r"\d{1,3}(?:\.\d{1,3}){3}", h):
+        continue
+    seen.add(h)
+    hosts.append(f"https://{h}/")
+    if len(hosts) >= 8:
+        break
+out = rd/"urls"/"katana_priority.txt"
+out.write_text("")
+if hosts and shutil.which("katana"):
+    for u in hosts:
+        try:
+            r = subprocess.run(
+                ["timeout", "40", "katana", "-u", u, "-d", "2", "-silent", "-jc"],
+                capture_output=True, text=True, timeout=45,
+            )
+            with out.open("a") as fh:
+                for line in (r.stdout or "").splitlines():
+                    if line.startswith("http"):
+                        fh.write(line.strip() + "\n")
+        except Exception:
+            pass
+    # merge into all without destroying
+    if out.stat().st_size > 0:
+        allp = rd/"urls"/"all.txt"
+        existing = set()
+        if allp.is_file():
+            existing = set(x.strip() for x in allp.read_text(errors="replace").splitlines() if x.strip())
+        add = [x.strip() for x in out.read_text(errors="replace").splitlines() if x.strip() and x.strip() not in existing]
+        if add:
+            with allp.open("a") as fh:
+                fh.write("\n".join(add) + "\n")
+        print(f"katana_priority urls={sum(1 for _ in out.open())} merged_new={len(add)}")
+    else:
+        print("katana_priority empty")
+else:
+    print("katana_priority skipped")
+PYK
 fi
 
 echo "📊 URL source breakdown: wayback=$(wc -l < "$RD/urls/wayback.txt" 2>/dev/null || echo 0) js_cdx=$(wc -l < "$RD/urls/wayback_js.txt" 2>/dev/null || echo 0) otx=$(wc -l < "$RD/urls/otx.txt" 2>/dev/null || echo 0) urlscan=$(wc -l < "$RD/urls/urlscan.txt" 2>/dev/null || echo 0) katana=$(wc -l < "$RD/urls/katana.txt" 2>/dev/null || echo 0) html=$(wc -l < "$RD/urls/html_extract.txt" 2>/dev/null || echo 0) all=$(wc -l < "$RD/urls/all.txt" 2>/dev/null || echo 0)"
