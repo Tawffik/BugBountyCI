@@ -96,8 +96,9 @@ class AccessControlEngine(DetectionEngine):
         return None  # deliberately does nothing without an explicit prober — no accidental live traffic
 
     def prerequisites(self, target_profile: dict) -> bool:
-        path = os.path.join(self.results_dir, "smart-fuzzing", "response_diffs.json")
-        return os.path.isfile(path)
+        diffs = os.path.join(self.results_dir, "smart-fuzzing", "response_diffs.json")
+        blocked = os.path.join(self.results_dir, "live", "blocked_surface.jsonl")
+        return os.path.isfile(diffs) or (os.path.isfile(blocked) and os.path.getsize(blocked) > 0)
 
     def generate_candidates(self, target_profile: dict, vocabulary: dict) -> list[Candidate]:
         path = os.path.join(self.results_dir, "smart-fuzzing", "response_diffs.json")

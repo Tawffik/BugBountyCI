@@ -486,3 +486,9 @@ if [ "$live_count" -eq 0 ] && [ "$input_count" -gt 0 ] && [ ! -s "$RD/meta/scan_
   proxychains4 -q httpx -u "$probe_url" -status-code -title -follow-redirects -H "User-Agent: $SCAN_USER_AGENT" -timeout 15 -retries 2 -debug > "$RD/meta/httpx_verbose_diag.txt" 2>&1 || true
 fi
 
+
+# Discover→analyze: blocked statuses from httpx for Access-Control (soft)
+if [ -f scripts/build_blocked_surface.py ]; then
+  python3 scripts/build_blocked_surface.py --results-dir "$RD" \
+    2>>"$RD/logs/blocked_surface.log" || echo "⚠️ blocked_surface soft-failed"
+fi

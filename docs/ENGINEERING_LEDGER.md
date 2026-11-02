@@ -1,3 +1,17 @@
+## 2026-11-03 — Flow-wide discover→analyze (blocked surface, JS→priority, AC)
+
+Pattern same as naabu→nmap: fast surface then deeper use.
+
+| Discover | Analyze / feed |
+|----------|----------------|
+| httpx status on live | `blocked_surface.jsonl` (401/403) |
+| JS api/swagger/graphql paths | merge into urls + **re-run priority filter** |
+| blocked_surface + response_diffs | Access-Control candidates (not fuzz-only) |
+
+Alterx→dnsx already on main. GitHub token still ops.
+
+---
+
 ## 2026-11-03 — Post-#194 proactive feeds (wolf offline, passive params)
 
 Evidence from cloudinary #194: priority/tls/services OK; Arjun ERROR; WOLF_UNAVAILABLE; GitHub 401 ops.
