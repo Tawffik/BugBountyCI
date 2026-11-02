@@ -268,6 +268,15 @@ else
   PORT_SCAN_STATUS="NOT_RUN"
 fi
 
+# Service analysis layer: naabu open ports → nmap -sV (or inventory fallback)
+if [ -f scripts/port_service_enrich.py ] && [ -s "$RD/live/ports.txt" ]; then
+  echo "🔬 Port service enrich (nmap -sV when available, soft-fail)..."
+  python3 scripts/port_service_enrich.py --results-dir "$RD" \
+    2>>"$RD/logs/port_service.log" || echo "⚠️ port_service_enrich soft-failed" | tee -a "$RD/logs/port_service.log"
+elif [ ! -s "$RD/live/ports.txt" ]; then
+  echo "ℹ️ skip port_service_enrich (no ports.txt)"
+fi
+
 # Truthful phase status: ERROR ≠ EMPTY (runs #100/#101 had empty ports + FTL)
 mkdir -p "$RD/meta/phases"
 _ps="${PORT_SCAN_STATUS:-UNKNOWN}"

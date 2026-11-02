@@ -533,7 +533,7 @@ jobs:
         continue-on-error: true
         run: |
           echo "Installing missing system dependencies..."
-          sudo apt-get update -qq && sudo apt-get install -y -qq git curl wget unzip jq dnsutils libpcap-dev build-essential ripgrep nikto ruby-full
+          sudo apt-get update -qq && sudo apt-get install -y -qq git curl wget unzip jq dnsutils libpcap-dev build-essential ripgrep nikto ruby-full nmap
           sudo gem install wpscan 2>/dev/null || echo "⚠️ wpscan gem install failed/skipped"
 
       - name: "🩺 Target Health Check"
