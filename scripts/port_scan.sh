@@ -277,6 +277,14 @@ elif [ ! -s "$RD/live/ports.txt" ]; then
   echo "ℹ️ skip port_service_enrich (no ports.txt)"
 fi
 
+
+# TLS SAN enrich from open-port / ASN IPs (soft-fail)
+if [ -f scripts/tls_san_enrich.py ]; then
+  echo "🔐 TLS SAN enrich (tlsx when available)..."
+  python3 scripts/tls_san_enrich.py --results-dir "$RD" --target "${TARGET:-}" \
+    2>>"$RD/logs/tls_san.log" || echo "⚠️ tls_san_enrich soft-failed" | tee -a "$RD/logs/tls_san.log"
+fi
+
 # Truthful phase status: ERROR ≠ EMPTY (runs #100/#101 had empty ports + FTL)
 mkdir -p "$RD/meta/phases"
 _ps="${PORT_SCAN_STATUS:-UNKNOWN}"
