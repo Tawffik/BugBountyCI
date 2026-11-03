@@ -20,11 +20,50 @@ def load_registry(path: Path) -> list[dict[str, Any]]:
     return list(json.loads(path.read_text(encoding="utf-8")).get("queries") or [])
 
 
-def in_scope_url(blob: str, target: str) -> bool:
+def _base_token(target: str) -> str:
     t = (target or "").lower().strip()
-    if not t or not blob:
-        return False
-    return t in blob.lower()
+    t = re.sub(r"\.(com|net|org|io|co|dev|app|ch|fr|br)(\.[a-z]{2})?$", "", t)
+    return t.split(".")[-1] if t else ""
+
+
+# Credential-shaped paths — domain may only appear in *file content* (already matched by GH search)
+SECRET_PATH = re.compile(
+    r"(?:^|/|\.)("
+    r"env(?:\.[A-Za-z0-9_.-]+)?|"
+    r"credentials?(?:\.[A-Za-z0-9_.-]+)?|"
+    r"secrets?(?:\.[A-Za-z0-9_.-]+)?|"
+    r"id_rsa|id_ed25519|private[._-]?key|\.pem|"
+    r"aws|service[_-]?account|"
+    r"docker-compose|kubeconfig|"
+    r"config\.(?:ya?ml|json|toml|ini)|"
+    r"settings\.(?:py|json|ya?ml)|"
+    r"application\.(?:ya?ml|properties)|"
+    r"terraform\.tfvars|\.npmrc"
+    r")(?:$|/|\.)",
+    re.I,
+)
+
+
+def keep_github_hit(repo: str, path: str, html_url: str, target: str) -> tuple[bool, str]:
+    """Domain-scoped code search already matched content; do not require domain in repo path.
+
+    #196 cloudinary: raw_items>0 but kept=0 because in_scope required target in repo/path only.
+    """
+    t = (target or "").lower().strip()
+    blob = f"{html_url} {repo} {path}".lower()
+    if t and t in blob:
+        return True, "domain_in_repo_path_or_url"
+    base = _base_token(target)
+    repo_l = (repo or "").lower()
+    path_l = (path or "").lower()
+    if base and len(base) >= 4 and base in repo_l:
+        return True, "base_token_in_repo"
+    if path_l and SECRET_PATH.search(path_l):
+        return True, "secret_shaped_path_under_domain_query"
+    # Official org shorthand: cloudinary/*, cloudinary-community/*
+    if base and len(base) >= 4 and (repo_l.startswith(base + "/") or f"/{base}-" in f"/{repo_l}"):
+        return True, "org_prefix_repo"
+    return False, "weak_attribution"
 
 
 def redact(s: str, limit: int = 160) -> str:
@@ -118,8 +157,10 @@ def run(rd: Path, target: str, token: str | None, registry_path: Path, max_per_q
             html_url = it.get("html_url") or ""
             repo = (it.get("repository") or {}).get("full_name") or ""
             path = it.get("path") or ""
-            if not in_scope_url(html_url + " " + repo + " " + path, target):
+            ok, reason = keep_github_hit(repo, path, html_url, target)
+            if not ok:
                 continue
+            # reason recorded on row for operator triage
             kept_rows.append({
                 "schema": "bugbountyci.github_exposure_candidate.v1",
                 "query_id": qid,
@@ -132,12 +173,13 @@ def run(rd: Path, target: str, token: str | None, registry_path: Path, max_per_q
                 "name": it.get("name"),
                 "classification": "LEAD",
                 "never_confirmed": True,
+                "keep_reason": reason,
             })
             exec_rec["kept"] += 1
         executions.append(exec_rec)
         if status == "RATE_LIMIT":
             break
-        time.sleep(2.5)
+        time.sleep(4.0)
 
     statuses = [e["provider_status"] for e in executions]
     if any(s == "COMPLETED_WITH_CANDIDATES" for s in statuses):

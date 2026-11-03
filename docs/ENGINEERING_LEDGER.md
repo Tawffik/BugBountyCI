@@ -1,3 +1,17 @@
+## 2026-11-03 — Disclosure / Dork / Exposure root fixes (not cosmetic)
+
+**Root cause (#196):** `run_github_exposure_slice` used `in_scope_url` requiring target domain in *repo/path*. Code search already matched content → **raw_items>0, kept=0 always**.
+
+**Fixes**
+- `keep_github_hit`: domain in blob OR base in repo OR secret-shaped path OR org prefix
+- CDN vs first-party backup split (`classify_disclosure_leads.py`) — Desk prioritizes first-party
+- Dork/GH query priority=0 for env+password/AKIA/API_SECRET (Intigriti/Medium high-ROI)
+- Longer sleep between GH queries (rate limit was killing dork after ~3)
+
+External refs: Intigriti secrets hunting; GitHub dork patterns (filename:.env password/AKIA).
+
+---
+
 ## 2026-11-03 — Remaining flow fixes + full audit (post token rotate)
 
 - Smart fuzz hosts: `build_fuzz_host_list.py` (priority_api → login → hostname_targets)

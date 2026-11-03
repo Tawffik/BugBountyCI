@@ -2191,6 +2191,9 @@ jobs:
           fi
           # P1a: stage-derived .map / backup-sibling probes (budget-capped, never CONFIRMED)
           python3 scripts/run_derived_disclosure_probes.py --results-dir "$RD" --target "${{ env.TARGET }}" 2>>"$RD/logs/derived_disclosure.log" || echo "⚠️ derived disclosure probes soft-failed"
+          python3 scripts/classify_disclosure_leads.py --results-dir "$RD" --target "$TARGET" \
+            2>>"$RD/logs/disclosure_classify.log" || true
+
 
       - name: "🗺️ Source Map Analysis"
         if: ${{ env.ENABLE_SOURCE_MAPS == 'true' }}

@@ -3,7 +3,7 @@ import tempfile
 from pathlib import Path
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from run_github_exposure_slice import in_scope_url, load_registry, run
+from run_github_exposure_slice import keep_github_hit, load_registry, run
 
 
 def test_registry_loads():
@@ -13,9 +13,16 @@ def test_registry_loads():
     assert all("{target}" in (q.get("template") or "") for q in qs)
 
 
-def test_scope_gate():
-    assert in_scope_url("https://github.com/acme/app/blob/main/.env", "acme.com") is False
-    assert in_scope_url("https://github.com/x/y/blob/main/acme.com/config", "acme.com") is True
+def test_keep_github_hit_gate():
+    # domain in path
+    ok, _ = keep_github_hit("x/y", "acme.com/config", "https://github.com/x/y", "acme.com")
+    assert ok
+    # secret path under domain-scoped search
+    ok2, _ = keep_github_hit("other/app", ".env", "https://github.com/other/app", "acme.com")
+    assert ok2
+    # weak
+    ok3, _ = keep_github_hit("other/app", "src/main.js", "https://github.com/other/app", "acme.com")
+    assert not ok3
 
 
 def test_not_configured_writes_summary():

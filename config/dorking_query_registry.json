@@ -2,8 +2,58 @@
   "schema": "bugbountyci.dorking_query_registry.v1",
   "source": "Notion GitHub Dorking Manual + Playbook Tips + Passive Intelligence Blueprint (domain-scoped only)",
   "note": "No org:TARGET unless org is verified separately. Leads only \u2014 never CONFIRMED. Prefer BBCI_GH_TOKEN. default_max_queries caps API cost; priority=1 runs first.",
-  "default_max_queries": 12,
+  "default_max_queries": 10,
   "queries": [
+    {
+      "query_id": "dk-sk-live",
+      "family": "disclosure",
+      "providers": [
+        "github"
+      ],
+      "template": "\"{target}\" sk_live_",
+      "hypothesis": "Stripe live key near domain",
+      "priority": 0
+    },
+    {
+      "query_id": "dk-api-secret",
+      "family": "disclosure",
+      "providers": [
+        "github"
+      ],
+      "template": "\"{target}\" (API_SECRET OR api_secret OR CLOUDINARY_API_SECRET)",
+      "hypothesis": "API secret names + domain",
+      "priority": 0
+    },
+    {
+      "query_id": "dk-env-akia",
+      "family": "disclosure",
+      "providers": [
+        "github"
+      ],
+      "template": "\"{target}\" filename:.env AKIA",
+      "hypothesis": "Env+AWS key prefix",
+      "priority": 0
+    },
+    {
+      "query_id": "dk-env-db",
+      "family": "disclosure",
+      "providers": [
+        "github"
+      ],
+      "template": "\"{target}\" filename:.env DB_PASSWORD",
+      "hypothesis": "Env+DB_PASSWORD",
+      "priority": 0
+    },
+    {
+      "query_id": "dk-env-password",
+      "family": "disclosure",
+      "providers": [
+        "github"
+      ],
+      "template": "\"{target}\" filename:.env password",
+      "hypothesis": "Env+password (high ROI)",
+      "priority": 0
+    },
     {
       "query_id": "dk-env",
       "family": "disclosure",
