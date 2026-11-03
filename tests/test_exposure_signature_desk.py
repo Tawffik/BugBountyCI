@@ -109,5 +109,65 @@ class ExposureDeskFlow(unittest.TestCase):
             self.assertIn("exposure_signature", kinds)
 
 
+    def test_multi_stage_sources(self):
+        with tempfile.TemporaryDirectory() as td:
+            rd = Path(td) / "results"
+            for d in (
+                "info_disclosure", "triage", "meta", "js", "source_maps",
+                "github_exposure", "urls", "cloud",
+            ):
+                (rd / d).mkdir(parents=True)
+            # probe with body
+            (rd / "info_disclosure" / "probe_results.jsonl").write_text(
+                json.dumps({
+                    "url": "https://app.example.com/.git/config",
+                    "path": "/.git/config",
+                    "status_code": 200,
+                    "body": "[core]\nrepositoryformatversion = 0\n",
+                    "family": "git_config",
+                }) + "\n",
+                encoding="utf-8",
+            )
+            # SPA must not become signature
+            (rd / "info_disclosure" / "derived_probes.jsonl").write_text(
+                json.dumps({
+                    "url": "https://app.example.com/.env",
+                    "disposition": "SPA_CATCHALL",
+                    "body_sample": "<!DOCTYPE html><html><body>x</body></html>",
+                    "family": "env",
+                }) + "\n",
+                encoding="utf-8",
+            )
+            (rd / "source_maps" / "found.txt").write_text(
+                "https://app.example.com/static/app.js.map\n", encoding="utf-8"
+            )
+            (rd / "js" / "secrets_high.txt").write_text(
+                "https://app.example.com/static/app.js#AKIA_hint\n", encoding="utf-8"
+            )
+            (rd / "github_exposure" / "candidates.jsonl").write_text(
+                json.dumps({
+                    "html_url": "https://github.com/org/repo/blob/main/.env",
+                    "repo": "org/repo",
+                    "path": ".env",
+                    "query_id": "env",
+                }) + "\n",
+                encoding="utf-8",
+            )
+            (rd / "urls" / "priority_high.txt").write_text(
+                "https://app.example.com/swagger.json\nhttps://app.example.com/home\n",
+                encoding="utf-8",
+            )
+            report = desk.build(rd, ROOT)
+            stages = report.get("by_stage") or {}
+            self.assertIn("info_disclosure_probe", stages)
+            self.assertIn("source_maps", stages)
+            self.assertIn("javascript", stages)
+            self.assertIn("github_exposure", stages)
+            # SPA env excluded from signature
+            sig_urls = [i["url"] for i in report.get("signature_items") or []]
+            self.assertTrue(any(".git/config" in u for u in sig_urls))
+            self.assertFalse(any(u.endswith("/.env") for u in sig_urls))
+
+
 if __name__ == "__main__":
     unittest.main()
