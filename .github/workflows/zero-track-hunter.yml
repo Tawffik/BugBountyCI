@@ -2833,6 +2833,26 @@ jobs:
             echo "⚠️ parameter_intelligence.json missing — engines will fall back to prior candidate sources"
           fi
 
+            - name: "🔐 Priority host status → blocked_surface"
+        continue-on-error: true
+        timeout-minutes: 8
+        run: |
+          RD="results/${{ env.TIMESTAMP }}"
+          TARGET="${{ env.TARGET }}"
+          python3 scripts/probe_priority_host_status.py --results-dir "$RD" --target "$TARGET" --cap 30 \
+            2>>"$RD/logs/priority_host_status.log" || true
+          echo "blocked_surface lines: $(wc -l < "$RD/live/blocked_surface.jsonl" 2>/dev/null || echo 0)"
+
+      - name: "🔐 Priority host status → blocked_surface"
+        continue-on-error: true
+        timeout-minutes: 8
+        run: |
+          RD="results/${{ env.TIMESTAMP }}"
+          TARGET="${{ env.TARGET }}"
+          python3 scripts/probe_priority_host_status.py --results-dir "$RD" --target "$TARGET" --cap 30 \
+            2>>"$RD/logs/priority_host_status.log" || true
+          echo "blocked_surface lines done"
+
       - name: "🔐 Access-Control Intelligence (V1)"
         continue-on-error: true
         timeout-minutes: 10
