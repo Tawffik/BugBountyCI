@@ -13,6 +13,11 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 from typing import Any
+import sys
+_ROOT = Path(__file__).resolve().parents[1]
+if str(_ROOT) not in sys.path:
+    sys.path.insert(0, str(_ROOT))
+from pipeline.scope import in_scope_url  # noqa: E402
 
 SENS = re.compile(
     r"(\.env($|\?|\.)|\.git|/backup|\.bak($|\?)|\.sql($|\?)|\.map($|\?)|"
@@ -72,7 +77,10 @@ def _disposition(status: int | None, body: str) -> str:
     if any(m in b for m in SPA_MARKERS) and status in (200, 304):
         return "SPA_CATCHALL"
     if status == 200 and len(body.strip()) > 20 and not any(m in b for m in SPA_MARKERS):
-        return "CONTENT_LEAD"
+        # Content lead only with sensitive markers — bare 200 is OBSERVED
+        if any(x in b for x in ('db_password', 'api_key', 'aws_access', 'private_key', '-----begin', 'mysql', 'postgres', 'mongodb', 'jdbc:', 'cloudinary_api_secret', 'app_secret', 'authorization: bearer')) or b.strip().startswith(('{', '[', 'pk\x03', 'sqllite')):
+            return "CONTENT_LEAD"
+        return "OBSERVED_200"
     if status in (401, 403):
         return "AUTH_OR_FORBIDDEN"
     if status == 404:
@@ -84,6 +92,7 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--results-dir", required=True)
     ap.add_argument("--budget", type=int, default=40)
+    ap.add_argument("--target", default="")
     args = ap.parse_args()
     rd = Path(args.results_dir)
     out_dir = rd / "info_disclosure"
@@ -109,7 +118,8 @@ def main() -> int:
         if len(candidates) >= args.budget * 3:
             break
 
-    # Prefer shorter path-like URLs first
+    # Prefer shorter path-like URLs first; P0 scope before live GET
+    candidates = [u for u in candidates if in_scope_url(u, args.target)]
     candidates.sort(key=lambda x: (len(x), x))
     planned = candidates[: max(1, args.budget)]
     rows: list[dict[str, Any]] = []

@@ -1425,7 +1425,7 @@ jobs:
           RD="results/${{ env.TIMESTAMP }}"
           mkdir -p "$RD/info_disclosure" "$RD/meta/phases" "$RD/logs"
           if [ -f scripts/run_archive_sensitive_probe.py ]; then
-            python3 scripts/run_archive_sensitive_probe.py --results-dir "$RD" --budget 25 \
+            python3 scripts/run_archive_sensitive_probe.py --results-dir "$RD" --target "$TARGET" --budget 25 \
               2>>"$RD/logs/archive_sensitive_early.log" || echo "⚠️ early archive probe soft-failed"
           else
             echo "ℹ️ run_archive_sensitive_probe.py missing — skip early archive probe"
@@ -2201,9 +2201,11 @@ jobs:
         timeout-minutes: 18
         run: |
           RD="results/${{ env.TIMESTAMP }}"
-          : > "$RD/source_maps/found.txt"
-          : > "$RD/source_maps/endpoints.txt"
-          : > "$RD/source_maps/secrets.txt"
+          # Stage-local outputs (do not wipe derived_disclosure prior map hits)
+          mkdir -p "$RD/source_maps/analysis"
+          : > "$RD/source_maps/analysis/found.txt"
+          : > "$RD/source_maps/analysis/endpoints.txt"
+          : > "$RD/source_maps/analysis/secrets.txt"
           if [ -s "$RD/js/files.txt" ]; then
             while IFS= read -r jsurl; do
               [ -z "$jsurl" ] && continue
@@ -2211,21 +2213,29 @@ jobs:
               s=$(proxychains4 -q curl -sk -o /tmp/map_test -w "%{http_code}" --max-time 6 -H "User-Agent: $SCAN_USER_AGENT" "$mapurl" 2>/dev/null || echo "000")
               s="${s: -3}"
               if [ "$s" = "200" ]; then
-                echo "[SOURCEMAP] $mapurl" >> "$RD/source_maps/found.txt"
+                echo "[SOURCEMAP] $mapurl" >> "$RD/source_maps/analysis/found.txt"
                 if grep -q '"sources"' /tmp/map_test 2>/dev/null; then
-                  jq -r '.sources[]?' /tmp/map_test 2>/dev/null | grep -v '^null$' >> "$RD/source_maps/endpoints.txt" || true
+                  jq -r '.sources[]?' /tmp/map_test 2>/dev/null | grep -v '^null$' >> "$RD/source_maps/analysis/endpoints.txt" || true
                   # Path-like routes from source names (webpack/next maps)
-                  jq -r '.sources[]?' /tmp/map_test 2>/dev/null | grep -oE '/[A-Za-z0-9_./-]{3,}' >> "$RD/source_maps/endpoints.txt" || true
-                  jq -r '.sourcesContent[]?' /tmp/map_test 2>/dev/null | grep -oE 'https?://[^"'"'"'\s]+' >> "$RD/source_maps/endpoints.txt" || true
-                  jq -r '.sourcesContent[]?' /tmp/map_test 2>/dev/null | grep -oE '["'"'"'](/[A-Za-z0-9_./?&=-]{4,})["'"'"']' | tr -d "\"\'" | head -200 >> "$RD/source_maps/endpoints.txt" || true
+                  jq -r '.sources[]?' /tmp/map_test 2>/dev/null | grep -oE '/[A-Za-z0-9_./-]{3,}' >> "$RD/source_maps/analysis/endpoints.txt" || true
+                  jq -r '.sourcesContent[]?' /tmp/map_test 2>/dev/null | grep -oE 'https?://[^"'"'"'\s]+' >> "$RD/source_maps/analysis/endpoints.txt" || true
+                  jq -r '.sourcesContent[]?' /tmp/map_test 2>/dev/null | grep -oE '["'"'"'](/[A-Za-z0-9_./?&=-]{4,})["'"'"']' | tr -d "\"\'" | head -200 >> "$RD/source_maps/analysis/endpoints.txt" || true
                 fi
-                grep -oE 'AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{35}|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}|sk-[A-Za-z0-9]{48}' /tmp/map_test 2>/dev/null | sort -u >> "$RD/source_maps/secrets.txt" || true
+                grep -oE 'AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{35}|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}|sk-[A-Za-z0-9]{48}' /tmp/map_test 2>/dev/null | sort -u >> "$RD/source_maps/analysis/secrets.txt" || true
               fi
             done < "$RD/js/files.txt"
+            sort -u -o "$RD/source_maps/analysis/endpoints.txt" "$RD/source_maps/analysis/endpoints.txt" 2>/dev/null || true
+            echo "✅ Source maps: $(wc -l < "$RD/source_maps/analysis/found.txt" 2>/dev/null || echo 0)"
+            echo "✅ Endpoints from maps: $(wc -l < "$RD/source_maps/analysis/endpoints.txt" 2>/dev/null || echo 0)"
+            echo "✅ Secrets from maps (analysis): $(wc -l < "$RD/source_maps/analysis/secrets.txt" 2>/dev/null || echo 0)"
+            # Merge without wiping prior derived writers
+            touch "$RD/source_maps/found.txt" "$RD/source_maps/endpoints.txt" "$RD/source_maps/secrets.txt"
+            cat "$RD/source_maps/analysis/found.txt" >> "$RD/source_maps/found.txt" 2>/dev/null || true
+            cat "$RD/source_maps/analysis/endpoints.txt" >> "$RD/source_maps/endpoints.txt" 2>/dev/null || true
+            cat "$RD/source_maps/analysis/secrets.txt" >> "$RD/source_maps/secrets.txt" 2>/dev/null || true
+            sort -u -o "$RD/source_maps/found.txt" "$RD/source_maps/found.txt" 2>/dev/null || true
             sort -u -o "$RD/source_maps/endpoints.txt" "$RD/source_maps/endpoints.txt" 2>/dev/null || true
-            echo "✅ Source maps: $(wc -l < "$RD/source_maps/found.txt" 2>/dev/null || echo 0)"
-            echo "✅ Endpoints from maps: $(wc -l < "$RD/source_maps/endpoints.txt" 2>/dev/null || echo 0)"
-            echo "✅ Secrets from maps: $(wc -l < "$RD/source_maps/secrets.txt" 2>/dev/null || echo 0)"
+            sort -u -o "$RD/source_maps/secrets.txt" "$RD/source_maps/secrets.txt" 2>/dev/null || true
           fi
 
       - name: "🤖 AI Infrastructure Reconnaissance (Strix Methodology)"
@@ -5304,7 +5314,7 @@ jobs:
           GIT=$(wc -l < "$RD/info_disclosure/git_exposure.txt" 2>/dev/null || true); GIT=${GIT:-0}
           BACKUP=$(wc -l < "$RD/info_disclosure/backup_files.txt" 2>/dev/null || true); BACKUP=${BACKUP:-0}
           CONFIG=$(wc -l < "$RD/info_disclosure/config_files.txt" 2>/dev/null || true); CONFIG=${CONFIG:-0}
-          SRCMAP=$(wc -l < "$RD/source_maps/found.txt" 2>/dev/null || true); SRCMAP=${SRCMAP:-0}
+          SRCMAP=$(wc -l < "$RD/source_maps/analysis/found.txt" 2>/dev/null || true); SRCMAP=${SRCMAP:-0}
           WAF_BP=$(wc -l < "$RD/waf_bypass/bypass_results.txt" 2>/dev/null || true); WAF_BP=${WAF_BP:-0}
           TOTAL_AGENT=$(( INJECT + XXE + GQL + IDOR + GIT + BACKUP + CONFIG + SRCMAP + WAF_BP ))
 

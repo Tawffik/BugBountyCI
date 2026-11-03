@@ -69,6 +69,7 @@ parameter_intelligence.json existing for exactly this reason).
 from __future__ import annotations
 
 import hashlib
+import time
 import json
 import os
 import re
@@ -289,12 +290,15 @@ class SSRFEngine(DetectionEngine):
 
         endpoint = candidate.metadata.get("endpoint", "")
         param = candidate.metadata.get("parameter", "")
-        label = hashlib.md5(f"{endpoint}|{param}|ssrf|ssrf-v1".encode()).hexdigest()[:12]
+        # Stable key for endpoint|param; unique label per fire so OOB rows are not collapsed
+        stable = hashlib.md5(f"{endpoint}|{param}|ssrf|ssrf-v1".encode()).hexdigest()[:12]
+        label = hashlib.md5(f"{endpoint}|{param}|ssrf|{time.time_ns()}".encode()).hexdigest()[:12]
         try:
             os.makedirs(os.path.dirname(self.oob_correlation_path), exist_ok=True)
             with open(self.oob_correlation_path, "a") as f:
                 f.write(json.dumps({
-                    "label": label, "url": endpoint, "param": param, "vuln_class": "ssrf",
+                    "label": label, "stable_key": stable, "url": endpoint, "param": param,
+                    "vuln_class": "ssrf", "probe_id": label,
                 }) + "\n")
         except OSError:
             return detect_evidence  # couldn't register — degrade to the un-escalated LEAD, don't crash
