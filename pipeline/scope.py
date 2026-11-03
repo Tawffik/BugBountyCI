@@ -29,29 +29,36 @@ def host_of(url_or_host: str) -> str:
         return ""
 
 
-def in_scope_host(host: str, target_domain: str | None) -> bool:
+def in_scope_host(host: str, target_domain: str | None, *, fail_closed: bool = True) -> bool:
     """True if host is the apex or a subdomain of target_domain.
 
     Rejects example.com.evil.com style suffix tricks.
-    Empty target_domain → True (unscoped mode; callers should prefer scoped).
+    Empty target_domain → False when fail_closed (P0 Scope Firewall).
     """
     td = normalize_domain(target_domain)
     if not td:
-        return True
+        return not fail_closed
     h = normalize_domain(host)
     if not h:
         return False
     return h == td or h.endswith("." + td)
 
 
-def in_scope_url(url: str, target_domain: str | None) -> bool:
-    """Relative paths (/...) are in scope; absolute URLs need host match."""
+def in_scope_url(url: str, target_domain: str | None, *, fail_closed: bool = True) -> bool:
+    """Relative paths (/...) are in scope only when target is known; absolute need host match."""
     u = (url or "").strip()
     if not u:
         return False
+    td = normalize_domain(target_domain)
     if u.startswith("/") and not u.startswith("//"):
-        return True
-    return in_scope_host(host_of(u), target_domain)
+        # relative path — in scope only if we have an authorized target
+        return bool(td) if fail_closed else True
+    return in_scope_host(host_of(u), target_domain, fail_closed=fail_closed)
+
+
+def require_in_scope_url(url: str, target_domain: str | None) -> bool:
+    """Active-request gate: False → do not send HTTP."""
+    return in_scope_url(url, target_domain, fail_closed=True)
 
 
 def resolve_target_domain(

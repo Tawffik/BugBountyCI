@@ -401,7 +401,7 @@ def run(
             enable_active
             and probes_done < max_probes
             and rec["provider_hypothesis"] in ("s3", "gcs", "azure_blob", "r2", "s3_ambiguous")
-            and rec["scope_disposition"] in ("in_scope", "name_guess", "name_affiliated")
+            and rec["scope_disposition"] == "in_scope"  # P0: no active probe on name_guess
         )
         if allow_active:
             # probe root only

@@ -1,34 +1,16 @@
 #!/usr/bin/env python3
-"""Hostname scope helpers — only target and its subdomains."""
+"""Compat wrapper — prefer pipeline.scope (P0 Scope Firewall)."""
 from __future__ import annotations
-
-import re
-from urllib.parse import urlparse
-
-IP_RE = re.compile(r"^(?:\d{1,3}\.){3}\d{1,3}$")
-
-
-def base_domain(target: str) -> str:
-    t = (target or "").lower().strip().strip(".")
-    return t
-
+import sys
+from pathlib import Path
+_ROOT = Path(__file__).resolve().parents[1]
+if str(_ROOT) not in sys.path:
+    sys.path.insert(0, str(_ROOT))
+from pipeline.scope import host_of, in_scope_host, in_scope_url, normalize_domain  # noqa: F401
 
 def host_in_scope(host: str, target: str) -> bool:
-    h = (host or "").lower().strip().strip(".")
-    t = base_domain(target)
-    if not h or not t or IP_RE.match(h):
-        return False
-    return h == t or h.endswith("." + t)
-
+    return in_scope_host(host, target, fail_closed=True)
 
 def url_host(url: str) -> str | None:
-    u = (url or "").strip()
-    if not u or u.startswith("#"):
-        return None
-    if "://" not in u:
-        u = "https://" + u
-    try:
-        h = urlparse(u).hostname
-    except Exception:
-        return None
-    return (h or "").lower() if h else None
+    h = host_of(url)
+    return h or None
