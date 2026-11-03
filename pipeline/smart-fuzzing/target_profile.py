@@ -26,6 +26,49 @@ import json
 import os
 
 
+
+def _url_host(line: str) -> str | None:
+    s = (line or "").strip()
+    if not s or s.startswith("#"):
+        return None
+    if "://" not in s:
+        s = "https://" + s
+    try:
+        from urllib.parse import urlparse
+        h = urlparse(s).hostname
+    except Exception:
+        return None
+    return (h or "").lower() if h else None
+
+
+def _host_in_scope(host: str, target: str) -> bool:
+    h = (host or "").lower().strip(".")
+    t = (target or "").lower().strip(".")
+    if not h or not t:
+        return False
+    if h.replace(".", "").isdigit():
+        return False
+    parts = h.split(".")
+    if len(parts) == 4 and all(p.isdigit() for p in parts):
+        return False
+    return h == t or h.endswith("." + t)
+
+
+def _hosts_from_lines(lines, target: str, cap: int = 80):
+    """URL lines → unique in-scope https://host/ (not raw URL dump)."""
+    out, seen = [], set()
+    for line in lines:
+        h = _url_host(line)
+        if not h or h in seen:
+            continue
+        if not _host_in_scope(h, target):
+            continue
+        seen.add(h)
+        out.append(f"https://{h}/")
+        if len(out) >= cap:
+            break
+    return out
+
 def read_lines(path):
     if not path or not os.path.isfile(path):
         return []
@@ -108,7 +151,7 @@ def main():
     tech_json = read_ndjson(os.path.join(rd, "live", "tech.json"))
     technologies = extract_technologies(tech_json)
 
-    # Hostname-first (Intigriti-style). Prefer priority API/login hosts when present.
+    # Hostname-first: unique *in-scope* hosts. Prefer API/login surface (#196 fix).
     hosts = []
     hosts_source = "none"
     for rel, label in (
@@ -118,19 +161,17 @@ def main():
         ("live/live.txt", "live/live.txt"),
     ):
         chunk = read_lines(os.path.join(rd, rel))
-        if chunk:
-            hosts = chunk
-            hosts_source = label
+        if not chunk:
+            continue
+        hosts = _hosts_from_lines(chunk, args.target, cap=80)
+        if hosts:
+            hosts_source = label + "+in_scope_hosts"
             break
-    # Prefer non-IP URL hosts when mixed lists leak through
-    def _is_ip_host(line: str) -> bool:
-        s = line.strip().split("://")[-1].split("/")[0].split(":")[0]
-        parts = s.split(".")
-        return len(parts) == 4 and all(p.isdigit() for p in parts)
-    named = [h for h in hosts if not _is_ip_host(h)]
-    if named:
-        hosts = named
-        hosts_source = hosts_source + "+hostname_filter"
+    if not hosts:
+        # last resort: live lines still scope-filtered
+        chunk = read_lines(os.path.join(rd, "live", "live.txt"))
+        hosts = _hosts_from_lines(chunk, args.target, cap=80)
+        hosts_source = "live/live.txt+in_scope_hosts"
     swagger = read_lines(os.path.join(rd, "js", "swagger.txt"))
     graphql = read_lines(os.path.join(rd, "js", "graphql.txt"))
     admin = read_lines(os.path.join(rd, "js", "admin.txt"))

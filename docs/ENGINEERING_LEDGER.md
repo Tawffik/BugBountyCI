@@ -1,3 +1,16 @@
+## 2026-11-03 — In-scope hosts only (evidence #196)
+
+PD chain: discover broad → analyze narrow. #196 fed priority_api *URL lines* into profile/fuzz → vimeo/airtable + hosts_count=1499.
+
+**Done**
+- `scope_host.py` + `build_fuzz_host_list.py --target` (drop out-of-scope)
+- `target_profile` unique in-scope hosts from URL lists
+- `probe_priority_host_status.py` → blocked_surface for AC (admin/console 401/403)
+
+Not added: new recon tools. Nuclei stays off.
+
+---
+
 ## 2026-11-03 — Disclosure / Dork / Exposure root fixes (not cosmetic)
 
 **Root cause (#196):** `run_github_exposure_slice` used `in_scope_url` requiring target domain in *repo/path*. Code search already matched content → **raw_items>0, kept=0 always**.

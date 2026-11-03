@@ -1,19 +1,24 @@
 #!/usr/bin/env python3
-"""Fuzz hosts: priority_api / login / priority_high hostnames first (discover→analyze)."""
+"""Fuzz hosts: in-scope hostnames only, priority_api first (naabu→nmap style feed).
+
+#196 evidence: without scope, priority_api URLs injected vimeo.com/airtable.com and
+inflated hosts_count to 1499 line-URLs. Discover paths → analyze unique in-scope hosts.
+"""
 from __future__ import annotations
 
 import argparse
-import re
+import sys
 from pathlib import Path
-from urllib.parse import urlparse
 
-IP_RE = re.compile(r"^(?:\d{1,3}\.){3}\d{1,3}$")
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from scope_host import host_in_scope, url_host  # noqa: E402
 
 
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--results-dir", required=True)
     ap.add_argument("--out", required=True)
+    ap.add_argument("--target", required=True, help="apex domain for scope gate")
     ap.add_argument("--cap", type=int, default=40)
     args = ap.parse_args()
     rd = Path(args.results_dir)
@@ -21,17 +26,10 @@ def main() -> int:
     seen: set[str] = set()
 
     def add_url(u: str) -> None:
-        u = u.strip()
-        if not u or u.startswith("#"):
+        h = url_host(u)
+        if not h or h in seen:
             return
-        if "://" not in u:
-            u = "https://" + u
-        try:
-            p = urlparse(u)
-            h = (p.hostname or "").lower()
-        except Exception:
-            return
-        if not h or IP_RE.match(h) or h in seen:
+        if not host_in_scope(h, args.target):
             return
         seen.add(h)
         hosts.append(f"https://{h}/")
@@ -56,7 +54,7 @@ def main() -> int:
             break
 
     Path(args.out).write_text("\n".join(hosts) + ("\n" if hosts else ""), encoding="utf-8")
-    print(f"fuzz_hosts={len(hosts)}")
+    print(f"fuzz_hosts={len(hosts)} target={args.target}")
     return 0
 
 
