@@ -5233,6 +5233,14 @@ jobs:
             echo "integration_quality:"; cat "$RD/meta/integration_quality.json"
           fi
 
+      - name: "🔒 Redact secret-shaped values before artifact upload"
+        if: always()
+        continue-on-error: true
+        run: |
+          RD="results/${{ env.TIMESTAMP }}"
+          python3 scripts/redact_secrets_artifacts.py --results-dir "$RD" || true
+
+
       - name: "📦 Upload Toolchain Artifact"
         if: always()
         uses: actions/upload-artifact@v4

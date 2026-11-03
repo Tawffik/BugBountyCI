@@ -68,9 +68,22 @@ def main() -> int:
     tier2 = [ip for ip in inventory if ip not in live_ips and _slash24(ip) in live_24]
     tier3 = [ip for ip in inventory if ip not in live_ips and _slash24(ip) not in live_24]
 
+    # P0: active port scan only on IPs observed on live surface (or /24 if ASN_PROMOTE_SLASH24=1)
+    promote_slash24 = (os.environ.get("ASN_PROMOTE_SLASH24") or "").strip() in ("1", "true", "yes")
+    if promote_slash24:
+        buckets = (tier1, tier2)
+        mode = "live_plus_slash24"
+    else:
+        buckets = (tier1,)  # never tier3 ASN-only guesses into active scan
+        mode = "live_only"
+        if not tier1:
+            # no live ASN overlap — empty promote (fail closed for active), inventory kept
+            buckets = ()
+            mode = "live_only_empty"
+
     ordered: list[str] = []
     seen: set[str] = set()
-    for bucket in (tier1, tier2, tier3):
+    for bucket in buckets:
         for ip in bucket:
             if ip not in seen:
                 seen.add(ip)
@@ -88,6 +101,7 @@ def main() -> int:
         "tier2_same_slash24": len(tier2),
         "tier3_rest": len(tier3),
         "cap": cap,
+        "promote_mode": mode,
         "promoted": len(promoted),
         "note": "Full asn_ips.txt retained; promoted list prefers live-adjacent IPs.",
     }

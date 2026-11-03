@@ -64,10 +64,11 @@ def test_asn_priority_prefers_live_adjacent(tmp_path: Path):
     )
     assert r.returncode == 0, r.stderr
     lines = (tmp_path / "subdomains" / "asn_ips_priority.txt").read_text().splitlines()
-    assert lines[0] == "1.2.3.7"
-    assert all(x.startswith("1.2.3.") for x in lines[:5])
+    # P0 live_only: only IPs seen on live surface (not entire /24 inventory)
+    assert lines == ["1.2.3.7"]
     stats = json.loads((tmp_path / "meta" / "asn_priority_stats.json").read_text())
-    assert stats["promoted"] == 8
+    assert stats["promoted"] == 1
+    assert stats.get("promote_mode") == "live_only"
 
 
 def test_juicy_does_not_promote_product_paths(tmp_path: Path):

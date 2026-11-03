@@ -239,6 +239,9 @@ def build(rd: Path) -> dict[str, Any]:
     elif funnel == "PARTIAL":
         verdict = "PARTIAL"
         operator = "Partial funnel — review GATE_0 reasons; some stages thin."
+    elif overall_eh.upper() in ("DEGRADED", "FAIL", "FAILED", "ERROR"):
+        verdict = "DEGRADED_ENGINE"
+        operator = f"engine_health.overall={overall_eh}. Do not treat as clean PASS — review meta/engine_health.json."
     else:
         verdict = "PASS"
         operator = "No critical stage integrity failures detected from meta. Still review GATE_0."
