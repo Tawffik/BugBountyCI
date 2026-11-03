@@ -72,6 +72,25 @@ def _jsonl(path: Path, limit: int = 80) -> list[dict[str, Any]]:
 def build(rd: Path) -> dict[str, Any]:
     items: list[dict[str, Any]] = []
 
+    # Signature desk first (CONTENT_SUPPORTED body structure)
+    ed = _load(rd / "meta" / "exposure_desk.json")
+    if ed:
+        for it in (ed.get("signature_items") or ed.get("items") or [])[:40]:
+            if it.get("disposition") != "CONTENT_SUPPORTED":
+                continue
+            items.append(
+                {
+                    "kind": "exposure_signature",
+                    "source": "meta/exposure_desk.json",
+                    "value": it.get("url"),
+                    "why": (
+                        f"CONTENT_SUPPORTED family={it.get('family')} "
+                        f"impact={it.get('impact_hint')} "
+                        f"report_ready={it.get('report_ready')}"
+                    ),
+                }
+            )
+
     # Sensitive URL patterns from passive harvest
     for rel in ("urls/waymore.txt", "urls/gau.txt", "urls/wayback.txt", "urls/all.txt"):
         for u in _lines(rd / rel, 30000):
@@ -287,6 +306,7 @@ def render_md(report: dict[str, Any]) -> str:
     for it in report.get("items") or []:
         by.setdefault(str(it.get("kind")), []).append(it)
     order = [
+        "exposure_signature",
         "github_exposure",
         "derived_probe",
         "source_maps",
