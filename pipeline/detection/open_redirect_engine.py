@@ -30,6 +30,11 @@ from typing import Callable, Optional
 from urllib.parse import urlsplit, urlunsplit, quote
 
 from pipeline.detection.engine import Candidate, DetectionEngine, Evidence
+try:
+    from pipeline.scope import in_scope_url
+except Exception:  # pragma: no cover
+    def in_scope_url(u, target=None):  # type: ignore
+        return False
 
 REDIRECT_PARAM_HINTS = {"redirect", "redirecturl", "url", "next", "return",
                          "returnurl", "continue", "destination", "callback", "goto"}
@@ -66,11 +71,21 @@ class OpenRedirectEngine(DetectionEngine):
         """
         candidates: list[Candidate] = []
         seen = set()
+        target_domain = ""
+        if isinstance(target_profile, dict):
+            target_domain = str(
+                target_profile.get("target") or target_profile.get("domain")
+                or target_profile.get("apex") or ""
+            ).strip()
 
         # --- Priority: real endpoints that already expose redirect-like params ---
         for endpoint in self.parameter_map.get("endpoints", []):
             ep_url = endpoint.get("endpoint") or endpoint.get("url")
             if not ep_url:
+                continue
+            if target_domain and not in_scope_url(
+                ep_url if "://" in str(ep_url) else f"https://{ep_url}", target_domain
+            ):
                 continue
             params = endpoint.get("parameters") or endpoint.get("params") or []
             if isinstance(params, dict):

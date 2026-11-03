@@ -77,6 +77,11 @@ from typing import Callable, Optional
 from urllib.parse import quote
 
 from pipeline.detection.engine import Candidate, DetectionEngine, Evidence
+try:
+    from pipeline.scope import in_scope_url
+except Exception:  # pragma: no cover
+    def in_scope_url(u, target=None):  # type: ignore
+        return False
 
 # Real AWS/GCP/Azure instance-metadata KEY NAMES — the literal,
 # distinctive plaintext IMDSv1 returns for an unauthenticated
@@ -173,10 +178,18 @@ class SSRFEngine(DetectionEngine):
         }
         relevant_names = SSRF_PARAM_NAMES | target_words
 
+        target_domain = ""
+        if isinstance(target_profile, dict):
+            target_domain = (
+                str(target_profile.get("target") or target_profile.get("domain")
+                    or target_profile.get("apex") or "").strip()
+            )
         candidates: list[Candidate] = []
         for endpoint in self.parameter_map.get("endpoints", []):
             ep_url = endpoint.get("endpoint")
             if not ep_url:
+                continue
+            if target_domain and not in_scope_url(ep_url if "://" in str(ep_url) else f"https://{ep_url}", target_domain):
                 continue
             for p in endpoint.get("parameters", []):
                 pname = p.get("name", "")

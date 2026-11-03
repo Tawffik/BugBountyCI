@@ -85,12 +85,23 @@ fi
 FUZZ_INPUT=/tmp/smart_fuzz_hosts.txt
 python3 "$SCRIPT_DIR/build_fuzz_host_list.py" --results-dir "$RD" --out "$FUZZ_INPUT" --target "$TARGET" --cap 40 \
   2>>"$RD/logs/smart_ffuf.log" || true
-[ -s "$FUZZ_INPUT" ] || FUZZ_INPUT="$RD/live/hostname_targets.txt"
-[ -s "$FUZZ_INPUT" ] || FUZZ_INPUT="$RD/live/expensive_targets.txt"
-[ -s "$FUZZ_INPUT" ] || FUZZ_INPUT="$RD/live/scan_order.txt"
-[ -s "$FUZZ_INPUT" ] || FUZZ_INPUT="$RD/live/live.txt"
+# P0: never fall back to raw live lists without scope (audit: #196 OOS hosts)
 if [ ! -s "$FUZZ_INPUT" ]; then
-  echo "⚠️ No live hosts available — nothing to fuzz."
+  for _src in \
+    "$RD/live/hostname_targets.txt" \
+    "$RD/live/expensive_targets.txt" \
+    "$RD/live/scan_order.txt" \
+    "$RD/live/live.txt"
+  do
+    [ -s "$_src" ] || continue
+    python3 "$SCRIPT_DIR/filter_arjun_targets.py" \
+      --src "$_src" --dst "$FUZZ_INPUT" --cap 40 --target "$TARGET" \
+      2>>"$RD/logs/smart_ffuf.log" || true
+    [ -s "$FUZZ_INPUT" ] && break
+  done
+fi
+if [ ! -s "$FUZZ_INPUT" ]; then
+  echo "⚠️ No in-scope hosts available — nothing to fuzz (scope fail-closed)."
   write_operator_summary_safe
   exit 0
 fi
