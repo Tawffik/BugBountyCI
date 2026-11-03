@@ -1,3 +1,14 @@
+## 2026-11-03 — Master plan P0/P1 continue
+
+- ASN active promote: **live_only** (no tier3 ASN-only into port scan)
+- Secret redaction before artifact upload
+- Quality Gate: engine_health DEGRADED → DEGRADED_ENGINE (not PASS)
+- Self-heal: no silent overwrite of zero-track from payload
+- CI Tests workflow on push/PR
+- redirect_target_in_scope helper
+
+---
+
 ## 2026-11-03 — P0 Scope Firewall (report execution start)
 
 Per project master plan §5 P0 / §14 start order.

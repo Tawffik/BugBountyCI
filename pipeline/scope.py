@@ -95,3 +95,16 @@ def resolve_target_domain(
                 except Exception:
                     pass
     return None
+
+
+def redirect_target_in_scope(location_header: str, target_domain: str | None, current_url: str = "") -> bool:
+    """Validate HTTP Location against scope (relative → same host policy via current_url)."""
+    loc = (location_header or "").strip()
+    if not loc:
+        return False
+    if loc.startswith("/") and not loc.startswith("//"):
+        # relative redirect — in scope iff current host is in scope
+        return in_scope_url(current_url, target_domain) if current_url else in_scope_url(loc, target_domain)
+    if loc.startswith("//"):
+        loc = "https:" + loc
+    return in_scope_url(loc, target_domain)
