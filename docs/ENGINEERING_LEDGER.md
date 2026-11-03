@@ -1,3 +1,11 @@
+## 2026-11-03 — Remaining integrity: content-disc + historical
+
+- Content Discovery common.txt ffuf: hosts only via filter_arjun --target
+- Historical pivot validation: explicit out_of_scope NOT_RUN before GET
+- Tip after #123: full scope path audit closed for residual active lists
+
+---
+
 ## 2026-11-03 — Audit gaps closed (scope complete)
 
 - filter_arjun_targets --target (Arjun + info-disclosure)
