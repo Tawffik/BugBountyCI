@@ -30,8 +30,10 @@ def test_resolve_from_profile(tmp_path):
 
 
 def test_unscoped_allows_all():
-    assert in_scope_host("anything.com", None)
-    assert in_scope_host("anything.com", "")
+    # P0 fail-closed: no target → no active probe authorization
+    assert not in_scope_host("anything.com", None)
+    assert not in_scope_host("anything.com", "")
+    assert in_scope_host("anything.com", None, fail_closed=False)
 
 
 if __name__ == "__main__":

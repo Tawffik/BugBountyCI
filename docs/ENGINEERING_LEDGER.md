@@ -1,3 +1,16 @@
+## 2026-11-03 — P0 Scope Firewall (report execution start)
+
+Per project master plan §5 P0 / §14 start order.
+
+- `pipeline/scope.py`: **fail-closed** when target empty
+- Access-Control: drop OOS candidates before probe
+- Derived + priority disclosure probes: scope filter
+- Cloud exposure **active GET only if scope_disposition==in_scope** (no name_guess probe)
+- Workflow passes `--target` to priority disclosure
+- 213 tests green
+
+---
+
 ## 2026-11-03 — In-scope hosts only (evidence #196)
 
 PD chain: discover broad → analyze narrow. #196 fed priority_api *URL lines* into profile/fuzz → vimeo/airtable + hosts_count=1499.

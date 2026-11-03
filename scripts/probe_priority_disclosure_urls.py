@@ -14,6 +14,11 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
+import sys
+_ROOT = Path(__file__).resolve().parents[1]
+if str(_ROOT) not in sys.path:
+    sys.path.insert(0, str(_ROOT))
+from pipeline.scope import in_scope_url  # noqa: E402
 
 SENS = re.compile(
     r"(?i)(\.env|\.git|/backup|\.bak|\.sql|\.zip|\.tar|\.map(\?|$)|"
@@ -44,6 +49,7 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--results-dir", required=True)
     ap.add_argument("--budget", type=int, default=40)
+    ap.add_argument("--target", default="")
     args = ap.parse_args()
     rd = Path(args.results_dir)
     out = rd / "info_disclosure"
@@ -74,6 +80,8 @@ def main() -> int:
             if len(urls) >= args.budget * 3:
                 break
 
+    target = getattr(args, "target", "") or ""
+    urls = [u for u in urls if in_scope_url(u, target)]
     urls = urls[: max(1, args.budget)]
     leads = 0
     with probe_path.open("a", encoding="utf-8") as pf:

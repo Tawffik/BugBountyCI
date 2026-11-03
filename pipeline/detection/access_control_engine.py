@@ -34,6 +34,7 @@ from __future__ import annotations
 import json
 import os
 from typing import Callable, Optional
+from pipeline.scope import in_scope_url, resolve_target_domain
 from urllib.parse import urlsplit, urlunsplit
 
 from pipeline.detection.engine import Candidate, DetectionEngine, Evidence
@@ -141,6 +142,19 @@ class AccessControlEngine(DetectionEngine):
                     evidence_sources=["smart-fuzzing/response_diffs.json"],
                     metadata={"original_url": url, "baseline": baseline},
                 ))
+        # P0 Scope Firewall — never hand OOS URLs to prober
+        target = resolve_target_domain(self.results_dir) or ""
+        if not target:
+            target = (os.environ.get("TARGET") or "").strip()
+        if target:
+            candidates = [
+                c for c in candidates
+                if in_scope_url(c.target, target) and in_scope_url(
+                    (c.metadata or {}).get("original_url") or c.target, target
+                )
+            ]
+        else:
+            candidates = []  # fail closed: no TARGET → no active AC probes
         return candidates
 
     def detect(self, candidate: Candidate) -> Optional[Evidence]:

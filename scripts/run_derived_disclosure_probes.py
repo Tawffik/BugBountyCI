@@ -21,6 +21,11 @@ _SCRIPTS = Path(__file__).resolve().parent
 if str(_SCRIPTS) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS))
 from classify_info_disclosure_body import classify_fixed_path_body  # noqa: E402
+import sys
+_ROOT = Path(__file__).resolve().parents[1]
+if str(_ROOT) not in sys.path:
+    sys.path.insert(0, str(_ROOT))
+from pipeline.scope import in_scope_url, resolve_target_domain  # noqa: E402
 
 DEFAULT_BUDGET = 80
 BACKUP_SUFFIXES = (".bak", ".old", ".orig", "~")
@@ -154,6 +159,8 @@ def run(rd: Path, budget: int, target: str) -> dict:
     map_cap = max(10, budget // 2)
     bak_cap = budget - map_cap
     cands = candidates_from_js(rd, map_cap) + candidates_from_paths(rd, bak_cap)
+    # P0 Scope Firewall
+    cands = [(u, k) for u, k in cands if in_scope_url(u, target)]
     cands = cands[:budget]
 
     results = []
