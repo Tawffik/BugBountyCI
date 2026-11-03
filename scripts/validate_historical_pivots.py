@@ -26,6 +26,12 @@ import time
 import urllib.error
 import urllib.request
 from urllib.parse import urlparse, urlunparse
+import sys
+from pathlib import Path as _P
+_ROOT = _P(__file__).resolve().parents[1]
+if str(_ROOT) not in sys.path:
+    sys.path.insert(0, str(_ROOT))
+from pipeline.scope import in_scope_url  # noqa: E402
 
 
 DEFAULT_BUDGET = 40
@@ -392,6 +398,24 @@ def main():
                     stats["scheme_only_skipped"] += 1
             except Exception:
                 pass
+        if vurl and getattr(args, "target", None) and not in_scope_url(vurl, args.target):
+            stats["not_run"] += 1
+            results.append({
+                "schema": "bugbountyci.historical_validation.v1",
+                "source": "historical_pivot",
+                "historical_url": hist_url[:300],
+                "historical_path": pk[:200],
+                "validation_url": vurl[:300],
+                "outcome": "NOT_RUN",
+                "not_run_reason": "out_of_scope",
+                "evidence_ladder": "CORRELATED",
+                "confidence": "low",
+                "next_pivot": "none",
+                "limitations": "validation URL failed scope firewall",
+                "provenance": "info_disclosure/historical_pivots.jsonl",
+            })
+            continue
+
         if not vurl:
             stats["not_run"] += 1
             results.append({
