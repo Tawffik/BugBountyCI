@@ -1,3 +1,12 @@
+## 2026-11-03 — Audit gaps closed (scope complete)
+
+- filter_arjun_targets --target (Arjun + info-disclosure)
+- smart_fuzzing: fallback only via scoped filter_arjun (no raw live)
+- SSRF + Open Redirect generate_candidates skip OOS endpoints
+- Tests: 220 passed
+
+---
+
 ## 2026-11-03 — Report improvements cycle (no new stages)
 
 - Archive sensitive probe: scope + target; CONTENT_LEAD needs sensitive body markers

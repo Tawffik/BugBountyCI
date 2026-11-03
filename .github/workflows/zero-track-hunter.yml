@@ -1892,7 +1892,7 @@ jobs:
             # Prefer unique https://hostname only (no pure IPs); DIRECT only —
             # Tor path is known to return request-as-dict and crash arjun.
             ARJUN_LIST=/tmp/arjun_targets.txt
-            python3 scripts/filter_arjun_targets.py --src "$ARJUN_INPUT" --dst "$ARJUN_LIST" --cap 15 \
+            python3 scripts/filter_arjun_targets.py --src "$ARJUN_INPUT" --dst "$ARJUN_LIST" --cap 15 --target "$TARGET" \
               2>>"$RD/logs/arjun.log" || true
             ARJUN_CRASH=0
             while IFS= read -r host; do
@@ -2043,7 +2043,7 @@ jobs:
           [ -s "$RAW" ] || { echo "https://${{ env.TARGET }}" > /tmp/fallback.txt; RAW=/tmp/fallback.txt; }
 
           INPUT=/tmp/info_disc_targets.txt
-          python3 scripts/filter_arjun_targets.py --src "$RAW" --dst "$INPUT" --cap 25 --no-trailing-slash \
+          python3 scripts/filter_arjun_targets.py --src "$RAW" --dst "$INPUT" --cap 25 --no-trailing-slash --target "$TARGET" \
             2>>"$RD/logs/info_disclosure.log" || true
           echo "info-disclosure targets=$(wc -l < "$INPUT" 2>/dev/null || echo 0) (unique https hostnames, cap 25)"
           echo "ℹ️ Info-disclosure targets: $(wc -l < "$INPUT" | tr -d ' ')"
