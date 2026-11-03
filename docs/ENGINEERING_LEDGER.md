@@ -1,3 +1,12 @@
+## 2026-11-03 — Report improvements cycle (no new stages)
+
+- Archive sensitive probe: scope + target; CONTENT_LEAD needs sensitive body markers
+- Source maps analysis/ subdir + merge (no wipe of prior writers)
+- SSRF OOB: unique label per fire + stable_key
+- smart_403 import fallback fail-closed
+
+---
+
 ## 2026-11-03 — Master plan P0/P1 continue
 
 - ASN active promote: **live_only** (no tier3 ASN-only into port scan)

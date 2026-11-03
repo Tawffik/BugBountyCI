@@ -29,7 +29,7 @@ try:
     from pipeline.scope import in_scope_url, resolve_target_domain
 except Exception:  # pragma: no cover
     def in_scope_url(u: str, t: Optional[str]) -> bool:  # type: ignore
-        return True
+        return False  # fail closed if scope module unavailable
 
     def resolve_target_domain(*a, **k):  # type: ignore
         return None
