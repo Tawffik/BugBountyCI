@@ -67,9 +67,13 @@ def build(results_dir: Path) -> dict[str, Any]:
     sections: dict[str, Any] = {}
 
     # Path probes
+    bak_fp = idir / "backup_first_party.txt"
+    bak_all = idir / "backup_files.txt"
+    # Prefer classified first-party; fall back to full list if classifier not run
+    bak = bak_fp if bak_fp.is_file() and bak_fp.stat().st_size > 0 else bak_all
     path_files = {
         "git_exposure": idir / "git_exposure.txt",
-        "backup_files": idir / "backup_files.txt",
+        "backup_files": bak,
         "config_files": idir / "config_files.txt",
         "dir_listing": idir / "dir_listing.txt",
         "error_disclosure": idir / "error_disclosure.txt",

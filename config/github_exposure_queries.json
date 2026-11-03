@@ -1,8 +1,35 @@
 {
   "schema": "bugbountyci.github_exposure_query_registry.v1",
-  "source": "Notion Bug Bounty Hunting Playbook — High-Signal Tips (2026-10-27) §2-3",
+  "source": "Notion Bug Bounty Hunting Playbook \u2014 High-Signal Tips (2026-10-27) \u00a72-3",
   "note": "Unified GitHub search (Playbook + former inline recon). Default run uses first default_max_queries (priority=1 first). Set GITHUB_EXPOSURE_MAX_QUERIES to raise. LEAD only. Expanded: k8s/docker/gitlab-ci/jenkins (Tips + dork families). LEAD only. Rate limits may cut run early.",
   "queries": [
+    {
+      "query_id": "gh-api-secret",
+      "family": "disclosure_indicators",
+      "hypothesis": "API_SECRET near domain",
+      "template": "\"{target}\" (API_SECRET OR api_secret)",
+      "provider": "github_code_search",
+      "evidence_type": "secret_name_lead",
+      "priority": 0
+    },
+    {
+      "query_id": "gh-env-akia",
+      "family": "disclosure_indicators",
+      "hypothesis": "env+AKIA",
+      "template": "\"{target}\" filename:.env AKIA",
+      "provider": "github_code_search",
+      "evidence_type": "secret_name_lead",
+      "priority": 0
+    },
+    {
+      "query_id": "gh-env-password",
+      "family": "disclosure_indicators",
+      "hypothesis": "filename:.env password",
+      "template": "\"{target}\" filename:.env password",
+      "provider": "github_code_search",
+      "evidence_type": "secret_name_lead",
+      "priority": 0
+    },
     {
       "query_id": "gh-env-file",
       "family": "disclosure_indicators",
