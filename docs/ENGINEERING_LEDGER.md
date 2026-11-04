@@ -1,3 +1,74 @@
+## 2026-11-04 — Weekly reconciliation (repo authoritative)
+
+**Window:** 2026-10-28 → 2026-11-04  
+**main tip:** `52095d131efa2ff40a9972e5c2a1c013269f9b32` (PR **#124**)  
+**Open PR:** [#125](https://github.com/Tawffik/BugBountyCI/pull/125) `feat/exposure-signature-desk` @ `7474263` (not merged)
+
+**Contracts held (unchanged):** SI→Hunter OFF · bulk Nuclei NOT_RUN · no auto-CONFIRMED · ERROR≠EMPTY · PARTIAL≠CLEAN · RATE_LIMIT≠clean · soft-fail stages · no vanity caps
+
+### Merged on main (newest → older)
+
+| PR | Date | Summary |
+| --- | --- | --- |
+| **#124** | 11-03 | Content-disc + historical OOS residual scope |
+| **#123** | 11-03 | Fuzz / filter_arjun / SSRF / OR audit gaps |
+| **#122** | 11-03 | Report improvements (archive, maps, SSRF OOB, smart_403) — no new stages |
+| **#121** | 11-03 | Strict first-party vs third_party disclosure |
+| **#120** | 11-03 | ASN live-only promote · secret redact · QG DEGRADED_ENGINE · self-heal · CI tests |
+| **#119** | 11-03 | **P0 Scope Firewall** fail-closed empty target |
+| **#118** | 11-03 | In-scope hosts only + priority status → AC |
+| **#117** | 11-03 | GitHub kept=0 root fix + disclosure classify |
+| **#116** | 11-02 | Priority fuzz hosts + Arjun phase honesty |
+| **#115** | 11-02 | blocked_surface + JS priority re-filter + AC feed |
+| **#114** | 11-02 | Wolf offline + passive params |
+| **#113** | 11-02 | Q-bar in GATE_0 / QUALITY_GATE |
+| **#112** | 11-02 | Priority honesty + integration Q-bar |
+| **#111** | 11-02 | Ledger run history / quality bar (docs) |
+| **#110** | 11-02 | TLS absorb + priority refresh path |
+| **#109** | 11-02 | Host filter for Arjun + info-disclosure |
+| **#108** | 11-02 | Arjun seed + priority katana extraction |
+| **#107** | 11-02 | tlsx + priority Arjun/gf/katana |
+| **#106** | 11-02 | Ledger + recon complementarity doc |
+| **#105** | 11-02 | **Naabu → nmap -sV** service layer |
+| **#104** | 11-02 | Tight URL priority + GH error detail |
+| **#103** | 10-30 | github_recon RATE_LIMIT/ERROR honesty |
+| **#102** | 10-30 | Dorking registry (Notion) + optional runner |
+| **#101–#98** | 10-30 | URL/ASN priority feeds + disclosure matrix + tests |
+| **#97** | 10-30 | README/Notion tip sync |
+| **#96** | 10-30 | Early archive probe + disclosure_family_rollup |
+| **#95–#91** | 10-29 | Easy-wins fix · ParamIntel after fuzz · Smart Fuzz hardening |
+| **#90–#85** | 10-29 | Archive mile · GH token · Easy-Wins/Dork board · Evidence/Opportunity · Quality+Delta |
+| **#84–#83** | 10-29 | Runner label ubuntu-latest / Sengi optional |
+
+### Direction locked this week
+
+1. **Scope integrity first** (#119–#124): fail-closed, in-scope hosts for fuzz/AC, OOS drop on historical/active lists.
+2. **Discover → analyze complements** (#105–#115): Naabu→nmap; URLs→priority; JS→priority re-filter; blocked_surface→AC.
+3. **Disclosure family honesty** (#117,#121,#96,#100): first-party backups; GitHub keep logic; early archive; Desk/Easy-Wins path.
+4. **Operator surfaces** (#85–#88,#96): GATE / Quality / Delta / Easy-Wins / Smart Dork — LEAD only.
+5. **Smart Fuzz** (#91–#94): hostname-first; ParamIntel **after** content discovery.
+
+### Open / not LIVE_VERIFIED
+
+| Item | Status |
+| --- | --- |
+| **#125 Exposure Signature Desk** | Open PR — cross-stage CONTENT_SUPPORTED rollup; RRP before Desk/Easy-Wins; 229 tests on tip offline |
+| Authorized E2E on tip `52095d1+` | Still needed for LIVE_VERIFIED of #117–#124 |
+| `BBCI_GH_TOKEN` code-search quality | Ops — RATE_LIMIT/ERROR still possible without capable PAT |
+| Full `docs/dorking_engine.py` scrape | Non-default (Blueprint) |
+| Export JSONL full-row validation | Older debt |
+| Cloud name_guess | Active GET gated to in_scope only (#119) |
+
+### Notion sync rule
+
+After merge/run: update **Fix Control Center** first (this ledger is code-side mirror). Master Architecture only if direction changes. Do not treat Notion prose as LIVE_VERIFIED.
+
+### Non-goals (still)
+
+Vanity caps · bulk Nuclei · dork→Hunter · SPA/403/map as CONFIRMED · empty disclosure = secure target · new recon tools without measured gap.
+
+---
+
 ## 2026-11-03 — Remaining integrity: content-disc + historical
 
 - Content Discovery common.txt ffuf: hosts only via filter_arjun --target
