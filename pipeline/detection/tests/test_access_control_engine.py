@@ -54,7 +54,7 @@ def test_no_prerequisites_without_response_diffs():
 
 
 def test_duplicate_hits_are_not_turned_into_candidates():
-    os.environ.setdefault("TARGET", "example.com")
+    os.environ["TARGET"] = "example.com"
     diffs = [
         {"url": "https://a.example.com/_admin", "status": 403, "length": 381,
          "content_type": "text/html", "classification": "DUPLICATE"},
@@ -68,6 +68,7 @@ def test_duplicate_hits_are_not_turned_into_candidates():
         assert result.candidates_generated == 0, "DUPLICATE hits must not spawn access-control candidates"
         print("  ✅ DUPLICATE-classified hits produce zero access-control candidates (no re-multiplying noise)")
     finally:
+        os.environ.pop("TARGET", None)
         shutil.rmtree(tmp)
 
 
@@ -123,7 +124,7 @@ def test_stable_endpoint_specific_replay_promotes_to_high_signal():
 
 
 def test_unstable_replay_is_not_promoted():
-    os.environ.setdefault("TARGET", "example.com")
+    os.environ["TARGET"] = "example.com"
     diffs = [{"url": "https://example.com/admin", "status": 403, "length": 400,
               "content_type": "text/html", "classification": "INTERESTING"}]
     tmp = _make_results_dir_with_diffs(diffs)
@@ -143,11 +144,12 @@ def test_unstable_replay_is_not_promoted():
         )
         print("  ✅ unstable (flip-flopping) replay correctly withheld from HIGH_SIGNAL")
     finally:
+        os.environ.pop("TARGET", None)
         shutil.rmtree(tmp)
 
 
 def test_edge_error_status_is_noise_not_signal():
-    os.environ.setdefault("TARGET", "example.com")
+    os.environ["TARGET"] = "example.com"
     """Real bug found on the superdrug.com run: 3 of 4 candidates this
     engine classified HIGH_SIGNAL were actually status 525 (Cloudflare
     'SSL Handshake Failed'), triggered by the mutation breaking the
@@ -171,6 +173,7 @@ def test_edge_error_status_is_noise_not_signal():
         assert all(e.classification == "NOISE" for e in result.evidence)
         print("  ✅ Cloudflare/CDN edge error status (525) correctly classified NOISE, not HIGH_SIGNAL")
     finally:
+        os.environ.pop("TARGET", None)
         shutil.rmtree(tmp)
 
 
@@ -192,10 +195,13 @@ def test_against_real_superdrug_fixture():
         sf_dir = os.path.join(tmp, "smart-fuzzing")
         os.makedirs(sf_dir, exist_ok=True)
         shutil.copy(real_baseline_path, os.path.join(sf_dir, "baseline.json"))
+        # TARGET must match fixture hosts during response_diff (R2 scope-at-write
+        # filters OOS rows). Prior tests may leave TARGET=example.com in os.environ.
+        env = {**os.environ, "TARGET": "superdrug.com"}
         subprocess.run(
             [sys.executable, os.path.join(REPO_ROOT, "pipeline", "smart-fuzzing", "response_diff.py"),
              "--results-dir", tmp, "--ffuf-json-dir", real_ffuf_dir],
-            check=True, capture_output=True, text=True,
+            check=True, capture_output=True, text=True, env=env,
         )
 
         # No prober configured (no live network in this test environment) -

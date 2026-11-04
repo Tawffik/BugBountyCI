@@ -1,3 +1,13 @@
+## 2026-11-04 — Final regression audit + test isolation
+
+- Root cause: R2 scope filter + polluted TARGET=example.com emptied superdrug fixture diffs in AC test order
+- Fix: response_diff subprocess gets TARGET=superdrug.com; TARGET popped in AC test finallies
+- SSRF OOB test aligned to unique fire label + stable_key
+- Offline suite: **425 passed**
+- See AUDIT/FINAL_REGRESSION_AUDIT_2026-11-04.md
+
+---
+
 ## 2026-11-04 — R5 workflow hygiene
 
 - Deduplicated broken double `Priority host status → blocked_surface` step; single step runs `build_blocked_surface` then `probe_priority_host_status`

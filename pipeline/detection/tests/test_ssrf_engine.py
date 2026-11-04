@@ -308,22 +308,21 @@ class TestAdapterWithRealOOBSession(unittest.TestCase):
         ev = Evidence(candidate=cand, classification="LEAD", reason="diff signal")
         out = eng.adapter(cand, ev)
 
-        expected_label = hashlib.md5(
+        expected_stable = hashlib.md5(
             b"https://x.com/fetch|url|ssrf|ssrf-v1"
         ).hexdigest()[:12]
-        self.assertEqual(out.details["oob_label"], expected_label)
+        label = out.details.get("oob_label") or ""
+        self.assertEqual(len(label), 12)
 
         with open(self.correlation_path) as f:
             rec = json.loads(f.readline())
-        self.assertEqual(rec["label"], expected_label)
+        self.assertEqual(rec["label"], label)
+        self.assertEqual(rec.get("stable_key"), expected_stable)
         self.assertEqual(rec["url"], "https://x.com/fetch")
         self.assertEqual(rec["param"], "url")
         self.assertEqual(rec["vuln_class"], "ssrf")
 
-        # must have actually fired a request using {label}.{oob_domain}
-        # as the payload — registering without firing would never
-        # produce a real callback for "OOB Check" to find.
-        self.assertTrue(any(f"{expected_label}.abc123.oast.fun" in u for u in fired_urls))
+        self.assertTrue(any(f"{label}.abc123.oast.fun" in u for u in fired_urls))
 
     def test_correlation_write_failure_does_not_crash(self):
         # A genuinely broken path: a plain FILE sitting where a
