@@ -141,10 +141,24 @@ def main():
             f"kinds={s.get('kinds',{})} diagnosis={s.get('diagnosis','')}"
         ),
     )
+    def _hist_pivot_status(s):
+        total = int(s.get("total") or 0)
+        counts = s.get("counts") or {}
+        if total <= 0:
+            return "empty"
+        # Prefer explicit blocked/error tallies when present
+        blocked = int(counts.get("BLOCKED") or counts.get("blocked") or 0)
+        errors = int(counts.get("ERROR") or counts.get("error") or 0)
+        if blocked and blocked >= total:
+            return "blocked"
+        if errors and errors >= total:
+            return "error"
+        return "ok"
+
     _enrich_phase(
         "historical_pivot",
         "info_disclosure/historical_pivot_summary.json",
-        lambda s: "ok",
+        _hist_pivot_status,
         lambda s: f"total={s.get('total',0)} counts={s.get('counts',{})}",
     )
 

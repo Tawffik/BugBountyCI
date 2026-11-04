@@ -66,6 +66,16 @@ After merge/run: update **Fix Control Center** first (this ledger is code-side m
 ### Non-goals (still)
 
 Vanity caps · bulk Nuclei · dork→Hunter · SPA/403/map as CONFIRMED · empty disclosure = secure target · new recon tools without measured gap.
+## 2026-11-04 — Export JSONL full-row validation + historical_pivot honesty
+
+**Branch:** `fix/export-jsonl-full-validate`
+
+- `validate_pipeline_exports.py`: scan up to 50k JSONL rows (was first 3 only); report PARSE/SCHEMA row counts
+- Optional validate `meta/exposure_desk.json` when present (post-#125)
+- `write_pipeline_exports`: `historical_pivot` status from total/counts (empty/blocked/error/ok) — no hard-coded ok
+- Tests: `tests/test_validate_pipeline_exports.py`
+
+Does not remove workflow `|| true` soft-fail (ops still see FAIL in logs). SI→Hunter OFF unchanged.
 
 ---
 
