@@ -76,6 +76,16 @@ Vanity caps · bulk Nuclei · dork→Hunter · SPA/403/map as CONFIRMED · empty
 - Tests: `tests/test_validate_pipeline_exports.py`
 
 Does not remove workflow `|| true` soft-fail (ops still see FAIL in logs). SI→Hunter OFF unchanged.
+## 2026-11-04 — Post-export health Step Summary honesty
+
+**Branch:** `fix/post-export-health-summary`
+
+- `sync_pipeline_health_md.py`: still rewrites MD Overall from `engine_health.json`
+- **Also** appends **Post-export health (authoritative)** to `GITHUB_STEP_SUMMARY` after exports (fixes early HEALTHY vs late DEGRADED drift #167)
+- Supports DEGRADED_ENGINE label; validates enum includes it
+- Tests: `tests/test_sync_pipeline_health_md.py`
+
+No scanner changes. SI→Hunter OFF.
 
 ---
 

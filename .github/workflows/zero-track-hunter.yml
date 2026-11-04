@@ -5047,7 +5047,8 @@ jobs:
           fi
           python3 scripts/export_sra_handoff.py --results-dir "results/${{ env.TIMESTAMP }}" || true
           [ -f scripts/validate_pipeline_exports.py ] && python3 scripts/validate_pipeline_exports.py "results/${{ env.TIMESTAMP }}" || true
-          # Sync pipeline_health.md Overall with engine_health.overall (MD must not look healthier than JSON)
+          # Authoritative health AFTER exports: fix MD Overall + append Step Summary note
+          # (first health MD/summary is written before write_pipeline_exports — #167 drift)
           [ -f scripts/sync_pipeline_health_md.py ] && python3 scripts/sync_pipeline_health_md.py "results/${{ env.TIMESTAMP }}" || true
           # Rebuild Hunter AFTER relationships/endpoints export so RESEARCH_CONTEXT
           # (HISTORICAL∩JS, JS∩live endpoint) is present — previous rebuilds run too early.
