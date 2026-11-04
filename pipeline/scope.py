@@ -67,13 +67,13 @@ def resolve_target_domain(
     explicit: str | None = None,
     env: dict | None = None,
 ) -> Optional[str]:
-    """Resolution order: explicit → TARGET env → target_profile.json → target.txt."""
+    """Resolution order: explicit → target_profile/target.txt → TARGET env.
+
+    Preferring on-disk profile over process env prevents cross-test / cross-run
+    TARGET pollution from overriding the authorized apex for a results tree.
+    """
     if explicit and explicit.strip():
         return normalize_domain(explicit)
-    env = env if env is not None else os.environ
-    t = (env.get("TARGET") or "").strip()
-    if t:
-        return normalize_domain(t)
     if results_dir:
         profile = os.path.join(results_dir, "meta", "target_profile.json")
         if os.path.isfile(profile):
@@ -94,6 +94,10 @@ def resolve_target_domain(
                         return normalize_domain(line.split()[0])
                 except Exception:
                     pass
+    env = env if env is not None else os.environ
+    t = (env.get("TARGET") or "").strip()
+    if t:
+        return normalize_domain(t)
     return None
 
 

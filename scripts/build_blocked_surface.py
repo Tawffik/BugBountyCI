@@ -96,18 +96,23 @@ def main() -> int:
                 break
         if len(rows) >= 80:
             break
-    # P0 R2: scope filter BEFORE write
-    if filter_urls_in_scope and resolve_target_domain:
+    # P0 R2: scope filter BEFORE write (fail-closed if no target)
+    target = None
+    if resolve_target_domain:
         target = resolve_target_domain(str(rd)) or (os.environ.get("TARGET") or "").strip() or None
-        if target:
-            rows, rejected = filter_urls_in_scope(rows, target_domain=target, url_keys=("url",))
-            if rejected:
-                meta = rd / "meta"
-                meta.mkdir(parents=True, exist_ok=True)
-                with (meta / "scope_rejections.jsonl").open("a", encoding="utf-8") as rf:
-                    for row in rejected:
-                        rf.write(json.dumps({**row, "producer": "build_blocked_surface"}, ensure_ascii=False) + "\n")
-                print(f"[blocked_surface] dropped {len(rejected)} out-of-scope row(s)")
+    if not target:
+        if rows:
+            print("[blocked_surface] no TARGET — fail-closed, writing 0 rows")
+        rows = []
+    elif filter_urls_in_scope:
+        rows, rejected = filter_urls_in_scope(rows, target_domain=target, url_keys=("url",))
+        if rejected:
+            meta = rd / "meta"
+            meta.mkdir(parents=True, exist_ok=True)
+            with (meta / "scope_rejections.jsonl").open("a", encoding="utf-8") as rf:
+                for row in rejected:
+                    rf.write(json.dumps({**row, "producer": "build_blocked_surface"}, ensure_ascii=False) + "\n")
+            print(f"[blocked_surface] dropped {len(rejected)} out-of-scope row(s)")
 
     with out.open("w", encoding="utf-8") as fh:
         for r in rows:

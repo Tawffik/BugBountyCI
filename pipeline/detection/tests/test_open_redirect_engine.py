@@ -1,3 +1,4 @@
+import pytest
 #!/usr/bin/env python3
 """
 pipeline/detection/tests/test_open_redirect_engine.py
@@ -8,6 +9,14 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
 sys.path.insert(0, REPO_ROOT)
+
+
+
+@pytest.fixture(autouse=True)
+def _target_example_com():
+    import os
+    os.environ["TARGET"] = "example.com"
+    yield
 
 from pipeline.detection.engine import run_engine
 from pipeline.detection.open_redirect_engine import OpenRedirectEngine, CANARY_HOST

@@ -27,9 +27,12 @@ FIXTURES = os.path.join(HERE, "fixtures")
 
 
 def run_response_diff(results_dir, ffuf_json_dir):
+    # Drop TARGET so R2 scope-at-write does not empty synthetic multi-host fixtures
+    # (classification tests are not scope tests).
+    env = {k: v for k, v in os.environ.items() if k != "TARGET"}
     subprocess.run(
         [sys.executable, SCRIPT, "--results-dir", results_dir, "--ffuf-json-dir", ffuf_json_dir],
-        check=True, capture_output=True, text=True,
+        check=True, capture_output=True, text=True, env=env,
     )
     with open(os.path.join(results_dir, "smart-fuzzing", "response_diffs.json")) as f:
         return json.load(f)

@@ -1,3 +1,13 @@
+## 2026-11-04 — Fail-closed OR/SSRF/blocked_surface + resolve order
+
+- OpenRedirect + SSRF: no TARGET/apex → zero candidates (fail-closed)
+- blocked_surface: no TARGET → write 0 rows
+- resolve_target_domain: prefer results `target_profile` over process TARGET env
+- Test isolation for scope-at-write interactions
+- Offline: **428 passed**
+
+---
+
 ## 2026-11-04 — Final regression audit + test isolation
 
 - Root cause: R2 scope filter + polluted TARGET=example.com emptied superdrug fixture diffs in AC test order

@@ -77,6 +77,12 @@ class OpenRedirectEngine(DetectionEngine):
                 target_profile.get("target") or target_profile.get("domain")
                 or target_profile.get("apex") or ""
             ).strip()
+        if not target_domain:
+            import os
+            target_domain = (os.environ.get("TARGET") or "").strip()
+        # P0 fail-closed: never active-probe without an authorized apex
+        if not target_domain:
+            return []
 
         # --- Priority: real endpoints that already expose redirect-like params ---
         for endpoint in self.parameter_map.get("endpoints", []):

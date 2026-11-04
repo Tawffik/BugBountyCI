@@ -68,6 +68,8 @@ parameter_intelligence.json existing for exactly this reason).
 """
 from __future__ import annotations
 
+import os
+
 import hashlib
 import time
 import json
@@ -184,12 +186,17 @@ class SSRFEngine(DetectionEngine):
                 str(target_profile.get("target") or target_profile.get("domain")
                     or target_profile.get("apex") or "").strip()
             )
+        if not target_domain:
+            target_domain = (os.environ.get("TARGET") or "").strip()
+        # P0 fail-closed: no authorized apex → no active SSRF probes
+        if not target_domain:
+            return []
         candidates: list[Candidate] = []
         for endpoint in self.parameter_map.get("endpoints", []):
             ep_url = endpoint.get("endpoint")
             if not ep_url:
                 continue
-            if target_domain and not in_scope_url(ep_url if "://" in str(ep_url) else f"https://{ep_url}", target_domain):
+            if not in_scope_url(ep_url if "://" in str(ep_url) else f"https://{ep_url}", target_domain):
                 continue
             for p in endpoint.get("parameters", []):
                 pname = p.get("name", "")
