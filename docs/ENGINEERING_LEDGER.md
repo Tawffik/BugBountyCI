@@ -1,3 +1,15 @@
+## 2026-11-04 — R1/R2 scope at inventory write
+
+- `pipeline/scope.py`: `annotate_scope`, `filter_urls_in_scope`
+- `response_diff.py`: drop OOS rows before `response_diffs.json`; append `meta/scope_rejections.jsonl`
+- `build_blocked_surface.py`: filter before write
+- `probe_priority_host_status.py`: dual scope check retained/strengthened
+- Tests: `tests/test_scope_filter_at_write.py`
+
+Does not claim every engine writer annotated yet (R1 progressive).
+
+---
+
 ## 2026-11-04 — Audit batch: metrics clusters, hunter scope, final_report
 
 Continues Comprehensive Workflow Audit without redesign:

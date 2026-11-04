@@ -6,12 +6,23 @@ Cap 30 hosts, LEAD only.
 """
 from __future__ import annotations
 
+import os
+
 import argparse
 import json
 import sys
 import urllib.error
 import urllib.request
 from pathlib import Path
+import sys
+_ROOT = Path(__file__).resolve().parents[1]
+if str(_ROOT) not in sys.path:
+    sys.path.insert(0, str(_ROOT))
+try:
+    from pipeline.scope import in_scope_host, resolve_target_domain
+except Exception:
+    in_scope_host = None  # type: ignore
+    resolve_target_domain = None  # type: ignore
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from scope_host import host_in_scope, url_host  # noqa: E402
@@ -70,6 +81,12 @@ def main() -> int:
                 existing.add(json.loads(line).get("url"))
             except Exception:
                 pass
+
+    # Scope: only probe in-scope hosts
+    if in_scope_host and resolve_target_domain:
+        target = resolve_target_domain(str(rd)) or (os.environ.get("TARGET") or "").strip() or None
+        if target:
+            hosts = [h for h in hosts if in_scope_host(h, target, fail_closed=True)]
 
     new_rows = []
     for h in hosts:

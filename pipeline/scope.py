@@ -108,3 +108,57 @@ def redirect_target_in_scope(location_header: str, target_domain: str | None, cu
     if loc.startswith("//"):
         loc = "https:" + loc
     return in_scope_url(loc, target_domain)
+
+
+def annotate_scope(url: str, target_domain: str | None, *, fail_closed: bool = True) -> dict:
+    """Return scope metadata for a URL (P0 audit R1). Does not perform network I/O."""
+    td = normalize_domain(target_domain)
+    host = host_of(url)
+    ok = in_scope_url(url, target_domain, fail_closed=fail_closed)
+    if not td:
+        reason = "empty_target_fail_closed" if fail_closed else "empty_target_open"
+    elif not host and (url or "").strip().startswith("/"):
+        reason = "relative_path" if ok else "relative_without_target"
+    elif ok:
+        reason = "apex_or_subdomain"
+    else:
+        reason = "host_out_of_scope"
+    return {
+        "root_target": td or None,
+        "normalized_hostname": host or None,
+        "scope_status": "in_scope" if ok else "out_of_scope",
+        "scope_reason": reason,
+    }
+
+
+def filter_urls_in_scope(
+    records: list,
+    *,
+    target_domain: str | None,
+    url_keys: tuple = ("url", "input", "target"),
+    fail_closed: bool = True,
+) -> tuple[list, list]:
+    """Split records into (kept_in_scope, rejected_out_of_scope).
+
+    Each rejected item is a shallow copy with scope annotation fields added.
+    """
+    kept: list = []
+    rejected: list = []
+    for rec in records or []:
+        if not isinstance(rec, dict):
+            continue
+        url = ""
+        for k in url_keys:
+            v = rec.get(k)
+            if isinstance(v, str) and v.strip():
+                url = v.strip()
+                break
+        ann = annotate_scope(url, target_domain, fail_closed=fail_closed)
+        row = dict(rec)
+        row.update(ann)
+        if ann["scope_status"] == "in_scope":
+            kept.append(row)
+        else:
+            rejected.append(row)
+    return kept, rejected
+

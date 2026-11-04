@@ -55,6 +55,12 @@ import re
 from collections import defaultdict
 from urllib.parse import urlsplit
 
+try:
+    from pipeline.scope import filter_urls_in_scope, resolve_target_domain
+except Exception:  # pragma: no cover
+    filter_urls_in_scope = None  # type: ignore
+    resolve_target_domain = None  # type: ignore
+
 
 def fingerprint(body):
     normalized = re.sub(r"\d+", "", body or "")
@@ -373,6 +379,20 @@ def main():
 
             label, reason = classify(hit, base, BODY_AVAILABLE)
             diffs.append({**hit, "body_available": BODY_AVAILABLE, "classification": label, "reason": reason})
+
+    # P0 R2: never persist out-of-scope hosts into response_diffs (audit Cloudinary/Vimeo)
+    scope_rejected = []
+    if filter_urls_in_scope and resolve_target_domain:
+        target = resolve_target_domain(args.results_dir) or (os.environ.get("TARGET") or "").strip() or None
+        if target:
+            diffs, scope_rejected = filter_urls_in_scope(diffs, target_domain=target, url_keys=("url",))
+            if scope_rejected:
+                rej_path = os.path.join(args.results_dir, "meta", "scope_rejections.jsonl")
+                os.makedirs(os.path.dirname(rej_path), exist_ok=True)
+                with open(rej_path, "a", encoding="utf-8") as rf:
+                    for row in scope_rejected:
+                        rf.write(json.dumps({**row, "producer": "response_diff"}, ensure_ascii=False) + "\n")
+                print(f"⚠️ scope: dropped {len(scope_rejected)} out-of-scope response_diff row(s) → meta/scope_rejections.jsonl")
 
     with open(os.path.join(out_dir, "response_diffs.json"), "w") as f:
         json.dump(diffs, f, indent=2)
