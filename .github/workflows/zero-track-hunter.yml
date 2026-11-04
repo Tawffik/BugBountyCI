@@ -2434,16 +2434,30 @@ jobs:
             fi
             _st=""
             if [ -f "$RD/meta/phases/github_exposure_slice.json" ]; then
-              _st=$(python3 -c "import json;print(json.load(open('$RD/meta/phases/github_exposure_slice.json')).get('status',''))" 2>/dev/null || true)
+              _st=$(python3 -c "import json;print(json.load(open('$RD/github_exposure/summary.json' if False else '$RD/meta/phases/github_exposure_slice.json')).get('status',''))" 2>/dev/null || true)
             fi
-            if [ "$_st" = "rate_limit" ] || [ "$_ps" = "RATE_LIMIT" ]; then
-              printf '%s\n' "{\"phase\":\"github_recon\",\"status\":\"RATE_LIMIT\",\"detail\":\"kept=${kept_n}\"}" > "$RD/meta/phases/github_recon.json"
-            elif [ "$_ps" = "ERROR" ] || [ "$_st" = "error" ]; then
-              printf '%s\n' "{\"phase\":\"github_recon\",\"status\":\"ERROR\",\"detail\":\"kept=${kept_n}\"}" > "$RD/meta/phases/github_recon.json"
+            # Prefer phase file written by run_github_exposure_slice.py (authoritative)
+            if [ -f "$RD/meta/phases/github_recon.json" ] && [ -n "$_st" ]; then
+              echo "ℹ️ github_recon phase already written by exposure slice (status=${_st})"
+            elif [ "$_st" = "RATE_LIMIT" ] || [ "$_st" = "rate_limit" ] || [ "$_ps" = "RATE_LIMIT" ]; then
+              printf '%s
+' "{"phase":"github_recon","status":"RATE_LIMIT","detail":"kept=${kept_n}"}" > "$RD/meta/phases/github_recon.json"
+            elif [ "$_ps" = "ERROR" ] || [ "$_st" = "ERROR" ] || [ "$_st" = "error" ]; then
+              printf '%s
+' "{"phase":"github_recon","status":"ERROR","detail":"kept=${kept_n} provider=${_ps}"}" > "$RD/meta/phases/github_recon.json"
+            elif [ "$_ps" = "PARTIAL" ] || [ "$_st" = "PARTIAL" ]; then
+              printf '%s
+' "{"phase":"github_recon","status":"PARTIAL","detail":"kept=${kept_n} provider=${_ps}"}" > "$RD/meta/phases/github_recon.json"
             elif [ "${kept_n:-0}" -gt 0 ]; then
-              printf '%s\n' "{\"phase\":\"github_recon\",\"status\":\"OK\",\"detail\":\"kept=${kept_n}\"}" > "$RD/meta/phases/github_recon.json"
+              printf '%s
+' "{"phase":"github_recon","status":"OK","detail":"kept=${kept_n}"}" > "$RD/meta/phases/github_recon.json"
+            elif [ "$_ps" = "COMPLETED_ZERO" ] || [ "$_st" = "EMPTY_VALID" ] || [ "$_st" = "ok" ]; then
+              printf '%s
+' "{"phase":"github_recon","status":"EMPTY_VALID","detail":"zero kept provider=${_ps:-unknown}"}" > "$RD/meta/phases/github_recon.json"
             else
-              printf '%s\n' "{\"phase\":\"github_recon\",\"status\":\"EMPTY_VALID\",\"detail\":\"zero kept provider=${_ps:-unknown}\"}" > "$RD/meta/phases/github_recon.json"
+              # Unknown provider outcome with zero kept — do not claim EMPTY_VALID success
+              printf '%s
+' "{"phase":"github_recon","status":"PARTIAL","detail":"zero kept provider=${_ps:-unknown} slice=${_st:-n/a}"}" > "$RD/meta/phases/github_recon.json"
             fi
             echo "✅ GitHub recon kept=${kept_n} provider=${_ps:-n/a} slice=${_st:-n/a}"
           else

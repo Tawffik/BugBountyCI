@@ -122,8 +122,20 @@ def run(rd: Path, target: str, token: str | None, registry_path: Path, max_per_q
             "note": "GITHUB_TOKEN missing",
         }
         (out_dir / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
-        (rd / "meta" / "phases" / "github_exposure_slice.json").write_text(
-            json.dumps({"phase": "github_exposure_slice", "status": "NOT_CONFIGURED", "detail": "no token"}, indent=2) + "\n"
+        phase = {
+            "phase": "github_exposure_slice",
+            "status": "NOT_CONFIGURED",
+            "detail": "no token",
+            "provider_status": "NOT_CONFIGURED",
+        }
+        (rd / "meta" / "phases" / "github_exposure_slice.json").write_text(json.dumps(phase, indent=2) + "\n")
+        (rd / "meta" / "phases" / "github_recon.json").write_text(
+            json.dumps({
+                "phase": "github_recon",
+                "status": "NOT_CONFIGURED",
+                "detail": "no token",
+                "provider_status": "NOT_CONFIGURED",
+            }, indent=2) + "\n"
         )
         print(json.dumps(summary))
         return summary
@@ -182,14 +194,20 @@ def run(rd: Path, target: str, token: str | None, registry_path: Path, max_per_q
         time.sleep(4.0)
 
     statuses = [e["provider_status"] for e in executions]
+    completed = [s for s in statuses if str(s).startswith("COMPLETED")]
     if any(s == "COMPLETED_WITH_CANDIDATES" for s in statuses):
         overall = "COMPLETED_WITH_CANDIDATES"
+        if any(s == "ERROR" for s in statuses):
+            overall = "PARTIAL"  # some queries succeeded, some auth/query errors
     elif statuses and all(s == "COMPLETED_ZERO" for s in statuses):
         overall = "COMPLETED_ZERO"
-    elif any(s == "RATE_LIMIT" for s in statuses):
+    elif any(s == "RATE_LIMIT" for s in statuses) and not completed:
         overall = "RATE_LIMIT"
     elif any(s == "ERROR" for s in statuses):
-        overall = "PARTIAL" if any(str(s).startswith("COMPLETED") for s in statuses) else "ERROR"
+        # Auth/query failure is never a successful empty scan
+        overall = "PARTIAL" if completed else "ERROR"
+    elif any(s == "RATE_LIMIT" for s in statuses):
+        overall = "RATE_LIMIT"
     else:
         overall = statuses[0] if statuses else "NOT_RUN"
 
@@ -218,16 +236,40 @@ def run(rd: Path, target: str, token: str | None, registry_path: Path, max_per_q
             path = r.get("path") or ""
             if repo or path:
                 fh.write(f"{repo} :: {path}\n")
+    # Honest phase enums — never map ERROR/PARTIAL to ok/empty (audit B08)
     if overall in ("COMPLETED_ZERO", "COMPLETED_WITH_CANDIDATES"):
-        phase_status = "ok"
+        phase_status = "OK" if overall == "COMPLETED_WITH_CANDIDATES" else "EMPTY_VALID"
     elif overall == "RATE_LIMIT":
-        phase_status = "rate_limit"
+        phase_status = "RATE_LIMIT"
     elif overall == "NOT_CONFIGURED":
         phase_status = "NOT_CONFIGURED"
+    elif overall == "PARTIAL":
+        phase_status = "PARTIAL"
+    elif overall == "ERROR":
+        phase_status = "ERROR"
     else:
-        phase_status = str(overall).lower()
+        phase_status = str(overall).upper() if overall else "NOT_RUN"
+
+    phase_body = {
+        "phase": "github_exposure_slice",
+        "status": phase_status,
+        "provider_status": overall,
+        "detail": f"status={overall} kept={len(kept_rows)} queries_planned={len(queries)}",
+        "candidates_kept": len(kept_rows),
+        "queries_run": len(executions),
+    }
+    (rd / "meta" / "phases").mkdir(parents=True, exist_ok=True)
     (rd / "meta" / "phases" / "github_exposure_slice.json").write_text(
-        json.dumps({"phase": "github_exposure_slice", "status": phase_status, "detail": f"status={overall} kept={len(kept_rows)} queries_planned={len(queries)}"}, indent=2) + "\n"
+        json.dumps(phase_body, indent=2) + "\n"
+    )
+    # Mirror authoritative phase for github_recon consumers (single source of truth)
+    (rd / "meta" / "phases" / "github_recon.json").write_text(
+        json.dumps({
+            "phase": "github_recon",
+            "status": phase_status,
+            "provider_status": overall,
+            "detail": phase_body["detail"],
+        }, indent=2) + "\n"
     )
     if overall == "RATE_LIMIT":
         (rd / "meta" / "github_exposure_rate_limited").write_text(

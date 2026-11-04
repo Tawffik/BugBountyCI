@@ -1,3 +1,12 @@
+## 2026-11-04 — R3 GitHub phase honesty + Smart403 scope meta
+
+- `run_github_exposure_slice.py`: ERROR/PARTIAL/EMPTY_VALID/OK phase enums; mirrors `github_recon.json`; 401 never EMPTY_VALID
+- Workflow: respect slice phase; handle PARTIAL; avoid claiming EMPTY_VALID on unknown provider outcome
+- Smart 403 findings: `scope_status` / `root_target` annotation when target known
+- Tests: `test_github_exposure_phase_honesty.py`
+
+---
+
 ## 2026-11-04 — R1/R2 scope at inventory write
 
 - `pipeline/scope.py`: `annotate_scope`, `filter_urls_in_scope`

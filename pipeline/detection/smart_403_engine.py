@@ -26,7 +26,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import urlparse, urlunparse
 
 try:
-    from pipeline.scope import in_scope_url, resolve_target_domain
+    from pipeline.scope import in_scope_url, resolve_target_domain, annotate_scope
 except Exception:  # pragma: no cover
     def in_scope_url(u: str, t: Optional[str]) -> bool:  # type: ignore
         return False  # fail closed if scope module unavailable
@@ -397,6 +397,7 @@ def run_engine(
             ok, reason = is_interesting(baseline, cand, calib)
             if not ok:
                 continue
+            scope_meta = annotate_scope(req_url, target) if target else {}
             findings.append({
                 "schema": "bugbountyci.smart_403.v1",
                 "classification": "LEAD",
@@ -405,6 +406,9 @@ def run_engine(
                 "tech_profile": tech,
                 "target": url,
                 "request_url": req_url,
+                "scope_status": scope_meta.get("scope_status"),
+                "scope_reason": scope_meta.get("scope_reason"),
+                "root_target": scope_meta.get("root_target"),
                 "method": method,
                 "headers": headers,
                 "baseline_status": baseline["status"],
