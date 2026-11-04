@@ -158,11 +158,20 @@ def _probe(
 
 
 def is_interesting(baseline: Dict[str, Any], cand: Dict[str, Any], calib: Optional[Dict[str, Any]]) -> Tuple[bool, str]:
+    """Behavioral signal only — never proof of authorization bypass.
+
+    403→200 with large generic HTML / SPA / 404-calibration match is noise.
+    """
     if not cand or not baseline:
         return False, ""
     reasons: List[str] = []
     if cand["status"] == baseline["status"] and cand["body_hash"] == baseline["body_hash"]:
         return False, "identical to baseline"
+    # Empty redirects are not bypasses
+    if cand["status"] in (301, 302, 303, 307, 308) and int(cand.get("length") or 0) <= 64:
+        return False, "empty redirect"
+    if cand["status"] in (404, 429, 410):
+        return False, f"status {cand['status']} not a bypass"
     if cand["status"] != baseline["status"]:
         if cand["status"] in (200, 201, 202, 204, 301, 302, 307, 308, 401, 405):
             reasons.append(f"status {baseline['status']}→{cand['status']}")
@@ -171,6 +180,9 @@ def is_interesting(baseline: Dict[str, Any], cand: Dict[str, Any], calib: Option
     if calib and cand["status"] == calib.get("status") and abs(cand["length"] - calib.get("length", 0)) < 40:
         if cand["body_hash"] == calib.get("body_hash"):
             return False, "matches 404 calibration"
+    # Same body fingerprint as calibration path → generic catch-all / SPA
+    if calib and cand.get("body_hash") and cand["body_hash"] == calib.get("body_hash"):
+        return False, "body fingerprint matches 404 calibration (SPA/catchall)"
     if abs(cand["length"] - baseline["length"]) > 50:
         reasons.append(f"len_delta={cand['length'] - baseline['length']}")
     if cand.get("content_type") and baseline.get("content_type") and cand["content_type"] != baseline["content_type"]:
@@ -178,10 +190,22 @@ def is_interesting(baseline: Dict[str, Any], cand: Dict[str, Any], calib: Option
     loc = (cand.get("location") or "").lower()
     if any(x in loc for x in ("login", "signin", "sign-in", "auth", "forbidden", "denied")):
         return False, "redirect to auth/deny"
+    # Status-only change to 200 with huge HTML and no other signal → weak; still LEAD
+    # but require either len delta, content-type change, or non-calib body
     if reasons:
+        # If only status changed and body matches calibration length band, reject
+        if (
+            len(reasons) == 1
+            and reasons[0].startswith("status ")
+            and calib
+            and abs(int(cand.get("length") or 0) - int(calib.get("length") or 0)) < 200
+        ):
+            return False, "status change only; body size near 404 calibration"
         return True, ", ".join(reasons)
     # status same but body changed substantially
     if cand["body_hash"] != baseline["body_hash"] and abs(cand["length"] - baseline["length"]) > 80:
+        if calib and cand["body_hash"] == calib.get("body_hash"):
+            return False, "body change matches 404 calibration"
         return True, "body changed vs baseline"
     return False, ""
 

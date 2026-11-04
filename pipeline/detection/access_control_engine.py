@@ -69,6 +69,36 @@ BLOCKED_STATUSES = (401, 403)
 # - a pure infrastructure artifact, not an access-control bypass.
 EDGE_ERROR_STATUSES = set(range(520, 528))  # Cloudflare 520-527
 
+# Redirects with empty/tiny bodies are not access-control success (audit #196
+# Vimeo/.env → 308 empty was incorrectly elevatable via length delta alone).
+REDIRECT_STATUSES = {301, 302, 303, 307, 308}
+
+
+def _is_empty_or_tiny_body(result: dict, threshold: int = 64) -> bool:
+    return int(result.get("length") or 0) <= threshold
+
+
+def _looks_generic_html(result: dict) -> bool:
+    ct = (result.get("content_type") or "").lower()
+    if "json" in ct or "xml" in ct or "text/plain" in ct:
+        return False
+    if "html" in ct or not ct:
+        # Without body text we only have length/status — treat large HTML as generic
+        # unless content-type is clearly structured data.
+        return True
+    return False
+
+
+def _redirect_empty_noise(baseline: dict, result: dict) -> bool:
+    st = result.get("status")
+    if st not in REDIRECT_STATUSES:
+        return False
+    if not _is_empty_or_tiny_body(result):
+        return False
+    # 403 HTML → 308 empty is not disclosure / bypass evidence
+    return True
+
+
 
 def _mutate_url(url: str, mutator) -> Optional[str]:
     parts = urlsplit(url)
@@ -158,7 +188,6 @@ class AccessControlEngine(DetectionEngine):
         return candidates
 
     def detect(self, candidate: Candidate) -> Optional[Evidence]:
-        baseline = candidate.metadata.get("baseline", {})
         result = self.prober(candidate.target)
         if result is None:
             return None  # prober couldn't reach it — no signal, not a failure worth reporting
@@ -169,6 +198,27 @@ class AccessControlEngine(DetectionEngine):
                                     f"(e.g. Cloudflare 52x), not an application response — the mutation "
                                     f"itself likely broke the request at the edge, this is not a signal",
                              details={"mutation_response": result})
+
+        baseline = candidate.metadata.get("baseline", {})
+        if _redirect_empty_noise(baseline, result):
+            return Evidence(
+                candidate=candidate,
+                classification="NOISE",
+                reason=(
+                    f"status {result.get('status')} with empty/tiny body is a redirect, "
+                    "not unauthorized resource access or file disclosure"
+                ),
+                details={"mutation_response": result},
+            )
+
+        # 404 / 429 alone after mutation are not access-control success
+        if result.get("status") in (404, 429, 410):
+            return Evidence(
+                candidate=candidate,
+                classification="NOISE",
+                reason=f"status {result.get('status')} after mutation is not an access-control bypass signal",
+                details={"mutation_response": result},
+            )
 
         reasons = []
         changed = False
@@ -219,11 +269,37 @@ class AccessControlEngine(DetectionEngine):
             return evidence  # stays LEAD, not upgraded
 
         baseline = evidence.candidate.metadata.get("baseline", {})
+        hit = replay_results[0] or {}
         base_len = max(baseline.get("length") or 0, 1)
-        result_len = replay_results[0].get("length") or 0
-        endpoint_specific = abs(result_len - base_len) >= max(base_len * 0.5, 1000)
+        result_len = hit.get("length") or 0
+        st = hit.get("status")
 
-        if stable and endpoint_specific:
+        # Never elevate redirects, rate-limits, or empty bodies to HIGH_SIGNAL
+        if st in REDIRECT_STATUSES or _is_empty_or_tiny_body(hit):
+            evidence.reason += (
+                f"; stable status={st} empty/redirect — remains LEAD at most "
+                "(not HIGH_SIGNAL; no resource body)"
+            )
+            # Downgrade pure redirect-empty to NOISE if we only saw redirect
+            if st in REDIRECT_STATUSES and _is_empty_or_tiny_body(hit):
+                evidence.classification = "NOISE"
+                evidence.reason += "; demoted to NOISE (empty redirect is not AC success)"
+            return evidence
+        if st in (404, 429, 410) or st in EDGE_ERROR_STATUSES:
+            evidence.classification = "NOISE"
+            evidence.reason += f"; stable status={st} is not unauthorized access — NOISE"
+            return evidence
+
+        endpoint_specific = abs(result_len - base_len) >= max(base_len * 0.5, 1000)
+        # Large generic HTML (SPA/CDN) is not HIGH_SIGNAL without structured content type
+        if endpoint_specific and _looks_generic_html(hit) and st == 200:
+            evidence.reason += (
+                "; stable large HTML/unknown type — remains LEAD "
+                "(need structured/sensitive content for HIGH_SIGNAL)"
+            )
+            return evidence
+
+        if stable and endpoint_specific and st is not None and 200 <= int(st) < 300:
             evidence.classification = "HIGH_SIGNAL"
             evidence.reason += "; stable across 2 replays with substantial endpoint-specific content — HIGH_SIGNAL"
         else:

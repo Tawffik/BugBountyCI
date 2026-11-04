@@ -54,6 +54,7 @@ def test_no_prerequisites_without_response_diffs():
 
 
 def test_duplicate_hits_are_not_turned_into_candidates():
+    os.environ.setdefault("TARGET", "example.com")
     diffs = [
         {"url": "https://a.example.com/_admin", "status": 403, "length": 381,
          "content_type": "text/html", "classification": "DUPLICATE"},
@@ -79,6 +80,7 @@ def test_detect_alone_never_exceeds_lead():
     diffs = [{"url": "https://example.com/admin", "status": 403, "length": 400,
               "content_type": "text/html", "classification": "INTERESTING"}]
     tmp = _make_results_dir_with_diffs(diffs)
+    os.environ["TARGET"] = "example.com"
     try:
         def prober(url):
             return {"status": 200, "length": 50000, "content_type": "application/json"}
@@ -93,6 +95,7 @@ def test_detect_alone_never_exceeds_lead():
         )
         print(f"  ✅ detect() alone (no replay) capped at {ev.classification}, never HIGH_SIGNAL")
     finally:
+        os.environ.pop("TARGET", None)
         shutil.rmtree(tmp)
 
 
@@ -100,6 +103,7 @@ def test_stable_endpoint_specific_replay_promotes_to_high_signal():
     diffs = [{"url": "https://example.com/admin", "status": 403, "length": 400,
               "content_type": "text/html", "classification": "INTERESTING"}]
     tmp = _make_results_dir_with_diffs(diffs)
+    os.environ["TARGET"] = "example.com"
     try:
         # Same response every single call (detect + 2 replays) = stable,
         # and dramatically different from the 403 baseline = endpoint-specific.
@@ -114,10 +118,12 @@ def test_stable_endpoint_specific_replay_promotes_to_high_signal():
         print(f"  ✅ stable + endpoint-specific replay promoted to HIGH_SIGNAL "
               f"({len(high_signal)} of {len(result.evidence)} evidence items)")
     finally:
+        os.environ.pop("TARGET", None)
         shutil.rmtree(tmp)
 
 
 def test_unstable_replay_is_not_promoted():
+    os.environ.setdefault("TARGET", "example.com")
     diffs = [{"url": "https://example.com/admin", "status": 403, "length": 400,
               "content_type": "text/html", "classification": "INTERESTING"}]
     tmp = _make_results_dir_with_diffs(diffs)
@@ -141,6 +147,7 @@ def test_unstable_replay_is_not_promoted():
 
 
 def test_edge_error_status_is_noise_not_signal():
+    os.environ.setdefault("TARGET", "example.com")
     """Real bug found on the superdrug.com run: 3 of 4 candidates this
     engine classified HIGH_SIGNAL were actually status 525 (Cloudflare
     'SSL Handshake Failed'), triggered by the mutation breaking the
@@ -193,8 +200,12 @@ def test_against_real_superdrug_fixture():
 
         # No prober configured (no live network in this test environment) -
         # this still proves candidate generation reads the real file correctly.
-        engine = AccessControlEngine(results_dir=tmp)
-        result = run_engine(engine, {}, {})
+        os.environ["TARGET"] = "superdrug.com"
+        try:
+            engine = AccessControlEngine(results_dir=tmp)
+            result = run_engine(engine, {}, {})
+        finally:
+            os.environ.pop("TARGET", None)
         assert result.ran is True
         assert result.candidates_generated > 0, "expected real 403 hits from the fixture to produce candidates"
         print(f"  ✅ real superdrug fixture: {result.candidates_generated} access-control "

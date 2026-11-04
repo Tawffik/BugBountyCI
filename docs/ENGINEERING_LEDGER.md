@@ -1,3 +1,17 @@
+## 2026-11-04 — P0 evidence: AC empty-redirect + Smart 403 SPA noise
+
+Per Comprehensive Workflow Audit (Cloudinary #194–#196 / Vimeo contamination notes):
+
+- **AccessControlEngine.detect:** 308/3xx empty body → NOISE; 404/429 → NOISE (not bypass)
+- **AccessControlEngine.verify:** never HIGH_SIGNAL for empty redirect / 404 / 429 / edge 52x; large generic HTML stays LEAD
+- **Scope:** OOS (e.g. vimeo on cloudinary target) still stripped in generate_candidates (fail-closed)
+- **smart_403 is_interesting:** reject empty redirect, calib SPA fingerprint, status-only near 404 size
+- Tests: `test_access_control_evidence_p0.py`, `test_smart_403_evidence_p0.py` + existing AC suite
+
+Does not claim full report layer rewrite. SI→Hunter OFF. No bulk Nuclei.
+
+---
+
 ## 2026-11-04 — Weekly reconciliation (repo authoritative)
 
 **Window:** 2026-10-28 → 2026-11-04  
