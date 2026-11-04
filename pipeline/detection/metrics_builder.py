@@ -71,9 +71,14 @@ def load_smart_fuzzing_as_pseudo_engine(results_dir: str) -> tuple:
     if not isinstance(diffs, list):
         return None, "unexpected_type"
 
-    evidence = [{"classification": d.get("classification", "UNKNOWN"),
-                 "candidate": {"target": d.get("url", "?")},
-                 "reason": d.get("reason", ""), "stable": None} for d in diffs]
+    evidence = [{
+        "classification": d.get("classification", "UNKNOWN"),
+        "candidate": {"target": d.get("url", "?")},
+        "reason": d.get("reason", ""),
+        "stable": None,
+        "length": d.get("length"),
+        "details": {"response": {"length": d.get("length"), "status": d.get("status")}},
+    } for d in diffs]
     return ({
         "engine": "smart-fuzzing/response_diff",
         "ran": True,
@@ -108,39 +113,82 @@ def _signal_precision(counts: dict) -> float:
 
 
 def detect_near_duplicate_clusters(evidence: list, byte_tolerance: int = 500) -> list:
-    """Groups INTERESTING/LEAD/HIGH_SIGNAL entries that mention a
-    similar byte-length difference in their own reason text, clustered
-    per host. This is exactly the manual analysis that flagged okx.com's
-    6 hits as likely 2 real signals, not 6 - automated so it doesn't
-    require a human chart every time.
+    """Cluster near-duplicate signals per host.
 
-    Deliberately simple (regex-free-ish, tolerant of missing data)
-    rather than a precise re-implementation of response_diff.py's own
-    diffing logic, which already lives in that file - this only reads
-    what's already in the 'reason' string, it doesn't recompute
-    anything."""
+    Two mechanisms (audit §8 — zero clusters with 103 DUPLICATE is inconsistent):
+    1) Same host + similar "differs by N bytes" reason bucket (legacy).
+    2) Same host + same classification + same rounded length (from details/mutation).
+    """
     import re
+    from urllib.parse import urlsplit
+
     by_host_bucket = defaultdict(list)
+    by_host_len = defaultdict(list)
+
     for e in evidence:
-        if e["classification"] not in ("INTERESTING", "LEAD", "HIGH_SIGNAL", "AUTH_REQUIRED", "SERVER_ERROR", "REDIRECT"):
+        cls = e.get("classification") or ""
+        if cls not in (
+            "INTERESTING", "LEAD", "HIGH_SIGNAL", "AUTH_REQUIRED",
+            "SERVER_ERROR", "REDIRECT", "DUPLICATE",
+        ):
             continue
-        target = e.get("candidate", {}).get("target", "")
-        m = re.search(r"differs by (\d+) bytes", e.get("reason", ""))
-        if not m:
-            continue
-        byte_diff = int(m.group(1))
+        target = (e.get("candidate") or {}).get("target") or e.get("target") or ""
         try:
-            from urllib.parse import urlsplit
             host = urlsplit(target).netloc or "unknown-host"
         except Exception:
             host = "unknown-host"
-        bucket = byte_diff // byte_tolerance
-        by_host_bucket[(host, bucket)].append({"target": target, "byte_diff": byte_diff})
 
-    clusters = [{"host": host, "size": len(items), "byte_diff_range": byte_tolerance,
-                 "targets": [i["target"] for i in items]}
-                for (host, bucket), items in by_host_bucket.items() if len(items) >= 2]
-    return sorted(clusters, key=lambda c: c["size"], reverse=True)
+        m = re.search(r"differs by (\d+) bytes", e.get("reason") or "")
+        if m:
+            byte_diff = int(m.group(1))
+            bucket = byte_diff // byte_tolerance
+            by_host_bucket[(host, bucket)].append({"target": target, "byte_diff": byte_diff, "classification": cls})
+
+        length = None
+        details = e.get("details") or {}
+        if isinstance(details, dict):
+            mr = details.get("mutation_response") or details.get("response") or {}
+            if isinstance(mr, dict) and mr.get("length") is not None:
+                length = int(mr.get("length") or 0)
+        if length is None and e.get("length") is not None:
+            try:
+                length = int(e.get("length") or 0)
+            except (TypeError, ValueError):
+                length = None
+        if length is not None:
+            lb = length // max(byte_tolerance, 1)
+            by_host_len[(host, cls, lb)].append({"target": target, "length": length, "classification": cls})
+
+    clusters = []
+    for (host, bucket), items in by_host_bucket.items():
+        if len(items) >= 2:
+            clusters.append({
+                "host": host,
+                "size": len(items),
+                "byte_diff_range": byte_tolerance,
+                "kind": "reason_byte_diff",
+                "targets": [i["target"] for i in items][:20],
+            })
+    for (host, cls, lb), items in by_host_len.items():
+        if len(items) >= 2:
+            clusters.append({
+                "host": host,
+                "size": len(items),
+                "byte_diff_range": byte_tolerance,
+                "kind": "host_class_length",
+                "classification": cls,
+                "targets": [i["target"] for i in items][:20],
+            })
+    # Deduplicate cluster records by (host, kind, size, first target)
+    seen = set()
+    uniq = []
+    for c in sorted(clusters, key=lambda c: c["size"], reverse=True):
+        key = (c["host"], c.get("kind"), c["size"], tuple(c.get("targets") or [])[:3])
+        if key in seen:
+            continue
+        seen.add(key)
+        uniq.append(c)
+    return uniq
 
 
 def build_metrics(results_dir: str) -> dict:

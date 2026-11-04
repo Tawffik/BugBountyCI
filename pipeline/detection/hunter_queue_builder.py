@@ -1038,6 +1038,37 @@ def render_markdown(entries, target_name, context=None):
     return "\n".join(lines)
 
 
+def _filter_oos_and_demote(entries, results_dir: str, target: str):
+    """P0 scope: drop out-of-scope hosts. Demote bare admin login 200 to RESEARCH_CONTEXT."""
+    try:
+        from pipeline.scope import in_scope_url, resolve_target_domain
+    except Exception:
+        return entries
+    td = (target or "").strip() or (resolve_target_domain(results_dir) or "")
+    out = []
+    for e in entries:
+        e = dict(e)
+        url = e.get("target") or ""
+        if td and url and url.startswith("http"):
+            try:
+                if not in_scope_url(url, td, fail_closed=True):
+                    continue
+            except TypeError:
+                if not in_scope_url(url, td):
+                    continue
+        low = url.lower()
+        reason = (e.get("reason") or "").lower()
+        # Admin login surface is discovery, not a vuln claim
+        if any(x in low for x in ("/login", "/signin", "/sign-in")) and "admin" in low:
+            if (e.get("priority_class") or e.get("classification") or "") in ("HIGH_SIGNAL", "LEAD", "INTERESTING"):
+                e["priority_class"] = "RESEARCH_CONTEXT"
+                e["classification"] = "RESEARCH_CONTEXT"
+                e["reason"] = ((e.get("reason") or "") + "; demoted: admin login surface is not a vulnerability").strip("; ")
+        out.append(e)
+    return out
+
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--results-dir", required=True)
@@ -1066,6 +1097,7 @@ def main():
     context = load_surface_context(args.results_dir)
     # Normalize first so render never KeyErrors mid-write (open "w" would truncate to 0 bytes).
     entries = [normalize_entry(e) for e in entries]
+    entries = _filter_oos_and_demote(entries, args.results_dir, args.target)
     body = render_markdown(entries, args.target, context=context)
     tmp_path = out_path + ".tmp"
     with open(tmp_path, "w", encoding="utf-8") as f:

@@ -30,3 +30,8 @@ run_if run_disclosure_desk.sh
 run_if run_easy_wins.sh
 run_if run_opportunity_board.sh
 echo "[rrp] triage bundle done under $RESULTS_DIR/triage"
+
+# Operator final rollup (aggregation only — no new active scans)
+if [ -f "$ROOT_DIR/scripts/build_run_final_report.py" ]; then
+  python3 "$ROOT_DIR/scripts/build_run_final_report.py" --results-dir "$RD" --target "${TARGET:-}" || true
+fi

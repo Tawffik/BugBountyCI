@@ -1,3 +1,16 @@
+## 2026-11-04 — Audit batch: metrics clusters, hunter scope, final_report
+
+Continues Comprehensive Workflow Audit without redesign:
+
+1. **metrics_builder:** cluster DUPLICATE/INTERESTING by host+class+length (fixes 103 DUPLICATE / 0 clusters inconsistency); SF evidence carries length
+2. **hunter_queue_builder:** drop out-of-scope hosts (fail-closed); demote admin `/login` surfaces from LEAD/HIGH_SIGNAL → RESEARCH_CONTEXT
+3. **build_run_final_report.py:** aggregate GATE/EASY_WINS/metrics/health → `triage/final_report.md` + `.json` (no invented findings)
+4. **RRP bundle:** invokes final report after other triage surfaces
+
+Tests: metrics clusters, hunter OOS filter, final_report writer. SI→Hunter OFF.
+
+---
+
 ## 2026-11-04 — P0 evidence: AC empty-redirect + Smart 403 SPA noise
 
 Per Comprehensive Workflow Audit (Cloudinary #194–#196 / Vimeo contamination notes):
