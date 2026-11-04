@@ -1,3 +1,16 @@
+## 2026-11-04 — Post-export health Step Summary honesty
+
+**Branch:** `fix/post-export-health-summary`
+
+- `sync_pipeline_health_md.py`: still rewrites MD Overall from `engine_health.json`
+- **Also** appends **Post-export health (authoritative)** to `GITHUB_STEP_SUMMARY` after exports (fixes early HEALTHY vs late DEGRADED drift #167)
+- Supports DEGRADED_ENGINE label; validates enum includes it
+- Tests: `tests/test_sync_pipeline_health_md.py`
+
+No scanner changes. SI→Hunter OFF.
+
+---
+
 ## 2026-11-03 — Remaining integrity: content-disc + historical
 
 - Content Discovery common.txt ffuf: hosts only via filter_arjun --target

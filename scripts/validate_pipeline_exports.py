@@ -31,7 +31,7 @@ def main():
                     errors.append(f"SCHEMA {rel}")
                 if rel == "meta/engine_health.json":
                     ov = data.get("overall")
-                    if ov not in ("OK", "DEGRADED", "BROKEN", "PARTIAL"):
+                    if ov not in ("OK", "DEGRADED", "DEGRADED_ENGINE", "BROKEN", "PARTIAL"):
                         errors.append(f"OVERALL_ENUM engine_health.overall={ov!r}")
         except Exception as e:
             errors.append(f"PARSE {rel}: {e}")
