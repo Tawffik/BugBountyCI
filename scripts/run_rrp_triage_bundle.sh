@@ -24,6 +24,8 @@ if [[ -f "$SCRIPT_DIR/run_smart_dork_board.sh" ]]; then
 fi
 run_if run_secrets_review.sh
 run_if run_exposure_queue.sh
+# Signature desk before Disclosure Desk + Easy-Wins so both consume CONTENT_SUPPORTED
+run_if run_exposure_signature_desk.sh
 run_if run_disclosure_desk.sh
 run_if run_easy_wins.sh
 run_if run_opportunity_board.sh

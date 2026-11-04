@@ -57,6 +57,22 @@ _AUTH = re.compile(
 _BACKUP_BIN = re.compile(r"^(PK|\x1f\x8b)|SQLite format|MySQL dump|PostgreSQL database dump|INSERT INTO|CREATE TABLE", re.I | re.M)
 _AWS_CREDS = re.compile(r"\[default\]|aws_access_key_id\s*=|aws_secret_access_key\s*=", re.I)
 _DOC_MENTION = re.compile(r"\.git/config|\.env\b|git clone", re.I)
+# Nuclei-aligned / tips-style signatures (structure only — never auto-CONFIRMED)
+_SWAGGER = re.compile(
+    r'("swagger"\s*:|"openapi"\s*:|Swagger UI|swagger-ui|loadSwaggerUI|Swagger 2\.0)',
+    re.I,
+)
+_ACTUATOR_ENV = re.compile(
+    r'(propertySources|"applicationConfig"|activeProfiles|"server\.port")',
+    re.I,
+)
+_ACTUATOR_LINKS = re.compile(r'"_links"\s*:\s*\{[\s\S]{0,400}"self"', re.I)
+_DIR_LISTING = re.compile(r"(Index of /|<title>\s*Index of)", re.I)
+_SOURCE_MAP = re.compile(r'("version"\s*:\s*3|"sources"\s*:\s*\[|"mappings"\s*:)', re.I)
+_SENSITIVE_ENV_KEY = re.compile(
+    r"(PASSWORD|SECRET|API_KEY|ACCESS_KEY|PRIVATE_KEY|APP_KEY|AWS_|DB_PASS|TOKEN)\s*=",
+    re.I,
+)
 
 
 def classify_fixed_path_body(
@@ -128,7 +144,10 @@ def classify_fixed_path_body(
         if _PLACEHOLDER.search(sample) and not _has_non_placeholder_env(sample):
             return _result("PLACEHOLDER_ONLY", "medium", reasons + ["placeholder_env_values_only"], family)
         if _looks_like_env(sample) and not _SPA.search(sample):
-            return _result("CONTENT_SUPPORTED", "medium", reasons + ["env_assignment_structure"], family)
+            extra = ["env_assignment_structure"]
+            if _SENSITIVE_ENV_KEY.search(sample):
+                extra.append("sensitive_env_key_names")
+            return _result("CONTENT_SUPPORTED", "medium", reasons + extra, family)
         if _SPA.search(sample) or "<html" in sample.lower():
             return _result("SPA_CATCHALL", "medium", reasons + ["html_not_env"], family)
         return _result("INCONCLUSIVE", "low", reasons + ["env_structure_unclear"], family)
@@ -158,6 +177,35 @@ def classify_fixed_path_body(
             return _result("INCONCLUSIVE", "low", reasons + ["config_body_present_needs_review"], family)
         return _result("INCONCLUSIVE", "low", reasons + ["config_inconclusive"], family)
 
+    if family == "swagger":
+        if _SPA.search(sample) and not _SWAGGER.search(sample):
+            return _result("SPA_CATCHALL", "medium", reasons + ["html_without_swagger_markers"], family)
+        if _SWAGGER.search(sample):
+            return _result("CONTENT_SUPPORTED", "medium", reasons + ["swagger_or_openapi_structure"], family)
+        return _result("MALFORMED", "low", reasons + ["not_swagger_structure"], family)
+
+    if family == "actuator_env":
+        ct = (content_type or "").lower()
+        if "html" in ct and not _ACTUATOR_ENV.search(sample):
+            return _result("SPA_CATCHALL", "medium", reasons + ["html_not_actuator_env"], family)
+        if _ACTUATOR_ENV.search(sample):
+            return _result("CONTENT_SUPPORTED", "medium", reasons + ["actuator_env_structure"], family)
+        if _ACTUATOR_LINKS.search(sample):
+            return _result("INCONCLUSIVE", "low", reasons + ["actuator_index_not_env"], family)
+        return _result("MALFORMED", "low", reasons + ["not_actuator_env"], family)
+
+    if family == "dir_listing":
+        if _DIR_LISTING.search(sample):
+            return _result("CONTENT_SUPPORTED", "medium", reasons + ["directory_listing_marker"], family)
+        return _result("MALFORMED", "low", reasons + ["not_directory_listing"], family)
+
+    if family == "source_map":
+        if _SOURCE_MAP.search(sample) and not _SPA.search(sample):
+            return _result("CONTENT_SUPPORTED", "medium", reasons + ["source_map_json_structure"], family)
+        if _SPA.search(sample) or "<html" in sample.lower():
+            return _result("SPA_CATCHALL", "medium", reasons + ["html_not_source_map"], family)
+        return _result("MALFORMED", "low", reasons + ["not_source_map_structure"], family)
+
     # Unknown family
     if _SPA.search(sample):
         return _result("SPA_CATCHALL", "low", reasons + ["spa_fingerprint"], family)
@@ -177,6 +225,21 @@ def _path_family(path: str) -> str:
         return "env"
     if any(x in path for x in (".sql", ".zip", ".tar", ".bak", "backup", "dump")):
         return "backup"
+    if any(
+        x in path
+        for x in (
+            "swagger",
+            "openapi",
+            "api-docs",
+            "/v2/api-docs",
+            "/v3/api-docs",
+        )
+    ):
+        return "swagger"
+    if "actuator/env" in path or path.rstrip("/").endswith("/env") and "actuator" in path:
+        return "actuator_env"
+    if path.endswith(".map") or path.endswith(".js.map"):
+        return "source_map"
     if any(x in path for x in ("config", "phpinfo", "web.config", "server-status")):
         return "config"
     if "/.git" in path:

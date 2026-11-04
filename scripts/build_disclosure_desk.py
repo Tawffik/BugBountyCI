@@ -193,12 +193,21 @@ def build(results_dir: Path) -> dict[str, Any]:
 
     # Pointers
     sections["pointers"] = {
+        "EXPOSURE_SIGNATURES": "triage/EXPOSURE_SIGNATURES.md",
+        "EASY_WINS": "triage/EASY_WINS.md",
         "GATE_0": "triage/GATE_0.md",
         "SECRETS_REVIEW": "triage/SECRETS_REVIEW.md",
         "EXPOSURE_QUEUE": "triage/EXPOSURE_QUEUE.md",
         "hunter_queue": "detection/hunter_queue.md",
         "smart_403": "detection/smart_403_summary.json",
         "plan": "docs/INFO_DISCLOSURE_EXECUTION_PLAN.md",
+    }
+    # Cross-link signature desk counts when present
+    ed = _load_json(rd / "meta" / "exposure_desk.json") or {}
+    sections["exposure_signature_desk"] = {
+        "counts": ed.get("counts") or {},
+        "by_stage": ed.get("by_stage") or {},
+        "note": "CONTENT_SUPPORTED rollup across stages — open EXPOSURE_SIGNATURES first.",
     }
 
     total_signalish = (

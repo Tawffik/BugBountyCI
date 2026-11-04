@@ -1,0 +1,79 @@
+{
+  "schema": "bugbountyci.exposure_rules.v1",
+  "note": "Tips-style signature contracts for Exposure Desk. CONTENT_SUPPORTED never means CONFIRMED vulnerability.",
+  "rules": [
+    {
+      "id": "git-head",
+      "family": "git_head",
+      "paths": ["/.git/HEAD"],
+      "impact_hint": "source",
+      "severity": "high"
+    },
+    {
+      "id": "git-config",
+      "family": "git_config",
+      "paths": ["/.git/config"],
+      "impact_hint": "source",
+      "severity": "high"
+    },
+    {
+      "id": "dotenv",
+      "family": "env",
+      "paths": ["/.env", "/.env.local", "/.env.production", "/.env.backup", "/api/.env"],
+      "impact_hint": "credentials",
+      "severity": "high"
+    },
+    {
+      "id": "aws-credentials",
+      "family": "aws",
+      "paths": ["/.aws/credentials"],
+      "impact_hint": "credentials",
+      "severity": "high"
+    },
+    {
+      "id": "sql-dump",
+      "family": "backup",
+      "paths": ["/backup.sql", "/dump.sql", "/db.sql", "/database.sql"],
+      "impact_hint": "pii",
+      "severity": "high"
+    },
+    {
+      "id": "zip-backup",
+      "family": "backup",
+      "paths": ["/backup.zip", "/backup.tar.gz", "/site.zip"],
+      "impact_hint": "source",
+      "severity": "medium"
+    },
+    {
+      "id": "swagger-json",
+      "family": "swagger",
+      "paths": ["/swagger.json", "/openapi.json", "/v3/api-docs", "/v2/api-docs", "/api-docs"],
+      "impact_hint": "api_map",
+      "severity": "medium"
+    },
+    {
+      "id": "actuator-env",
+      "family": "actuator_env",
+      "paths": ["/actuator/env", "/actuator/configprops"],
+      "impact_hint": "credentials",
+      "severity": "high",
+      "tech_hint": ["Spring", "Spring Boot"]
+    },
+    {
+      "id": "source-map",
+      "family": "source_map",
+      "paths": [],
+      "impact_hint": "source",
+      "severity": "medium",
+      "note": "Derived from JS inventory (*.js.map)"
+    },
+    {
+      "id": "dir-listing",
+      "family": "dir_listing",
+      "paths": [],
+      "impact_hint": "none",
+      "severity": "low",
+      "note": "Marker only; escalate if sensitive filenames listed"
+    }
+  ]
+}

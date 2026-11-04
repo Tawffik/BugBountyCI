@@ -86,6 +86,25 @@ Does not remove workflow `|| true` soft-fail (ops still see FAIL in logs). SI→
 - Tests: `tests/test_sync_pipeline_health_md.py`
 
 No scanner changes. SI→Hunter OFF.
+## 2026-11-04 — Exposure Signature Desk (cross-stage, LEAD only)
+
+**Branch/PR:** `feat/exposure-signature-desk` · [#125](https://github.com/Tawffik/BugBountyCI/pull/125)
+
+**Intent (Notion-aligned):** unify CONTENT_SUPPORTED / PATH_LEAD from existing stage artifacts for operator triage — not a new recon scanner, never CONFIRMED.
+
+**Sources consumed (read-only):**
+- info_disclosure probe/derived/archive/historical JSONL
+- path lists (git/backup/config/dir listing)
+- source_maps, js/secrets_high, github_exposure candidates
+- priority sensitive URL patterns, cloud summary pointers
+
+**Wiring:** `run_rrp_triage_bundle.sh` → desk **before** Disclosure Desk + Easy-Wins; `build_easy_wins` surfaces `exposure_signature` first; Disclosure Desk pointers link EXPOSURE_SIGNATURES.
+
+**Safety:** SPA/WAF/AUTH noise dropped; soft-fail via RRP `run_if`; SI→Hunter still OFF; bulk Nuclei still OFF; no scope expansion.
+
+**Tests:** `tests/test_exposure_signature_desk.py` + full suite **229 passed** on PR tip offline.
+
+**Ops next:** merge #125 → one authorized light/normal run → open `triage/EXPOSURE_SIGNATURES.md` + `EASY_WINS.md` first; empty signature on hardened target is valid.
 
 ---
 
