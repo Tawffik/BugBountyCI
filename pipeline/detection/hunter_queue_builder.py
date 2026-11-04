@@ -1064,6 +1064,15 @@ def _filter_oos_and_demote(entries, results_dir: str, target: str):
                 e["priority_class"] = "RESEARCH_CONTEXT"
                 e["classification"] = "RESEARCH_CONTEXT"
                 e["reason"] = ((e.get("reason") or "") + "; demoted: admin login surface is not a vulnerability").strip("; ")
+        # R4: GENERATED/predicted paths are hypotheses — not live-verified endpoints
+        disc = e.get("discovery_status")
+        if not disc and isinstance(e.get("details"), dict):
+            disc = e.get("details", {}).get("discovery_status")
+        disc = disc or ""
+        if str(disc).upper() == "GENERATED":
+            if (e.get("priority_class") or "") in ("HIGH_SIGNAL", "LEAD", "INTERESTING"):
+                e["priority_class"] = "RESEARCH_CONTEXT"
+                e["reason"] = ((e.get("reason") or "") + "; demoted: GENERATED path hypothesis").strip("; ")
         out.append(e)
     return out
 

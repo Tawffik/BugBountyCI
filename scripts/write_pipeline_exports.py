@@ -960,6 +960,7 @@ def main():
                     "endpoint": path_s,
                     "parameter_count": len(ep.get("parameters") or []),
                     "provenance": "detection/parameter_intelligence.json",
+                        "discovery_status": "OBSERVED",
                 })
                 for prm in (ep.get("parameters") or []):
                     parameters_rows.append({
@@ -970,6 +971,7 @@ def main():
                         "name": prm.get("name"),
                         "sources": prm.get("sources") or [],
                         "provenance": "detection/parameter_intelligence.json",
+                        "discovery_status": "OBSERVED",
                     })
             for prm in (pi.get("global_parameter_hints") or []):
                 parameters_rows.append({
@@ -980,6 +982,7 @@ def main():
                     "name": prm.get("name"),
                     "sources": prm.get("sources") or [],
                     "provenance": "detection/parameter_intelligence.json",
+                        "discovery_status": "OBSERVED",
                 })
         except Exception:
             pass
@@ -1018,11 +1021,42 @@ def main():
                         "endpoint": path,
                         "parameter_count": 0,
                         "provenance": "js_deep/linkfinder_normalized.jsonl",
+                        "discovery_status": "PASSIVE_DISCOVERED",
                         "classification": "API_ROUTE",
                         "source_js": row.get("source_js"),
                     })
     except Exception:
         pass
+    # R4: predicted paths are GENERATED hypotheses — never equal to OBSERVED
+    try:
+        pred_path = os.path.join(rd, "detection", "predicted_paths.json")
+        if os.path.isfile(pred_path):
+            with open(pred_path, encoding="utf-8", errors="replace") as pf:
+                pred = json.load(pf)
+            items = pred if isinstance(pred, list) else (pred.get("predictions") or pred.get("paths") or [])
+            for it in items[:300]:
+                if not isinstance(it, dict):
+                    continue
+                path = it.get("path") or it.get("endpoint") or ""
+                if not path:
+                    continue
+                key = path.rstrip("/") or path
+                if key in seen_ep:
+                    continue
+                seen_ep.add(key)
+                endpoints_rows.append({
+                    "schema": "bugbountyci.endpoint.v1",
+                    "run_id": run_id,
+                    "target": target,
+                    "endpoint": path,
+                    "parameter_count": 0,
+                    "provenance": "detection/predicted_paths.json",
+                    "discovery_status": it.get("discovery_status") or "GENERATED",
+                    "classification": "PREDICTED_PATH",
+                })
+    except Exception:
+        pass
+
     with open(os.path.join(rd, "meta", "endpoints.jsonl"), "w") as fh:
         for row in endpoints_rows:
             fh.write(json.dumps(row) + "\n")

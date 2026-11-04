@@ -216,7 +216,12 @@ class PathPrediction:
     evidence: dict = field(default_factory=dict)
 
     def to_dict(self) -> dict:
-        return {"path": self.path, "evidence": self.evidence}
+        return {
+            "path": self.path,
+            "evidence": self.evidence,
+            "discovery_status": "GENERATED",
+            "schema": "bugbountyci.path_prediction.v1",
+        }
 
 
 def learn_grammar(urls: list[str], target_domain: str | None = None) -> dict:

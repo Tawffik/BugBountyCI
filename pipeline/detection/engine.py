@@ -85,6 +85,21 @@ class Evidence:
     def to_dict(self):
         d = asdict(self)
         d["candidate"] = self.candidate.to_dict()
+        # P0/R1: attach scope metadata so aggregators can reject OOS evidence
+        try:
+            from pipeline.scope import annotate_scope, resolve_target_domain
+            import os
+            rd = (self.details or {}).get("results_dir")
+            target = None
+            if rd:
+                target = resolve_target_domain(str(rd))
+            if not target:
+                target = (os.environ.get("TARGET") or "").strip() or None
+            url = getattr(self.candidate, "target", None) or ""
+            if url:
+                d.update(annotate_scope(url, target))
+        except Exception:
+            pass
         return d
 
 

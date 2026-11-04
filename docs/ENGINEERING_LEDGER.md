@@ -1,3 +1,13 @@
+## 2026-11-04 — R4 discovery_status + evidence scope on engine results
+
+- `PathPrediction.to_dict`: `discovery_status=GENERATED`
+- `meta/endpoints.jsonl`: OBSERVED (param intel) / PASSIVE_DISCOVERED (linkfinder) / GENERATED (predicted_paths merge)
+- `Evidence.to_dict`: attaches annotate_scope for all detection engines
+- Hunter: demote GENERATED hypotheses to RESEARCH_CONTEXT
+- Tests: `test_discovery_status_r4.py`
+
+---
+
 ## 2026-11-04 — R3 GitHub phase honesty + Smart403 scope meta
 
 - `run_github_exposure_slice.py`: ERROR/PARTIAL/EMPTY_VALID/OK phase enums; mirrors `github_recon.json`; 401 never EMPTY_VALID
