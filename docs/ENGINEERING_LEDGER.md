@@ -1,3 +1,16 @@
+## 2026-11-04 — Export JSONL full-row validation + historical_pivot honesty
+
+**Branch:** `fix/export-jsonl-full-validate`
+
+- `validate_pipeline_exports.py`: scan up to 50k JSONL rows (was first 3 only); report PARSE/SCHEMA row counts
+- Optional validate `meta/exposure_desk.json` when present (post-#125)
+- `write_pipeline_exports`: `historical_pivot` status from total/counts (empty/blocked/error/ok) — no hard-coded ok
+- Tests: `tests/test_validate_pipeline_exports.py`
+
+Does not remove workflow `|| true` soft-fail (ops still see FAIL in logs). SI→Hunter OFF unchanged.
+
+---
+
 ## 2026-11-03 — Remaining integrity: content-disc + historical
 
 - Content Discovery common.txt ffuf: hosts only via filter_arjun --target
