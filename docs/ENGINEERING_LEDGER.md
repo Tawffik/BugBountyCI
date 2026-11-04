@@ -1,3 +1,12 @@
+## 2026-11-04 — R5 workflow hygiene
+
+- Deduplicated broken double `Priority host status → blocked_surface` step; single step runs `build_blocked_surface` then `probe_priority_host_status`
+- Fixed broken multi-line `printf` JSON for github_recon phase (R3 residual YAML damage)
+- Moved legacy `01.yml` and `Eg hunter.yml (2)` to `_legacy_disabled/*.disabled` (not loaded by Actions)
+- Added `.github/workflows/README.md`
+
+---
+
 ## 2026-11-04 — R4 discovery_status + evidence scope on engine results
 
 - `PathPrediction.to_dict`: `discovery_status=GENERATED`
