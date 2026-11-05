@@ -2184,6 +2184,13 @@ jobs:
             > "$RD/meta/phases/information_disclosure.json"
           echo "✅ Info-disclosure phase=${status} ${detail}"
           echo "✅ Git: ${git_n} | Backups: ${bak_n} | Configs: ${cfg_n} | Dirs: ${dir_n} | Errors: ${err_n} | Probes: ${probe_n}"
+          # Cross-stage exposure feed: archive/JS/live → sensitive_files + juicy + cloud board
+          if [ -f scripts/build_exposure_feed.py ]; then
+            python3 scripts/build_exposure_feed.py --results-dir "$RD" --target "$TARGET" --cap 5000 \
+              2>>"$RD/logs/exposure_feed.log" || echo "⚠️ exposure_feed soft-failed"
+            echo "exposure_feed sensitive=$(wc -l < "$RD/urls/sensitive_files.txt" 2>/dev/null || echo 0)"
+          fi
+
           # Priority-URL disclosure probes (feeds from url_priority_filter layers)
           if [ -f scripts/probe_priority_disclosure_urls.py ]; then
             python3 scripts/probe_priority_disclosure_urls.py --results-dir "$RD" --target "$TARGET" --budget 60 \

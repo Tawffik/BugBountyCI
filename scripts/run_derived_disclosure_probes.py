@@ -174,6 +174,8 @@ def _abs_http(u: str) -> bool:
 def candidates_from_js(rd: Path, cap: int) -> list[tuple[str, str]]:
     """Return (url, kind) for .map probes."""
     files = _lines(rd / "js" / "files.txt", limit=2000)
+    files += _lines(rd / "js_deep" / "linkfinder_urls.txt", limit=1000)
+    files += _lines(rd / "urls" / "sensitive_files.txt", limit=1500)
     out: list[tuple[str, str]] = []
     seen = set()
     for u in files:
@@ -201,7 +203,10 @@ def candidates_from_paths(rd: Path, cap: int) -> list[tuple[str, str]]:
     """Backup siblings for absolute http(s) endpoints/paths with host."""
     raw: list[str] = []
     raw += _lines(rd / "urls" / "priority_high.txt", limit=2500)
+    raw += _lines(rd / "urls" / "sensitive_files.txt", limit=2500)
+    raw += _lines(rd / "urls" / "juicy.txt", limit=1500)
     raw += _lines(rd / "js" / "endpoints.txt", limit=1500)
+    raw += _lines(rd / "js_deep" / "linkfinder_urls.txt", limit=1000)
     # live hosts as prefix for relative paths
     hosts = []
     for h in _lines(rd / "live" / "hostname_targets.txt", limit=80):

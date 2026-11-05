@@ -1,3 +1,13 @@
+## 2026-11-06 — Cross-stage exposure feed
+
+Methodology (wayback/JS → sensitive board → live probe), aligned with common BB recon practice:
+- `scripts/build_exposure_feed.py` merges urls/js/live/cloud hints → `urls/sensitive_files.txt`, `urls/juicy.txt`, `live/cloud_buckets.txt`
+- Workflow runs feed **before** priority/derived disclosure probes
+- Derived probes also read sensitive_files + linkfinder + juicy
+- Still never auto-CONFIRMED
+
+---
+
 ## 2026-11-06 — Exposure yield: misconfig paths + dorking/cloud/archive
 
 - Derived disclosure prioritizes live-host × high-ROI misconfig paths (env/git/actuator/swagger/sql/…)
