@@ -69,6 +69,13 @@ _ACTUATOR_ENV = re.compile(
 _ACTUATOR_LINKS = re.compile(r'"_links"\s*:\s*\{[\s\S]{0,400}"self"', re.I)
 _DIR_LISTING = re.compile(r"(Index of /|<title>\s*Index of)", re.I)
 _SOURCE_MAP = re.compile(r'("version"\s*:\s*3|"sources"\s*:\s*\[|"mappings"\s*:)', re.I)
+
+_FIREBASE = re.compile(r"apiKey\s*[:=]|firebaseConfig|firebaseio\.com|measurementId", re.I)
+_DOCKER_COMPOSE = re.compile(r"(?m)^(version\s*:|services\s*:)", re.I)
+_CONFIG_PROPS = re.compile(r"(?i)(jdbc:[a-z0-9]+:|password\s*=\s*\S{4,}|secret\s*=\s*\S{4,})")
+_GRAPHQL_INTRO = re.compile(r"__schema|__type|GraphQLSchema", re.I)
+_S3_LISTING = re.compile(r"<ListBucketResult|ListBucketResult xmlns", re.I)
+_GIT_CORE_STRICT = re.compile(r"\[core\]", re.I)
 _SENSITIVE_ENV_KEY = re.compile(
     r"(PASSWORD|SECRET|API_KEY|ACCESS_KEY|PRIVATE_KEY|APP_KEY|AWS_|DB_PASS|TOKEN)\s*=",
     re.I,
@@ -132,8 +139,11 @@ def classify_fixed_path_body(
         return _result("MALFORMED", "low", reasons + ["not_plausible_git_head"], family)
 
     if family == "git_config":
-        if _GIT_CONFIG.search(sample) and not _SPA.search(sample):
-            return _result("CONTENT_SUPPORTED", "medium", reasons + ["git_config_structure"], family)
+        # Nuclei-aligned: structural markers and not HTML
+        if (_GIT_CORE_STRICT.search(sample) or _GIT_CONFIG.search(sample)) and not (
+            _SPA.search(sample) or "<html" in sample.lower() or "<body" in sample.lower()
+        ):
+            return _result("CONTENT_SUPPORTED", "medium", reasons + ["git_config_structure_nuclei_style"], family)
         if _SPA.search(sample) or "<html" in sample.lower():
             return _result("SPA_CATCHALL", "medium", reasons + ["html_not_git_config"], family)
         if _DOC_MENTION.search(sample) and not _GIT_CONFIG.search(sample):
@@ -206,6 +216,52 @@ def classify_fixed_path_body(
             return _result("SPA_CATCHALL", "medium", reasons + ["html_not_source_map"], family)
         return _result("MALFORMED", "low", reasons + ["not_source_map_structure"], family)
 
+
+    if family == "firebase":
+        if _SPA.search(sample) and not _FIREBASE.search(sample):
+            return _result("SPA_CATCHALL", "medium", reasons + ["html_not_firebase"], family)
+        if _FIREBASE.search(sample) and not _SPA.search(sample):
+            return _result("CONTENT_SUPPORTED", "medium", reasons + ["firebase_config_structure"], family)
+        return _result("INCONCLUSIVE", "low", reasons + ["firebase_unclear"], family)
+
+    if family == "docker_compose":
+        if _DOCKER_COMPOSE.search(sample) and not _SPA.search(sample):
+            return _result("CONTENT_SUPPORTED", "medium", reasons + ["docker_compose_structure"], family)
+        if _SPA.search(sample):
+            return _result("SPA_CATCHALL", "medium", reasons + ["html_not_compose"], family)
+        return _result("MALFORMED", "low", reasons + ["not_compose"], family)
+
+    if family == "config_properties":
+        if _SPA.search(sample):
+            return _result("SPA_CATCHALL", "medium", reasons + ["html_not_properties"], family)
+        if _CONFIG_PROPS.search(sample):
+            return _result("CONTENT_SUPPORTED", "medium", reasons + ["properties_secret_or_jdbc"], family)
+        if blen > 20:
+            return _result("INCONCLUSIVE", "low", reasons + ["properties_body_present"], family)
+        return _result("EMPTY_BODY", "low", reasons + ["empty_properties"], family)
+
+    if family == "graphql_introspection":
+        if _GRAPHQL_INTRO.search(sample) and not _SPA.search(sample):
+            return _result("CONTENT_SUPPORTED", "medium", reasons + ["graphql_schema_markers"], family)
+        if _SPA.search(sample):
+            return _result("SPA_CATCHALL", "medium", reasons + ["html_not_graphql"], family)
+        return _result("INCONCLUSIVE", "low", reasons + ["graphql_no_schema"], family)
+
+    if family == "s3_listing":
+        if _S3_LISTING.search(sample):
+            return _result("CONTENT_SUPPORTED", "medium", reasons + ["s3_list_bucket_result"], family)
+        return _result("MALFORMED", "low", reasons + ["not_s3_listing"], family)
+
+    if family == "actuator_heapdump":
+        ct = (content_type or "").lower()
+        if "octet" in ct or "java-serialized" in ct:
+            return _result("CONTENT_SUPPORTED", "medium", reasons + ["heapdump_binary_hint"], family)
+        if blen > 1000 and not _SPA.search(sample) and not sample.lstrip().startswith("<"):
+            return _result("CONTENT_SUPPORTED", "medium", reasons + ["heapdump_large_non_html"], family)
+        if _SPA.search(sample) or "<html" in sample.lower():
+            return _result("SPA_CATCHALL", "medium", reasons + ["html_not_heapdump"], family)
+        return _result("INCONCLUSIVE", "low", reasons + ["heapdump_unclear"], family)
+
     # Unknown family
     if _SPA.search(sample):
         return _result("SPA_CATCHALL", "low", reasons + ["spa_fingerprint"], family)
@@ -215,6 +271,17 @@ def classify_fixed_path_body(
 
 
 def _path_family(path: str) -> str:
+    path_l = (path or "").lower()
+    if "heapdump" in path_l:
+        return "actuator_heapdump"
+    if "docker-compose" in path_l or path_l.endswith("compose.yml"):
+        return "docker_compose"
+    if "firebase" in path_l:
+        return "firebase"
+    if path_l.endswith(".properties") or "config.properties" in path_l:
+        return "config_properties"
+    if "graphql" in path_l:
+        return "graphql_introspection"
     if "/.git/head" in path or path.endswith("git/head") or path.rstrip("/").endswith(".git/head"):
         return "git_head"
     if "/.git/config" in path or path.endswith("git/config"):
@@ -328,4 +395,9 @@ if __name__ == "__main__":
     assert classify_fixed_path_body("/.git/HEAD", None)["disposition"] == "PATH_LEAD"
     assert classify_fixed_path_body("/.env", "<!DOCTYPE html><html><div id='root'>")["disposition"] == "SPA_CATCHALL"
     assert classify_fixed_path_body("/.env", "API_KEY=YOUR_API_KEY_HERE\n")["disposition"] == "PLACEHOLDER_ONLY"
+    assert classify_fixed_path_body("/.git/config", "[core]\n\trepositoryformatversion = 0\n")["is_content_supported"]
+    assert not classify_fixed_path_body("/.git/config", "<html><body>x</body></html>")["is_content_supported"]
+    assert classify_fixed_path_body("/actuator/env", '{"propertySources":[]}')["is_content_supported"]
+    assert classify_fixed_path_body("/x.js.map", '{"version":3,"sources":[],"mappings":""}')["is_content_supported"]
     print("self-check OK")
+

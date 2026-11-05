@@ -1,3 +1,13 @@
+## 2026-11-06 — P0 exposure matchers + sourceMappingURL + off-by-slash
+
+- Nuclei-style git_config matchers; actuator/env; new families (firebase, compose, properties, graphql, heapdump, s3_listing)
+- Misconfig paths: nginx off-by-slash git, heapdump, docker-compose, firebase, config.properties
+- Parse `sourceMappingURL` from JS bodies (capped) before sibling `.map`
+- Offline matcher benchmark + docs/EXPOSURE_DATAFLOW.md
+- Still never auto-CONFIRMED
+
+---
+
 ## 2026-11-06 — Cross-stage exposure feed
 
 Methodology (wayback/JS → sensitive board → live probe), aligned with common BB recon practice:

@@ -35,6 +35,7 @@ UA = os.environ.get("SCAN_USER_AGENT", "Mozilla/5.0 BugBountyCI-derived-disclosu
 # High-ROI misconfiguration / disclosure paths (passive GET only). Never CONFIRMED.
 # Ordered roughly by historical bug-bounty yield; budget truncates.
 MISCONFIG_PATHS = (
+    # Credentials / VCS (Nuclei + tips)
     "/.env",
     "/.env.local",
     "/.env.production",
@@ -44,21 +45,26 @@ MISCONFIG_PATHS = (
     "/.git/HEAD",
     "/.svn/entries",
     "/.aws/credentials",
-    "/aws.yml",
-    "/config.json",
-    "/config.yml",
-    "/appsettings.json",
-    "/appsettings.Development.json",
-    "/web.config",
-    "/phpinfo.php",
-    "/info.php",
-    "/server-status",
-    "/server-info",
+    # Nginx alias off-by-slash (Nuclei git-config-nginxoffbyslash)
+    "/static../.git/config",
+    "/js../.git/config",
+    "/assets../.git/config",
+    "/images../.git/config",
+    "/css../.git/config",
+    "/media../.git/config",
+    # Spring / debug
     "/actuator",
     "/actuator/env",
     "/actuator/health",
     "/actuator/configprops",
     "/actuator/mappings",
+    "/actuator/heapdump",
+    "/actuator/httptrace",
+    "/manage/actuator/env",
+    "/server-status",
+    "/debug/pprof",
+    "/debug/vars",
+    # API maps
     "/swagger-ui.html",
     "/swagger-ui/index.html",
     "/swagger/v1/swagger.json",
@@ -69,10 +75,20 @@ MISCONFIG_PATHS = (
     "/openapi.json",
     "/graphql",
     "/graphiql",
-    "/metrics",
-    "/debug/pprof",
-    "/debug/vars",
-    "/.DS_Store",
+    # Config / framework
+    "/config.json",
+    "/config.yml",
+    "/config.properties",
+    "/appsettings.json",
+    "/appsettings.Development.json",
+    "/web.config",
+    "/docker-compose.yml",
+    "/docker-compose.yaml",
+    "/firebase.json",
+    "/__/firebase/init.json",
+    "/phpinfo.php",
+    "/info.php",
+    # Backups
     "/backup.sql",
     "/dump.sql",
     "/database.sql",
@@ -80,19 +96,14 @@ MISCONFIG_PATHS = (
     "/backup.zip",
     "/site.zip",
     "/www.zip",
-    "/1.sql",
     "/.htpasswd",
+    "/.DS_Store",
     "/crossdomain.xml",
-    "/clientaccesspolicy.xml",
-    "/elmah.axd",
-    "/trace.axd",
-    "/_profiler/phpinfo",
-    "/console",
-    "/api/v1/config",
     "/api/config",
-    "/internal/config",
+    "/api/v1/config",
     "/.well-known/openid-configuration",
 )
+
 
 
 def candidates_from_misconfig_hosts(rd: Path, cap: int) -> list[tuple[str, str]]:
@@ -169,6 +180,61 @@ def _lines(path: Path, limit: int = 5000) -> list[str]:
 
 def _abs_http(u: str) -> bool:
     return u.startswith("http://") or u.startswith("https://")
+
+
+
+_SOURCEMAP_URL_RE = __import__("re").compile(
+    r"(?://[#@]|/\*)\s*sourceMappingURL\s*=\s*(\S+?)\s*(?:\*/)?\s*$",
+    __import__("re").I | __import__("re").M,
+)
+
+
+def candidates_from_sourcemap_comments(rd: Path, cap: int) -> list[tuple[str, str]]:
+    """Parse sourceMappingURL from JS bodies; also try sibling .map.
+
+    Methodology: JS recon tips — mapping comment beats blind suffix alone.
+    Budget-capped; soft-fail per URL. Never CONFIRMED.
+    """
+    files = _lines(rd / "js" / "files.txt", limit=400)
+    files += _lines(rd / "urls" / "sensitive_files.txt", limit=200)
+    out: list[tuple[str, str]] = []
+    seen: set[str] = set()
+    checked = 0
+    max_check = min(25, max(5, cap))
+    for u in files:
+        if not _abs_http(u):
+            continue
+        path = urlparse(u).path.lower()
+        if not path.endswith((".js", ".mjs", ".cjs")):
+            continue
+        if checked >= max_check:
+            break
+        checked += 1
+        status, _ctype, body = probe(u, timeout=5.0)
+        if body:
+            window = body[-2000:] if len(body) > 2000 else body
+            for m in _SOURCEMAP_URL_RE.finditer(window):
+                raw = (m.group(1) or "").strip().strip(chr(39)+chr(34))
+                if not raw or raw.startswith("data:"):
+                    continue
+                if raw.startswith("http://") or raw.startswith("https://"):
+                    target = raw
+                else:
+                    target = urljoin(u, raw)
+                if target in seen:
+                    continue
+                seen.add(target)
+                out.append((target, "source_map"))
+                if len(out) >= cap:
+                    return out
+        base = u.split("?", 1)[0]
+        target = base + ".map"
+        if target not in seen:
+            seen.add(target)
+            out.append((target, "source_map"))
+            if len(out) >= cap:
+                return out
+    return out
 
 
 def candidates_from_js(rd: Path, cap: int) -> list[tuple[str, str]]:
@@ -280,11 +346,13 @@ def run(rd: Path, budget: int, target: str) -> dict:
     idir = rd / "info_disclosure"
     idir.mkdir(parents=True, exist_ok=True)
     # Priority: live-host misconfig paths first (highest ROI), then JS maps, then backup siblings
-    mis_cap = max(30, (budget * 3) // 5)
-    map_cap = max(10, budget // 5)
-    bak_cap = max(5, budget - mis_cap - map_cap)
+    mis_cap = max(35, (budget * 3) // 5)
+    map_cap = max(15, budget // 5)
+    sm_cap = max(10, budget // 6)
+    bak_cap = max(5, budget - mis_cap - map_cap - sm_cap)
     cands = (
         candidates_from_misconfig_hosts(rd, mis_cap)
+        + candidates_from_sourcemap_comments(rd, sm_cap)
         + candidates_from_js(rd, map_cap)
         + candidates_from_paths(rd, bak_cap)
     )
@@ -399,6 +467,37 @@ def run(rd: Path, budget: int, target: str) -> dict:
     (rd / "meta" / "phases" / "derived_disclosure.json").write_text(
         json.dumps(phase, indent=2) + "\n", encoding="utf-8"
     )
+
+    # Data-flow provenance for operators / benchmarks
+    flow = {
+        "schema": "bugbountyci.exposure_dataflow.v1",
+        "stage": "derived_disclosure",
+        "inputs": [
+            "live/hostname_targets.txt",
+            "live/live.txt",
+            "js/files.txt",
+            "urls/sensitive_files.txt",
+            "urls/priority_high.txt",
+            "urls/juicy.txt",
+            "js_deep/linkfinder_urls.txt",
+        ],
+        "outputs": [
+            "info_disclosure/derived_probes.jsonl",
+            "info_disclosure/derived_probes_summary.json",
+            "info_disclosure/misconfig_content_hits.txt",
+            "source_maps/found.txt",
+        ],
+        "budget": budget,
+        "probed": summary["probed"],
+        "content_supported": summary.get("by_disposition", {}).get("CONTENT_SUPPORTED", 0),
+        "misconfig_content_hits": summary.get("misconfig_content_hits", 0),
+        "map_hits": summary.get("map_hits", 0),
+        "never_confirmed": True,
+    }
+    (rd / "meta" / "exposure_dataflow_derived.json").write_text(
+        __import__("json").dumps(flow, indent=2) + "\n", encoding="utf-8"
+    )
+
     print(json.dumps({"ok": True, **{k: summary[k] for k in ("probed", "map_hits", "backup_content_hits", "misconfig_content_hits", "by_disposition") if k in summary}}))
     return summary
 
