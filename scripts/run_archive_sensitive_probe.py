@@ -118,6 +118,34 @@ def main() -> int:
         if len(candidates) >= args.budget * 3:
             break
 
+
+    # If archive/url lists yielded nothing sensitive, seed from live hosts (same SENS patterns as paths)
+    if not candidates:
+        live_hosts = []
+        for rel in ("live/hostname_targets.txt", "live/live.txt"):
+            for line in _lines(rd / rel, 100):
+                s = line.strip()
+                if not s:
+                    continue
+                if s.startswith("http"):
+                    live_hosts.append(s.rstrip("/"))
+                else:
+                    live_hosts.append("https://" + s.split("/")[0])
+                if len(live_hosts) >= 25:
+                    break
+            if len(live_hosts) >= 25:
+                break
+        seed_paths = (
+            "/.env", "/.git/config", "/.git/HEAD", "/backup.sql", "/phpinfo.php",
+            "/actuator/env", "/swagger-ui.html", "/v2/api-docs", "/config.json",
+            "/.aws/credentials", "/web.config", "/api/swagger.json",
+        )
+        for base in live_hosts:
+            for path in seed_paths:
+                u = base.rstrip("/") + path
+                if u not in seen and in_scope_url(u, args.target):
+                    seen.add(u)
+                    candidates.append(u)
     # Prefer shorter path-like URLs first; P0 scope before live GET
     candidates = [u for u in candidates if in_scope_url(u, args.target)]
     candidates.sort(key=lambda x: (len(x), x))

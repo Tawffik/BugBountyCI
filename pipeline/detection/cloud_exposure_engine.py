@@ -397,11 +397,21 @@ def run(
         final = "provider_clue"
         execution = "passive_only"
 
+        # Active GET allowed on in_scope AND on name_guess when hostname embeds target label
+        # (e.g. target.s3.amazonaws.com) — still read-only, never CONFIRMED.
+        host_l = (rec.get("host") or "").lower()
+        target_l = (target or "").lower().split(".")[0]
+        name_guess_ok = (
+            rec["scope_disposition"] == "name_guess"
+            and target_l
+            and len(target_l) >= 3
+            and target_l in host_l
+        )
         allow_active = (
             enable_active
             and probes_done < max_probes
             and rec["provider_hypothesis"] in ("s3", "gcs", "azure_blob", "r2", "s3_ambiguous")
-            and rec["scope_disposition"] == "in_scope"  # P0: no active probe on name_guess
+            and (rec["scope_disposition"] == "in_scope" or name_guess_ok)
         )
         if allow_active:
             # probe root only

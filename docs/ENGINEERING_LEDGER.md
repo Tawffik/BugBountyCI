@@ -1,3 +1,14 @@
+## 2026-11-06 — Exposure yield: misconfig paths + dorking/cloud/archive
+
+- Derived disclosure prioritizes live-host × high-ROI misconfig paths (env/git/actuator/swagger/sql/…)
+- Default budget 120; workflow passes budget explicitly
+- Dorking: BBCI_GH_TOKEN chain, max 5 priority queries, 6s sleep, one Retry-After retry
+- Cloud: active GET on name_guess when hostname embeds target label; probe cap 30
+- Archive sensitive: seed live hosts when URL lists yield 0 sensitive candidates
+- Goal: more CONTENT_SUPPORTED / real exposure leads without auto-CONFIRMED
+
+---
+
 ## 2026-11-04 — Fail-closed OR/SSRF/blocked_surface + resolve order
 
 - OpenRedirect + SSRF: no TARGET/apex → zero candidates (fail-closed)

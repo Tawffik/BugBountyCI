@@ -27,10 +27,128 @@ if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 from pipeline.scope import in_scope_url, resolve_target_domain  # noqa: E402
 
-DEFAULT_BUDGET = 80
+DEFAULT_BUDGET = 120
 BACKUP_SUFFIXES = (".bak", ".old", ".orig", "~")
 MAP_SUFFIX = ".map"
 UA = os.environ.get("SCAN_USER_AGENT", "Mozilla/5.0 BugBountyCI-derived-disclosure/1.0")
+
+# High-ROI misconfiguration / disclosure paths (passive GET only). Never CONFIRMED.
+# Ordered roughly by historical bug-bounty yield; budget truncates.
+MISCONFIG_PATHS = (
+    "/.env",
+    "/.env.local",
+    "/.env.production",
+    "/.env.development",
+    "/.env.backup",
+    "/.git/config",
+    "/.git/HEAD",
+    "/.svn/entries",
+    "/.aws/credentials",
+    "/aws.yml",
+    "/config.json",
+    "/config.yml",
+    "/appsettings.json",
+    "/appsettings.Development.json",
+    "/web.config",
+    "/phpinfo.php",
+    "/info.php",
+    "/server-status",
+    "/server-info",
+    "/actuator",
+    "/actuator/env",
+    "/actuator/health",
+    "/actuator/configprops",
+    "/actuator/mappings",
+    "/swagger-ui.html",
+    "/swagger-ui/index.html",
+    "/swagger/v1/swagger.json",
+    "/v2/api-docs",
+    "/v3/api-docs",
+    "/api/swagger.json",
+    "/api-docs",
+    "/openapi.json",
+    "/graphql",
+    "/graphiql",
+    "/metrics",
+    "/debug/pprof",
+    "/debug/vars",
+    "/.DS_Store",
+    "/backup.sql",
+    "/dump.sql",
+    "/database.sql",
+    "/db.sql",
+    "/backup.zip",
+    "/site.zip",
+    "/www.zip",
+    "/1.sql",
+    "/.htpasswd",
+    "/crossdomain.xml",
+    "/clientaccesspolicy.xml",
+    "/elmah.axd",
+    "/trace.axd",
+    "/_profiler/phpinfo",
+    "/console",
+    "/api/v1/config",
+    "/api/config",
+    "/internal/config",
+    "/.well-known/openid-configuration",
+)
+
+
+def candidates_from_misconfig_hosts(rd: Path, cap: int) -> list[tuple[str, str]]:
+    """Build absolute URLs: each live host × high-ROI disclosure paths."""
+    bases: list[str] = []
+    seen_h: set[str] = set()
+    for rel in (
+        "live/hostname_targets.txt",
+        "live/live.txt",
+        "urls/priority_hosts.txt",
+    ):
+        for line in _lines(rd / rel, limit=200):
+            s = line.strip()
+            if not s:
+                continue
+            if s.startswith("http://") or s.startswith("https://"):
+                from urllib.parse import urlparse as _up
+                h = (_up(s).hostname or "").lower()
+                scheme = _up(s).scheme or "https"
+            else:
+                h = s.split("/")[0].split(":")[0].lower()
+                scheme = "https"
+            if not h or h in seen_h:
+                continue
+            seen_h.add(h)
+            bases.append(f"{scheme}://{h}")
+            if len(bases) >= 40:
+                break
+        if len(bases) >= 40:
+            break
+    out: list[tuple[str, str]] = []
+    seen: set[str] = set()
+    for base in bases:
+        for path in MISCONFIG_PATHS:
+            u = base.rstrip("/") + path
+            if u in seen:
+                continue
+            seen.add(u)
+            kind = "misconfig_path"
+            if path.endswith(".map") or path.endswith(".js"):
+                kind = "source_map"
+            elif ".env" in path:
+                kind = "env_file"
+            elif ".git" in path:
+                kind = "git_exposure"
+            elif "swagger" in path or "api-docs" in path or "openapi" in path:
+                kind = "swagger"
+            elif "actuator" in path:
+                kind = "actuator"
+            elif path.endswith((".sql", ".zip", ".bak")):
+                kind = "backup"
+            out.append((u, kind))
+            if len(out) >= cap:
+                return out
+    return out
+
 
 
 def _lines(path: Path, limit: int = 5000) -> list[str]:
@@ -156,16 +274,31 @@ def interesting(disposition: str) -> bool:
 def run(rd: Path, budget: int, target: str) -> dict:
     idir = rd / "info_disclosure"
     idir.mkdir(parents=True, exist_ok=True)
-    map_cap = max(10, budget // 2)
-    bak_cap = budget - map_cap
-    cands = candidates_from_js(rd, map_cap) + candidates_from_paths(rd, bak_cap)
+    # Priority: live-host misconfig paths first (highest ROI), then JS maps, then backup siblings
+    mis_cap = max(30, (budget * 3) // 5)
+    map_cap = max(10, budget // 5)
+    bak_cap = max(5, budget - mis_cap - map_cap)
+    cands = (
+        candidates_from_misconfig_hosts(rd, mis_cap)
+        + candidates_from_js(rd, map_cap)
+        + candidates_from_paths(rd, bak_cap)
+    )
     # P0 Scope Firewall
     cands = [(u, k) for u, k in cands if in_scope_url(u, target)]
-    cands = cands[:budget]
+    # de-dupe preserve order
+    seen = set()
+    ordered = []
+    for u, k in cands:
+        if u in seen:
+            continue
+        seen.add(u)
+        ordered.append((u, k))
+    cands = ordered[:budget]
 
     results = []
     map_hits: list[str] = []
     bak_hits: list[str] = []
+    misconfig_hits: list[str] = []
 
     for url, kind in cands:
         status, ctype, body = probe(url)
@@ -200,6 +333,12 @@ def run(rd: Path, budget: int, target: str) -> dict:
                 row["disposition"] = row.get("disposition") or "CONTENT_SUPPORTED"
         if kind == "backup_sibling" and disp == "CONTENT_SUPPORTED":
             bak_hits.append(f"[DERIVED-BACKUP] {url} ({disp})")
+        if kind in ("misconfig_path", "env_file", "git_exposure", "swagger", "actuator", "backup") and disp == "CONTENT_SUPPORTED":
+            misconfig_hits.append(url)
+            # Promote strong content to easy-wins style lead file
+            lead_f = idir / "misconfig_content_hits.txt"
+            with lead_f.open("a", encoding="utf-8") as fh:
+                fh.write(url + chr(9) + kind + chr(9) + str(disp) + chr(10))
 
     out_jsonl = idir / "derived_probes.jsonl"
     with out_jsonl.open("w", encoding="utf-8") as fh:
@@ -228,6 +367,7 @@ def run(rd: Path, budget: int, target: str) -> dict:
         "probed": len(results),
         "map_hits": len(map_hits),
         "backup_content_hits": len(bak_hits),
+        "misconfig_content_hits": len(misconfig_hits),
         "by_disposition": {},
         "note": "Derived probes only; never CONFIRMED. HTML/WAF dispositions are noise.",
     }
@@ -242,18 +382,19 @@ def run(rd: Path, budget: int, target: str) -> dict:
         "schema": "bugbountyci.phase.v1",
         "phase": "derived_disclosure",
         "status": "ok",
-        "detail": f"probed={summary['probed']} map_hits={summary['map_hits']} bak={summary['backup_content_hits']}",
+        "detail": f"probed={summary['probed']} map={summary['map_hits']} bak={summary['backup_content_hits']} misconfig={summary.get('misconfig_content_hits',0)}",
         "counts": {
             "probed": summary["probed"],
             "map_hits": summary["map_hits"],
             "backup_content_hits": summary["backup_content_hits"],
+            "misconfig_content_hits": summary.get("misconfig_content_hits", 0),
         },
     }
     (rd / "meta" / "phases").mkdir(parents=True, exist_ok=True)
     (rd / "meta" / "phases" / "derived_disclosure.json").write_text(
         json.dumps(phase, indent=2) + "\n", encoding="utf-8"
     )
-    print(json.dumps({"ok": True, **{k: summary[k] for k in ("probed", "map_hits", "backup_content_hits", "by_disposition")}}))
+    print(json.dumps({"ok": True, **{k: summary[k] for k in ("probed", "map_hits", "backup_content_hits", "misconfig_content_hits", "by_disposition") if k in summary}}))
     return summary
 
 

@@ -45,7 +45,21 @@ def github_search(token: str, query: str, per_page: int = 5) -> tuple[str, list[
     except urllib.error.HTTPError as e:
         retry = e.headers.get("Retry-After") if e.headers else None
         if e.code in (403, 429):
-            return "RATE_LIMIT", [], f"http_{e.code} retry_after={retry}"
+            # One polite retry after Retry-After (capped) — improves yield under secondary limits
+            try:
+                wait = min(45, int(retry or 12))
+            except Exception:
+                wait = 12
+            time.sleep(wait)
+            try:
+                with urllib.request.urlopen(req, timeout=25) as resp2:
+                    body2 = json.loads(resp2.read().decode("utf-8", errors="replace"))
+                    items2 = body2.get("items") or []
+                    total2 = body2.get("total_count", 0)
+                    st2 = "COMPLETED_WITH_CANDIDATES" if items2 else "COMPLETED_ZERO"
+                    return st2, items2, f"total={total2}_after_retry"
+            except Exception:
+                return "RATE_LIMIT", [], f"http_{e.code} retry_after={retry}"
         if e.code == 401:
             return "ERROR", [], "http_401"
         if e.code == 422:
@@ -59,13 +73,14 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--target", required=True)
     ap.add_argument("--output", required=True)
-    ap.add_argument("--token", default=os.environ.get("GITHUB_TOKEN") or "")
+    ap.add_argument("--token", default=os.environ.get("BBCI_GH_TOKEN") or os.environ.get("WORKFLOW_PAT") or os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN") or "")
     ap.add_argument(
         "--registry",
         default=str(Path(__file__).resolve().parents[1] / "config" / "dorking_query_registry.json"),
     )
     ap.add_argument("--max-per-query", type=int, default=5)
-    ap.add_argument("--sleep-sec", type=float, default=2.0, help="Delay between queries (rate limit hygiene)")
+    ap.add_argument("--sleep-sec", type=float, default=float(os.environ.get("DORKING_SLEEP_SEC") or 6.0), help="Delay between queries (rate limit hygiene)")
+    ap.add_argument("--max-queries", type=int, default=int(os.environ.get("DORKING_MAX_QUERIES") or 5), help="Cap queries to reduce secondary rate limits")
     args = ap.parse_args()
     out = Path(args.output)
     out.mkdir(parents=True, exist_ok=True)
