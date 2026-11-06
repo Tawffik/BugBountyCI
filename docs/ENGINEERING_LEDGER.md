@@ -1,3 +1,11 @@
+## 2026-11-07 — Wayback important file-extension live filter
+
+- Stage: historical URLs × important extensions → probe → keep 200/404
+- Body classify on 200; HISTORICAL_404 tracked for forgotten paths
+- Budget by hunting_mode; scope fail-closed; never CONFIRMED
+
+---
+
 ## 2026-11-06 — Hub tips → bounded pipeline gains
 
 - Present vs historical URL lanes (Katana vs Waymore/wayback)

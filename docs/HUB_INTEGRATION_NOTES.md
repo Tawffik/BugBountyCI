@@ -24,3 +24,14 @@
 
 ## Superdrug lesson
 Derived probes were mostly `WAF_CHALLENGE`. More techniques would not equal more CONTENT_SUPPORTED without origin/host selection quality.
+
+## Wayback important extensions stage
+
+`scripts/run_wayback_important_ext_probe.py`
+
+1. Filter waymore/wayback/gau/historical lanes for high-value extensions (`.env`, `.sql`, `.map`, configs, keys, actuator, …)
+2. Scope check
+3. Live GET (budget 40–120)
+4. Keep **200** and **404** only
+5. Classify 200 bodies → `CONTENT_SUPPORTED` leads when structure matches
+6. Outputs under `urls/wayback_important_*.txt` and `info_disclosure/wayback_important_ext_*`

@@ -1430,6 +1430,27 @@ jobs:
             echo "ℹ️ tag_url_surface_lanes.py missing — skip"
           fi
 
+
+      - name: "📁 Wayback important extensions → live 200/404 extract"
+        continue-on-error: true
+        timeout-minutes: 12
+        run: |
+          RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD/info_disclosure" "$RD/meta/phases" "$RD/logs" "$RD/urls"
+          BUDGET=80
+          case "${HUNTING_MODE:-normal}" in
+            light) BUDGET=40 ;;
+            aggressive) BUDGET=120 ;;
+          esac
+          if [ -f scripts/run_wayback_important_ext_probe.py ]; then
+            python3 scripts/run_wayback_important_ext_probe.py \
+              --results-dir "$RD" --target "$TARGET" --budget "$BUDGET" \
+              2>>"$RD/logs/wayback_important_ext.log" || echo "⚠️ wayback important-ext soft-failed"
+            echo "wayback_important_ext: $(head -c 500 "$RD/meta/wayback_important_ext.json" 2>/dev/null || echo none)"
+          else
+            echo "ℹ️ run_wayback_important_ext_probe.py missing — skip"
+          fi
+
       - name: "📦 Archive sensitive probe (early — Tips mile after URLs)"
         continue-on-error: true
         timeout-minutes: 8
