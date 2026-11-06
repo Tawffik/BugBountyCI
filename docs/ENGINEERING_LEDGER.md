@@ -1,3 +1,11 @@
+## 2026-11-07 — Expand wayback important-ext families (additive)
+
+- Stage remains separate from archive_sensitive / derived_disclosure
+- Added office/docs (pdf/doc/xls/csv/ppt), keys, dumps, source residue, debug panels
+- No removal of prior stages
+
+---
+
 ## 2026-11-07 — Wayback important file-extension live filter
 
 - Stage: historical URLs × important extensions → probe → keep 200/404

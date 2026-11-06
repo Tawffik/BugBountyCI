@@ -2,8 +2,10 @@
 """Wayback / historical URLs → important file extensions → live status 200|404.
 
 Purpose (operator request):
-  From archive URL sets, keep paths with high-value extensions/names, probe live,
-  retain 200 and 404 responses, and extract content leads from 200 bodies.
+  ADDITIONAL stage (does not disable archive_sensitive / derived / exposure_feed).
+  From archive URL sets, keep paths with high-value extensions/names including
+  office/docs (pdf/doc/xls/csv), backups, configs, maps, keys; probe live;
+  retain 200 and 404; extract content leads from 200 bodies.
 
 Never CONFIRMED. Scope fail-closed. Budget-capped.
 """
@@ -41,28 +43,62 @@ except Exception:
                 "never_confirmed": True,
             }
 
-# Important extensions & basename markers common on Wayback for disclosure/misconfig
+# Important extensions & path markers (ADDITIONAL stage — does not replace
+# archive_sensitive / derived_disclosure / exposure_feed).
+# Families: secrets/config, backups, archives, source maps, cloud/k8s,
+# office/docs (pdf/doc/xls/csv...), dumps/logs, keys/certs, VCS, debug panels.
 EXT_RE = re.compile(
     r"(?i)\.("
-    r"env|sql|bak|old|orig|save|swp|tmp|temp|"
-    r"zip|tar|gz|tgz|rar|7z|"
-    r"map|js\.map|"
-    r"json|ya?ml|xml|toml|ini|cfg|conf|config|properties|"
-    r"log|txt|csv|dump|"
-    r"pem|key|p12|pfx|crt|cer|"
-    r"php~|php\.bak|asp\.bak|aspx\.bak|"
-    r"git/config|git/HEAD|gitignore|htpasswd|htaccess|"
-    r"DS_Store|docker-compose\.ya?ml|kubeconfig|"
-    r"aws/credentials|bash_history|sh_history"
+    # secrets / env / config
+    r"env|env\.[a-z0-9_\-]+|"
+    r"ini|cfg|conf|config|properties|toml|plist|"
+    # data dumps / db
+    r"sql|sqlite|db|mdb|dump|rdb|"
+    # backups / editor residue
+    r"bak|backup|old|orig|copy|save|swp|swo|tmp|temp|dist|"
+    r"php~|asp~|aspx~|jsp~|"
+    # archives
+    r"zip|rar|7z|tar|tgz|gz|bz2|xz|"
+    # source maps / frontend leak
+    r"map|js\.map|css\.map|"
+    # structured config / API
+    r"json|ya?ml|xml|wsdl|xsd|"
+    # docs / office / sheets (Wayback often exposes internal docs)
+    r"pdf|doc|docx|xls|xlsx|xlsm|csv|tsv|odt|ods|rtf|ppt|pptx|"
+    # logs / text exports
+    r"log|txt|out|err|"
+    # keys / certs
+    r"pem|key|p12|pfx|crt|cer|der|jks|keystore|"
+    # source / package leaks
+    r"py|rb|java|go|rs|php|asp|aspx|jsp|cs|"
+    r"git/config|git/HEAD|gitignore|gitattributes|"
+    r"htpasswd|htaccess|DS_Store|"
+    r"docker-compose\.ya?ml|kubeconfig|"
+    r"aws/credentials|bash_history|sh_history|zsh_history|"
+    r"npmrc|yarnrc|netrc|pgpass|my\.cnf"
     r")(\?|#|$|/)"
 )
-# also path segments without classic ext
 NAME_RE = re.compile(
-    r"(?i)/(?:\.env(?:\.[a-z0-9]+)?|\.git(?:/|$)|backup|phpinfo|"
-    r"actuator/(?:env|health|mappings|heapdump)|"
-    r"swagger|api-docs|openapi|"
+    r"(?i)/(?:"
+    r"\.env(?:\.[a-z0-9_\-]+)?|"
+    r"\.git(?:/|$)|"
+    r"backup(?:s)?(?:/|$)|"
+    r"phpinfo(?:\.php)?|"
+    r"actuator/(?:env|health|mappings|heapdump|configprops|beans)|"
+    r"swagger(?:-ui)?|api-docs|openapi(?:\.json|\.ya?ml)?|"
     r"wp-config\.php|web\.config|"
-    r"id_rsa|credentials)"
+    r"id_rsa|id_dsa|authorized_keys|"
+    r"credentials(?:\.json|\.xml|\.txt)?|"
+    r"secrets?(?:\.json|\.ya?ml|\.txt)?|"
+    r"\.aws/credentials|"
+    r"server-status|server-info|"
+    r"elmah\.axd|trace\.axd|"
+    r"graphql|"
+    r"debug(?:/|$)|"
+    r"adminer|phpmyadmin|"
+    r"thumbs\.db|"
+    r"crossdomain\.xml|clientaccesspolicy\.xml"
+    r")"
 )
 
 SOURCES = (

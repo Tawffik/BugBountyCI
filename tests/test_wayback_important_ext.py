@@ -34,3 +34,14 @@ def test_collect_candidates_scope_and_filter(tmp_path, monkeypatch):
     assert any("db.sql" in u for u in cands)
     assert all("evil.com" not in u for u in cands)
     assert all(m._is_important(u) for u in cands)
+
+def test_office_and_docs_and_keys():
+    m = _load()
+    assert m._is_important("https://x.test/internal/report.pdf")
+    assert m._is_important("https://x.test/hr/salaries.xlsx")
+    assert m._is_important("https://x.test/notes.docx")
+    assert m._is_important("https://x.test/export.csv")
+    assert m._is_important("https://x.test/id_rsa")
+    assert m._is_important("https://x.test/.aws/credentials")
+    assert m._is_important("https://x.test/app/config.properties")
+    assert not m._is_important("https://x.test/images/banner.jpg")
