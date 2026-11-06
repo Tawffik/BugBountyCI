@@ -254,9 +254,24 @@ def gen_techniques(url: str, tech: str) -> List[Tuple[str, str, Dict[str, str], 
             add("midpath", "GET", f"{parsed.scheme}://{parsed.netloc}{prefix}{mid}{last}", None)
 
     def methods():
-        for m in ("POST", "OPTIONS", "HEAD"):
+        for m in ("POST", "PUT", "OPTIONS", "HEAD"):
             add(f"method-{m}", m, url, None)
         add("method-override", "GET", url, {"X-HTTP-Method-Override": "POST"})
+        add("method-override-put", "POST", url, {"X-HTTP-Method-Override": "PUT"})
+
+    def case_mix():
+        # Hub / HackTricks: case-sensitive ACL on path segment
+        segs = [s for s in path.split("/") if s]
+        if not segs:
+            return
+        last = segs[-1]
+        if last.isalpha() or any(c.isalpha() for c in last):
+            mixed = "".join(c.upper() if i % 2 == 0 else c.lower() for i, c in enumerate(last))
+            upper = last.upper()
+            prefix = "/" + "/".join(segs[:-1]) if len(segs) > 1 else ""
+            for variant in (mixed, upper):
+                if variant != last:
+                    add("case-mix", "GET", f"{parsed.scheme}://{parsed.netloc}{prefix}/{variant}", None)
 
     def char_encode():
         segs = path.rstrip("/").split("/")
@@ -269,12 +284,12 @@ def gen_techniques(url: str, tech: str) -> List[Tuple[str, str, Dict[str, str], 
     order = {
         "azure": [azure_q, header_ip, header_rewrite, endpaths, fake_ext, char_encode],
         "cloudflare": [fake_ext, char_encode, endpaths, header_rewrite, midpaths],
-        "nginx": [midpaths, endpaths, header_rewrite, char_encode],
-        "nextjs": [header_rewrite, methods, endpaths, fake_ext],
-        "unknown": [header_rewrite, endpaths, fake_ext, midpaths, header_ip, methods, char_encode],
+        "nginx": [midpaths, endpaths, header_rewrite, char_encode, case_mix, methods],
+        "nextjs": [header_rewrite, methods, case_mix, endpaths, fake_ext],
+        "unknown": [header_rewrite, methods, case_mix, endpaths, fake_ext, header_ip, midpaths, char_encode],
         "aws": [header_rewrite, header_ip, endpaths, fake_ext],
     }.get(tech, None) or [
-        header_rewrite, endpaths, fake_ext, midpaths, header_ip, methods, char_encode
+        header_rewrite, methods, case_mix, endpaths, fake_ext, header_ip, midpaths, char_encode
     ]
     for gen in order:
         gen()

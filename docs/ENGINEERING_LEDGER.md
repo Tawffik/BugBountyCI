@@ -1,3 +1,12 @@
+## 2026-11-06 — Hub tips → bounded pipeline gains
+
+- Present vs historical URL lanes (Katana vs Waymore/wayback)
+- Passive cloud URL hints (S3/GCS/Azure/Firebase) before cloud engine
+- Smart 403: case-mix + PUT/method-override prioritized under cap
+- Documented rejects: bulk 5k 403 list, blind Shodan
+
+---
+
 ## 2026-11-06 — P0 exposure matchers + sourceMappingURL + off-by-slash
 
 - Nuclei-style git_config matchers; actuator/env; new families (firebase, compose, properties, graphql, heapdump, s3_listing)

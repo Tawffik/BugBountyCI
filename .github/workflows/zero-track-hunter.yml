@@ -1416,6 +1416,20 @@ jobs:
             echo '{"phase":"gate_urls","status":"ok","detail":"urls='"$U"'","ts":"'"$(date -u +%Y-%m-%dT%H:%M:%SZ)"'"}' > "$RD/meta/phases/gate_urls.json"
           fi
 
+
+      - name: "🗺️ URL surface lanes — present (Katana) vs historical (Waymore)"
+        continue-on-error: true
+        run: |
+          RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD/meta/phases" "$RD/logs"
+          if [ -f scripts/tag_url_surface_lanes.py ]; then
+            python3 scripts/tag_url_surface_lanes.py --results-dir "$RD" \
+              2>>"$RD/logs/url_surface_lanes.log" || echo "⚠️ url surface lanes soft-failed"
+            echo "surface_lanes: $(head -c 400 "$RD/meta/url_surface_lanes.json" 2>/dev/null || echo none)"
+          else
+            echo "ℹ️ tag_url_surface_lanes.py missing — skip"
+          fi
+
       - name: "📦 Archive sensitive probe (early — Tips mile after URLs)"
         continue-on-error: true
         timeout-minutes: 8
@@ -2525,6 +2539,12 @@ jobs:
           # Replaces status-only 200/403 lines as the sole cloud story; still writes live/cloud_buckets.txt.
           mkdir -p "$RD/detection" "$RD/logs" "$RD/meta/phases"
           chmod +x scripts/run_cloud_exposure.sh 2>/dev/null || true
+
+          if [ -f scripts/extract_cloud_hints_from_urls.py ]; then
+            python3 scripts/extract_cloud_hints_from_urls.py --results-dir "$RD" \
+              2>>"$RD/logs/cloud_url_hints.log" || echo "⚠️ cloud url hints soft-failed"
+          fi
+
           bash scripts/run_cloud_exposure.sh "$RD" "$TARGET" || true
           echo "✅ Cloud exposure candidates/leads: $(wc -l < "$RD/live/cloud_buckets.txt" 2>/dev/null || echo 0) (see detection/cloud_exposure_summary.json)"
 
