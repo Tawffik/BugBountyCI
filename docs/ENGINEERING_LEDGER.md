@@ -1,3 +1,16 @@
+## 2026-11-07 — Integration gaps: archive yield + smart_403 fuel
+
+Root causes (from superdrug e34dc2d measurement):
+- archive_sensitive: OOS sensitive URLs filled the collect budget, then scope
+  filter wiped the list → candidates_considered=0 (skipped live seed).
+  Fix: scope at collect-time; seed only if in-scope list empty; add historical boards.
+- smart_403: collect_blocked_urls too narrow/fragile → endpoints_selected=0 despite
+  AC non-NOISE. Fix: robust engine_results + diffs + blocked_surface boards.
+
+Not a WAF/IP fix. Not new stages.
+
+---
+
 ## 2026-11-07 — Expand wayback important-ext families (additive)
 
 - Stage remains separate from archive_sensitive / derived_disclosure

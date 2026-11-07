@@ -299,10 +299,16 @@ def gen_techniques(url: str, tech: str) -> List[Tuple[str, str, Dict[str, str], 
 
 
 def collect_blocked_urls(results_dir: str, target: Optional[str], limit: int) -> List[str]:
+    """Collect observed 401/403 (and blocked-surface) URLs for bounded techniques.
+
+    Integration gap fix: parse AC engine_results + response_diffs robustly,
+    and blocked_surface lists — empty collect made smart_403 a no-op even when
+    access_control reported non-NOISE evidence.
+    """
     found: List[str] = []
     seen = set()
 
-    def add(u: str):
+    def add(u: str) -> None:
         u = _norm_url(u)
         if not u or u in seen:
             return
@@ -311,26 +317,31 @@ def collect_blocked_urls(results_dir: str, target: Optional[str], limit: int) ->
         seen.add(u)
         found.append(u)
 
+    def status_is_blocked(st) -> bool:
+        try:
+            return int(st) in (401, 403)
+        except Exception:
+            return False
+
     # smart-fuzzing response diffs with 401/403
     rd = os.path.join(results_dir, "smart-fuzzing", "response_diffs.json")
     if os.path.isfile(rd):
         try:
             data = json.load(open(rd, encoding="utf-8", errors="replace"))
-            rows = data if isinstance(data, list) else data.get("diffs") or data.get("results") or []
+            rows = data if isinstance(data, list) else (
+                data.get("diffs") or data.get("results") or data.get("items") or []
+            )
             for row in rows:
                 if not isinstance(row, dict):
                     continue
                 st = row.get("status") or row.get("status_code") or (row.get("response") or {}).get("status")
-                try:
-                    st_i = int(st)
-                except Exception:
+                if not status_is_blocked(st):
                     continue
-                if st_i in (401, 403):
-                    add(str(row.get("url") or row.get("target") or ""))
+                add(str(row.get("url") or row.get("target") or row.get("uri") or ""))
         except Exception:
             pass
 
-    # engine_results access-control targets
+    # Access-control engine_results.json (list of engine run dicts)
     er = os.path.join(results_dir, "detection", "engine_results.json")
     if os.path.isfile(er):
         try:
@@ -338,26 +349,74 @@ def collect_blocked_urls(results_dir: str, target: Optional[str], limit: int) ->
             if isinstance(data, dict):
                 data = [data]
             for eng in data or []:
+                if not isinstance(eng, dict):
+                    continue
                 for ev in eng.get("evidence") or []:
-                    t = (ev.get("candidate") or {}).get("target") or ""
-                    add(str(t))
+                    if not isinstance(ev, dict):
+                        continue
+                    cand = ev.get("candidate") or {}
+                    if not isinstance(cand, dict):
+                        continue
+                    turl = str(cand.get("target") or cand.get("url") or "")
+                    # Prefer evidence that was actually a blocked baseline when noted
+                    meta = cand.get("metadata") or {}
+                    st = (
+                        (ev.get("details") or {}).get("baseline_status")
+                        or meta.get("baseline_status")
+                        or meta.get("status")
+                    )
+                    if st is not None and not status_is_blocked(st):
+                        # still allow LEAD/HIGH_SIGNAL paths — may need technique retry
+                        cls = (ev.get("classification") or "").upper()
+                        if cls not in ("LEAD", "HIGH_SIGNAL", "LOW_SIGNAL"):
+                            continue
+                    add(turl)
         except Exception:
             pass
 
-    # interesting / admin-ish from hostname ranking
-    for rel in ("live/hostname_targets.txt", "ai_infra/admin_panels.txt"):
-        p = os.path.join(results_dir, rel)
-        if not os.path.isfile(p):
+    # Explicit blocked surface boards (if present)
+    for rel in (
+        "urls/blocked_surface.txt",
+        "live/blocked_surface.txt",
+        "smart-fuzzing/blocked_urls.txt",
+        "detection/blocked_urls.txt",
+    ):
+        pth = os.path.join(results_dir, rel)
+        if not os.path.isfile(pth):
             continue
-        with open(p, encoding="utf-8", errors="replace") as f:
-            for line in f:
-                u = line.strip().split()[0] if line.strip() else ""
-                if u.startswith("http") and any(x in u.lower() for x in ("admin", "internal", "manage", "dashboard", "api/")):
-                    add(u)
-                if len(found) >= limit * 3:
-                    break
+        try:
+            with open(pth, encoding="utf-8", errors="replace") as f:
+                for line in f:
+                    add(line.strip().split()[0] if line.strip() else "")
+                    if len(found) >= limit * 4:
+                        break
+        except Exception:
+            pass
+
+    # Admin-ish live hosts as last resort (host root only — techniques still bounded)
+    if len(found) < max(3, limit // 2):
+        for rel in ("live/hostname_targets.txt", "ai_infra/admin_panels.txt"):
+            pth = os.path.join(results_dir, rel)
+            if not os.path.isfile(pth):
+                continue
+            try:
+                with open(pth, encoding="utf-8", errors="replace") as f:
+                    for line in f:
+                        u = line.strip().split()[0] if line.strip() else ""
+                        if not u:
+                            continue
+                        if not u.startswith("http"):
+                            u = "https://" + u
+                        low = u.lower()
+                        if any(x in low for x in ("admin", "internal", "manage", "dashboard", "staging", "api")):
+                            add(u)
+                        if len(found) >= limit * 3:
+                            break
+            except Exception:
+                pass
 
     return found[:limit]
+
 
 
 def run_engine(

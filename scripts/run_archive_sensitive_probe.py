@@ -99,57 +99,84 @@ def main() -> int:
     out_dir.mkdir(parents=True, exist_ok=True)
     (rd / "meta" / "phases").mkdir(parents=True, exist_ok=True)
 
+    target = (args.target or "").strip()
     candidates: list[str] = []
     seen: set[str] = set()
-    for rel in ("urls/priority_high.txt", "urls/sensitive_files.txt", "urls/juicy.txt", "urls/waymore.txt", "urls/gau.txt", "urls/wayback.txt", "urls/all.txt"):
-        for u in _lines(rd / rel, 80000):
-            if not SENS.search(u):
-                continue
-            # prefer https, skip huge query noise
-            if len(u) > 250:
-                continue
-            key = u.split("#")[0]
-            if key in seen:
-                continue
-            seen.add(key)
-            candidates.append(u)
-            if len(candidates) >= args.budget * 3:
+    # Prefer historical/sensitive boards first. Scope at collect-time so OOS
+    # matches cannot fill the budget and then wipe the list (root cause of
+    # candidates_considered=0 with huge waymore on scoped targets).
+    source_files = (
+        "urls/sensitive_files.txt",
+        "urls/wayback_important_ext_candidates.txt",
+        "urls/surface_historical_interesting.txt",
+        "urls/priority_high.txt",
+        "urls/juicy.txt",
+        "urls/waymore.txt",
+        "urls/wayback.txt",
+        "urls/gau.txt",
+        "urls/all.txt",
+    )
+    budget_pool = max(args.budget * 5, 80)
+
+    def _accept(u: str) -> bool:
+        u = (u or "").strip()
+        if not u or not u.startswith("http") or len(u) > 300:
+            return False
+        if not SENS.search(u):
+            return False
+        key = u.split("#")[0]
+        if key in seen:
+            return False
+        if target and not in_scope_url(u, target):
+            return False
+        seen.add(key)
+        candidates.append(u)
+        return True
+
+    for rel in source_files:
+        for u in _lines(rd / rel, 100000):
+            _accept(u)
+            if len(candidates) >= budget_pool:
                 break
-        if len(candidates) >= args.budget * 3:
+        if len(candidates) >= budget_pool:
             break
 
-
-    # If archive/url lists yielded nothing sensitive, seed from live hosts (same SENS patterns as paths)
+    # Seed live misconfig paths only when in-scope sensitive list is empty
     if not candidates:
-        live_hosts = []
+        live_hosts: list[str] = []
         for rel in ("live/hostname_targets.txt", "live/live.txt"):
-            for line in _lines(rd / rel, 100):
+            for line in _lines(rd / rel, 200):
                 s = line.strip()
                 if not s:
                     continue
                 if s.startswith("http"):
                     live_hosts.append(s.rstrip("/"))
                 else:
-                    live_hosts.append("https://" + s.split("/")[0])
-                if len(live_hosts) >= 25:
+                    host = s.split("/")[0]
+                    live_hosts.append("https://" + host)
+                if len(live_hosts) >= 30:
                     break
-            if len(live_hosts) >= 25:
+            if len(live_hosts) >= 30:
                 break
         seed_paths = (
             "/.env", "/.git/config", "/.git/HEAD", "/backup.sql", "/phpinfo.php",
             "/actuator/env", "/swagger-ui.html", "/v2/api-docs", "/config.json",
             "/.aws/credentials", "/web.config", "/api/swagger.json",
+            "/.env.production", "/.env.local", "/docker-compose.yml",
         )
         for base in live_hosts:
             for path in seed_paths:
                 u = base.rstrip("/") + path
-                if u not in seen and in_scope_url(u, args.target):
-                    seen.add(u)
-                    candidates.append(u)
-    # Prefer shorter path-like URLs first; P0 scope before live GET
-    candidates = [u for u in candidates if in_scope_url(u, args.target)]
+                if target and not in_scope_url(u, target):
+                    continue
+                key = u.split("#")[0]
+                if key in seen:
+                    continue
+                seen.add(key)
+                candidates.append(u)
+
     candidates.sort(key=lambda x: (len(x), x))
-    planned = candidates[: max(1, args.budget)]
+    planned = candidates[: max(0, args.budget)]
     rows: list[dict[str, Any]] = []
     for u in planned:
         r = _fetch(u)
@@ -172,6 +199,7 @@ def main() -> int:
         "schema": "bugbountyci.archive_sensitive_probe.v1",
         "budget": args.budget,
         "candidates_considered": len(candidates),
+        "candidates_planned": len(planned),
         "probed": len(rows),
         "leads": len(leads),
         "by_disposition": {},
