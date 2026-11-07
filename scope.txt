@@ -1,0 +1,19 @@
+# Authorized program targets used in BugBountyCI measurement runs.
+# Fail-closed: workflow requires non-empty scope.txt.
+
+*.superdrug.com
+superdrug.com
+*.ably.com
+ably.com
+*.aiven.io
+aiven.io
+*.cloudinary.com
+cloudinary.com
+*.atlassian.com
+atlassian.com
+*.asana.com
+asana.com
+*.shopify.com
+shopify.com
+*.intercom.com
+intercom.com
