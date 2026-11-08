@@ -1,3 +1,27 @@
+## 2026-11-08 — Data-flow analyzer (read/write graph + gap detection)
+
+New tooling (additive; workflow untouched):
+- `scripts/build_dataflow.py` — builds the producer→consumer graph from the
+  workflow **and** the helper scripts it invokes (`scripts/` + `pipeline/`).
+  Flags three gap classes as *candidates* (never auto-CONFIRMED):
+  DEAD_OUTPUT, PHANTOM_INPUT, ORDER_VIOLATION. Emits JSON/MD/DOT (+ `--check`).
+- Classifier handles shell redirects/tee/`cp`/`mv`, simple `for VAR in …` template
+  expansion, Path joins, `os.path.join`, local dir aliases, glob consumers
+  (`phases.glob`, `os.path.join(...,"*.json")`), and inline python heredocs.
+- Basename reconciliation removes dynamic-path false positives without hiding a
+  genuinely unwritten input.
+- `tests/test_build_dataflow.py` (11 offline tests); `docs/DATAFLOW.md` +
+  generated `docs/DATAFLOW_REPORT.md` and `docs/DATAFLOW_GRAPH.{json,dot}`.
+- `ci-tests.yml`: analyzer `--self-check` runs in CI; report generation is advisory.
+
+Why: the monolith communicates via files under `results/<TS>/`; a stage writing a
+file nobody reads (or reading a file nobody writes) fails silently and looks like
+"0 findings" instead of STARVED/ERROR. This turns that into a visible graph.
+
+Offline suite: **453 passed**. No behavior change to the pipeline.
+
+---
+
 ## 2026-11-07 — Integration gaps: archive yield + smart_403 fuel
 
 Root causes (from superdrug e34dc2d measurement):
