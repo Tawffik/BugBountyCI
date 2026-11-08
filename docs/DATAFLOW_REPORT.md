@@ -6,11 +6,11 @@ Heuristic (shell redirect / tool-output attribution) — flags candidates for re
 
 ## Summary
 
-- Steps scanned: **82**
+- Steps scanned: **79**
 - Files produced: **285**
-- Files consumed: **216**
+- Files consumed: **215**
 - Dead outputs (written, never read): **60**
-- Phantom inputs (read, never written): **29**
+- Phantom inputs (read, never written): **27**
 - Order violations (read before write): **6**
 
 ## Dead outputs (candidates)
@@ -57,7 +57,7 @@ Heuristic (shell redirect / tool-output attribution) — flags candidates for re
 - `meta/response_clusters.json` — written by _🏥 Pipeline Health Report_
 - `meta/tool_versions.md` — written by _🔄 Check For Newer Tool Versions_
 - `nuclei/skipped.txt` — written by _☢️ Nuclei Vulnerability Scan_
-- `nuclei/takeover.jsonl` — written by _🏚️ Subdomain Takeover Check_
+- `nuclei/takeover.jsonl` — written by _📂 Create Results Directory_
 - `report/final_report.html` — written by _📄 Professional Report Export_
 - `smart-fuzzing/fallback_status.json` — written by _🔎 Content Discovery Fuzzing_
 - `smart-fuzzing/strategy_outcome.json` — written by _💾 Save Current Scan Snapshot_
@@ -99,8 +99,6 @@ Heuristic (shell redirect / tool-output attribution) — flags candidates for re
 - `live/live_asn.json` — read by _🌍 Live Host Probing & Fingerprinting_
 - `live/services.jsonl` — read by _📏 Integration quality check (Q-bar)_
 - `manual_followup/commands.md` — read by _🔑 Manual Follow-up Commands (credential/SQLi candidates)_
-- `nuclei/findings.sarif` — read by _🛡️ Upload Nuclei SARIF to Security Tab_
-- `nuclei/findings_exposure.jsonl` — read by _🆚 Diff Against Previous Scan_
 - `report` — read by _📄 Professional Report Export_
 - `screenshots/index.csv` — read by _📸 Screenshots_
 - `subdomains/asn_ips_priority.txt` — read by _🔓 Port Scanning_

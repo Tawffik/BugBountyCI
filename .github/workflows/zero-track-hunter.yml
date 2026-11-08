@@ -138,10 +138,6 @@ on:
 permissions:
   contents: read
   actions: write
-  # NEW: required to upload nuclei's SARIF export to the repo's native Security
-  # tab (github/codeql-action/upload-sarif) - see the "Upload Nuclei SARIF"
-  # step near the end of the job.
-  security-events: write
 
 env:
   TARGET:             ${{ inputs.target }}
@@ -245,7 +241,7 @@ jobs:
           echo "=== GitHub-Hosted Runner Toolchain Check ==="
           : > /tmp/tools_verified.txt
           missing=0
-          for tool in subfinder httpx katana nuclei dnsx assetfinder waybackurls gau gf uro alterx naabu ffuf gowitness asnmap nikto wpscan amass cariddi gitleaks trufflehog mantra dalfox subzy crlfuzz; do
+          for tool in subfinder httpx katana dnsx assetfinder waybackurls gau gf uro alterx naabu ffuf gowitness asnmap nikto wpscan amass cariddi gitleaks trufflehog mantra dalfox subzy crlfuzz; do
             if command -v "$tool" >/dev/null 2>&1; then
               echo "✅ $tool"
               echo "✅ $tool" >> /tmp/tools_verified.txt
@@ -562,7 +558,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: /tmp/toolbin
-          key: go-toolbin-v7-subfinder2.6.6-httpx1.6.8-katana1.1.0-nuclei3.8.0-dnsx1.2.1-assetfinder0.1.1-waybackurls0.1.0-gau2.2.4-alterx0.1.0-naabu2.6.1-ffuf2.1.0-gowitness3.0.3-asnmap
+          key: go-toolbin-v8-subfinder2.6.6-httpx1.6.8-katana1.1.0-dnsx1.2.1-assetfinder0.1.1-waybackurls0.1.0-gau2.2.4-alterx0.1.0-naabu2.6.1-ffuf2.1.0-gowitness3.0.3-asnmap
 
       - name: "📦 Install Go Tools"
         continue-on-error: true
@@ -594,7 +590,6 @@ jobs:
           install_if_missing subfinder go install github.com/projectdiscovery/subfinder/v2/cmd/subfinder@v2.6.6
           install_if_missing httpx     go install github.com/projectdiscovery/httpx/cmd/httpx@v1.6.8
           install_if_missing katana    go install github.com/projectdiscovery/katana/cmd/katana@v1.1.0
-          install_if_missing nuclei    go install github.com/projectdiscovery/nuclei/v3/cmd/nuclei@v3.8.0
           install_if_missing dnsx      go install github.com/projectdiscovery/dnsx/cmd/dnsx@v1.2.1
           install_if_missing assetfinder go install github.com/tomnomnom/assetfinder@v0.1.1
           # findomain: passive CT/OSINT (optional; soft-fail)
@@ -709,7 +704,7 @@ jobs:
         run: |
           export PATH="/tmp/toolbin:/usr/local/bin:$PATH"
           : > /tmp/tools_verified.txt
-          for tool in subfinder httpx katana nuclei dnsx assetfinder waybackurls gau gf uro alterx naabu ffuf gowitness asnmap nikto wpscan amass cariddi gitleaks trufflehog mantra dalfox subzy crlfuzz; do
+          for tool in subfinder httpx katana dnsx assetfinder waybackurls gau gf uro alterx naabu ffuf gowitness asnmap nikto wpscan amass cariddi gitleaks trufflehog mantra dalfox subzy crlfuzz; do
             if command -v "$tool" >/dev/null 2>&1; then
               echo "✅ $tool"; echo "✅ $tool" >> /tmp/tools_verified.txt
             else
@@ -739,7 +734,6 @@ jobs:
               ("subfinder", "projectdiscovery/subfinder", "v2.6.6"),
               ("httpx",     "projectdiscovery/httpx",     "v1.6.8"),
               ("katana",    "projectdiscovery/katana",    "v1.1.0"),
-              ("nuclei",    "projectdiscovery/nuclei",    "v3.8.0"),
               ("dnsx",      "projectdiscovery/dnsx",      "v1.2.1"),
               ("gau",       "lc/gau",                     "v2.2.4"),
               ("alterx",    "projectdiscovery/alterx",    "v0.1.0"),
@@ -804,15 +798,6 @@ jobs:
           print("\n".join(lines))
           PYEOF
 
-      - name: "📦 Update Nuclei Templates"
-        continue-on-error: true
-        run: |
-          export PATH="/tmp/toolbin:$PATH"
-          # BUGFIX: template updates come from GitHub, not the target - same
-          # unnecessary-Tor category as the wordlist downloads and passive OSINT
-          # tools above.
-          nuclei -update-templates 2>&1 | tail -2 || true
-
       - name: "📂 Create Results Directory"
         continue-on-error: true
         run: |
@@ -833,7 +818,9 @@ jobs:
                 "$RD/waf_bypass/bypass_results.txt" "$RD/waf_bypass/path_bypass.txt" \
                 "$RD/waf_bypass/ip_spoof_bypass.txt" "$RD/waf_bypass/origin_bypass.txt" \
                 "$RD/waf_bypass/waf_fingerprint.txt" \
-                "$RD/nuclei/findings.jsonl" "$RD/logs/httpx.log" "$RD/logs/naabu.log"
+                "$RD/nuclei/findings.jsonl" "$RD/nuclei/findings_exposure.jsonl" \
+                "$RD/nuclei/takeover.jsonl" "$RD/nuclei/nikto_findings.txt" \
+                "$RD/logs/httpx.log" "$RD/logs/naabu.log"
           echo "ℹ️ NETWORK_MODE=${{ env.NETWORK_MODE }} USE_TOR=${{ env.USE_TOR }} (DIRECT primary on this runner)"
           cp /tmp/tool_install.log "$RD/logs/tool_install.log" 2>/dev/null || true
 
@@ -1253,12 +1240,15 @@ jobs:
         continue-on-error: true
         timeout-minutes: 8
         run: |
-          ulimit -n 65535 2>/dev/null || ulimit -n 8192 2>/dev/null || true
+          # Nuclei REMOVED from Zero Track (2026-11-08) — nuclei lives in
+          # Tawffik/VulnRadar now. Takeover detection is owned by the subzy pass
+          # in "Extended Recon" below. This step keeps emitting an (empty)
+          # nuclei/takeover.jsonl so downstream readers never hit a missing-file
+          # path.
           RD="results/${{ env.TIMESTAMP }}"
-          INPUT="$RD/subdomains/all_subs.txt"
-          [ -s "$INPUT" ] || { echo "${{ env.TARGET }}" > /tmp/fallback.txt; INPUT=/tmp/fallback.txt; }
-          proxychains4 -q nuclei -l "$INPUT" -tags takeover -H "User-Agent: $SCAN_USER_AGENT" -mhe 80 -rl 20 -c 4 -silent -jsonl -o "$RD/nuclei/takeover.jsonl" 2>>"$RD/logs/takeover.log" || true
-          echo "✅ Takeover checks done"
+          mkdir -p "$RD/nuclei" "$RD/logs"
+          : > "$RD/nuclei/takeover.jsonl"
+          echo "ℹ️ nuclei takeover scan removed — subzy owns takeover detection; use VulnRadar for CVE-scoped nuclei"
 
       - name: "🌍 Live Host Probing & Fingerprinting"
         continue-on-error: true
@@ -5329,34 +5319,6 @@ jobs:
           name: results-${{ env.TIMESTAMP }}-${{ env.TARGET }}
           path: results/${{ env.TIMESTAMP }}/
           retention-days: 30
-
-      # NEW: the standard ProjectDiscovery-documented pattern for surfacing
-      # nuclei findings as native GitHub code-scanning alerts (Security tab)
-      # instead of only inside an artifact someone has to remember to download
-      # and open. `if: always()` + a file-existence guard because nuclei runs
-      # with continue-on-error and its own network can legitimately fail on a
-      # heavily-blocked target - this must never be what causes the whole job
-      # to show red, so it silently no-ops if the SARIF file was never written.
-      - name: "🛡️ Upload Nuclei SARIF to Security Tab"
-        if: always()
-        id: sarif_check
-        continue-on-error: true
-        run: |
-          # Bulk Nuclei is intentionally NOT_RUN on Zero Track — never fail the job for missing SARIF.
-          RD="results/${{ env.TIMESTAMP }}"
-          if [ -f "$RD/meta/phases/nuclei.json" ] && grep -q 'NOT_RUN' "$RD/meta/phases/nuclei.json" 2>/dev/null; then
-            echo "ℹ️ nuclei phase NOT_RUN — skip SARIF upload (expected)"
-            exit 1
-          fi
-          test -s "$RD/nuclei/findings.sarif"
-
-      - name: "🛡️ Upload Nuclei SARIF to Security Tab (upload)"
-        if: always() && steps.sarif_check.outcome == 'success'
-        continue-on-error: true
-        uses: github/codeql-action/upload-sarif@v3
-        with:
-          sarif_file: results/${{ env.TIMESTAMP }}/nuclei/findings.sarif
-          category: nuclei-${{ env.TARGET }}
 
       - name: "📣 Discord Notification"
         if: ${{ always() && inputs.discord_notify == true && env.DISCORD_WEBHOOK != '' }}

@@ -14,8 +14,6 @@ digraph dataflow {
   "🌐 ASN/CIDR Discovery" -> "🌐 ASN/CIDR Discovery";
   "📂 Create Results Directory" -> "🌐 ASN/CIDR Discovery";
   "📂 Create Results Directory" -> "🌐 ASN/CIDR Discovery";
-  "🏚️ Subdomain Takeover Check";
-  "📂 Create Results Directory" -> "🏚️ Subdomain Takeover Check";
   "🌍 Live Host Probing & Fingerprinting";
   "📂 Create Results Directory" -> "🌍 Live Host Probing & Fingerprinting";
   "📂 Create Results Directory" -> "🌍 Live Host Probing & Fingerprinting";
@@ -211,7 +209,7 @@ digraph dataflow {
   "🔓 Port Scanning" -> "🩹 Nikto Scan";
   "🔓 Port Scanning" -> "🩹 Nikto Scan";
   "🔓 Port Scanning" -> "🩹 Nikto Scan";
-  "🩹 Nikto Scan" -> "🩹 Nikto Scan";
+  "📂 Create Results Directory" -> "🩹 Nikto Scan";
   "🧠 AI Agent Phase 1: Target Intelligence";
   "☢️ AI Agent Phase 2: Payload Injection";
   "🧠 AI Agent Phase 1: Target Intelligence" -> "☢️ AI Agent Phase 2: Payload Injection";
@@ -270,7 +268,9 @@ digraph dataflow {
   "📂 Create Results Directory" -> "🆚 Diff Against Previous Scan";
   "📂 Create Results Directory" -> "🆚 Diff Against Previous Scan";
   "📂 Create Results Directory" -> "🆚 Diff Against Previous Scan";
+  "📂 Create Results Directory" -> "🆚 Diff Against Previous Scan";
   "💾 Save Current Scan Snapshot";
+  "📂 Create Results Directory" -> "💾 Save Current Scan Snapshot";
   "📂 Create Results Directory" -> "💾 Save Current Scan Snapshot";
   "📜 Historical 404/URL Pivot (offline correlation)";
   "📂 Create Results Directory" -> "📜 Historical 404/URL Pivot (offline correlation)";

@@ -1,3 +1,34 @@
+## 2026-11-08 — Nuclei removed from Zero Track (owner: Tawffik/VulnRadar)
+
+Nuclei is now owned end-to-end by the **Tawffik/VulnRadar** repo (CVE-scoped
+`nuclei -id <CVE>` + subdomain monitor). Zero Track no longer installs or runs it.
+
+Removed (executable parts only):
+- Tool install (`go install …/nuclei`), required-tool checks, version table entry,
+  and Go-tools cache key (`v7 … nuclei3.8.0` → `v8`, to force a clean cache).
+- `📦 Update Nuclei Templates` step.
+- Active `nuclei -tags takeover` scan → replaced by a no-op marker step; takeover
+  detection is owned by the existing **subzy** pass in Extended Recon.
+- SARIF upload steps (`github/codeql-action/upload-sarif`) + the now-unused
+  `security-events: write` permission.
+
+Data-flow fix (nuclei phantom/order bug):
+- `nuclei/findings_exposure.jsonl`, `nuclei/takeover.jsonl`, `nuclei/nikto_findings.txt`
+  are now created as skeletons in "Create Results Directory" so downstream readers
+  (Diff, Hunter Queue, health report) never hit a missing-file path.
+- The bulk `☢️ Nuclei Vulnerability Scan` NOT_RUN stub is **kept** (as the marker of
+  the external ownership boundary), as is `scripts/nuclei_track_summary.py` (it emits
+  `NOT_RUN` correctly).
+
+Also removed: legacy disabled workflow `.github/workflows/_legacy_disabled/01.yml.disabled`
+— the only place with the "scan all targets in targets-bb.txt" list option. Zero Track
+has always taken a direct `target` domain; this removes the confusing txt-list path.
+
+Offline suite: **453 passed**. Data-flow analyzer: `phantom=27`, `order=6` (the nuclei
+SARIF phantom is gone; remaining entries are the pre-existing advisory set).
+
+---
+
 ## 2026-11-08 — Data-flow analyzer (read/write graph + gap detection)
 
 New tooling (additive; workflow untouched):
