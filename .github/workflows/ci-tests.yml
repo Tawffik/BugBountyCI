@@ -21,3 +21,13 @@ jobs:
       - name: Run regression suite
         run: |
           python3 -m pytest tests/ -q --tb=line
+      - name: Data-flow analyzer self-check
+        run: |
+          python3 scripts/build_dataflow.py --self-check
+      - name: Data-flow report (advisory)
+        run: |
+          python3 scripts/build_dataflow.py \
+            --workflow .github/workflows/zero-track-hunter.yml \
+            --json-out docs/DATAFLOW_GRAPH.json \
+            --md-out docs/DATAFLOW_REPORT.md || true
+

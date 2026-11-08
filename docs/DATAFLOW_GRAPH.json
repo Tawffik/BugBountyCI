@@ -1,0 +1,1988 @@
+{
+  "schema": "bugbountyci.dataflow_graph.v1",
+  "summary": {
+    "steps_scanned": 82,
+    "files_produced": 285,
+    "files_consumed": 216,
+    "dead_outputs": 60,
+    "phantom_inputs": 29,
+    "order_violations": 6
+  },
+  "dead_outputs": [
+    {
+      "file": "ai/security_report.md",
+      "written_by": "\ud83d\udccb AI Final Security Report"
+    },
+    {
+      "file": "ai_agent/chained_analysis.json",
+      "written_by": "\ud83e\uddec AI Agent Phase 6: Chain Analysis"
+    },
+    {
+      "file": "ai_agent/injection_findings.json",
+      "written_by": "\u2622\ufe0f AI Agent Phase 2: Payload Injection"
+    },
+    {
+      "file": "ai_infra/endpoints_annotated.txt",
+      "written_by": "\ud83e\udd16 AI Infrastructure Reconnaissance (Strix Methodology)"
+    },
+    {
+      "file": "ai_infra/summary.md",
+      "written_by": "\ud83e\udd16 AI Infrastructure Reconnaissance (Strix Methodology)"
+    },
+    {
+      "file": "diff/diff.md",
+      "written_by": "\ud83c\udd9a Diff Against Previous Scan"
+    },
+    {
+      "file": "historical_pivot_summary.json",
+      "written_by": "\ud83d\udcdc Historical 404/URL Pivot (offline correlation)"
+    },
+    {
+      "file": "info_disclosure/archive_sensitive_summary.json",
+      "written_by": "\ud83d\udce6 Archive sensitive probe (early \u2014 Tips mile after URLs)"
+    },
+    {
+      "file": "info_disclosure/backup_cdn_public_assets.txt",
+      "written_by": "\ud83d\udd13 Information Disclosure Scan (Git, Backups, Configs)"
+    },
+    {
+      "file": "info_disclosure/backup_first_party.txt",
+      "written_by": "\ud83d\udd13 Information Disclosure Scan (Git, Backups, Configs)"
+    },
+    {
+      "file": "info_disclosure/backup_third_party.txt",
+      "written_by": "\ud83d\udd13 Information Disclosure Scan (Git, Backups, Configs)"
+    },
+    {
+      "file": "info_disclosure/derived_probes_summary.json",
+      "written_by": "\ud83d\udd13 Information Disclosure Scan (Git, Backups, Configs)"
+    },
+    {
+      "file": "info_disclosure/disclosure_lead_class.json",
+      "written_by": "\ud83d\udd13 Information Disclosure Scan (Git, Backups, Configs)"
+    },
+    {
+      "file": "info_disclosure/historical_pivot_summary.json",
+      "written_by": "\ud83d\udcdc Historical 404/URL Pivot (offline correlation)"
+    },
+    {
+      "file": "info_disclosure/priority_disclosure_summary.json",
+      "written_by": "\ud83d\udd13 Information Disclosure Scan (Git, Backups, Configs)"
+    },
+    {
+      "file": "info_disclosure/wayback_important_ext_summary.json",
+      "written_by": "\ud83d\udcc1 Wayback important extensions \u2192 live 200/404 extract"
+    },
+    {
+      "file": "js/github_recon_dropped.txt",
+      "written_by": "\ud83d\udd75\ufe0f Extended Recon (GitHub / VHosts / Cloud Storage)"
+    },
+    {
+      "file": "live/blocked_surface_summary.json",
+      "written_by": "\ud83d\udd10 Priority host status \u2192 blocked_surface"
+    },
+    {
+      "file": "live/ip_port_candidates.txt",
+      "written_by": "\ud83d\udd13 Port Scanning"
+    },
+    {
+      "file": "live/priority_host_status_summary.json",
+      "written_by": "\ud83d\udd10 Priority host status \u2192 blocked_surface"
+    },
+    {
+      "file": "live/waf.txt",
+      "written_by": "\ud83d\udcc2 Create Results Directory"
+    },
+    {
+      "file": "meta/ai_provider_used.txt",
+      "written_by": "\ud83e\udde0 AI Agent Phase 1: Target Intelligence"
+    },
+    {
+      "file": "meta/archive_cdx_diag.txt",
+      "written_by": "\ud83d\udcdc URL Collection"
+    },
+    {
+      "file": "meta/asn_skipped_reason.txt",
+      "written_by": "\ud83c\udf10 ASN/CIDR Discovery"
+    },
+    {
+      "file": "meta/cloud_url_hints.json",
+      "written_by": "\ud83d\udd75\ufe0f Extended Recon (GitHub / VHosts / Cloud Storage)"
+    },
+    {
+      "file": "meta/critical_seeds_note.txt",
+      "written_by": "\ud83d\udd13 Port Scanning"
+    },
+    {
+      "file": "meta/dns_resolve_path.txt",
+      "written_by": "\ud83c\udf10 Subdomain Enumeration"
+    },
+    {
+      "file": "meta/export_caps.json",
+      "written_by": "\ud83c\udfe5 Pipeline Health Report"
+    },
+    {
+      "file": "meta/exposure_dataflow_derived.json",
+      "written_by": "\ud83d\udd13 Information Disclosure Scan (Git, Backups, Configs)"
+    },
+    {
+      "file": "meta/exposure_feed.json",
+      "written_by": "\ud83d\udd13 Information Disclosure Scan (Git, Backups, Configs)"
+    },
+    {
+      "file": "meta/github_exposure_rate_limited",
+      "written_by": "\ud83d\udd75\ufe0f Extended Recon (GitHub / VHosts / Cloud Storage)"
+    },
+    {
+      "file": "meta/github_recon_filter_summary.json",
+      "written_by": "\ud83d\udd75\ufe0f Extended Recon (GitHub / VHosts / Cloud Storage)"
+    },
+    {
+      "file": "meta/github_recon_summary.json",
+      "written_by": "\ud83c\udfe5 Pipeline Health Report"
+    },
+    {
+      "file": "meta/httpx_verbose_diag.txt",
+      "written_by": "\ud83c\udf0d Live Host Probing & Fingerprinting"
+    },
+    {
+      "file": "meta/injection_test_summary.txt",
+      "written_by": "\u2622\ufe0f AI Agent Phase 2: Payload Injection"
+    },
+    {
+      "file": "meta/js_download_diag.txt",
+      "written_by": "\ud83d\udce6 JavaScript Analysis"
+    },
+    {
+      "file": "meta/live_enrichment_caps.json",
+      "written_by": "\ud83d\udd13 Port Scanning"
+    },
+    {
+      "file": "meta/observations.jsonl",
+      "written_by": "\ud83c\udfe5 Pipeline Health Report"
+    },
+    {
+      "file": "meta/resource_caps.json",
+      "written_by": "\ud83d\udd13 Port Scanning"
+    },
+    {
+      "file": "meta/response_clusters.json",
+      "written_by": "\ud83c\udfe5 Pipeline Health Report"
+    },
+    {
+      "file": "meta/tool_versions.md",
+      "written_by": "\ud83d\udd04 Check For Newer Tool Versions"
+    },
+    {
+      "file": "nuclei/skipped.txt",
+      "written_by": "\u2622\ufe0f Nuclei Vulnerability Scan"
+    },
+    {
+      "file": "nuclei/takeover.jsonl",
+      "written_by": "\ud83c\udfda\ufe0f Subdomain Takeover Check"
+    },
+    {
+      "file": "report/final_report.html",
+      "written_by": "\ud83d\udcc4 Professional Report Export"
+    },
+    {
+      "file": "smart-fuzzing/fallback_status.json",
+      "written_by": "\ud83d\udd0e Content Discovery Fuzzing"
+    },
+    {
+      "file": "smart-fuzzing/strategy_outcome.json",
+      "written_by": "\ud83d\udcbe Save Current Scan Snapshot"
+    },
+    {
+      "file": "subdomains/amass.txt",
+      "written_by": "\ud83c\udf10 Subdomain Enumeration"
+    },
+    {
+      "file": "subdomains/assetfinder.txt",
+      "written_by": "\ud83c\udf10 Subdomain Enumeration"
+    },
+    {
+      "file": "subdomains/crtsh.txt",
+      "written_by": "\ud83c\udf10 Subdomain Enumeration"
+    },
+    {
+      "file": "subdomains/dns_brute.txt",
+      "written_by": "\ud83c\udf10 Subdomain Enumeration"
+    },
+    {
+      "file": "subdomains/subfinder.txt",
+      "written_by": "\ud83c\udf10 Subdomain Enumeration"
+    },
+    {
+      "file": "targeted/wafw00f_findings.json",
+      "written_by": "\ud83c\udfaf Targeted Vulnerability Scanners (Dalfox + Corsy + wafw00f + Subzy + CRLFuzz + Arjun)"
+    },
+    {
+      "file": "triage/triage.md",
+      "written_by": "\ud83d\udccb Triage & Prioritization"
+    },
+    {
+      "file": "urls/surface_historical_interesting.txt",
+      "written_by": "\ud83d\uddfa\ufe0f URL surface lanes \u2014 present (Katana) vs historical (Waymore)"
+    },
+    {
+      "file": "urls/surface_historical_only.txt",
+      "written_by": "\ud83d\uddfa\ufe0f URL surface lanes \u2014 present (Katana) vs historical (Waymore)"
+    },
+    {
+      "file": "urls/surface_present_only.txt",
+      "written_by": "\ud83d\uddfa\ufe0f URL surface lanes \u2014 present (Katana) vs historical (Waymore)"
+    },
+    {
+      "file": "urls/wayback_important_200.txt",
+      "written_by": "\ud83d\udcc1 Wayback important extensions \u2192 live 200/404 extract"
+    },
+    {
+      "file": "urls/wayback_important_404.txt",
+      "written_by": "\ud83d\udcc1 Wayback important extensions \u2192 live 200/404 extract"
+    },
+    {
+      "file": "urls/wayback_important_content_supported.txt",
+      "written_by": "\ud83d\udcc1 Wayback important extensions \u2192 live 200/404 extract"
+    },
+    {
+      "file": "urls/wayback_important_ext_candidates.txt",
+      "written_by": "\ud83d\udcc1 Wayback important extensions \u2192 live 200/404 extract"
+    }
+  ],
+  "phantom_inputs": [
+    {
+      "file": "ai",
+      "read_by": "\ud83d\udccb AI Final Security Report"
+    },
+    {
+      "file": "diff/new_interesting.txt",
+      "read_by": "\ud83c\udd9a Diff Against Previous Scan"
+    },
+    {
+      "file": "diff/new_js.txt",
+      "read_by": "\ud83c\udd9a Diff Against Previous Scan"
+    },
+    {
+      "file": "diff/new_live.txt",
+      "read_by": "\ud83c\udd9a Diff Against Previous Scan"
+    },
+    {
+      "file": "diff/new_secrets_high.txt",
+      "read_by": "\ud83c\udd9a Diff Against Previous Scan"
+    },
+    {
+      "file": "diff/new_subdomains.txt",
+      "read_by": "\ud83c\udd9a Diff Against Previous Scan"
+    },
+    {
+      "file": "diff/new_urls.txt",
+      "read_by": "\ud83c\udd9a Diff Against Previous Scan"
+    },
+    {
+      "file": "dorking/summary.json",
+      "read_by": "\ud83d\udccf Integration quality check (Q-bar)"
+    },
+    {
+      "file": "github_exposure",
+      "read_by": "\ud83d\udd75\ufe0f Extended Recon (GitHub / VHosts / Cloud Storage)"
+    },
+    {
+      "file": "github_exposure/summary.json",
+      "read_by": "\ud83d\udd75\ufe0f Extended Recon (GitHub / VHosts / Cloud Storage)"
+    },
+    {
+      "file": "info_disclosure/derived_probes.jsonl",
+      "read_by": "\ud83d\udd13 Information Disclosure Scan (Git, Backups, Configs)"
+    },
+    {
+      "file": "info_disclosure/misconfig_content_hits.txt",
+      "read_by": "\ud83d\udd13 Information Disclosure Scan (Git, Backups, Configs)"
+    },
+    {
+      "file": "info_disclosure/wayback_important_ext_probes.jsonl",
+      "read_by": "\ud83d\udcc1 Wayback important extensions \u2192 live 200/404 extract"
+    },
+    {
+      "file": "js/bodies",
+      "read_by": "\ud83d\udce6 JavaScript Analysis"
+    },
+    {
+      "file": "js/github_exposure_slice.txt",
+      "read_by": "\ud83d\udd75\ufe0f Extended Recon (GitHub / VHosts / Cloud Storage)"
+    },
+    {
+      "file": "js_deep/linkfinder_urls.txt",
+      "read_by": "\ud83d\udd13 Information Disclosure Scan (Git, Backups, Configs)"
+    },
+    {
+      "file": "live/blocked_surface.jsonl",
+      "read_by": "\ud83d\udd10 Priority host status \u2192 blocked_surface"
+    },
+    {
+      "file": "live/cloud_url_hints.txt",
+      "read_by": "\ud83d\udd75\ufe0f Extended Recon (GitHub / VHosts / Cloud Storage)"
+    },
+    {
+      "file": "live/live_asn.json",
+      "read_by": "\ud83c\udf0d Live Host Probing & Fingerprinting"
+    },
+    {
+      "file": "live/services.jsonl",
+      "read_by": "\ud83d\udccf Integration quality check (Q-bar)"
+    },
+    {
+      "file": "manual_followup/commands.md",
+      "read_by": "\ud83d\udd11 Manual Follow-up Commands (credential/SQLi candidates)"
+    },
+    {
+      "file": "nuclei/findings.sarif",
+      "read_by": "\ud83d\udee1\ufe0f Upload Nuclei SARIF to Security Tab"
+    },
+    {
+      "file": "nuclei/findings_exposure.jsonl",
+      "read_by": "\ud83c\udd9a Diff Against Previous Scan"
+    },
+    {
+      "file": "report",
+      "read_by": "\ud83d\udcc4 Professional Report Export"
+    },
+    {
+      "file": "screenshots/index.csv",
+      "read_by": "\ud83d\udcf8 Screenshots"
+    },
+    {
+      "file": "subdomains/asn_ips_priority.txt",
+      "read_by": "\ud83d\udd13 Port Scanning"
+    },
+    {
+      "file": "subdomains/tls_sans.txt",
+      "read_by": "\ud83d\udd10 Absorb TLS SAN hosts (same-run)"
+    },
+    {
+      "file": "triage/leads.jsonl",
+      "read_by": "\ud83d\udccb Triage & Prioritization"
+    },
+    {
+      "file": "urls/js_derived_urls.txt",
+      "read_by": "\ud83d\udce6 JavaScript Analysis"
+    }
+  ],
+  "order_violations": [
+    {
+      "file": "ai_agent/oob_findings.txt",
+      "first_read_step": "\ud83d\udccb Hunter Queue (Unified V1)",
+      "first_write_step": "\ud83d\udd2d OOB Check (Interactsh)"
+    },
+    {
+      "file": "live/hostname_targets.txt",
+      "first_read_step": "\ud83d\udee1\ufe0f WAF Bypass Recon & Header Rotation",
+      "first_write_step": "\ud83d\udd13 Port Scanning"
+    },
+    {
+      "file": "meta/endpoints.jsonl",
+      "first_read_step": "\ud83d\udd00 Representation Differential (Accept html vs json)",
+      "first_write_step": "\ud83c\udfe5 Pipeline Health Report"
+    },
+    {
+      "file": "meta/relationships.jsonl",
+      "first_read_step": "\ud83d\udccb Hunter Queue (Unified V1)",
+      "first_write_step": "\ud83c\udfe5 Pipeline Health Report"
+    },
+    {
+      "file": "meta/vocabulary.json",
+      "first_read_step": "\ud83d\udccb Hunter Queue (Unified V1)",
+      "first_write_step": "\ud83c\udfe5 Pipeline Health Report"
+    },
+    {
+      "file": "source_maps/found.txt",
+      "first_read_step": "\ud83d\udd13 Information Disclosure Scan (Git, Backups, Configs)",
+      "first_write_step": "\ud83d\uddfa\ufe0f Source Map Analysis"
+    }
+  ],
+  "steps": [
+    {
+      "index": 0,
+      "name": "\ud83d\udce5 Checkout Repository",
+      "job": "full_scan",
+      "reads": [],
+      "writes": [],
+      "uses": "actions/checkout@v4"
+    },
+    {
+      "index": 1,
+      "name": "\ud83d\udd27 Verify Toolchain",
+      "job": "full_scan",
+      "reads": [],
+      "writes": [],
+      "uses": null
+    },
+    {
+      "index": 2,
+      "name": "\u26a1 Setup Go",
+      "job": "full_scan",
+      "reads": [],
+      "writes": [],
+      "uses": "actions/setup-go@v5"
+    },
+    {
+      "index": 3,
+      "name": "\ud83d\udc0d Setup Python",
+      "job": "full_scan",
+      "reads": [],
+      "writes": [],
+      "uses": "actions/setup-python@v5"
+    },
+    {
+      "index": 4,
+      "name": "\ud83d\udd12 Verify Target Is In Authorized Scope",
+      "job": "full_scan",
+      "reads": [],
+      "writes": [],
+      "uses": null
+    },
+    {
+      "index": 5,
+      "name": "\u2705 Environment Validation",
+      "job": "full_scan",
+      "reads": [],
+      "writes": [],
+      "uses": null
+    },
+    {
+      "index": 6,
+      "name": "\ud83e\uddc5 Setup Tor Proxy (optional fallback \u2014 DIRECT is primary on sengi)",
+      "job": "full_scan",
+      "reads": [],
+      "writes": [],
+      "uses": null
+    },
+    {
+      "index": 7,
+      "name": "\ud83d\udce6 Install System Dependencies",
+      "job": "full_scan",
+      "reads": [],
+      "writes": [],
+      "uses": null
+    },
+    {
+      "index": 8,
+      "name": "\ud83e\ude7a Target Health Check",
+      "job": "full_scan",
+      "reads": [],
+      "writes": [],
+      "uses": null
+    },
+    {
+      "index": 9,
+      "name": "\ud83d\uddc4\ufe0f Cache Go Toolchain",
+      "job": "full_scan",
+      "reads": [],
+      "writes": [],
+      "uses": "actions/cache@v4"
+    },
+    {
+      "index": 10,
+      "name": "\ud83d\udce6 Install Go Tools",
+      "job": "full_scan",
+      "reads": [],
+      "writes": [],
+      "uses": null
+    },
+    {
+      "index": 11,
+      "name": "\ud83d\udce6 Install Python Packages",
+      "job": "full_scan",
+      "reads": [],
+      "writes": [],
+      "uses": null
+    },
+    {
+      "index": 12,
+      "name": "\u2705 Verify Tools",
+      "job": "full_scan",
+      "reads": [],
+      "writes": [],
+      "uses": null
+    },
+    {
+      "index": 13,
+      "name": "\ud83d\udd04 Check For Newer Tool Versions",
+      "job": "full_scan",
+      "reads": [],
+      "writes": [
+        "meta/tool_versions.md"
+      ],
+      "uses": null
+    },
+    {
+      "index": 14,
+      "name": "\ud83d\udce6 Update Nuclei Templates",
+      "job": "full_scan",
+      "reads": [],
+      "writes": [],
+      "uses": null
+    },
+    {
+      "index": 15,
+      "name": "\ud83d\udcc2 Create Results Directory",
+      "job": "full_scan",
+      "reads": [],
+      "writes": [
+        "live/live.json",
+        "live/live.txt",
+        "live/ports.txt",
+        "live/tech.json",
+        "live/verified.txt",
+        "live/waf.txt",
+        "logs/httpx.log",
+        "logs/naabu.log",
+        "logs/tool_install.log",
+        "nuclei/findings.jsonl",
+        "subdomains/all_subs.txt",
+        "subdomains/asn_ips.txt",
+        "subdomains/resolved.txt",
+        "urls/all.txt",
+        "urls/gau.txt",
+        "urls/wayback.txt",
+        "waf_bypass/bypass_results.txt",
+        "waf_bypass/ip_spoof_bypass.txt",
+        "waf_bypass/origin_bypass.txt",
+        "waf_bypass/path_bypass.txt",
+        "waf_bypass/waf_fingerprint.txt"
+      ],
+      "uses": null
+    },
+    {
+      "index": 16,
+      "name": "\ud83d\uddc4\ufe0f Restore Previous Scan Snapshot (Diff Mode)",
+      "job": "full_scan",
+      "reads": [],
+      "writes": [],
+      "uses": "actions/cache/restore@v4"
+    },
+    {
+      "index": 17,
+      "name": "\ud83c\udf10 Subdomain Enumeration",
+      "job": "full_scan",
+      "reads": [
+        "subdomains/all_subs.txt",
+        "subdomains/chaos.txt",
+        "subdomains/findomain.txt",
+        "subdomains/permutations_resolved.txt",
+        "subdomains/resolved.txt",
+        "subdomains/wildcard_filtered.txt"
+      ],
+      "writes": [
+        "logs/alterx.log",
+        "logs/amass.log",
+        "logs/assetfinder.log",
+        "logs/chaos.log",
+        "logs/dnsx.log",
+        "logs/findomain.log",
+        "logs/subfinder.log",
+        "meta/dns_resolve_path.txt",
+        "meta/phases/dns_resolve.json",
+        "meta/scan_health_warning.txt",
+        "subdomains/all_subs.txt",
+        "subdomains/amass.txt",
+        "subdomains/assetfinder.txt",
+        "subdomains/chaos.txt",
+        "subdomains/crtsh.txt",
+        "subdomains/dns_brute.txt",
+        "subdomains/findomain.txt",
+        "subdomains/permutations_resolved.txt",
+        "subdomains/resolved.txt",
+        "subdomains/subfinder.txt",
+        "subdomains/wildcard_filtered.txt"
+      ],
+      "uses": null
+    },
+    {
+      "index": 18,
+      "name": "\ud83c\udf10 ASN/CIDR Discovery",
+      "job": "full_scan",
+      "reads": [
+        "meta/asn_source.txt",
+        "subdomains/asn_cidrs.txt",
+        "subdomains/asn_ips.txt",
+        "subdomains/resolved.txt"
+      ],
+      "writes": [
+        "logs/asnmap.log",
+        "logs/bgpview.log",
+        "logs/naabu.log",
+        "meta/asn_skipped_reason.txt",
+        "meta/asn_source.txt",
+        "meta/phases/asn_discovery.json",
+        "subdomains/asn_cidrs.txt",
+        "subdomains/asn_ips.txt"
+      ],
+      "uses": null
+    },
+    {
+      "index": 19,
+      "name": "\ud83c\udfda\ufe0f Subdomain Takeover Check",
+      "job": "full_scan",
+      "reads": [
+        "subdomains/all_subs.txt"
+      ],
+      "writes": [
+        "logs/takeover.log",
+        "nuclei/takeover.jsonl"
+      ],
+      "uses": null
+    },
+    {
+      "index": 20,
+      "name": "\ud83c\udf0d Live Host Probing & Fingerprinting",
+      "job": "full_scan",
+      "reads": [
+        "live/live.json",
+        "live/live.txt",
+        "live/live_asn.json",
+        "live/live_direct.json",
+        "live/tech.json",
+        "live/unverified.txt",
+        "live/verified.txt",
+        "logs/httpx.log",
+        "meta/live_probe_path.txt",
+        "meta/scan_health_warning.txt",
+        "subdomains/all_subs.txt",
+        "subdomains/asn_ips.txt",
+        "subdomains/resolved.txt"
+      ],
+      "writes": [
+        "live/live.json",
+        "live/live.txt",
+        "live/live_direct.json",
+        "live/unverified.txt",
+        "live/verified.txt",
+        "live/waf.txt",
+        "logs/blocked_surface.log",
+        "logs/curl_sweep.log",
+        "logs/httpx.log",
+        "logs/httpx_direct.log",
+        "meta/httpx_verbose_diag.txt",
+        "meta/live_probe_path.txt",
+        "meta/scan_health_warning.txt"
+      ],
+      "uses": null
+    },
+    {
+      "index": 21,
+      "name": "\ud83d\udea6 Quality Gate \u2014 Live surface",
+      "job": "full_scan",
+      "reads": [
+        "live/live.txt"
+      ],
+      "writes": [
+        "meta/phases/gate_live.json"
+      ],
+      "uses": null
+    },
+    {
+      "index": 22,
+      "name": "\ud83d\udee1\ufe0f WAF Bypass Recon & Header Rotation",
+      "job": "full_scan",
+      "reads": [
+        "live/hostname_targets.txt",
+        "live/live.txt",
+        "waf_bypass/bypass_results.txt",
+        "waf_bypass/path_bypass.txt",
+        "waf_bypass/waf_fingerprint.txt"
+      ],
+      "writes": [
+        "waf_bypass/bypass_results.txt",
+        "waf_bypass/path_bypass.txt",
+        "waf_bypass/waf_fingerprint.txt"
+      ],
+      "uses": null
+    },
+    {
+      "index": 23,
+      "name": "\ud83d\udd13 Port Scanning",
+      "job": "full_scan",
+      "reads": [
+        "live/critical_seeds.txt",
+        "live/expensive_targets.txt",
+        "live/hostname_targets.txt",
+        "live/interesting.txt",
+        "live/interesting_ranked.txt",
+        "live/live.json",
+        "live/live.txt",
+        "live/nonstandard_live.txt",
+        "live/ports.txt",
+        "live/scan_order.txt",
+        "logs/naabu_portscan.log",
+        "meta/live_probe_path.txt",
+        "subdomains/all_subs.txt",
+        "subdomains/asn_ips.txt",
+        "subdomains/asn_ips_priority.txt",
+        "subdomains/resolved.txt"
+      ],
+      "writes": [
+        "live/critical_seeds.txt",
+        "live/expensive_targets.txt",
+        "live/hostname_targets.txt",
+        "live/interesting.txt",
+        "live/interesting_ranked.txt",
+        "live/ip_port_candidates.txt",
+        "live/live.txt",
+        "live/nonstandard_live.txt",
+        "live/ports.txt",
+        "live/scan_order.txt",
+        "logs/asn_priority.log",
+        "logs/httpx.log",
+        "logs/naabu.log",
+        "logs/naabu_portscan.log",
+        "logs/port_scan_ips.txt",
+        "logs/port_service.log",
+        "logs/tls_san.log",
+        "meta/critical_seeds_note.txt",
+        "meta/live_enrichment_caps.json",
+        "meta/live_probe_path.txt",
+        "meta/phases/port_scan.json",
+        "meta/resource_caps.json",
+        "subdomains/all_subs.txt",
+        "subdomains/asn_ips.txt"
+      ],
+      "uses": null
+    },
+    {
+      "index": 24,
+      "name": "\ud83d\udd10 Absorb TLS SAN hosts (same-run)",
+      "job": "full_scan",
+      "reads": [
+        "subdomains/tls_sans.txt"
+      ],
+      "writes": [
+        "logs/tls_absorb.log",
+        "meta/phases/tls_absorb.json",
+        "meta/tls_absorb_summary.json"
+      ],
+      "uses": null
+    },
+    {
+      "index": 25,
+      "name": "\ud83d\udcdc URL Collection",
+      "job": "full_scan",
+      "reads": [
+        "live/critical_seeds.txt",
+        "live/expensive_targets.txt",
+        "live/hostname_targets.txt",
+        "live/live.txt",
+        "live/scan_order.txt",
+        "meta/url_sources_health.json",
+        "subdomains/all_subs.txt",
+        "urls/admin_panels.txt",
+        "urls/all.txt",
+        "urls/api_urls.txt",
+        "urls/file_uploads.txt",
+        "urls/gau.txt",
+        "urls/gf_categorized.txt",
+        "urls/gospider.txt",
+        "urls/hakrawler.txt",
+        "urls/html_extract.txt",
+        "urls/js_urls.txt",
+        "urls/juicy.txt",
+        "urls/katana.txt",
+        "urls/login_flows.txt",
+        "urls/otx.txt",
+        "urls/params.txt",
+        "urls/priority_high.txt",
+        "urls/priority_params.txt",
+        "urls/robots_sitemap.txt",
+        "urls/sensitive_files.txt",
+        "urls/urlscan.txt",
+        "urls/wayback.txt",
+        "urls/wayback_js.txt",
+        "urls/waymore.txt"
+      ],
+      "writes": [
+        "logs/gau.log",
+        "logs/gospider.log",
+        "logs/hakrawler.log",
+        "logs/integration_quality.log",
+        "logs/katana.log",
+        "logs/katana_priority.log",
+        "logs/url_priority_filter.log",
+        "logs/urlscan.log",
+        "logs/wayback.log",
+        "logs/waymore.log",
+        "meta/archive_cdx_diag.txt",
+        "urls/admin_panels.txt",
+        "urls/all.txt",
+        "urls/api_urls.txt",
+        "urls/file_uploads.txt",
+        "urls/gau.txt",
+        "urls/gf_categorized.txt",
+        "urls/gospider.txt",
+        "urls/hakrawler.txt",
+        "urls/html_extract.txt",
+        "urls/js_urls.txt",
+        "urls/juicy.txt",
+        "urls/katana.txt",
+        "urls/login_flows.txt",
+        "urls/otx.txt",
+        "urls/params.txt",
+        "urls/robots_sitemap.txt",
+        "urls/sensitive_files.txt",
+        "urls/urlscan.txt",
+        "urls/wayback.txt",
+        "urls/wayback_js.txt",
+        "urls/waymore.txt"
+      ],
+      "uses": null
+    },
+    {
+      "index": 26,
+      "name": "\ud83d\udea6 Quality Gate \u2014 URL surface",
+      "job": "full_scan",
+      "reads": [
+        "urls/all.txt"
+      ],
+      "writes": [
+        "meta/phases/gate_urls.json"
+      ],
+      "uses": null
+    },
+    {
+      "index": 27,
+      "name": "\ud83d\uddfa\ufe0f URL surface lanes \u2014 present (Katana) vs historical (Waymore)",
+      "job": "full_scan",
+      "reads": [
+        "meta/url_surface_lanes.json"
+      ],
+      "writes": [
+        "logs/url_surface_lanes.log",
+        "meta/phases/url_surface_lanes.json",
+        "meta/url_surface_lanes.json",
+        "urls/surface_historical_interesting.txt",
+        "urls/surface_historical_only.txt",
+        "urls/surface_present_only.txt"
+      ],
+      "uses": null
+    },
+    {
+      "index": 28,
+      "name": "\ud83d\udcc1 Wayback important extensions \u2192 live 200/404 extract",
+      "job": "full_scan",
+      "reads": [
+        "info_disclosure/wayback_important_ext_probes.jsonl",
+        "meta/wayback_important_ext.json"
+      ],
+      "writes": [
+        "info_disclosure/wayback_important_ext_summary.json",
+        "logs/wayback_important_ext.log",
+        "meta/phases/wayback_important_ext.json",
+        "meta/wayback_important_ext.json",
+        "urls/wayback_important_200.txt",
+        "urls/wayback_important_404.txt",
+        "urls/wayback_important_content_supported.txt",
+        "urls/wayback_important_ext_candidates.txt"
+      ],
+      "uses": null
+    },
+    {
+      "index": 29,
+      "name": "\ud83d\udce6 Archive sensitive probe (early \u2014 Tips mile after URLs)",
+      "job": "full_scan",
+      "reads": [
+        "info_disclosure/archive_sensitive_probes.jsonl"
+      ],
+      "writes": [
+        "info_disclosure/archive_sensitive_summary.json",
+        "logs/archive_sensitive_early.log",
+        "meta/phases/archive_sensitive_probe.json"
+      ],
+      "uses": null
+    },
+    {
+      "index": 30,
+      "name": "\ud83d\udce6 JavaScript Analysis",
+      "job": "full_scan",
+      "reads": [
+        "js/api_endpoints.txt",
+        "js/bodies",
+        "js/files.txt",
+        "js/files_discovered.txt",
+        "js/idor_candidates.txt",
+        "js/secrets.txt",
+        "js/secrets_high.txt",
+        "js/secrets_low.txt",
+        "urls/all.txt",
+        "urls/html_extract.txt",
+        "urls/js_derived_urls.txt",
+        "urls/juicy.txt",
+        "urls/katana.txt",
+        "urls/priority_api.txt",
+        "urls/priority_high.txt",
+        "urls/priority_inventory.txt",
+        "urls/priority_params.txt",
+        "urls/wayback.txt",
+        "urls/wayback_js.txt"
+      ],
+      "writes": [
+        "js/api_endpoints.txt",
+        "js/files.txt",
+        "js/files_discovered.txt",
+        "js/idor_candidates.txt",
+        "js/secrets.txt",
+        "js/secrets_high.txt",
+        "js/secrets_low.txt",
+        "logs/js_url_merge.log",
+        "logs/url_priority_filter.log",
+        "meta/js_download_diag.txt",
+        "meta/url_filter_stats.json"
+      ],
+      "uses": null
+    },
+    {
+      "index": 31,
+      "name": "\ud83e\uddec JS Deep Extraction (LinkFinder + Mantra + Cariddi + TruffleHog + Gitleaks)",
+      "job": "full_scan",
+      "reads": [
+        "js/bodies",
+        "js/endpoints.txt",
+        "js/files.txt",
+        "js_deep/cariddi_findings.txt",
+        "js_deep/gitleaks_findings.json",
+        "js_deep/linkfinder_endpoints.txt",
+        "js_deep/linkfinder_normalized.jsonl",
+        "js_deep/linkfinder_summary.json",
+        "js_deep/mantra_findings.txt",
+        "js_deep/secretfinder_secrets.txt",
+        "js_deep/trufflehog_findings.jsonl",
+        "linkfinder_endpoints.txt",
+        "linkfinder_normalized.jsonl",
+        "live/expensive_targets.txt",
+        "live/hostname_targets.txt",
+        "live/live.txt",
+        "live/scan_order.txt",
+        "meta/secret_candidates.json"
+      ],
+      "writes": [
+        "js_deep/cariddi_findings.txt",
+        "js_deep/gitleaks_findings.json",
+        "js_deep/linkfinder_endpoints.txt",
+        "js_deep/linkfinder_summary.json",
+        "js_deep/mantra_findings.txt",
+        "js_deep/secretfinder_secrets.txt",
+        "js_deep/trufflehog_findings.jsonl",
+        "linkfinder_summary.json",
+        "logs/cariddi.log",
+        "logs/gitleaks.log",
+        "logs/linkfinder.log",
+        "logs/mantra.log",
+        "logs/secretfinder.log",
+        "logs/trufflehog.log",
+        "meta/secret_candidates.json",
+        "meta/secret_candidates_si4.json"
+      ],
+      "uses": null
+    },
+    {
+      "index": 32,
+      "name": "\ud83c\udfaf Targeted Vulnerability Scanners (Dalfox + Corsy + wafw00f + Subzy + CRLFuzz + Arjun)",
+      "job": "full_scan",
+      "reads": [
+        "live/expensive_targets.txt",
+        "live/hostname_targets.txt",
+        "live/scan_order.txt",
+        "logs/arjun.log",
+        "meta/phases/arjun.json",
+        "subdomains/all_subs.txt",
+        "targeted/arjun_params.txt",
+        "targeted/corsy_findings.txt",
+        "targeted/crlfuzz_findings.txt",
+        "targeted/dalfox_xss.txt",
+        "targeted/passive_params.txt",
+        "targeted/subzy_takeover.txt",
+        "urls/gf_categorized.txt"
+      ],
+      "writes": [
+        "logs/arjun.log",
+        "logs/corsy.log",
+        "logs/crlfuzz.log",
+        "logs/dalfox.log",
+        "logs/passive_params.log",
+        "logs/subzy.log",
+        "logs/wafw00f.log",
+        "meta/phases/arjun.json",
+        "targeted/arjun_params.txt",
+        "targeted/corsy_findings.txt",
+        "targeted/crlfuzz_findings.txt",
+        "targeted/dalfox_xss.txt",
+        "targeted/subzy_takeover.txt",
+        "targeted/wafw00f_findings.json"
+      ],
+      "uses": null
+    },
+    {
+      "index": 33,
+      "name": "\ud83d\udd13 Information Disclosure Scan (Git, Backups, Configs)",
+      "job": "full_scan",
+      "reads": [
+        "info_disclosure/backup_files.txt",
+        "info_disclosure/config_files.txt",
+        "info_disclosure/derived_probes.jsonl",
+        "info_disclosure/dir_listing.txt",
+        "info_disclosure/error_disclosure.txt",
+        "info_disclosure/git_exposure.txt",
+        "info_disclosure/misconfig_content_hits.txt",
+        "info_disclosure/probe_results.jsonl",
+        "js/endpoints.txt",
+        "js/files.txt",
+        "js_deep/linkfinder_urls.txt",
+        "live/expensive_targets.txt",
+        "live/hostname_targets.txt",
+        "live/live.txt",
+        "live/scan_order.txt",
+        "live/tech.json",
+        "source_maps/found.txt",
+        "urls/juicy.txt",
+        "urls/priority_high.txt",
+        "urls/sensitive_files.txt"
+      ],
+      "writes": [
+        "info_disclosure/backup_cdn_public_assets.txt",
+        "info_disclosure/backup_files.txt",
+        "info_disclosure/backup_first_party.txt",
+        "info_disclosure/backup_third_party.txt",
+        "info_disclosure/config_files.txt",
+        "info_disclosure/derived_probes_summary.json",
+        "info_disclosure/dir_listing.txt",
+        "info_disclosure/disclosure_lead_class.json",
+        "info_disclosure/error_disclosure.txt",
+        "info_disclosure/git_exposure.txt",
+        "info_disclosure/priority_disclosure_summary.json",
+        "info_disclosure/probe_results.jsonl",
+        "live/cloud_buckets.txt",
+        "logs/derived_disclosure.log",
+        "logs/disclosure_classify.log",
+        "logs/exposure_feed.log",
+        "logs/info_disclosure.log",
+        "logs/priority_disclosure.log",
+        "meta/exposure_dataflow_derived.json",
+        "meta/exposure_feed.json",
+        "meta/phases/derived_disclosure.json",
+        "meta/phases/information_disclosure.json"
+      ],
+      "uses": null
+    },
+    {
+      "index": 34,
+      "name": "\ud83d\uddfa\ufe0f Source Map Analysis",
+      "job": "full_scan",
+      "reads": [
+        "js/files.txt",
+        "source_maps/analysis/endpoints.txt",
+        "source_maps/analysis/found.txt",
+        "source_maps/analysis/secrets.txt"
+      ],
+      "writes": [
+        "source_maps/analysis/endpoints.txt",
+        "source_maps/analysis/found.txt",
+        "source_maps/analysis/secrets.txt",
+        "source_maps/endpoints.txt",
+        "source_maps/found.txt",
+        "source_maps/secrets.txt"
+      ],
+      "uses": null
+    },
+    {
+      "index": 35,
+      "name": "\ud83e\udd16 AI Infrastructure Reconnaissance (Strix Methodology)",
+      "job": "full_scan",
+      "reads": [
+        "ai_infra/admin_panels.txt",
+        "ai_infra/endpoints.json",
+        "ai_infra/endpoints_live.txt",
+        "ai_infra/models.txt",
+        "ai_infra/prompt_injection.txt",
+        "ai_infra/supply_chain.txt",
+        "js/bodies",
+        "js/files.txt",
+        "live/hostname_targets.txt",
+        "live/live.txt",
+        "live/scan_order.txt"
+      ],
+      "writes": [
+        "ai_infra/admin_panels.txt",
+        "ai_infra/endpoints.json",
+        "ai_infra/endpoints_annotated.txt",
+        "ai_infra/endpoints_live.txt",
+        "ai_infra/models.txt",
+        "ai_infra/prompt_injection.txt",
+        "ai_infra/summary.md",
+        "ai_infra/supply_chain.txt",
+        "logs/ai_infra.log"
+      ],
+      "uses": null
+    },
+    {
+      "index": 36,
+      "name": "\ud83d\udd75\ufe0f Extended Recon (GitHub / VHosts / Cloud Storage)",
+      "job": "full_scan",
+      "reads": [
+        "detection/cloud_exposure_summary.json",
+        "github_exposure",
+        "github_exposure/summary.json",
+        "js/github_exposure_slice.txt",
+        "js/github_recon.txt",
+        "js/github_recon_raw.txt",
+        "live/cloud_buckets.txt",
+        "live/cloud_url_hints.txt",
+        "live/live.txt",
+        "live/vhosts.txt",
+        "meta/phases/github_exposure_slice.json",
+        "meta/phases/github_recon.json"
+      ],
+      "writes": [
+        "js/github_recon.txt",
+        "js/github_recon_dropped.txt",
+        "js/github_recon_raw.txt",
+        "live/vhosts.txt",
+        "logs/cloud_exposure.log",
+        "logs/cloud_url_hints.log",
+        "logs/dorking_optional.log",
+        "logs/github_exposure_slice.log",
+        "meta/cloud_url_hints.json",
+        "meta/github_exposure_rate_limited",
+        "meta/github_recon_filter_summary.json",
+        "meta/phases/dorking_optional.json",
+        "meta/phases/github_exposure_slice.json",
+        "meta/phases/github_recon.json"
+      ],
+      "uses": null
+    },
+    {
+      "index": 37,
+      "name": "\ud83c\udf29\ufe0f Cloud Origin Discovery (CloudFail + CloakQuest3r)",
+      "job": "full_scan",
+      "reads": [],
+      "writes": [
+        "cloud/cloakquest.txt",
+        "cloud/cloudfail.txt",
+        "logs/cloud.log"
+      ],
+      "uses": null
+    },
+    {
+      "index": 38,
+      "name": "\ud83c\udfaf Direct-to-Origin IP Probe (signals only \u2014 not confirmed bypass)",
+      "job": "full_scan",
+      "reads": [
+        "waf_bypass/origin_bypass.txt"
+      ],
+      "writes": [
+        "cloud/cloakquest.txt",
+        "cloud/cloudfail.txt",
+        "waf_bypass/origin_bypass.txt"
+      ],
+      "uses": null
+    },
+    {
+      "index": 39,
+      "name": "\ud83c\udfad IP-Spoofing Header Bypass (optional/legacy \u2014 prefer Smart 403)",
+      "job": "full_scan",
+      "reads": [
+        "ai_infra/admin_panels.txt",
+        "js/admin.txt",
+        "waf_bypass/ip_spoof_bypass.txt"
+      ],
+      "writes": [
+        "ai_infra/admin_panels.txt",
+        "js/admin.txt",
+        "waf_bypass/ip_spoof_bypass.txt"
+      ],
+      "uses": null
+    },
+    {
+      "index": 40,
+      "name": "\ud83d\udd0c API Discovery",
+      "job": "full_scan",
+      "reads": [
+        "js/admin.txt",
+        "js/graphql.txt",
+        "js/swagger.txt",
+        "js/swagger_paths.txt",
+        "live/expensive_targets.txt",
+        "live/hostname_targets.txt",
+        "live/scan_order.txt"
+      ],
+      "writes": [
+        "js/admin.txt",
+        "js/graphql.txt",
+        "js/swagger.txt",
+        "js/swagger_paths.txt",
+        "logs/admin.log"
+      ],
+      "uses": null
+    },
+    {
+      "index": 41,
+      "name": "\ud83d\udd0e Content Discovery Fuzzing",
+      "job": "full_scan",
+      "reads": [
+        "fuzzing/discovered.txt",
+        "live/expensive_targets.txt",
+        "live/hostname_targets.txt",
+        "live/live.txt",
+        "live/scan_order.txt",
+        "logs/smart_ffuf.log",
+        "meta/phases/smart_fuzzing.json",
+        "smart-fuzzing/interesting.txt"
+      ],
+      "writes": [
+        "fuzzing/discovered.txt",
+        "logs/content_discovery.log",
+        "logs/ffuf.log",
+        "logs/smart_ffuf.log",
+        "logs/smart_fuzzing.log",
+        "smart-fuzzing/fallback_status.json"
+      ],
+      "uses": null
+    },
+    {
+      "index": 42,
+      "name": "\ud83d\uddfa\ufe0f Parameter Intelligence",
+      "job": "full_scan",
+      "reads": [
+        "detection/parameter_intelligence.json",
+        "js/api_endpoints.txt",
+        "smart-fuzzing/target_profile.json",
+        "smart-fuzzing/vocabulary.json",
+        "targeted/arjun_params.txt",
+        "targeted/passive_params.txt",
+        "urls/gf_categorized.txt",
+        "urls/params.txt"
+      ],
+      "writes": [],
+      "uses": null
+    },
+    {
+      "index": 43,
+      "name": "\ud83d\udd10 Priority host status \u2192 blocked_surface",
+      "job": "full_scan",
+      "reads": [
+        "live/blocked_surface.jsonl",
+        "meta/scope_rejections.jsonl"
+      ],
+      "writes": [
+        "live/blocked_surface_summary.json",
+        "live/priority_host_status_summary.json",
+        "logs/blocked_surface.log",
+        "logs/priority_host_status.log"
+      ],
+      "uses": null
+    },
+    {
+      "index": 44,
+      "name": "\ud83d\udd10 Access-Control Intelligence (V1)",
+      "job": "full_scan",
+      "reads": [],
+      "writes": [
+        "logs/access_control.log"
+      ],
+      "uses": null
+    },
+    {
+      "index": 45,
+      "name": "\ud83d\udee1\ufe0f Smart 403 Bypass (bounded, after Access-Control)",
+      "job": "full_scan",
+      "reads": [
+        "detection/smart_403_summary.json"
+      ],
+      "writes": [
+        "logs/smart_403.log"
+      ],
+      "uses": null
+    },
+    {
+      "index": 46,
+      "name": "\ud83c\udf10 Open Redirect Intelligence (V1)",
+      "job": "full_scan",
+      "reads": [],
+      "writes": [
+        "logs/open_redirect.log"
+      ],
+      "uses": null
+    },
+    {
+      "index": 47,
+      "name": "\ud83d\udee1\ufe0f Security Analysis",
+      "job": "full_scan",
+      "reads": [
+        "cors/vulnerable.txt",
+        "files/sensitive.txt",
+        "live/expensive_targets.txt",
+        "live/hostname_targets.txt",
+        "live/scan_order.txt"
+      ],
+      "writes": [
+        "cors/vulnerable.txt",
+        "files/sensitive.txt"
+      ],
+      "uses": null
+    },
+    {
+      "index": 48,
+      "name": "\ud83d\udd0c CMS Fingerprint (WordPress)",
+      "job": "full_scan",
+      "reads": [
+        "files/cms_findings.txt",
+        "live/tech.json"
+      ],
+      "writes": [
+        "files/cms_findings.txt",
+        "logs/wpscan.log"
+      ],
+      "uses": null
+    },
+    {
+      "index": 49,
+      "name": "\ud83d\udcf8 Screenshots",
+      "job": "full_scan",
+      "reads": [
+        "live/hostname_targets.txt",
+        "live/live.txt",
+        "live/scan_order.txt",
+        "screenshots/index.csv"
+      ],
+      "writes": [
+        "logs/gowitness.log"
+      ],
+      "uses": null
+    },
+    {
+      "index": 50,
+      "name": "\u2622\ufe0f Nuclei Vulnerability Scan",
+      "job": "full_scan",
+      "reads": [],
+      "writes": [
+        "nuclei/findings.jsonl",
+        "nuclei/skipped.txt"
+      ],
+      "uses": null
+    },
+    {
+      "index": 51,
+      "name": "\ud83e\ude79 Nikto Scan",
+      "job": "full_scan",
+      "reads": [
+        "live/expensive_targets.txt",
+        "live/hostname_targets.txt",
+        "live/scan_order.txt",
+        "nuclei/nikto_findings.txt"
+      ],
+      "writes": [
+        "logs/nikto.log",
+        "nuclei/nikto_findings.txt"
+      ],
+      "uses": null
+    },
+    {
+      "index": 52,
+      "name": "\ud83d\udd2d OOB Setup (Interactsh)",
+      "job": "full_scan",
+      "reads": [],
+      "writes": [],
+      "uses": null
+    },
+    {
+      "index": 53,
+      "name": "\ud83e\udde0 AI Agent Phase 1: Target Intelligence",
+      "job": "full_scan",
+      "reads": [
+        "logs/ai_providers.log"
+      ],
+      "writes": [
+        "ai_agent/attack_plan.json",
+        "meta/ai_provider_used.txt"
+      ],
+      "uses": null
+    },
+    {
+      "index": 54,
+      "name": "\u2622\ufe0f AI Agent Phase 2: Payload Injection",
+      "job": "full_scan",
+      "reads": [
+        "ai_agent/attack_plan.json",
+        "ai_agent/oob_correlation.jsonl",
+        "evidence",
+        "js/api_endpoints.txt",
+        "js/idor_candidates.txt",
+        "live/live.txt",
+        "urls/all.txt",
+        "urls/gf_categorized.txt"
+      ],
+      "writes": [
+        "ai_agent/injection_findings.json",
+        "ai_agent/injection_findings.txt",
+        "evidence",
+        "meta/injection_test_summary.txt"
+      ],
+      "uses": null
+    },
+    {
+      "index": 55,
+      "name": "\ud83d\udd0d AI Agent Phase 3: XXE Check",
+      "job": "full_scan",
+      "reads": [
+        "ai_agent/oob_correlation.jsonl",
+        "evidence",
+        "js/api_endpoints.txt",
+        "live/live.txt"
+      ],
+      "writes": [
+        "ai_agent/xxe_findings.txt",
+        "evidence"
+      ],
+      "uses": null
+    },
+    {
+      "index": 56,
+      "name": "\ud83d\udd77\ufe0f AI Agent Phase 4: GraphQL Attacks",
+      "job": "full_scan",
+      "reads": [
+        "js/graphql.txt"
+      ],
+      "writes": [
+        "ai_agent/graphql_findings.txt"
+      ],
+      "uses": null
+    },
+    {
+      "index": 57,
+      "name": "\ud83d\udd04 AI Agent Phase 5: IDOR Testing",
+      "job": "full_scan",
+      "reads": [
+        "evidence",
+        "js/idor_candidates.txt"
+      ],
+      "writes": [
+        "ai_agent/idor_findings.txt",
+        "evidence"
+      ],
+      "uses": null
+    },
+    {
+      "index": 58,
+      "name": "\ud83c\udfaf SSRF Intelligence (V1)",
+      "job": "full_scan",
+      "reads": [],
+      "writes": [
+        "logs/ssrf.log"
+      ],
+      "uses": null
+    },
+    {
+      "index": 59,
+      "name": "\ud83d\udccb Hunter Queue (Unified V1)",
+      "job": "full_scan",
+      "reads": [
+        "ai_agent/idor_findings.txt",
+        "ai_agent/oob_findings.txt",
+        "detection/cloud_exposure_findings.jsonl",
+        "detection/engine_results.json",
+        "detection/hunter_queue.md",
+        "detection/parameter_intelligence.json",
+        "detection/smart_403_findings.jsonl",
+        "hunter_queue.md",
+        "info_disclosure/historical_validations.jsonl",
+        "info_disclosure/probe_results.jsonl",
+        "info_disclosure/representation_diffs.jsonl",
+        "js_deep/linkfinder_normalized.jsonl",
+        "meta/relationships.jsonl",
+        "meta/vocabulary.json",
+        "smart-fuzzing/interesting.txt",
+        "smart-fuzzing/response_ranking.json"
+      ],
+      "writes": [],
+      "uses": null
+    },
+    {
+      "index": 60,
+      "name": "\ud83d\udcca Metrics Baseline",
+      "job": "full_scan",
+      "reads": [
+        "detection/engine_results.json",
+        "detection/metrics.json",
+        "metrics.json",
+        "smart-fuzzing/response_diffs.json"
+      ],
+      "writes": [],
+      "uses": null
+    },
+    {
+      "index": 61,
+      "name": "\ud83d\udd2d OOB Check (Interactsh)",
+      "job": "full_scan",
+      "reads": [
+        "ai_agent/oob_correlation.jsonl"
+      ],
+      "writes": [
+        "ai_agent/oob_findings.txt"
+      ],
+      "uses": null
+    },
+    {
+      "index": 62,
+      "name": "\ud83e\uddec AI Agent Phase 6: Chain Analysis",
+      "job": "full_scan",
+      "reads": [
+        "logs/ai_providers.log"
+      ],
+      "writes": [
+        "ai_agent/chained_analysis.json"
+      ],
+      "uses": null
+    },
+    {
+      "index": 63,
+      "name": "\ud83d\udccb AI Final Security Report",
+      "job": "full_scan",
+      "reads": [
+        "ai",
+        "live/live.json",
+        "live/live.txt",
+        "logs/ai_providers.log",
+        "logs/nuclei.log"
+      ],
+      "writes": [
+        "ai/security_report.md"
+      ],
+      "uses": null
+    },
+    {
+      "index": 64,
+      "name": "\ud83d\udd22 Count Total Findings",
+      "job": "full_scan",
+      "reads": [
+        "ai_agent/graphql_findings.txt",
+        "ai_agent/idor_findings.txt",
+        "ai_agent/injection_findings.txt",
+        "ai_agent/xxe_findings.txt",
+        "ai_infra/admin_panels.txt",
+        "ai_infra/endpoints_live.txt",
+        "ai_infra/models.txt",
+        "ai_infra/prompt_injection.txt",
+        "ai_infra/supply_chain.txt",
+        "cloud/cloakquest.txt",
+        "cloud/cloudfail.txt",
+        "cors/vulnerable.txt",
+        "files/sensitive.txt",
+        "fuzzing/discovered.txt",
+        "js/github_recon.txt",
+        "live/cloud_buckets.txt",
+        "live/vhosts.txt",
+        "nuclei/findings.jsonl"
+      ],
+      "writes": [],
+      "uses": null
+    },
+    {
+      "index": 65,
+      "name": "\ud83c\udd9a Diff Against Previous Scan",
+      "job": "full_scan",
+      "reads": [
+        "diff/new_interesting.txt",
+        "diff/new_js.txt",
+        "diff/new_live.txt",
+        "diff/new_nuclei.txt",
+        "diff/new_secrets_high.txt",
+        "diff/new_subdomains.txt",
+        "diff/new_urls.txt",
+        "js/files.txt",
+        "js/secrets_high.txt",
+        "live/interesting.txt",
+        "live/live.txt",
+        "nuclei/findings.jsonl",
+        "nuclei/findings_exposure.jsonl",
+        "subdomains/all_subs.txt",
+        "urls/all.txt"
+      ],
+      "writes": [
+        "diff/diff.md",
+        "diff/new_nuclei.txt",
+        "meta/previous_run_counts.json"
+      ],
+      "uses": null
+    },
+    {
+      "index": 66,
+      "name": "\ud83d\udcbe Save Current Scan Snapshot",
+      "job": "full_scan",
+      "reads": [
+        "nuclei/findings.jsonl",
+        "nuclei/findings_exposure.jsonl"
+      ],
+      "writes": [
+        "js/files.txt",
+        "js/secrets_high.txt",
+        "live/interesting.txt",
+        "live/live.txt",
+        "smart-fuzzing/strategy_outcome.json",
+        "subdomains/all_subs.txt",
+        "subdomains/asn_ips.txt",
+        "urls/all.txt"
+      ],
+      "uses": null
+    },
+    {
+      "index": 67,
+      "name": "\ud83d\udcbe Save Snapshot Cache",
+      "job": "full_scan",
+      "reads": [],
+      "writes": [],
+      "uses": "actions/cache/save@v4"
+    },
+    {
+      "index": 68,
+      "name": "\ud83d\udcdc Historical 404/URL Pivot (offline correlation)",
+      "job": "full_scan",
+      "reads": [
+        "historical_pivots.jsonl",
+        "info_disclosure/historical_pivots.jsonl",
+        "urls/all.txt"
+      ],
+      "writes": [
+        "historical_pivot_summary.json",
+        "info_disclosure/historical_pivot_summary.json"
+      ],
+      "uses": null
+    },
+    {
+      "index": 69,
+      "name": "\ud83d\udd17 Historical Pivot Bounded Validation \u2192 Hunter",
+      "job": "full_scan",
+      "reads": [
+        "ai_agent/idor_findings.txt",
+        "ai_agent/oob_findings.txt",
+        "detection/cloud_exposure_findings.jsonl",
+        "detection/engine_results.json",
+        "detection/hunter_queue.md",
+        "detection/parameter_intelligence.json",
+        "detection/smart_403_findings.jsonl",
+        "historical_pivots.jsonl",
+        "historical_validations.jsonl",
+        "hunter_queue.md",
+        "info_disclosure/historical_pivots.jsonl",
+        "info_disclosure/historical_validation_summary.json",
+        "info_disclosure/historical_validations.jsonl",
+        "info_disclosure/probe_results.jsonl",
+        "info_disclosure/representation_diffs.jsonl",
+        "js_deep/linkfinder_normalized.jsonl",
+        "meta/relationships.jsonl",
+        "meta/vocabulary.json",
+        "smart-fuzzing/interesting.txt",
+        "smart-fuzzing/response_ranking.json"
+      ],
+      "writes": [
+        "historical_validation_summary.json",
+        "info_disclosure/historical_validation_summary.json"
+      ],
+      "uses": null
+    },
+    {
+      "index": 70,
+      "name": "\ud83d\udd00 Representation Differential (Accept html vs json)",
+      "job": "full_scan",
+      "reads": [
+        "ai_agent/idor_findings.txt",
+        "ai_agent/oob_findings.txt",
+        "detection/cloud_exposure_findings.jsonl",
+        "detection/engine_results.json",
+        "detection/hunter_queue.md",
+        "detection/parameter_intelligence.json",
+        "detection/smart_403_findings.jsonl",
+        "hunter_queue.md",
+        "info_disclosure/historical_validations.jsonl",
+        "info_disclosure/probe_results.jsonl",
+        "info_disclosure/representation_diffs.jsonl",
+        "info_disclosure/representation_summary.json",
+        "js_deep/linkfinder_normalized.jsonl",
+        "meta/endpoints.jsonl",
+        "meta/relationships.jsonl",
+        "meta/vocabulary.json",
+        "representation_diffs.jsonl",
+        "smart-fuzzing/interesting.txt",
+        "smart-fuzzing/response_ranking.json"
+      ],
+      "writes": [
+        "info_disclosure/representation_summary.json",
+        "representation_summary.json"
+      ],
+      "uses": null
+    },
+    {
+      "index": 71,
+      "name": "\ud83c\udfe5 Pipeline Health Report",
+      "job": "full_scan",
+      "reads": [
+        "ai_agent/idor_findings.txt",
+        "ai_agent/oob_findings.txt",
+        "detection/cloud_exposure_findings.jsonl",
+        "detection/engine_results.json",
+        "detection/hunter_queue.md",
+        "detection/metrics.json",
+        "detection/parameter_intelligence.json",
+        "detection/predicted_paths.json",
+        "detection/smart_403_findings.jsonl",
+        "hunter_queue.md",
+        "info_disclosure/archive_sensitive_probes.jsonl",
+        "info_disclosure/historical_pivots.jsonl",
+        "info_disclosure/historical_validations.jsonl",
+        "info_disclosure/probe_results.jsonl",
+        "info_disclosure/representation_diffs.jsonl",
+        "js/github_recon.txt",
+        "js/github_recon_raw.txt",
+        "js_deep/linkfinder_endpoints.txt",
+        "js_deep/linkfinder_normalized.jsonl",
+        "live/critical_seeds.txt",
+        "live/expensive_targets.txt",
+        "live/hostname_targets.txt",
+        "live/live.txt",
+        "live/ports.txt",
+        "live/scan_order.txt",
+        "logs/nuclei.log",
+        "meta/.gh_recon_hard_neg_skipped",
+        "meta/endpoints.jsonl",
+        "meta/engine_health.json",
+        "meta/exposure_desk.json",
+        "meta/hosts.jsonl",
+        "meta/nuclei_track.json",
+        "meta/parameters.jsonl",
+        "meta/phases/nuclei.json",
+        "meta/phases/port_scan.json",
+        "meta/pipeline_health.md",
+        "meta/previous_run_counts.json",
+        "meta/recon_export.json",
+        "meta/relationships.jsonl",
+        "meta/secret_candidates.json",
+        "meta/secret_candidates_si4.json",
+        "meta/sra_handoff.json",
+        "meta/target_profile.json",
+        "meta/url_sources_health.json",
+        "meta/urls.jsonl",
+        "meta/vocabulary.json",
+        "nuclei/findings.jsonl",
+        "smart-fuzzing/interesting.txt",
+        "smart-fuzzing/response_diffs.json",
+        "smart-fuzzing/response_ranking.json",
+        "source_maps/endpoints.txt",
+        "subdomains/all_subs.txt",
+        "urls/admin_panels.txt",
+        "urls/all.txt",
+        "urls/api_urls.txt",
+        "urls/file_uploads.txt",
+        "urls/gau.txt",
+        "urls/gf_categorized.txt",
+        "urls/gospider.txt",
+        "urls/hakrawler.txt",
+        "urls/html_extract.txt",
+        "urls/js_urls.txt",
+        "urls/juicy.txt",
+        "urls/katana.txt",
+        "urls/login_flows.txt",
+        "urls/otx.txt",
+        "urls/params.txt",
+        "urls/priority_high.txt",
+        "urls/priority_params.txt",
+        "urls/robots_sitemap.txt",
+        "urls/sensitive_files.txt",
+        "urls/urlscan.txt",
+        "urls/wayback.txt",
+        "urls/wayback_js.txt",
+        "urls/waymore.txt"
+      ],
+      "writes": [
+        "info_disclosure/archive_sensitive_summary.json",
+        "logs/gau.log",
+        "logs/gospider.log",
+        "logs/hakrawler.log",
+        "logs/integration_quality.log",
+        "logs/katana.log",
+        "logs/katana_priority.log",
+        "logs/url_priority_filter.log",
+        "logs/urlscan.log",
+        "logs/wayback.log",
+        "logs/waymore.log",
+        "meta/.gh_recon_hard_neg_skipped",
+        "meta/archive_cdx_diag.txt",
+        "meta/endpoints.jsonl",
+        "meta/engine_health.json",
+        "meta/export_caps.json",
+        "meta/github_recon_summary.json",
+        "meta/hosts.jsonl",
+        "meta/observations.jsonl",
+        "meta/parameters.jsonl",
+        "meta/phases/archive_sensitive_probe.json",
+        "meta/pipeline_health.md",
+        "meta/recon_export.json",
+        "meta/relationships.jsonl",
+        "meta/response_clusters.json",
+        "meta/target_profile.json",
+        "meta/urls.jsonl",
+        "meta/vocabulary.json",
+        "urls/admin_panels.txt",
+        "urls/all.txt",
+        "urls/api_urls.txt",
+        "urls/file_uploads.txt",
+        "urls/gau.txt",
+        "urls/gf_categorized.txt",
+        "urls/gospider.txt",
+        "urls/hakrawler.txt",
+        "urls/html_extract.txt",
+        "urls/js_urls.txt",
+        "urls/juicy.txt",
+        "urls/katana.txt",
+        "urls/login_flows.txt",
+        "urls/otx.txt",
+        "urls/params.txt",
+        "urls/robots_sitemap.txt",
+        "urls/sensitive_files.txt",
+        "urls/urlscan.txt",
+        "urls/wayback.txt",
+        "urls/wayback_js.txt",
+        "urls/waymore.txt"
+      ],
+      "uses": null
+    },
+    {
+      "index": 72,
+      "name": "\ud83d\udccb Triage & Prioritization",
+      "job": "full_scan",
+      "reads": [
+        "triage/findings.jsonl",
+        "triage/leads.jsonl",
+        "triage/triage_summary.json"
+      ],
+      "writes": [
+        "triage/triage.md",
+        "triage/triage_summary.json"
+      ],
+      "uses": null
+    },
+    {
+      "index": 73,
+      "name": "\ud83d\udd11 Manual Follow-up Commands (credential/SQLi candidates)",
+      "job": "full_scan",
+      "reads": [
+        "ai_agent/injection_findings.txt",
+        "js/admin.txt",
+        "manual_followup/commands.md",
+        "urls/gf_categorized.txt"
+      ],
+      "writes": [],
+      "uses": null
+    },
+    {
+      "index": 74,
+      "name": "\ud83d\udcc4 Professional Report Export",
+      "job": "full_scan",
+      "reads": [
+        "report"
+      ],
+      "writes": [
+        "report/final_report.html"
+      ],
+      "uses": null
+    },
+    {
+      "index": 75,
+      "name": "\ud83d\udccf Integration quality check (Q-bar)",
+      "job": "full_scan",
+      "reads": [
+        "dorking/summary.json",
+        "github_exposure/summary.json",
+        "live/ports.txt",
+        "live/services.jsonl",
+        "meta/integration_quality.json",
+        "meta/tls_absorb_summary.json",
+        "meta/tls_san_summary.json",
+        "meta/url_filter_stats.json",
+        "smart-fuzzing/operator_summary.json"
+      ],
+      "writes": [
+        "meta/integration_quality.json"
+      ],
+      "uses": null
+    },
+    {
+      "index": 76,
+      "name": "\ud83d\udd12 Redact secret-shaped values before artifact upload",
+      "job": "full_scan",
+      "reads": [
+        "files/sensitive.txt",
+        "js/secrets.txt",
+        "js/secrets_high.txt",
+        "js/secrets_low.txt",
+        "js_deep/secretfinder_secrets.txt",
+        "source_maps/secrets.txt"
+      ],
+      "writes": [],
+      "uses": null
+    },
+    {
+      "index": 77,
+      "name": "\ud83d\udce6 Upload Toolchain Artifact",
+      "job": "full_scan",
+      "reads": [],
+      "writes": [],
+      "uses": "actions/upload-artifact@v4"
+    },
+    {
+      "index": 78,
+      "name": "\ud83d\udce4 Upload Results Artifact",
+      "job": "full_scan",
+      "reads": [],
+      "writes": [],
+      "uses": "actions/upload-artifact@v4"
+    },
+    {
+      "index": 79,
+      "name": "\ud83d\udee1\ufe0f Upload Nuclei SARIF to Security Tab",
+      "job": "full_scan",
+      "reads": [
+        "meta/phases/nuclei.json",
+        "nuclei/findings.sarif"
+      ],
+      "writes": [],
+      "uses": null
+    },
+    {
+      "index": 80,
+      "name": "\ud83d\udee1\ufe0f Upload Nuclei SARIF to Security Tab (upload)",
+      "job": "full_scan",
+      "reads": [],
+      "writes": [],
+      "uses": "github/codeql-action/upload-sarif@v3"
+    },
+    {
+      "index": 81,
+      "name": "\ud83d\udce3 Discord Notification",
+      "job": "full_scan",
+      "reads": [
+        "ai_agent/graphql_findings.txt",
+        "ai_agent/idor_findings.txt",
+        "ai_agent/injection_findings.txt",
+        "ai_agent/xxe_findings.txt",
+        "cors/vulnerable.txt",
+        "files/sensitive.txt",
+        "info_disclosure/backup_files.txt",
+        "info_disclosure/config_files.txt",
+        "info_disclosure/git_exposure.txt",
+        "live/live.txt",
+        "nuclei/findings.jsonl",
+        "source_maps/analysis/found.txt",
+        "subdomains/all_subs.txt",
+        "waf_bypass/bypass_results.txt"
+      ],
+      "writes": [],
+      "uses": null
+    }
+  ]
+}
