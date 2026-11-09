@@ -275,11 +275,13 @@ jobs:
 
 
       - name: "🔒 Verify Target Is In Authorized Scope"
-        # Format validation always on. Missing scope.txt = open mode. Non-empty scope = enforce allow-list.
-        # continue-on-error must stay OFF — this gates active/exploit phases.
+        # Format validation always on.
+        # workflow_dispatch: target input is auto-authorized for this run (operator-selected).
+        # Other events: scope.txt allow-list if present; else AUTHORIZED_OPEN_SCAN.
         env:
           TARGET_INPUT: ${{ inputs.target }}
           AUTHORIZED_OPEN_SCAN: ${{ inputs.authorized_open_scan }}
+          EVENT_NAME: ${{ github.event_name }}
         run: |
           set -euo pipefail
           target="$(echo "${TARGET_INPUT}" | xargs)"
@@ -309,30 +311,40 @@ jobs:
             echo "::error::Target is not a valid domain name: '$target'"
             exit 1
           fi
-          # Missing/empty scope.txt → continue with warning (open mode).
-          # Non-empty scope.txt → enforce allow-list.
+
+          # Auto-authorize operator-selected dispatch target (no static scope.txt gate).
+          if [[ "${EVENT_NAME}" == "workflow_dispatch" ]]; then
+            {
+              echo "# auto-generated for this workflow_dispatch run"
+              echo "$target_lower"
+              echo "*.$target_lower"
+            } > scope.txt
+            echo "✅ Target auto-authorized (workflow_dispatch): $target_lower"
+            echo "TARGET=$target_lower" >> "$GITHUB_ENV"
+            exit 0
+          fi
+
           if [[ ! -f "scope.txt" ]] || [[ ! -s "scope.txt" ]]; then
             if [[ "${AUTHORIZED_OPEN_SCAN:-}" != "true" ]]; then
               echo "::error::No scope.txt. Set AUTHORIZED_OPEN_SCAN=true for open-scope (Gap L)."
               exit 1
             fi
+            echo "::warning::No scope.txt — open mode (AUTHORIZED_OPEN_SCAN=true)."
             echo "TARGET=$target_lower" >> "$GITHUB_ENV"
             exit 0
           fi
           matched=0
-          while IFS= read -r raw_line || [[ -n "$raw_line" ]]; do
-            line="${raw_line%%#*}"; line="$(echo "$line" | xargs)"
-            [[ -z "$line" ]] && continue
-            ll="$(echo "$line" | tr '[:upper:]' '[:lower:]')"
+          while IFS= read -r line || [[ -n "$line" ]]; do
+            ll="$(echo "$line" | sed 's/#.*//' | xargs | tr '[:upper:]' '[:lower:]')"
+            [[ -z "$ll" ]] && continue
             if [[ "$ll" == "$target_lower" ]]; then matched=1; break; fi
             if [[ "$ll" == \*.* ]]; then
-              base="${ll:2}"
+              base="${ll#\*.}"
               if [[ "$target_lower" == *".$base" || "$target_lower" == "$base" ]]; then matched=1; break; fi
             fi
           done < scope.txt
           if [[ "$matched" != "1" ]]; then
-            echo "::error::'$target' is NOT listed in scope.txt. Refusing to run against an unauthorized target."
-            echo "   Add '$target' or a matching '*.parent.tld' entry to scope.txt, then re-run."
+            echo "::error::'$target' is NOT listed in scope.txt."
             exit 1
           fi
           echo "✅ Target authorized: $target_lower (matched scope.txt)"

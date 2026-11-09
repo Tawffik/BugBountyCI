@@ -17,3 +17,6 @@ asana.com
 shopify.com
 *.intercom.com
 intercom.com
+
+*.capital.com
+capital.com
