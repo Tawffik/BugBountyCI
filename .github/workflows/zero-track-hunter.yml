@@ -1769,7 +1769,7 @@ jobs:
 
       - name: "🧬 JS Deep Extraction (LinkFinder + Mantra + Cariddi + TruffleHog + Gitleaks)"
         continue-on-error: true
-        timeout-minutes: 20
+        timeout-minutes: 12
         run: |
           # This step exists because the grep-based regex scan above (however
           # broad) is still just pattern matching on raw text. Purpose-built
@@ -1785,9 +1785,11 @@ jobs:
           # so results stay attributable to their source file.
           : > "$RD/js_deep/linkfinder_endpoints.txt"
           if [ -f /tmp/LinkFinder/linkfinder.py ] && [ -d "$BODIES_DIR" ]; then
-            echo "🔗 Running LinkFinder across $(find "$BODIES_DIR" -type f 2>/dev/null | wc -l) downloaded JS bodies..."
-            find "$BODIES_DIR" -type f 2>/dev/null | while IFS= read -r jsfile; do
-              python3 /tmp/LinkFinder/linkfinder.py -i "$jsfile" -o cli 2>>"$RD/logs/linkfinder.log" | sed "s#^#[$(basename "$jsfile")] #" >> "$RD/js_deep/linkfinder_endpoints.txt" || true
+            # Cap bodies — unbounded LinkFinder on large SPA bundles times out the whole step
+            mapfile -t _JS_FILES < <(find "$BODIES_DIR" -type f -size -2M 2>/dev/null | head -n 40)
+            echo "🔗 Running LinkFinder across ${#_JS_FILES[@]} JS bodies (cap 40, skip >2MB)..."
+            for jsfile in "${_JS_FILES[@]}"; do
+              timeout 20 python3 /tmp/LinkFinder/linkfinder.py -i "$jsfile" -o cli 2>>"$RD/logs/linkfinder.log" | sed "s#^#[$(basename "$jsfile")] #" >> "$RD/js_deep/linkfinder_endpoints.txt" || true
             done
             sort -u -o "$RD/js_deep/linkfinder_endpoints.txt" "$RD/js_deep/linkfinder_endpoints.txt" 2>/dev/null || true
           else
@@ -1805,9 +1807,10 @@ jobs:
           # patterns above - it has its own independently-maintained rule set.
           : > "$RD/js_deep/secretfinder_secrets.txt"
           if [ -f /tmp/SecretFinder/SecretFinder.py ] && [ -d "$BODIES_DIR" ]; then
-            echo "🔑 Running SecretFinder across downloaded JS bodies..."
-            find "$BODIES_DIR" -type f 2>/dev/null | while IFS= read -r jsfile; do
-              python3 /tmp/SecretFinder/SecretFinder.py -i "$jsfile" -o cli 2>>"$RD/logs/secretfinder.log" | grep -v '\[ + \] URL:' | sed "s#^#[$(basename "$jsfile")] #" >> "$RD/js_deep/secretfinder_secrets.txt" || true
+            echo "🔑 Running SecretFinder across capped JS bodies..."
+            mapfile -t _SF_FILES < <(find "$BODIES_DIR" -type f -size -2M 2>/dev/null | head -n 40)
+            for jsfile in "${_SF_FILES[@]}"; do
+              timeout 20 python3 /tmp/SecretFinder/SecretFinder.py -i "$jsfile" -o cli 2>>"$RD/logs/secretfinder.log" | grep -v '\[ + \] URL:' | sed "s#^#[$(basename "$jsfile")] #" >> "$RD/js_deep/secretfinder_secrets.txt" || true
             done
             sort -u -o "$RD/js_deep/secretfinder_secrets.txt" "$RD/js_deep/secretfinder_secrets.txt" 2>/dev/null || true
           else
@@ -1852,7 +1855,7 @@ jobs:
           # plausible-looking string.
           if command -v trufflehog >/dev/null 2>&1 && [ -d "$BODIES_DIR" ]; then
             echo "🐷 Running TruffleHog filesystem scan on JS bodies..."
-            trufflehog filesystem "$BODIES_DIR" --json > "$RD/js_deep/trufflehog_findings.jsonl" 2>>"$RD/logs/trufflehog.log" || true
+            timeout 180 trufflehog filesystem "$BODIES_DIR" --json > "$RD/js_deep/trufflehog_findings.jsonl" 2>>"$RD/logs/trufflehog.log" || true
           else
             echo "⚠️ trufflehog not installed or no JS bodies present - skipping"
             : > "$RD/js_deep/trufflehog_findings.jsonl"
@@ -1861,7 +1864,7 @@ jobs:
 
           if command -v gitleaks >/dev/null 2>&1 && [ -d "$BODIES_DIR" ]; then
             echo "🐛 Running Gitleaks filesystem scan on JS bodies..."
-            gitleaks detect --no-git --source "$BODIES_DIR" --report-format json --report-path "$RD/js_deep/gitleaks_findings.json" --exit-code 0 2>>"$RD/logs/gitleaks.log" || true
+            timeout 120 gitleaks detect --no-git --source "$BODIES_DIR" --report-format json --report-path "$RD/js_deep/gitleaks_findings.json" --exit-code 0 2>>"$RD/logs/gitleaks.log" || true
           else
             echo "⚠️ gitleaks not installed or no JS bodies present - skipping"
             echo "[]" > "$RD/js_deep/gitleaks_findings.json"
@@ -1873,7 +1876,8 @@ jobs:
           # pattern that keeps showing up in real disclosed reports.
           if command -v mantra >/dev/null 2>&1 && [ -s "$RD/js/files.txt" ]; then
             echo "🔑 Running Mantra against $(wc -l < "$RD/js/files.txt") JS URL(s)..."
-            proxychains4 -q bash -c "cat '$RD/js/files.txt' | mantra" 2>>"$RD/logs/mantra.log" | sed -E 's/\x1b\[[0-9;]*m//g' | grep -vE '^[[:space:]█║╗╝╚╔╣╠▓▒░═╦╩╬\\/_|─-]*$' > "$RD/js_deep/mantra_findings.txt" || true
+            head -n 40 "$RD/js/files.txt" > /tmp/mantra_urls.txt
+            timeout 120 proxychains4 -q bash -c "cat /tmp/mantra_urls.txt | mantra" 2>>"$RD/logs/mantra.log" | sed -E 's/\x1b\[[0-9;]*m//g' | grep -vE '^[[:space:]█║╗╝╚╔╣╠▓▒░═╦╩╬\\/_|─-]*$' > "$RD/js_deep/mantra_findings.txt" || true
           else
             echo "⚠️ mantra not installed or no JS URLs present - skipping"
             : > "$RD/js_deep/mantra_findings.txt"
@@ -5325,17 +5329,37 @@ jobs:
           RD="results/${{ env.TIMESTAMP }}"
           python3 scripts/redact_secrets_artifacts.py --results-dir "$RD" || true
 
+      - name: "🧹 Prune heavy paths before artifact upload"
+        if: always()
+        continue-on-error: true
+        run: |
+          # Keep triage/meta/disclosure; drop bulk that blows GitHub artifact quota
+          RD="results/${{ env.TIMESTAMP }}"
+          [ -d "$RD" ] || exit 0
+          rm -rf "$RD/js/bodies" "$RD/screenshots" "$RD/gowitness" 2>/dev/null || true
+          find "$RD" -type f -name "*.log" -size +5M -delete 2>/dev/null || true
+          find "$RD" -type f -size +25M -delete 2>/dev/null || true
+          # Keep last 200 lines of huge text dumps if any remain
+          find "$RD" -type f -name "all.txt" 2>/dev/null | while read -r f; do
+            if [ -f "$f" ] && [ "$(wc -c < "$f")" -gt 8000000 ]; then
+              tail -c 4000000 "$f" > "$f.tail" && mv "$f.tail" "$f" || true
+            fi
+          done
+          du -sh "$RD" 2>/dev/null || true
 
       # Toolchain artifact upload REMOVED — was consuming multi-GB artifact quota
       # and is not needed for operator triage (results artifact is sufficient).
 
       - name: "📤 Upload Results Artifact"
         if: always()
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: results-${{ env.TIMESTAMP }}-${{ env.TARGET }}
           path: results/${{ env.TIMESTAMP }}/
-          retention-days: 30
+          retention-days: 5
+          compression-level: 9
+          if-no-files-found: warn
 
       - name: "📣 Discord Notification"
         if: ${{ always() && inputs.discord_notify == true && env.DISCORD_WEBHOOK != '' }}
