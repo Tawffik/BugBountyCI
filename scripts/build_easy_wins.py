@@ -72,6 +72,52 @@ def _jsonl(path: Path, limit: int = 80) -> list[dict[str, Any]]:
 def build(rd: Path) -> dict[str, Any]:
     items: list[dict[str, Any]] = []
 
+    # Cross-stage FUEL (probe fuel layer) — highest priority for operator
+    fuel_sum = _load(rd / "fuel" / "summary.json") or {}
+    if fuel_sum:
+        items.append(
+            {
+                "kind": "probe_fuel",
+                "source": "fuel/summary",
+                "value": (
+                    f"403={fuel_sum.get('blocked_403_count', 0)} "
+                    f"content_leads={fuel_sum.get('content_lead_count', 0)} "
+                    f"config_apis={fuel_sum.get('config_api_count', 0)} "
+                    f"sensitive={fuel_sum.get('sensitive_path_count', 0)}"
+                ),
+                "why": "Prior stages → fuel consumed by smart_403/archive/derived — open fuel/",
+            }
+        )
+    for row in _jsonl(rd / "fuel" / "content_leads.jsonl", 25):
+        items.append(
+            {
+                "kind": "fuel_content_lead",
+                "source": "fuel/content_leads",
+                "value": f"{row.get('url')} [{row.get('disposition')}]",
+                "why": f"snippet={(row.get('snippet') or '')[:120]} — LEAD from prior stage, expand manually",
+            }
+        )
+    for row in _jsonl(rd / "fuel" / "config_apis.jsonl", 15):
+        items.append(
+            {
+                "kind": "fuel_config_api",
+                "source": "fuel/config_apis",
+                "value": str(row.get("url") or "")[:300],
+                "why": f"from={row.get('from')} in_scope={row.get('in_target_scope')} — OIDC/API map, not a vuln alone",
+            }
+        )
+    for u in _lines(rd / "fuel" / "403.txt", 20):
+        items.append(
+            {
+                "kind": "fuel_403",
+                "source": "fuel/403",
+                "value": u,
+                "why": "401/403 fuel for smart_403 — LEAD only",
+            }
+        )
+        if sum(1 for i in items if i["kind"] == "fuel_403") >= 15:
+            break
+
     # Signature desk first (CONTENT_SUPPORTED body structure)
     ed = _load(rd / "meta" / "exposure_desk.json")
     if ed:
@@ -306,6 +352,10 @@ def render_md(report: dict[str, Any]) -> str:
     for it in report.get("items") or []:
         by.setdefault(str(it.get("kind")), []).append(it)
     order = [
+        "probe_fuel",
+        "fuel_content_lead",
+        "fuel_config_api",
+        "fuel_403",
         "exposure_signature",
         "github_exposure",
         "derived_probe",

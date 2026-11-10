@@ -203,6 +203,19 @@ def build(rd: Path, target: str | None) -> dict[str, Any]:
         "note": "Fuel for smart_403 / archive / derived priority — not vulnerabilities.",
     }
     (fuel / "summary.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
+    op = [
+        "# Probe fuel — open after GATE_0 / with EASY_WINS",
+        "",
+        f"Target: `{target}`",
+        f"- 401/403 URLs: **{len(blocked_sorted)}** → `fuel/403.txt` (smart_403 input)",
+        f"- Content leads: **{len(content_rows)}** → `fuel/content_leads.jsonl`",
+        f"- Config/API URLs extracted: **{len(config_apis)}** → `fuel/config_apis.jsonl`",
+        f"- Sensitive paths: **{len(sensitive_sorted)}** → `fuel/sensitive_paths.txt`",
+        "",
+        "Next: authenticate only in-scope; treat config_apis as map not vuln.",
+        "",
+    ]
+    (fuel / "OPERATOR.md").write_text("\n".join(op), encoding="utf-8")
     # Also mirror 403 list where older readers looked for txt boards
     live = rd / "live"
     live.mkdir(parents=True, exist_ok=True)

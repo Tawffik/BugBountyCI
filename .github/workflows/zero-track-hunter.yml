@@ -5104,6 +5104,9 @@ jobs:
           if [ -f scripts/run_archive_sensitive_probe.py ]; then
             # Refresh with higher budget (early pass used 25 after URL collection).
             python3 scripts/run_archive_sensitive_probe.py --results-dir "results/${{ env.TIMESTAMP }}" --budget 40 || true
+            if [ -f scripts/build_probe_fuel.py ]; then
+              python3 scripts/build_probe_fuel.py --results-dir "results/${{ env.TIMESTAMP }}" --target "${{ env.TARGET }}" 2>>"results/${{ env.TIMESTAMP }}/logs/probe_fuel.log" || true
+            fi
           fi
           # RRP + Quality Gate + Delta (aggregation only; scripts no-op soft if thin meta)
           if [ -f scripts/run_rrp_triage_bundle.sh ]; then
