@@ -5315,14 +5315,8 @@ jobs:
           python3 scripts/redact_secrets_artifacts.py --results-dir "$RD" || true
 
 
-      - name: "📦 Upload Toolchain Artifact"
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: toolchain-${{ env.TIMESTAMP }}
-          path: /tmp/toolbin/
-          retention-days: 7
-          if-no-files-found: ignore
+      # Toolchain artifact upload REMOVED — was consuming multi-GB artifact quota
+      # and is not needed for operator triage (results artifact is sufficient).
 
       - name: "📤 Upload Results Artifact"
         if: always()
