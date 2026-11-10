@@ -374,10 +374,11 @@ def collect_blocked_urls(results_dir: str, target: Optional[str], limit: int) ->
         except Exception:
             pass
 
-    # Explicit blocked surface boards (if present)
+    # Fuel layer (primary): built from prior probes + blocked_surface.jsonl
     for rel in (
-        "urls/blocked_surface.txt",
+        "fuel/403.txt",
         "live/blocked_surface.txt",
+        "urls/blocked_surface.txt",
         "smart-fuzzing/blocked_urls.txt",
         "detection/blocked_urls.txt",
     ):
@@ -388,6 +389,29 @@ def collect_blocked_urls(results_dir: str, target: Optional[str], limit: int) ->
             with open(pth, encoding="utf-8", errors="replace") as f:
                 for line in f:
                     add(line.strip().split()[0] if line.strip() else "")
+                    if len(found) >= limit * 4:
+                        break
+        except Exception:
+            pass
+
+    # blocked_surface.jsonl (actual producer format — was previously ignored)
+    bs_jsonl = os.path.join(results_dir, "live", "blocked_surface.jsonl")
+    if os.path.isfile(bs_jsonl):
+        try:
+            with open(bs_jsonl, encoding="utf-8", errors="replace") as f:
+                for line in f:
+                    line = line.strip()
+                    if not line:
+                        continue
+                    try:
+                        obj = json.loads(line)
+                    except json.JSONDecodeError:
+                        continue
+                    if not isinstance(obj, dict):
+                        continue
+                    st = obj.get("status_code") or obj.get("status")
+                    if status_is_blocked(st) or obj.get("blocked"):
+                        add(str(obj.get("url") or obj.get("input") or ""))
                     if len(found) >= limit * 4:
                         break
         except Exception:

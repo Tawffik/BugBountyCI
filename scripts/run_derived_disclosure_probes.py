@@ -350,8 +350,33 @@ def run(rd: Path, budget: int, target: str) -> dict:
     map_cap = max(15, budget // 5)
     sm_cap = max(10, budget // 6)
     bak_cap = max(5, budget - mis_cap - map_cap - sm_cap)
+    # FUEL-first: prior content/sensitive URLs as misconfig-kind probes
+    fuel_cands: list[tuple[str, str]] = []
+    for rel in ("fuel/sensitive_paths.txt", "fuel/403.txt"):
+        fp = rd / rel
+        if not fp.is_file():
+            continue
+        for line in fp.read_text(encoding="utf-8", errors="replace").splitlines():
+            u = line.strip().split()[0] if line.strip() else ""
+            if u.startswith("http"):
+                fuel_cands.append((u, "fuel_priority"))
+    clp = rd / "fuel" / "content_leads.jsonl"
+    if clp.is_file():
+        for line in clp.read_text(encoding="utf-8", errors="replace").splitlines():
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                o = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            u = str((o or {}).get("url") or "")
+            if u.startswith("http"):
+                fuel_cands.append((u, "fuel_content_lead"))
+
     cands = (
-        candidates_from_misconfig_hosts(rd, mis_cap)
+        fuel_cands
+        + candidates_from_misconfig_hosts(rd, mis_cap)
         + candidates_from_sourcemap_comments(rd, sm_cap)
         + candidates_from_js(rd, map_cap)
         + candidates_from_paths(rd, bak_cap)

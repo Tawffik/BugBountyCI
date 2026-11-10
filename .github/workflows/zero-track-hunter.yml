@@ -1464,6 +1464,10 @@ jobs:
           if [ -f scripts/run_archive_sensitive_probe.py ]; then
             python3 scripts/run_archive_sensitive_probe.py --results-dir "$RD" --target "$TARGET" --budget 40 \
               2>>"$RD/logs/archive_sensitive_early.log" || echo "⚠️ early archive probe soft-failed"
+            if [ -f scripts/build_probe_fuel.py ]; then
+              python3 scripts/build_probe_fuel.py --results-dir "$RD" --target "$TARGET" \
+                2>>"$RD/logs/probe_fuel.log" || echo "⚠️ probe fuel soft-failed"
+            fi
           else
             echo "ℹ️ run_archive_sensitive_probe.py missing — skip early archive probe"
           fi
@@ -2235,6 +2239,9 @@ jobs:
           fi
           # P1a: stage-derived .map / backup-sibling probes (budget-capped, never CONFIRMED)
           python3 scripts/run_derived_disclosure_probes.py --results-dir "$RD" --target "${{ env.TARGET }}" --budget "${DERIVED_DISCLOSURE_BUDGET:-120}" 2>>"$RD/logs/derived_disclosure.log" || echo "⚠️ derived disclosure probes soft-failed"
+          if [ -f scripts/build_probe_fuel.py ]; then
+            python3 scripts/build_probe_fuel.py --results-dir "$RD" --target "${{ env.TARGET }}" 2>>"$RD/logs/probe_fuel.log" || true
+          fi
           python3 scripts/classify_disclosure_leads.py --results-dir "$RD" --target "$TARGET" \
             2>>"$RD/logs/disclosure_classify.log" || true
 
@@ -2924,7 +2931,11 @@ jobs:
             python3 scripts/build_blocked_surface.py --results-dir "$RD" 2>>"$RD/logs/blocked_surface.log" || true
           fi
           python3 scripts/probe_priority_host_status.py --results-dir "$RD" --target "$TARGET" --cap 30 2>>"$RD/logs/priority_host_status.log" || true
+          if [ -f scripts/build_probe_fuel.py ]; then
+            python3 scripts/build_probe_fuel.py --results-dir "$RD" --target "$TARGET" 2>>"$RD/logs/probe_fuel.log" || true
+          fi
           echo "blocked_surface lines: $(wc -l < "$RD/live/blocked_surface.jsonl" 2>/dev/null || echo 0)"
+          echo "fuel_403 lines: $(wc -l < "$RD/fuel/403.txt" 2>/dev/null || echo 0)"
 
       - name: "🔐 Access-Control Intelligence (V1)"
         continue-on-error: true

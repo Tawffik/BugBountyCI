@@ -133,8 +133,43 @@ def main() -> int:
         candidates.append(u)
         return True
 
+    # FUEL priority: prior sensitive paths + content leads first
+    for u in _lines(rd / "fuel" / "sensitive_paths.txt", 5000):
+        u2 = (u or "").strip()
+        if not u2.startswith("http"):
+            continue
+        key = u2.split("#")[0]
+        if key in seen:
+            continue
+        if target and not in_scope_url(u2, target):
+            continue
+        if SENS.search(u2) or "config" in u2.lower() or ".env" in u2.lower():
+            seen.add(key)
+            candidates.append(u2)
+    clp = rd / "fuel" / "content_leads.jsonl"
+    if clp.is_file():
+        for line in clp.read_text(encoding="utf-8", errors="replace").splitlines():
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                o = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            u2 = str((o or {}).get("url") or "").strip()
+            if not u2.startswith("http"):
+                continue
+            key = u2.split("#")[0]
+            if key in seen:
+                continue
+            if target and not in_scope_url(u2, target):
+                continue
+            seen.add(key)
+            candidates.insert(0, u2)
+
     for rel in source_files:
         for u in _lines(rd / rel, 100000):
+
             _accept(u)
             if len(candidates) >= budget_pool:
                 break
@@ -175,24 +210,63 @@ def main() -> int:
                 seen.add(key)
                 candidates.append(u)
 
-    candidates.sort(key=lambda x: (len(x), x))
-    planned = candidates[: max(0, args.budget)]
+    # Keep any fuel-fronted URLs first, then shorter paths
+    head = candidates[: min(30, len(candidates))]
+    tail = candidates[min(30, len(candidates)):]
+    tail.sort(key=lambda x: (len(x), x))
+    ordered = []
+    seen_u: set[str] = set()
+    for u in head + tail:
+        if u not in seen_u:
+            seen_u.add(u)
+            ordered.append(u)
+    planned = ordered[: max(0, args.budget)]
     rows: list[dict[str, Any]] = []
-    for u in planned:
+    expand_extra: list[str] = []
+    EXPAND_PATHS = (
+        "/config.json", "/.env", "/.env.production", "/.git/config",
+        "/api", "/swagger.json", "/v2/api-docs", "/actuator/env",
+    )
+
+    def _probe_one(u: str) -> dict:
         r = _fetch(u)
         disp = _disposition(r.get("status"), r.get("body") or "")
         snippet = (r.get("body") or "").replace("\n", " ")[:180]
-        rows.append(
-            {
-                "url": u,
-                "status": r.get("status"),
-                "disposition": disp,
-                "snippet": snippet,
-                "error": r.get("error"),
-                "classification": "LEAD" if disp in ("CONTENT_LEAD", "AUTH_OR_FORBIDDEN") else "OBSERVED",
-                "never_confirmed": True,
-            }
-        )
+        return {
+            "url": u,
+            "status": r.get("status"),
+            "disposition": disp,
+            "snippet": snippet,
+            "error": r.get("error"),
+            "classification": "LEAD" if disp in ("CONTENT_LEAD", "AUTH_OR_FORBIDDEN") else "OBSERVED",
+            "never_confirmed": True,
+        }
+
+    for u in planned:
+        row = _probe_one(u)
+        rows.append(row)
+        if row["disposition"] == "CONTENT_LEAD":
+            try:
+                from urllib.parse import urlparse as _up
+                pu = _up(u)
+                base = f"{pu.scheme}://{pu.netloc}"
+            except Exception:
+                continue
+            for path in EXPAND_PATHS:
+                eu = base.rstrip("/") + path
+                if eu in seen_u:
+                    continue
+                if target and not in_scope_url(eu, target):
+                    continue
+                expand_extra.append(eu)
+                seen_u.add(eu)
+                if len(expand_extra) >= max(6, args.budget // 4):
+                    break
+
+    for u in expand_extra:
+        if len(rows) >= args.budget + max(6, args.budget // 4):
+            break
+        rows.append(_probe_one(u))
 
     leads = [x for x in rows if x["disposition"] in ("CONTENT_LEAD", "AUTH_OR_FORBIDDEN")]
     summary = {
