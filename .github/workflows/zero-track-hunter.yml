@@ -224,7 +224,10 @@ jobs:
     # Sengi (3k free min/mo) when GitHub App connected; else pick ubuntu-latest in workflow_dispatch.
     # Jobs with sengi label stay QUEUED forever if App is not installed on this repo.
     runs-on: ${{ inputs.runner_label || 'ubuntu-latest' }}
-    timeout-minutes: 358  # max job bound; public GHA free on this public repo
+    timeout-minutes: 360  # job ceiling only; phase completion is budget/cap driven, not step clocks
+    # Step timeout-minutes are SAFETY CEILINGS only. Real stop conditions are:
+    #   budgets/caps (archive/derived/wayback), fuel queues, max endpoints, tool exit.
+    # Do not lower step clocks to "speed up" — that aborts mid-cycle and starves fuel/engines.
     # YAML_TR_CR_FIX + BUDGET_REDIST_2026_09: screenshots/nikto/fuzz trimmed; direct-origin/cloud/info bumped
     outputs:
       run_url:       "https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}"
@@ -389,7 +392,7 @@ jobs:
 
       - name: "🧅 Setup Tor Proxy (optional fallback — DIRECT is primary on sengi)"
         continue-on-error: true
-        timeout-minutes: 12
+        timeout-minutes: 20
         run: |
           set -uo pipefail
           echo "Installing Tor + proxychains4 + build deps..."
@@ -846,7 +849,7 @@ jobs:
 
       - name: "🌐 Subdomain Enumeration"
         continue-on-error: true
-        timeout-minutes: 35
+        timeout-minutes: 50
         run: |
           RD="results/${{ env.TIMESTAMP }}"
           TARGET="${{ env.TARGET }}"
@@ -1094,7 +1097,7 @@ jobs:
 
       - name: "🌐 ASN/CIDR Discovery"
         continue-on-error: true
-        timeout-minutes: 8
+        timeout-minutes: 25
         run: |
           RD="results/${{ env.TIMESTAMP }}"
           : > "$RD/subdomains/asn_ips.txt"
@@ -1264,7 +1267,7 @@ jobs:
 
       - name: "🌍 Live Host Probing & Fingerprinting"
         continue-on-error: true
-        timeout-minutes: 12
+        timeout-minutes: 30
         run: USE_TOR="${{ env.USE_TOR }}" NETWORK_MODE="${{ env.NETWORK_MODE }}" bash scripts/live_host_probing.sh
 
 
@@ -1376,7 +1379,7 @@ jobs:
 
       - name: "🔓 Port Scanning"
         continue-on-error: true
-        timeout-minutes: 35
+        timeout-minutes: 55
         env:
           TIMESTAMP: ${{ env.TIMESTAMP }}
           TARGET: ${{ env.TARGET }}
@@ -1398,7 +1401,7 @@ jobs:
 
       - name: "📜 URL Collection"
         continue-on-error: true
-        timeout-minutes: 100
+        timeout-minutes: 120
         run: bash scripts/url_collection.sh
 
       - name: "🚦 Quality Gate — URL surface"
@@ -1435,7 +1438,7 @@ jobs:
 
       - name: "📁 Wayback important extensions → live 200/404 extract"
         continue-on-error: true
-        timeout-minutes: 12
+        timeout-minutes: 30
         run: |
           RD="results/${{ env.TIMESTAMP }}"
           mkdir -p "$RD/info_disclosure" "$RD/meta/phases" "$RD/logs" "$RD/urls"
@@ -1455,7 +1458,7 @@ jobs:
 
       - name: "📦 Archive sensitive probe (early — Tips mile after URLs)"
         continue-on-error: true
-        timeout-minutes: 8
+        timeout-minutes: 25
         run: |
           # Run once early so derived/info-disc/Easy-Wins consumers in mid-run
           # can see archive leads; export step may refresh with a higher budget.
@@ -1474,7 +1477,7 @@ jobs:
 
       - name: "📦 JavaScript Analysis"
         continue-on-error: true
-        timeout-minutes: 20
+        timeout-minutes: 45
         run: |
           RD="results/${{ env.TIMESTAMP }}"
           INPUT="$RD/urls/all.txt"
@@ -1769,7 +1772,7 @@ jobs:
 
       - name: "🧬 JS Deep Extraction (LinkFinder + Mantra + Cariddi + TruffleHog + Gitleaks)"
         continue-on-error: true
-        timeout-minutes: 12
+        timeout-minutes: 35
         run: |
           # This step exists because the grep-based regex scan above (however
           # broad) is still just pattern matching on raw text. Purpose-built
@@ -1892,7 +1895,7 @@ jobs:
 
       - name: "🎯 Targeted Vulnerability Scanners (Dalfox + Corsy + wafw00f + Subzy + CRLFuzz + Arjun)"
         continue-on-error: true
-        timeout-minutes: 25
+        timeout-minutes: 50
         run: |
           # Deterministic, purpose-built scanners as a hard backstop to the
           # AI-driven injection testing elsewhere in this pipeline. The AI
@@ -2069,7 +2072,7 @@ jobs:
       - name: "🔓 Information Disclosure Scan (Git, Backups, Configs)"
         if: ${{ env.ENABLE_GIT_EXPOSURE == 'true' }}
         continue-on-error: true
-        timeout-minutes: 24
+        timeout-minutes: 45
         run: |
           # Information Disclosure — bounded, hostname-first, DIRECT primary.
           # Case study #142/#143: step burned full 28m (1681s) on expensive_targets
@@ -2253,7 +2256,7 @@ jobs:
       - name: "🗺️ Source Map Analysis"
         if: ${{ env.ENABLE_SOURCE_MAPS == 'true' }}
         continue-on-error: true
-        timeout-minutes: 18
+        timeout-minutes: 35
         run: |
           RD="results/${{ env.TIMESTAMP }}"
           # Stage-local outputs (do not wipe derived_disclosure prior map hits)
@@ -2295,7 +2298,7 @@ jobs:
 
       - name: "🤖 AI Infrastructure Reconnaissance (Strix Methodology)"
         continue-on-error: true
-        timeout-minutes: 20
+        timeout-minutes: 30
         run: |
           RD="results/${{ env.TIMESTAMP }}"
           mkdir -p "$RD/ai_infra"
@@ -2441,7 +2444,7 @@ jobs:
 
       - name: "🕵️ Extended Recon (GitHub / VHosts / Cloud Storage)"
         continue-on-error: true
-        timeout-minutes: 15
+        timeout-minutes: 35
         run: |
           RD="results/${{ env.TIMESTAMP }}"
           TARGET="${{ env.TARGET }}"
@@ -2584,7 +2587,7 @@ jobs:
 
       - name: "🌩️ Cloud Origin Discovery (CloudFail + CloakQuest3r)"
         continue-on-error: true
-        timeout-minutes: 10
+        timeout-minutes: 25
         run: |
           RD="results/${{ env.TIMESTAMP }}"
           : > "$RD/cloud/cloudfail.txt"
@@ -2625,7 +2628,7 @@ jobs:
       - name: "🎯 Direct-to-Origin IP Probe (signals only — not confirmed bypass)"
         if: ${{ env.ENABLE_WAF_BYPASS == 'true' }}
         continue-on-error: true
-        timeout-minutes: 12
+        timeout-minutes: 25
         run: |
           # This is the highest-value WAF bypass technique available and the
           # pipeline was already collecting the exact data it needs (origin
@@ -2697,7 +2700,7 @@ jobs:
       - name: "🎭 IP-Spoofing Header Bypass (optional/legacy — prefer Smart 403)"
         if: ${{ env.ENABLE_WAF_BYPASS == 'true' }}
         continue-on-error: true
-        timeout-minutes: 15
+        timeout-minutes: 25
         run: |
           # This wordlist is intentionally NOT embedded in this workflow file
           # (it's ~4,300 lines of header-name/IP-encoding combinations - see
@@ -2774,7 +2777,7 @@ jobs:
 
       - name: "🔌 API Discovery"
         continue-on-error: true
-        timeout-minutes: 20
+        timeout-minutes: 45
         run: |
           RD="results/${{ env.TIMESTAMP }}"
           INPUT="$RD/live/hostname_targets.txt"
@@ -2826,7 +2829,7 @@ jobs:
 
       - name: "🔎 Content Discovery Fuzzing"
         continue-on-error: true
-        timeout-minutes: 20
+        timeout-minutes: 50
         run: |
           RD="results/${{ env.TIMESTAMP }}"
           mkdir -p "$RD/fuzzing" "$RD/smart-fuzzing"
@@ -2910,7 +2913,7 @@ jobs:
 
       - name: "🗺️ Parameter Intelligence"
         continue-on-error: true
-        timeout-minutes: 5
+        timeout-minutes: 20
         run: |
           RD="results/${{ env.TIMESTAMP }}"
           mkdir -p "$RD/detection"
@@ -2927,7 +2930,7 @@ jobs:
 
       - name: "🔐 Priority host status → blocked_surface"
         continue-on-error: true
-        timeout-minutes: 8
+        timeout-minutes: 20
         run: |
           RD="results/${{ env.TIMESTAMP }}"
           TARGET="${{ env.TARGET }}"
@@ -2943,7 +2946,7 @@ jobs:
 
       - name: "🔐 Access-Control Intelligence (V1)"
         continue-on-error: true
-        timeout-minutes: 10
+        timeout-minutes: 30
         run: |
           RD="results/${{ env.TIMESTAMP }}"
           mkdir -p "$RD/detection"
@@ -2962,7 +2965,7 @@ jobs:
 
       - name: "🛡️ Smart 403 Bypass (bounded, after Access-Control)"
         continue-on-error: true
-        timeout-minutes: 12
+        timeout-minutes: 30
         env:
           TIMESTAMP: ${{ env.TIMESTAMP }}
           TARGET: ${{ env.TARGET }}
@@ -2986,7 +2989,7 @@ jobs:
 
       - name: "🌐 Open Redirect Intelligence (V1)"
         continue-on-error: true
-        timeout-minutes: 8
+        timeout-minutes: 25
         run: |
           RD="results/${{ env.TIMESTAMP }}"
           mkdir -p "$RD/detection"
@@ -3005,7 +3008,7 @@ jobs:
 
       - name: "🛡️ Security Analysis"
         continue-on-error: true
-        timeout-minutes: 20
+        timeout-minutes: 40
         run: |
           RD="results/${{ env.TIMESTAMP }}"
           SECONDS=0
@@ -3059,7 +3062,7 @@ jobs:
           echo "✅ CORS: $(wc -l < "$RD/cors/vulnerable.txt" 2>/dev/null || echo 0) | Sensitive: $(wc -l < "$RD/files/sensitive.txt" 2>/dev/null || echo 0)"
       - name: "🔌 CMS Fingerprint (WordPress)"
         continue-on-error: true
-        timeout-minutes: 8
+        timeout-minutes: 20
         run: |
           RD="results/${{ env.TIMESTAMP }}"
           : > "$RD/files/cms_findings.txt"
@@ -3131,7 +3134,7 @@ jobs:
 
       - name: "📸 Screenshots"
         continue-on-error: true
-        timeout-minutes: 12
+        timeout-minutes: 25
         run: |
           RD="results/${{ env.TIMESTAMP }}"
           mkdir -p "$RD/screenshots"
@@ -3192,7 +3195,7 @@ jobs:
 
       - name: "🩹 Nikto Scan"
         continue-on-error: true
-        timeout-minutes: 10
+        timeout-minutes: 20
         run: |
           if [ "${SKIP_HEAVY_SCAN:-false}" = "true" ]; then
             echo "⏭️ Skipping Nikto — live surface starved"
@@ -3270,7 +3273,7 @@ jobs:
 
       - name: "🧠 AI Agent Phase 1: Target Intelligence"
         continue-on-error: true
-        timeout-minutes: 15
+        timeout-minutes: 25
         run: |
           python3 << 'PYEOF'
           import json, os, sys, urllib.request, urllib.error, re, time
@@ -3471,7 +3474,7 @@ jobs:
 
       - name: "☢️ AI Agent Phase 2: Payload Injection"
         continue-on-error: true
-        timeout-minutes: 20
+        timeout-minutes: 35
         run: |
           python3 << 'PYEOF'
           # Route all urllib traffic through Tor SOCKS5 proxy
@@ -3780,7 +3783,7 @@ jobs:
 
       - name: "🔍 AI Agent Phase 3: XXE Check"
         continue-on-error: true
-        timeout-minutes: 8
+        timeout-minutes: 20
         run: |
           python3 << 'PYEOF'
           import json, os, re, urllib.request, urllib.error, concurrent.futures, hashlib
@@ -3875,7 +3878,7 @@ jobs:
 
       - name: "🕷️ AI Agent Phase 4: GraphQL Attacks"
         continue-on-error: true
-        timeout-minutes: 8
+        timeout-minutes: 20
         run: |
           python3 << 'PYEOF'
           import json, os, urllib.request, urllib.error, concurrent.futures
@@ -3925,7 +3928,7 @@ jobs:
 
       - name: "🔄 AI Agent Phase 5: IDOR Testing"
         continue-on-error: true
-        timeout-minutes: 10
+        timeout-minutes: 25
         run: |
           python3 << 'PYEOF'
           # Route all urllib traffic through Tor SOCKS5 proxy — ONLY if
@@ -4037,7 +4040,7 @@ jobs:
 
       - name: "🎯 SSRF Intelligence (V1)"
         continue-on-error: true
-        timeout-minutes: 10
+        timeout-minutes: 30
         run: |
           RD="results/${{ env.TIMESTAMP }}"
           mkdir -p "$RD/detection" "$RD/ai_agent"
@@ -4063,7 +4066,7 @@ jobs:
 
       - name: "📋 Hunter Queue (Unified V1)"
         continue-on-error: true
-        timeout-minutes: 6
+        timeout-minutes: 15
         run: |
           RD="results/${{ env.TIMESTAMP }}"
           # Merges Access-Control + Open Redirect (detection/engine_results.json),
@@ -4167,7 +4170,7 @@ jobs:
 
       - name: "🧬 AI Agent Phase 6: Chain Analysis"
         continue-on-error: true
-        timeout-minutes: 5
+        timeout-minutes: 15
         run: |
           python3 << 'PYEOF'
           # This step only calls AI providers (Anthropic/OpenAI/Groq/Gemini/
@@ -4324,7 +4327,7 @@ jobs:
 
       - name: "📋 AI Final Security Report"
         continue-on-error: true
-        timeout-minutes: 8
+        timeout-minutes: 15
         run: |
           RD="results/${{ env.TIMESTAMP }}"
           # Figure out how much of the scan traffic actually got through vs got
@@ -4730,7 +4733,7 @@ jobs:
       - name: "🔗 Historical Pivot Bounded Validation → Hunter"
         if: always()
         continue-on-error: true
-        timeout-minutes: 10
+        timeout-minutes: 20
         run: |
           RD="results/${{ env.TIMESTAMP }}"
           # Close the loop: HISTORICAL_PATH_CURRENT_HOST → bounded GET → evidence
@@ -4747,7 +4750,7 @@ jobs:
       - name: "🔀 Representation Differential (Accept html vs json)"
         if: always()
         continue-on-error: true
-        timeout-minutes: 10
+        timeout-minutes: 20
         run: |
           RD="results/${{ env.TIMESTAMP }}"
           # Intelligence-driven candidates only; bounded budget; not a second fuzz engine.
@@ -4761,7 +4764,7 @@ jobs:
       - name: "🏥 Pipeline Health Report"
         if: always()
         continue-on-error: true
-        timeout-minutes: 8
+        timeout-minutes: 15
         run: |
           # Phase status summary (quality gates / starvation — not tool blame)
           RD="results/${{ env.TIMESTAMP }}"
@@ -5129,7 +5132,7 @@ jobs:
         id: triage
         if: always()
         continue-on-error: true
-        timeout-minutes: 3
+        timeout-minutes: 10
         run: |
           RD="results/${{ env.TIMESTAMP }}"
           mkdir -p "$RD/triage"
@@ -5149,7 +5152,7 @@ jobs:
 
       - name: "🔑 Manual Follow-up Commands (credential/SQLi candidates)"
         continue-on-error: true
-        timeout-minutes: 3
+        timeout-minutes: 10
         run: |
           RD="results/${{ env.TIMESTAMP }}"
           mkdir -p "$RD/manual_followup"
@@ -5240,7 +5243,7 @@ jobs:
       - name: "📄 Professional Report Export"
         if: always()
         continue-on-error: true
-        timeout-minutes: 3
+        timeout-minutes: 10
         run: |
           python3 << 'PYEOF'
           import os, datetime, html as html_mod
