@@ -98,7 +98,7 @@ def build(rd: Path, target: str | None) -> dict[str, Any]:
     for rel in (
         "info_disclosure/archive_sensitive_probes.jsonl",
         "info_disclosure/derived_probes.jsonl",
-        "info_disclosure/wayback_important_ext.jsonl",
+        "info_disclosure/wayback_important_ext_probes.jsonl",
     ):
         for row in _iter_jsonl(rd / rel):
             u = str(row.get("url") or "")
@@ -106,41 +106,59 @@ def build(rd: Path, target: str | None) -> dict[str, Any]:
             st = row.get("status")
             if _status_blocked(st) or disp in ("AUTH_OR_FORBIDDEN",):
                 _add_url(blocked, blocked_seen, u, target or None)
-            if disp in ("CONTENT_LEAD", "CONTENT_SUPPORTED") or (
-                isinstance(st, int) and 200 <= st < 300 and disp not in ("SPA_CATCHALL", "OBSERVED_200", "GENERIC_NOISE")
-            ):
-                if disp in ("CONTENT_LEAD", "CONTENT_SUPPORTED"):
-                    content_rows.append(
-                        {
-                            "url": u,
-                            "disposition": disp,
-                            "status": st,
-                            "snippet": (row.get("snippet") or "")[:240],
-                            "source": rel,
-                        }
+            supported = bool(row.get("is_content_supported"))
+            snip = str(row.get("snippet") or row.get("body_snippet") or row.get("body") or "")
+            lead_disp = disp in ("CONTENT_LEAD", "CONTENT_SUPPORTED") or supported
+            if isinstance(st, int) and 200 <= st < 300:
+                cfg_like = (
+                    "config.json" in u.lower()
+                    or (
+                        snip.strip().startswith("{")
+                        and any(
+                            k in snip
+                            for k in ("clientId", "keycloak", "openid", "guaranteesApi", "apiUrl", "auth")
+                        )
                     )
-                    _add_url(sensitive, sens_seen, u, target or None)
-                    # Extract outbound URLs from config-like snippets (may be partner hosts)
-                    snip = str(row.get("snippet") or row.get("body") or "")
-                    if "config" in u.lower() or "keycloak" in snip.lower() or "clientId" in snip:
-                        for m in URL_RE.findall(snip):
-                            if m in cfg_seen:
-                                continue
-                            cfg_seen.add(m)
-                            config_apis.append(
-                                {
-                                    "url": m,
-                                    "from": u,
-                                    "note": "extracted_from_content_lead",
-                                    "in_target_scope": bool(target and in_scope_url(m, target)),
-                                }
-                            )
+                )
+                if cfg_like:
+                    lead_disp = True
+                    if disp in ("", "NONE", "INCONCLUSIVE", "OBSERVED_200"):
+                        disp = "CONTENT_LEAD"
+            if lead_disp:
+                content_rows.append(
+                    {
+                        "url": u,
+                        "disposition": disp or ("CONTENT_SUPPORTED" if supported else "CONTENT_LEAD"),
+                        "status": st,
+                        "snippet": snip[:240],
+                        "source": rel,
+                    }
+                )
+                _add_url(sensitive, sens_seen, u, target or None)
+                if any(
+                    k in snip.lower() or k in u.lower()
+                    for k in ("config", "keycloak", "clientid", "openid", "api", "auth")
+                ):
+                    for m in URL_RE.findall(snip):
+                        if m in cfg_seen:
+                            continue
+                        cfg_seen.add(m)
+                        config_apis.append(
+                            {
+                                "url": m,
+                                "from": u,
+                                "note": "extracted_from_content_lead",
+                                "in_target_scope": bool(target and in_scope_url(m, target)),
+                            }
+                        )
 
     # 3) exposure / sensitive lists
     for rel in (
         "urls/sensitive_files.txt",
         "urls/juicy.txt",
         "urls/priority_high.txt",
+        "urls/wayback_important_200.txt",
+        "urls/wayback_important_content_supported.txt",
         "fuel/sensitive_paths.txt",  # prior pass
     ):
         p = rd / rel

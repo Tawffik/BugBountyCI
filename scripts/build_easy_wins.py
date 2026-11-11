@@ -383,10 +383,11 @@ def render_md(report: dict[str, Any]) -> str:
     lines += [
         "## Next",
         "",
-        "1. `triage/SMART_DORK_BOARD.md`",
-        "2. `triage/QUALITY_GATE.md` / `GATE_0.md`",
-        "3. `triage/DISCLOSURE_DESK.md`",
-        "4. `detection/hunter_queue.md` (after easy wins)",
+        "1. `triage/AUTH_HANDOFF.md` (if content leads / config APIs)",
+        "2. `fuel/OPERATOR.md`",
+        "3. `triage/QUALITY_GATE.md` / `GATE_0.md`",
+        "4. `triage/DISCLOSURE_DESK.md`",
+        "5. `detection/hunter_queue.md` (after easy wins)",
         "",
     ]
     return "\n".join(lines)

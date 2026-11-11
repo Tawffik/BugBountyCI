@@ -28,6 +28,11 @@ run_if run_exposure_queue.sh
 run_if run_exposure_signature_desk.sh
 run_if run_disclosure_desk.sh
 run_if run_easy_wins.sh
+# Auth handoff: content leads + config APIs → operator checklist (no login automation)
+if [[ -f "$SCRIPT_DIR/build_auth_handoff.py" ]]; then
+  python3 "$SCRIPT_DIR/build_auth_handoff.py" --results-dir "$RESULTS_DIR" --target "${TARGET:-}" \
+    || echo "[rrp] auth_handoff non-zero (ignored)"
+fi
 run_if run_opportunity_board.sh
 echo "[rrp] triage bundle done under $RESULTS_DIR/triage"
 

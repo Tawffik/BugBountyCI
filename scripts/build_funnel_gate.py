@@ -69,6 +69,26 @@ def build(results_dir: Path) -> dict[str, Any]:
     js_files = _count_lines(results_dir / "js" / "files.txt")
     secrets_high = _count_lines(results_dir / "js" / "secrets_high.txt")
     ports_txt = _count_lines(results_dir / "live" / "ports.txt")
+    fuel_403 = _count_lines(results_dir / "fuel" / "403.txt")
+    fuel_sensitive = _count_lines(results_dir / "fuel" / "sensitive_paths.txt")
+    fuel_leads = 0
+    clp = results_dir / "fuel" / "content_leads.jsonl"
+    if clp.is_file():
+        fuel_leads = sum(1 for ln in clp.read_text(encoding="utf-8", errors="replace").splitlines() if ln.strip())
+    fuel_cfg = 0
+    cap = results_dir / "fuel" / "config_apis.jsonl"
+    if cap.is_file():
+        fuel_cfg = sum(1 for ln in cap.read_text(encoding="utf-8", errors="replace").splitlines() if ln.strip())
+    smart_403_endpoints = 0
+    s403 = results_dir / "detection" / "smart_403_summary.json"
+    if s403.is_file():
+        try:
+            import json as _json
+            sj = _json.loads(s403.read_text(encoding="utf-8", errors="replace"))
+            st = sj.get("stats") or {}
+            smart_403_endpoints = int(st.get("endpoints_selected") or sj.get("findings") or 0)
+        except Exception:
+            smart_403_endpoints = 0
     priority_high = _count_lines(results_dir / "urls" / "priority_high.txt")
     priority_inventory = _count_lines(results_dir / "urls" / "priority_inventory.txt")
     asn_cidrs = _count_lines(results_dir / "subdomains" / "asn_cidrs.txt")
@@ -205,6 +225,11 @@ def build(results_dir: Path) -> dict[str, Any]:
             "js_files": js_files,
             "secrets_high": secrets_high,
             "ports_txt": ports_txt,
+        "fuel_403": fuel_403,
+        "fuel_content_leads": fuel_leads,
+        "fuel_config_apis": fuel_cfg,
+        "fuel_sensitive": fuel_sensitive,
+        "smart_403_endpoints": smart_403_endpoints,
             "priority_high": priority_high,
             "priority_inventory": priority_inventory,
             "asn_cidrs": asn_cidrs,
@@ -256,6 +281,10 @@ def render_md(report: dict[str, Any]) -> str:
         f"| js/files | {c['js_files']} |",
         f"| secrets_high | {c['secrets_high']} |",
         f"| ports.txt | {c.get('ports_txt', 0)} |",
+        f"| fuel 403 | {c.get('fuel_403', 0)} |",
+        f"| fuel content_leads | {c.get('fuel_content_leads', 0)} |",
+        f"| fuel config_apis | {c.get('fuel_config_apis', 0)} |",
+        f"| smart_403 endpoints | {c.get('smart_403_endpoints', 0)} |",
         f"| priority_high | {c.get('priority_high', 0)} |",
         f"| priority_inventory | {c.get('priority_inventory', 0)} |",
         "",

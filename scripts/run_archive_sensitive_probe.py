@@ -224,8 +224,12 @@ def main() -> int:
     rows: list[dict[str, Any]] = []
     expand_extra: list[str] = []
     EXPAND_PATHS = (
-        "/config.json", "/.env", "/.env.production", "/.git/config",
-        "/api", "/swagger.json", "/v2/api-docs", "/actuator/env",
+        "/config.json", "/.env", "/.env.production", "/.env.local",
+        "/.git/config", "/.git/HEAD",
+        "/api", "/api/", "/swagger.json", "/swagger-ui.html",
+        "/v2/api-docs", "/v3/api-docs", "/openapi.json",
+        "/actuator", "/actuator/env", "/actuator/health",
+        "/.well-known/openid-configuration",
     )
 
     def _probe_one(u: str) -> dict:
