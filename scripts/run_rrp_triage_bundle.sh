@@ -37,6 +37,8 @@ run_if run_opportunity_board.sh
 echo "[rrp] triage bundle done under $RESULTS_DIR/triage"
 
 # Operator final rollup (aggregation only — no new active scans)
-if [ -f "$ROOT_DIR/scripts/build_run_final_report.py" ]; then
-  python3 "$ROOT_DIR/scripts/build_run_final_report.py" --results-dir "$RD" --target "${TARGET:-}" || true
+# ROOT_DIR/RD were previously unset under `set -u` and aborted the bundle here.
+if [ -f "$SCRIPT_DIR/build_run_final_report.py" ]; then
+  python3 "$SCRIPT_DIR/build_run_final_report.py" --results-dir "$RESULTS_DIR" --target "${TARGET:-}" \
+    || echo "[rrp] final_report non-zero (ignored)"
 fi
