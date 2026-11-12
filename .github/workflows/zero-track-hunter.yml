@@ -1958,7 +1958,8 @@ jobs:
           fi
           # Passive params still help PI when Arjun thin
           if [ -f scripts/passive_param_harvest.py ]; then
-            python3 scripts/passive_param_harvest.py --results-dir "$RD" --out "$RD/targeted/passive_params.txt" \
+            # writes targeted/passive_params.txt and merges into arjun_params if thin
+            python3 scripts/passive_param_harvest.py --results-dir "$RD" \
               2>>"$RD/logs/passive_params.log" || true
           fi
           arjun_n=$(wc -l < "$RD/targeted/arjun_params.txt" 2>/dev/null | tr -d ' ' || echo 0)
