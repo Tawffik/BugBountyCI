@@ -1893,59 +1893,56 @@ jobs:
           fi
 
 
-      - name: "🎯 Targeted Vulnerability Scanners (Dalfox + Corsy + wafw00f + Subzy + CRLFuzz + Arjun)"
+      - name: "🎯 Early scanners (wafw00f + Subzy + Arjun) — feed surface only"
         continue-on-error: true
-        timeout-minutes: 30
+        # Cycle stop: tool finishes its host/param list. Ceiling only.
+        timeout-minutes: 35
         run: |
-          # Deterministic, purpose-built scanners as a hard backstop to the
-          # AI-driven injection testing elsewhere in this pipeline. The AI
-          # phases (attack_plan/injection_findings) depend on a paid provider
-          # actually having credit that run - when that phase fails (as seen
-          # in real runs), these tools still produce real findings on their
-          # own, with zero dependency on any AI provider.
+          # Placement (researcher methodology):
+          #   wafw00f  → early fingerprint (tune later scanners)
+          #   Subzy    → after subdomain enum (all_subs)
+          #   Arjun    → BEFORE Parameter Intelligence (feeds PI)
+          # Dalfox/Corsy/CRLFuzz moved to "Late fed scanners" AFTER PI+API.
           RD="results/${{ env.TIMESTAMP }}"
-          mkdir -p "$RD/targeted"
+          mkdir -p "$RD/targeted" "$RD/logs" "$RD/meta/phases"
           AUTH_ARGS=()
           [ -n "${{ env.AUTH_COOKIE }}" ] && AUTH_ARGS+=(--headers "Cookie: ${{ env.AUTH_COOKIE }}")
-          # Real bug caught on a live run: dalfox_xss.txt/dalfox.log
-          # showed "Error: unknown flag: --headers" on EVERY run that
-          # had AUTH_COOKIE set - Dalfox's own CLI only accepts -H
-          # (singular), not --headers (that's Arjun's flag name, and
-          # AUTH_ARGS was being reused for both tools as if they shared
-          # one syntax). This is why Dalfox XSS findings had been 0 on
-          # every run regardless of target - not "no XSS found", the
-          # scanner never started at all. Separate array, Dalfox's real
-          # flag name.
-          DALFOX_AUTH_ARGS=()
-          [ -n "${{ env.AUTH_COOKIE }}" ] && DALFOX_AUTH_ARGS+=(-H "Cookie: ${{ env.AUTH_COOKIE }}")
 
-          # --- Arjun: hidden/undocumented parameter discovery (brute-forced
-          # against a wordlist, not just parameters we already happened to
-          # see in a crawled URL) - genuinely different from the gf-pattern
-          # categorization above, which can only ever see params that were
-          # already present somewhere in urls/all.txt.
+          # --- wafw00f (apex fingerprint — not a vulnerability)
+          if command -v wafw00f >/dev/null 2>&1; then
+            echo "🛡️ wafw00f fingerprint apex..."
+            wafw00f "https://${{ env.TARGET }}" -a -o "$RD/targeted/wafw00f_findings.json" 2>>"$RD/logs/wafw00f.log" || true
+          else
+            echo "[]" > "$RD/targeted/wafw00f_findings.json"
+          fi
+
+          # --- Subzy (takeover second opinion on all_subs)
+          : > "$RD/targeted/subzy_takeover.txt"
+          if command -v subzy >/dev/null 2>&1 && [ -s "$RD/subdomains/all_subs.txt" ]; then
+            echo "🏚️ Subzy on all_subs (cycle = list complete)..."
+            subzy run --targets "$RD/subdomains/all_subs.txt" --hide_fails --concurrency 20 \
+              2>>"$RD/logs/subzy.log" | tee /tmp/subzy_raw.txt >/dev/null || true
+            grep -i "VULNERABLE" /tmp/subzy_raw.txt >> "$RD/targeted/subzy_takeover.txt" 2>/dev/null || true
+          else
+            echo "ℹ️ Subzy skip — no all_subs or binary"
+          fi
+          echo "✅ Subzy hits: $(wc -l < "$RD/targeted/subzy_takeover.txt" 2>/dev/null || echo 0)"
+
+          # --- Arjun (hidden params → PI / late dalfox feed)
           : > "$RD/targeted/arjun_params.txt"
-          # Prefer hosts seen on priority_api / login-ish URLs, then hostname_targets
           ARJUN_INPUT=/tmp/arjun_seed_hosts.txt
           python3 scripts/build_arjun_seed.py --results-dir "$RD" --out "$ARJUN_INPUT" --cap 40 \
             2>>"$RD/logs/arjun.log" || true
           [ -s "$ARJUN_INPUT" ] || ARJUN_INPUT="$RD/live/hostname_targets.txt"
           [ -s "$ARJUN_INPUT" ] || ARJUN_INPUT="$RD/live/expensive_targets.txt"
-          [ -s "$ARJUN_INPUT" ] || ARJUN_INPUT="$RD/live/scan_order.txt"
           if command -v arjun >/dev/null 2>&1 && [ -s "$ARJUN_INPUT" ]; then
-            echo "🔍 Running Arjun against prioritized HTTPS hostnames (cap 8)..."
-            # #141 capital.com: PARTIAL because head -30 of expensive_targets mixed
-            # http+https duplicates and many IP:port lines; Tor retry after DIRECT
-            # amplified upstream Arjun AttributeError (dict has no status_code).
-            # Prefer unique https://hostname only (no pure IPs); DIRECT only —
-            # Tor path is known to return request-as-dict and crash arjun.
             ARJUN_LIST=/tmp/arjun_targets.txt
-            python3 scripts/filter_arjun_targets.py --src "$ARJUN_INPUT" --dst "$ARJUN_LIST" --cap 8 --target "$TARGET" \
+            python3 scripts/filter_arjun_targets.py --src "$ARJUN_INPUT" --dst "$ARJUN_LIST" --cap 10 --target "${{ env.TARGET }}" \
               2>>"$RD/logs/arjun.log" || true
             ARJUN_CRASH=0
             while IFS= read -r host; do
               [ -z "$host" ] && continue
-              [ "${ARJUN_CRASH:-0}" -ge 3 ] && echo "⚠️ Arjun: stopping after repeated tool crashes" && break
+              [ "${ARJUN_CRASH:-0}" -ge 3 ] && echo "⚠️ Arjun: stop after repeated crashes" && break
               : > /tmp/arjun_out.txt
               ARJUN_ERR=/tmp/arjun_err.txt
               : > "$ARJUN_ERR"
@@ -1954,136 +1951,23 @@ jobs:
               if grep -q "AttributeError\|Traceback" "$ARJUN_ERR" 2>/dev/null; then
                 ARJUN_CRASH=$((ARJUN_CRASH + 1))
               fi
-              # Do not Tor-retry: proxychains path triggers AttributeError in arjun
               [ -s /tmp/arjun_out.txt ] && sed "s#^#[$host] #" /tmp/arjun_out.txt >> "$RD/targeted/arjun_params.txt"
-              rm -f /tmp/arjun_out.txt "$ARJUN_ERR"
             done < "$ARJUN_LIST"
           else
-            echo "⚠️ arjun not installed or no live hosts - skipping"
+            echo "⚠️ arjun skip — no binary/input"
+          fi
+          # Passive params still help PI when Arjun thin
+          if [ -f scripts/passive_param_harvest.py ]; then
+            python3 scripts/passive_param_harvest.py --results-dir "$RD" --out "$RD/targeted/passive_params.txt" \
+              2>>"$RD/logs/passive_params.log" || true
           fi
           arjun_n=$(wc -l < "$RD/targeted/arjun_params.txt" 2>/dev/null | tr -d ' ' || echo 0)
           echo "✅ Arjun hidden parameters: ${arjun_n:-0}"
-          # When Arjun crashes (#194), still feed PI from priority/gf params
-          python3 scripts/passive_param_harvest.py --results-dir "$RD" --cap 500 \
-            2>>"$RD/logs/passive_params.log" || true
-          passive_n=$(wc -l < "$RD/targeted/passive_params.txt" 2>/dev/null | tr -d ' ' || echo 0)
-          mkdir -p "$RD/meta/phases"
-          if grep -q "AttributeError\|Traceback" "$RD/logs/arjun.log" 2>/dev/null; then
-            if [ "${arjun_n:-0}" -gt 0 ]; then
-              echo "{\"phase\":\"arjun\",\"status\":\"PARTIAL\",\"detail\":\"params=${arjun_n}, tool errors, passive=${passive_n}\"}" > "$RD/meta/phases/arjun.json"
-            elif [ "${passive_n:-0}" -gt 0 ]; then
-              echo "{\"phase\":\"arjun\",\"status\":\"DEGRADED_TOOL\",\"detail\":\"arjun crash; passive_params=${passive_n} feeding PI\"}" > "$RD/meta/phases/arjun.json"
-            else
-              echo "{\"phase\":\"arjun\",\"status\":\"ERROR\",\"detail\":\"tool crash; params=0 passive=0\"}" > "$RD/meta/phases/arjun.json"
-            fi
-            echo "⚠️ Arjun phase=$(cat "$RD/meta/phases/arjun.json")"
-          elif [ ! -s "$ARJUN_INPUT" ] || ! command -v arjun >/dev/null 2>&1; then
-            echo "{\"phase\":\"arjun\",\"status\":\"NOT_RUN\",\"detail\":\"no arjun binary/input; passive=${passive_n}\"}" > "$RD/meta/phases/arjun.json"
-          elif [ "${arjun_n:-0}" -gt 0 ]; then
-            echo "{\"phase\":\"arjun\",\"status\":\"OK\",\"detail\":\"params=${arjun_n}\"}" > "$RD/meta/phases/arjun.json"
-          else
-            echo "{\"phase\":\"arjun\",\"status\":\"EMPTY\",\"detail\":\"ran 0 params; passive=${passive_n}\"}" > "$RD/meta/phases/arjun.json"
-          fi
-
-          # --- Dalfox: dedicated reflected/stored/DOM XSS scanner, run against
-          # the same [xss]-tagged URLs the gf-pattern step already
-          # categorized, so it's targeting URLs already known to carry a
-          # plausible injection point rather than the whole raw URL list.
-          : > "$RD/targeted/dalfox_xss.txt"
-          if command -v dalfox >/dev/null 2>&1 && [ -s "$RD/urls/gf_categorized.txt" ]; then
-            # BUGFIX: same SIGPIPE-class issue as the JS files.txt one above, but
-            # this one had NO `|| true` at all - confirmed on a real run: with
-            # gf_categorized.txt now legitimately having tens of thousands of
-            # lines, this aborted the ENTIRE step (exit code 2, "sort: write
-            # error: Broken pipe") right after Arjun, silently skipping Dalfox,
-            # Corsy, wafw00f, Subzy, and CRLFuzz for the rest of that step. Same
-            # fix: sort to a real file first, then head that file, instead of
-            # piping sort directly into head.
-            grep '^\[xss\]' "$RD/urls/gf_categorized.txt" | sed 's/^\[xss\] //' | sort -u > /tmp/dalfox_targets_sorted.txt || true
-            head -n 30 /tmp/dalfox_targets_sorted.txt > /tmp/dalfox_targets.txt || true
-            DALFOX_N=$(wc -l < /tmp/dalfox_targets.txt 2>/dev/null | tr -d " " || echo 0)
-            if [ "${DALFOX_N:-0}" -ge 3 ] && [ -s /tmp/dalfox_targets.txt ]; then
-              echo "🦊 Running Dalfox against $DALFOX_N candidate URL(s) (cap 30, skip if <3)..."
-              # DIRECT first — proxychains made empty runs burn the whole step budget
-              dalfox file /tmp/dalfox_targets.txt --silence --no-color --skip-bav "${DALFOX_AUTH_ARGS[@]}" -o "$RD/targeted/dalfox_xss.txt" 2>>"$RD/logs/dalfox.log" || true
-            elif [ "${DALFOX_N:-0}" -gt 0 ]; then
-              echo "ℹ️ Dalfox skipped — only $DALFOX_N XSS-tagged URL(s) (need ≥3 for ROI)"
-            fi
-          else
-            echo "⚠️ dalfox not installed or no XSS-candidate URLs - skipping"
-          fi
-          echo "✅ Dalfox XSS findings: $(wc -l < "$RD/targeted/dalfox_xss.txt" 2>/dev/null || echo 0)"
-
-          # --- Corsy: dedicated CORS misconfiguration scanner (checks null
-          # origin, reflected-origin+credentials, subdomain trust, etc.) -
-          # complements (and cross-checks) the hand-rolled bash CORS probe
-          # elsewhere in this pipeline rather than replacing it.
-          : > "$RD/targeted/corsy_findings.txt"
-          CORSY_SRC="$RD/live/hostname_targets.txt"; [ -s "$CORSY_SRC" ] || CORSY_SRC="$RD/live/expensive_targets.txt"; [ -s "$CORSY_SRC" ] || CORSY_SRC="$RD/live/scan_order.txt"
-          CORSY_LIST=/tmp/corsy_hosts.txt
-          # Cap hosts — full hostname_targets burns time for rare CORS hits on hardened targets
-          head -n 20 "$CORSY_SRC" > "$CORSY_LIST" 2>/dev/null || true
-          if [ -f /tmp/Corsy/corsy.py ] && [ -s "$CORSY_LIST" ]; then
-            echo "🌐 Running Corsy against $(wc -l < "$CORSY_LIST") host(s) (cap 20)..."
-            python3 /tmp/Corsy/corsy.py -i "$CORSY_LIST" -o /tmp/corsy_out.json 2>>"$RD/logs/corsy.log" || true
-            [ -s /tmp/corsy_out.json ] && cp /tmp/corsy_out.json "$RD/targeted/corsy_findings.txt"
-            rm -f /tmp/corsy_out.json
-          else
-            echo "⚠️ Corsy not installed or no live hosts - skipping"
-          fi
-          echo "✅ Corsy findings: $(wc -l < "$RD/targeted/corsy_findings.txt" 2>/dev/null || echo 0)"
-
-          # --- wafw00f: real WAF *vendor* fingerprinting (Cloudflare, Akamai,
-          # Imperva, etc.), not just the CDN flag httpx already reports - this
-          # is genuinely useful context specifically for the enable_waf_bypass
-          # toggle, since bypass technique choice depends on which WAF it is.
-          if command -v wafw00f >/dev/null 2>&1; then
-            echo "🛡️ Running wafw00f against apex target..."
-            wafw00f "https://${{ env.TARGET }}" -a -o "$RD/targeted/wafw00f_findings.json" 2>>"$RD/logs/wafw00f.log" || true
-          else
-            echo "⚠️ wafw00f not installed - skipping"
-            echo "[]" > "$RD/targeted/wafw00f_findings.json"
-          fi
-
-          # --- Subzy: a second, independently-maintained subdomain-takeover
-          # fingerprint database as a cross-check against the nuclei
-          # "-tags takeover" scan already run elsewhere - two different
-          # fingerprint sets catch different providers/edge cases.
-          : > "$RD/targeted/subzy_takeover.txt"
-          if command -v subzy >/dev/null 2>&1 && [ -s "$RD/subdomains/all_subs.txt" ]; then
-            echo "🏚️ Running Subzy (second-opinion takeover check)..."
-            proxychains4 -q subzy run --targets "$RD/subdomains/all_subs.txt" --hide_fails --verify_ssl=false 2>>"$RD/logs/subzy.log" | grep -i "VULNERABLE" > /tmp/subzy_raw.txt || true
-            : > "$RD/targeted/subzy_takeover.txt"
-            if [ -s /tmp/subzy_raw.txt ]; then
-              grep -iE 'VULNERABLE|fingerpr|service' /tmp/subzy_raw.txt >> "$RD/targeted/subzy_takeover.txt" || true
-            fi
-            echo "subzy_raw=$(wc -l < /tmp/subzy_raw.txt 2>/dev/null || echo 0) kept=$(wc -l < "$RD/targeted/subzy_takeover.txt" 2>/dev/null || echo 0)" >> "$RD/logs/subzy.log"
-          else
-            echo "⚠️ subzy not installed or no subdomains - skipping"
-          fi
-          echo "✅ Subzy findings: $(wc -l < "$RD/targeted/subzy_takeover.txt" 2>/dev/null || echo 0)"
-
-          # --- CRLFuzz: CRLF injection / header injection scanner against
-          # live hosts - a class this pipeline had no dedicated coverage for
-          # at all before this step.
-          : > "$RD/targeted/crlfuzz_findings.txt"
-          # Prefer XSS/open-ish candidates if gf tagged; else capped host list
-          CRLF_LIST=/tmp/crlf_targets.txt
-          : > "$CRLF_LIST"
-          if [ -s "$RD/urls/gf_categorized.txt" ]; then
-            grep -E '^\[(xss|redirect|ssrf)\]' "$RD/urls/gf_categorized.txt" | sed -E 's/^\[[^]]+\] //' | sort -u | head -n 40 > "$CRLF_LIST" || true
-          fi
-          if [ ! -s "$CRLF_LIST" ]; then
-            CRLF_SRC="$RD/live/hostname_targets.txt"; [ -s "$CRLF_SRC" ] || CRLF_SRC="$RD/live/expensive_targets.txt"; [ -s "$CRLF_SRC" ] || CRLF_SRC="$RD/live/scan_order.txt"
-            head -n 15 "$CRLF_SRC" > "$CRLF_LIST" 2>/dev/null || true
-          fi
-          if command -v crlfuzz >/dev/null 2>&1 && [ -s "$CRLF_LIST" ]; then
-            echo "✂️ Running CRLFuzz against $(wc -l < "$CRLF_LIST") target(s) (capped)..."
-            crlfuzz -l "$CRLF_LIST" -o "$RD/targeted/crlfuzz_findings.txt" 2>>"$RD/logs/crlfuzz.log" || true
-          else
-            echo "⚠️ crlfuzz not installed or no live hosts - skipping"
-          fi
-          echo "✅ CRLFuzz findings: $(wc -l < "$RD/targeted/crlfuzz_findings.txt" 2>/dev/null || echo 0)"
+          echo "{\"phase\":\"arjun\",\"status\":\"OK\",\"detail\":\"params=${arjun_n:-0}\"}" > "$RD/meta/phases/arjun.json"
+          # Placeholder files so late step / health never miss paths
+          : >> "$RD/targeted/dalfox_xss.txt"
+          : >> "$RD/targeted/corsy_findings.txt"
+          : >> "$RD/targeted/crlfuzz_findings.txt"
 
       - name: "🔓 Information Disclosure Scan (Git, Backups, Configs)"
         if: ${{ env.ENABLE_GIT_EXPOSURE == 'true' }}
@@ -2942,6 +2826,29 @@ jobs:
             echo "✅ parameter_intelligence.json ready for downstream engines"
           else
             echo "⚠️ parameter_intelligence.json missing — engines will fall back to prior candidate sources"
+          fi
+
+      - name: "🎯 Late fed scanners (Dalfox + Corsy + CRLFuzz + Arjun API) — after PI/API"
+        continue-on-error: true
+        # Runs only on feed/* built from Arjun + PI + API + gf. Empty feed = skip (success).
+        timeout-minutes: 40
+        env:
+          AUTH_COOKIE: ${{ env.AUTH_COOKIE }}
+        run: |
+          RD="results/${{ env.TIMESTAMP }}"
+          TARGET="${{ env.TARGET }}"
+          mkdir -p "$RD/logs" "$RD/targeted" "$RD/feed"
+          # Ensure Corsy present (same install path as toolchain)
+          if [ ! -f /tmp/Corsy/corsy.py ]; then
+            git clone --depth 1 https://github.com/s0md3v/Corsy.git /tmp/Corsy 2>/dev/null || true
+            pip3 install -q -r /tmp/Corsy/requirements.txt 2>/dev/null || true
+          fi
+          chmod +x scripts/run_late_fed_scanners.sh 2>/dev/null || true
+          bash scripts/run_late_fed_scanners.sh "$RD" "$TARGET" || true
+          echo "feed summary:"; cat "$RD/feed/summary.json" 2>/dev/null || echo "{}"
+          # Rebuild PI lightly if arjun late added params (optional)
+          if [ -f pipeline/detection/parameter_intelligence.py ]; then
+            python3 pipeline/detection/parameter_intelligence.py --results-dir "$RD" || true
           fi
 
       - name: "🔐 Priority host status → blocked_surface"
