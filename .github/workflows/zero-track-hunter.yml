@@ -1895,7 +1895,7 @@ jobs:
 
       - name: "🎯 Targeted Vulnerability Scanners (Dalfox + Corsy + wafw00f + Subzy + CRLFuzz + Arjun)"
         continue-on-error: true
-        timeout-minutes: 50
+        timeout-minutes: 30
         run: |
           # Deterministic, purpose-built scanners as a hard backstop to the
           # AI-driven injection testing elsewhere in this pipeline. The AI
@@ -1933,14 +1933,14 @@ jobs:
           [ -s "$ARJUN_INPUT" ] || ARJUN_INPUT="$RD/live/expensive_targets.txt"
           [ -s "$ARJUN_INPUT" ] || ARJUN_INPUT="$RD/live/scan_order.txt"
           if command -v arjun >/dev/null 2>&1 && [ -s "$ARJUN_INPUT" ]; then
-            echo "🔍 Running Arjun against prioritized HTTPS hostnames (cap 15)..."
+            echo "🔍 Running Arjun against prioritized HTTPS hostnames (cap 8)..."
             # #141 capital.com: PARTIAL because head -30 of expensive_targets mixed
             # http+https duplicates and many IP:port lines; Tor retry after DIRECT
             # amplified upstream Arjun AttributeError (dict has no status_code).
             # Prefer unique https://hostname only (no pure IPs); DIRECT only —
             # Tor path is known to return request-as-dict and crash arjun.
             ARJUN_LIST=/tmp/arjun_targets.txt
-            python3 scripts/filter_arjun_targets.py --src "$ARJUN_INPUT" --dst "$ARJUN_LIST" --cap 15 --target "$TARGET" \
+            python3 scripts/filter_arjun_targets.py --src "$ARJUN_INPUT" --dst "$ARJUN_LIST" --cap 8 --target "$TARGET" \
               2>>"$RD/logs/arjun.log" || true
             ARJUN_CRASH=0
             while IFS= read -r host; do
@@ -2000,10 +2000,14 @@ jobs:
             # fix: sort to a real file first, then head that file, instead of
             # piping sort directly into head.
             grep '^\[xss\]' "$RD/urls/gf_categorized.txt" | sed 's/^\[xss\] //' | sort -u > /tmp/dalfox_targets_sorted.txt || true
-            head -n 100 /tmp/dalfox_targets_sorted.txt > /tmp/dalfox_targets.txt || true
-            if [ -s /tmp/dalfox_targets.txt ]; then
-              echo "🦊 Running Dalfox against $(wc -l < /tmp/dalfox_targets.txt) candidate URL(s)..."
-              proxychains4 -q dalfox file /tmp/dalfox_targets.txt --silence --no-color --skip-bav "${DALFOX_AUTH_ARGS[@]}" -o "$RD/targeted/dalfox_xss.txt" 2>>"$RD/logs/dalfox.log" || true
+            head -n 30 /tmp/dalfox_targets_sorted.txt > /tmp/dalfox_targets.txt || true
+            DALFOX_N=$(wc -l < /tmp/dalfox_targets.txt 2>/dev/null | tr -d " " || echo 0)
+            if [ "${DALFOX_N:-0}" -ge 3 ] && [ -s /tmp/dalfox_targets.txt ]; then
+              echo "🦊 Running Dalfox against $DALFOX_N candidate URL(s) (cap 30, skip if <3)..."
+              # DIRECT first — proxychains made empty runs burn the whole step budget
+              dalfox file /tmp/dalfox_targets.txt --silence --no-color --skip-bav "${DALFOX_AUTH_ARGS[@]}" -o "$RD/targeted/dalfox_xss.txt" 2>>"$RD/logs/dalfox.log" || true
+            elif [ "${DALFOX_N:-0}" -gt 0 ]; then
+              echo "ℹ️ Dalfox skipped — only $DALFOX_N XSS-tagged URL(s) (need ≥3 for ROI)"
             fi
           else
             echo "⚠️ dalfox not installed or no XSS-candidate URLs - skipping"
@@ -2015,10 +2019,13 @@ jobs:
           # complements (and cross-checks) the hand-rolled bash CORS probe
           # elsewhere in this pipeline rather than replacing it.
           : > "$RD/targeted/corsy_findings.txt"
-          CORSY_LIST="$RD/live/hostname_targets.txt"; [ -s "$CORSY_LIST" ] || CORSY_LIST="$RD/live/expensive_targets.txt"; [ -s "$CORSY_LIST" ] || CORSY_LIST="$RD/live/scan_order.txt"
+          CORSY_SRC="$RD/live/hostname_targets.txt"; [ -s "$CORSY_SRC" ] || CORSY_SRC="$RD/live/expensive_targets.txt"; [ -s "$CORSY_SRC" ] || CORSY_SRC="$RD/live/scan_order.txt"
+          CORSY_LIST=/tmp/corsy_hosts.txt
+          # Cap hosts — full hostname_targets burns time for rare CORS hits on hardened targets
+          head -n 20 "$CORSY_SRC" > "$CORSY_LIST" 2>/dev/null || true
           if [ -f /tmp/Corsy/corsy.py ] && [ -s "$CORSY_LIST" ]; then
-            echo "🌐 Running Corsy against prioritized hosts..."
-            proxychains4 -q python3 /tmp/Corsy/corsy.py -i "$CORSY_LIST" -o /tmp/corsy_out.json 2>>"$RD/logs/corsy.log" || true
+            echo "🌐 Running Corsy against $(wc -l < "$CORSY_LIST") host(s) (cap 20)..."
+            python3 /tmp/Corsy/corsy.py -i "$CORSY_LIST" -o /tmp/corsy_out.json 2>>"$RD/logs/corsy.log" || true
             [ -s /tmp/corsy_out.json ] && cp /tmp/corsy_out.json "$RD/targeted/corsy_findings.txt"
             rm -f /tmp/corsy_out.json
           else
@@ -2032,7 +2039,7 @@ jobs:
           # toggle, since bypass technique choice depends on which WAF it is.
           if command -v wafw00f >/dev/null 2>&1; then
             echo "🛡️ Running wafw00f against apex target..."
-            proxychains4 -q wafw00f "https://${{ env.TARGET }}" -a -o "$RD/targeted/wafw00f_findings.json" 2>>"$RD/logs/wafw00f.log" || true
+            wafw00f "https://${{ env.TARGET }}" -a -o "$RD/targeted/wafw00f_findings.json" 2>>"$RD/logs/wafw00f.log" || true
           else
             echo "⚠️ wafw00f not installed - skipping"
             echo "[]" > "$RD/targeted/wafw00f_findings.json"
@@ -2060,10 +2067,19 @@ jobs:
           # live hosts - a class this pipeline had no dedicated coverage for
           # at all before this step.
           : > "$RD/targeted/crlfuzz_findings.txt"
-          CRLF_LIST="$RD/live/hostname_targets.txt"; [ -s "$CRLF_LIST" ] || CRLF_LIST="$RD/live/expensive_targets.txt"; [ -s "$CRLF_LIST" ] || CRLF_LIST="$RD/live/scan_order.txt"
+          # Prefer XSS/open-ish candidates if gf tagged; else capped host list
+          CRLF_LIST=/tmp/crlf_targets.txt
+          : > "$CRLF_LIST"
+          if [ -s "$RD/urls/gf_categorized.txt" ]; then
+            grep -E '^\[(xss|redirect|ssrf)\]' "$RD/urls/gf_categorized.txt" | sed -E 's/^\[[^]]+\] //' | sort -u | head -n 40 > "$CRLF_LIST" || true
+          fi
+          if [ ! -s "$CRLF_LIST" ]; then
+            CRLF_SRC="$RD/live/hostname_targets.txt"; [ -s "$CRLF_SRC" ] || CRLF_SRC="$RD/live/expensive_targets.txt"; [ -s "$CRLF_SRC" ] || CRLF_SRC="$RD/live/scan_order.txt"
+            head -n 15 "$CRLF_SRC" > "$CRLF_LIST" 2>/dev/null || true
+          fi
           if command -v crlfuzz >/dev/null 2>&1 && [ -s "$CRLF_LIST" ]; then
-            echo "✂️ Running CRLFuzz against prioritized hosts..."
-            proxychains4 -q crlfuzz -l "$CRLF_LIST" -o "$RD/targeted/crlfuzz_findings.txt" 2>>"$RD/logs/crlfuzz.log" || true
+            echo "✂️ Running CRLFuzz against $(wc -l < "$CRLF_LIST") target(s) (capped)..."
+            crlfuzz -l "$CRLF_LIST" -o "$RD/targeted/crlfuzz_findings.txt" 2>>"$RD/logs/crlfuzz.log" || true
           else
             echo "⚠️ crlfuzz not installed or no live hosts - skipping"
           fi
