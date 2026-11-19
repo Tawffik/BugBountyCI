@@ -3,7 +3,8 @@ on:
   workflow_dispatch:
 jobs:
   ping:
-    runs-on: sengi
+    runs-on: [self-hosted, sengi]
+    timeout-minutes: 5
     steps:
       - name: Prove sengi is online
         run: |

@@ -1,0 +1,5 @@
+# Custom self-hosted runner labels used by this repository.
+# actionlint otherwise flags them as unknown cloud labels.
+self-hosted-runner:
+  labels:
+    - sengi

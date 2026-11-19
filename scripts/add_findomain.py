@@ -59,7 +59,7 @@ print("OK: findomain install")
 # 2) run after crt.sh block
 run_marker = (
     '          echo "🔍 crt.sh..."\n'
-    '          curl -s --max-time 30 "https://crt.sh/?q=%25.${TARGET}&output=json" | jq -r \'.[].name_value\' 2>/dev/null | tr \',\' \'\n\' | sed \'s/^\\*\.//\' | sort -u > "$RD/subdomains/crtsh.txt" 2>/dev/null || true\n'
+    '          curl -s --max-time 30 "https://crt.sh/?q=%25.${TARGET}&output=json" | jq -r \'.[].name_value\' 2>/dev/null | tr \',\' \'\n\' | sed \'s/^\\*\\.//\' | sort -u > "$RD/subdomains/crtsh.txt" 2>/dev/null || true\n'
 )
 # Exact from file without over-escaping
 run_marker = (

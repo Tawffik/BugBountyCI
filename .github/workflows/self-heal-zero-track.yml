@@ -1,57 +1,52 @@
 name: self-heal-zero-track-workflow
-# P0: payload assemble must NOT silently overwrite main workflow with older source.
-# Default: validate only. Set workflow_dispatch input force_push=true to commit.
+
+# Validation-only. The payload is a recovery artifact, never a source of truth.
+# This workflow assembles it to a temp file, checks YAML validity, and fails on
+# drift so a stale payload cannot silently overwrite the pipeline.
 on:
   workflow_dispatch:
-    inputs:
-      force_push:
-        description: "Commit assembled workflow to branch (dangerous if payload older than main)"
-        type: boolean
-        default: false
   push:
     paths:
       - ".github/workflows/_payload/**"
+      - ".github/workflows/zero-track-hunter.yml"
       - "scripts/assemble_workflow.py"
       - ".github/workflows/self-heal-zero-track.yml"
+
 permissions:
-  contents: write
+  contents: read
+
 jobs:
   assemble:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
-          token: ${{ secrets.GITHUB_TOKEN }}
           fetch-depth: 1
-      - name: Assemble and validate (no silent overwrite)
-        env:
-          FORCE_PUSH: ${{ github.event.inputs.force_push || 'false' }}
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install YAML parser
+        run: pip install -q pyyaml
+
+      - name: Assemble payload to temp (no repo writes)
         run: |
           set -euo pipefail
-          if [ ! -f scripts/assemble_workflow.py ]; then
-            echo "assemble_workflow.py missing — skip"
-            exit 0
-          fi
-          cp .github/workflows/zero-track-hunter.yml /tmp/zt-before.yml
-          python3 scripts/assemble_workflow.py
-          SIZE=$(wc -c < .github/workflows/zero-track-hunter.yml)
+          python3 scripts/assemble_workflow.py --out /tmp/zero-track.assembled.yml --json || true
+          test -s /tmp/zero-track.assembled.yml
+          SIZE=$(wc -c < /tmp/zero-track.assembled.yml)
           echo "assembled size=$SIZE"
           test "$SIZE" -gt 100000
-          python3 -c "import yaml; yaml.safe_load(open('.github/workflows/zero-track-hunter.yml')); print('YAML_OK')"
-          # If payload output differs from committed tip, refuse auto-push unless forced
-          if ! cmp -s /tmp/zt-before.yml .github/workflows/zero-track-hunter.yml; then
-            echo "WARNING: assembled workflow differs from committed tip"
-            if [ "${FORCE_PUSH}" != "true" ]; then
-              echo "Refusing push (P0 source-of-truth). Re-run with force_push=true only after review."
-              # restore tip so workspace is not left dirty on push events
-              cp /tmp/zt-before.yml .github/workflows/zero-track-hunter.yml
-              exit 0
-            fi
-            git config user.name "Tawffik"
-            git config user.email "150173255+Tawffik@users.noreply.github.com"
-            git add .github/workflows/zero-track-hunter.yml
-            git commit -m "fix(workflow): assemble zero-track via payload (forced self-heal)"
-            git push origin HEAD:${{ github.ref_name }}
-          else
-            echo "assembled matches tip — nothing to do"
+          python3 -c "import yaml; yaml.safe_load(open('/tmp/zero-track.assembled.yml')); print('YAML_OK')"
+
+      - name: Drift gate (payload must match committed workflow)
+        run: |
+          set -euo pipefail
+          if ! python3 scripts/assemble_workflow.py --check; then
+            echo "::error::Workflow payload is stale. Regenerate _payload from the current .github/workflows/zero-track-hunter.yml."
+            echo "::error::Do NOT force-push an older payload over main. Update the canonical workflow first, then regenerate."
+            exit 1
           fi
+          echo "✅ payload matches committed workflow"

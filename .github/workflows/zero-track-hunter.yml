@@ -124,6 +124,18 @@ on:
       AUTH_HEADER:
         description: "Optional auth header (e.g. 'Authorization: Bearer xyz') to scan authenticated pages"
         required: false
+      URLSCAN_API_KEY:
+        description: "Optional urlscan.io API key (improves waymore passive yield)"
+        required: false
+      VIRUSTOTAL_API_KEY:
+        description: "Optional VirusTotal API key (passive URL intelligence)"
+        required: false
+      BBCI_GH_TOKEN:
+        description: "Optional fine-grained PAT for GitHub code search (higher quota than GITHUB_TOKEN)"
+        required: false
+      WORKFLOW_PAT:
+        description: "Optional PAT fallback for GitHub recon / cross-workflow automation"
+        required: false
     outputs:
       run_url:
         description: "Link to the GitHub Actions run"
@@ -138,6 +150,12 @@ on:
 permissions:
   contents: read
   actions: write
+
+concurrency:
+  # Serialize runs per target. Never cancel an in-flight scan (it may have spent
+  # 1-4 hours and is writing evidence). A second dispatch queues instead.
+  group: zero-track-${{ inputs.target || github.ref }}
+  cancel-in-progress: false
 
 env:
   TARGET:             ${{ inputs.target }}
@@ -236,7 +254,7 @@ jobs:
 
     steps:
       - name: "📥 Checkout Repository"
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: "🔧 Verify Toolchain"
         id: toolchain_check
         continue-on-error: true
@@ -258,7 +276,7 @@ jobs:
           echo "Total missing: $missing"
 
       - name: "⚡ Setup Go"
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@v7
         with:
           # Pinned to "1.22" for a long time, but 4 tools now added to this
           # pipeline (gitleaks >=1.24.11, cariddi >=1.25.0, subzy >=1.23,
@@ -272,7 +290,7 @@ jobs:
           go-version: "stable"
 
       - name: "🐍 Setup Python"
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.11"
 
@@ -570,7 +588,7 @@ jobs:
 
       - name: "🗄️ Cache Go Toolchain"
         id: tool_cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: /tmp/toolbin
           key: go-toolbin-v8-subfinder2.6.6-httpx1.6.8-katana1.1.0-dnsx1.2.1-assetfinder0.1.1-waybackurls0.1.0-gau2.2.4-alterx0.1.0-naabu2.6.1-ffuf2.1.0-gowitness3.0.3-asnmap
@@ -842,7 +860,7 @@ jobs:
       - name: "🗄️ Restore Previous Scan Snapshot (Diff Mode)"
         id: snapshot_restore
         continue-on-error: true
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: .previous_snapshot
           key: snapshot-${{ env.TARGET }}
@@ -4640,7 +4658,7 @@ jobs:
       - name: "💾 Save Snapshot Cache"
         if: always()
         continue-on-error: true
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: .previous_snapshot
           key: snapshot-${{ env.TARGET }}
@@ -5280,10 +5298,34 @@ jobs:
       # Toolchain artifact upload REMOVED — was consuming multi-GB artifact quota
       # and is not needed for operator triage (results artifact is sufficient).
 
-      - name: "📤 Upload Results Artifact"
+      - name: "📦 Artifact preflight (quota guard)"
+        id: artifact_preflight
         if: always()
         continue-on-error: true
-        uses: actions/upload-artifact@v4
+        run: |
+          RD="results/${{ env.TIMESTAMP }}"
+          if [ ! -d "$RD" ]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "No results directory — skipping artifact upload"
+            exit 0
+          fi
+          SIZE_KB=$(du -sk "$RD" 2>/dev/null | awk '{print $1}')
+          SIZE_KB=${SIZE_KB:-0}
+          echo "size_kb=$SIZE_KB" >> "$GITHUB_OUTPUT"
+          echo "Results size: ${SIZE_KB} KB"
+          # GitHub artifact quota is shared across the repo. Keep a single run
+          # well under it; triage surfaces are small, bulk dumps are not needed.
+          if [ "$SIZE_KB" -gt 1572864 ]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "::warning::Results exceed 1.5 GB; skipping artifact upload to protect repo quota. Triage files remain in the workspace/logs."
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: "📤 Upload Results Artifact"
+        if: always() && steps.artifact_preflight.outputs.skip != 'true'
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
         with:
           name: results-${{ env.TIMESTAMP }}-${{ env.TARGET }}
           path: results/${{ env.TIMESTAMP }}/

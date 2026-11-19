@@ -1,29 +1,51 @@
 name: CI Tests
+
 on:
   push:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_dispatch:
+
 permissions:
   contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   pytest:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
+
       - name: Install test deps
         run: |
-          pip install -q pytest pyyaml
+          python3 -m pip install -q --upgrade pip
+          python3 -m pip install -q pytest pyyaml
+
       - name: Run regression suite
         run: |
           python3 -m pytest tests/ -q --tb=line
+
+      - name: Python syntax (warnings as errors)
+        run: |
+          python3 -W error::SyntaxWarning -m py_compile scripts/*.py
+
+      - name: Shell syntax
+        run: |
+          for f in scripts/*.sh; do bash -n "$f"; done
+
       - name: Data-flow analyzer self-check
         run: |
           python3 scripts/build_dataflow.py --self-check
+
       - name: Data-flow report (advisory)
         run: |
           python3 scripts/build_dataflow.py \
@@ -31,3 +53,42 @@ jobs:
             --json-out docs/DATAFLOW_GRAPH.json \
             --md-out docs/DATAFLOW_REPORT.md || true
 
+  workflows:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install YAML parser
+        run: python3 -m pip install -q pyyaml
+
+      - name: Parse every active workflow
+        run: |
+          python3 - <<'PY'
+          import glob, sys, yaml
+          files = sorted(glob.glob(".github/workflows/*.yml") + glob.glob(".github/workflows/*.yaml"))
+          bad = []
+          for f in files:
+              try:
+                  with open(f, encoding="utf-8") as fh:
+                      yaml.safe_load(fh)
+              except Exception as exc:
+                  bad.append(f"{f}: {exc}")
+          if bad:
+              print("\n".join(bad))
+              sys.exit(1)
+          print(f"parsed {len(files)} workflow file(s)")
+          PY
+
+      - name: Payload drift gate
+        run: |
+          python3 scripts/assemble_workflow.py --check
+
+      - name: Actionlint (pinned)
+        run: |
+          set -euo pipefail
+          docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.12 -color
