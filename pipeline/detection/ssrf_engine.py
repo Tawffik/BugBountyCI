@@ -127,6 +127,9 @@ INTERNAL_PAYLOADS = [
     "http://169.254.169.254/latest/meta-data/",  # AWS/GCP/Azure metadata
     "http://127.0.0.1:80/",
     "http://localhost/",
+    # Magic DNS / nip.io — filter often checks the string, not resolved IP (TOCTOU).
+    "http://169.254.169.254.nip.io/latest/meta-data/",
+    "http://169.254.169.254.xip.io/latest/meta-data/",
 ]
 # RFC 2606 reserved TLD — never resolves, safe baseline for the
 # differential-error comparison (same technique open_redirect_engine.py

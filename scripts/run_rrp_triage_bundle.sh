@@ -34,6 +34,10 @@ if [[ -f "$SCRIPT_DIR/build_auth_handoff.py" ]]; then
     || echo "[rrp] auth_handoff non-zero (ignored)"
 fi
 run_if run_opportunity_board.sh
+# High-value manual follow-ups (IDOR write-path, GraphQL BOLA, Magic DNS SSRF, …)
+if [[ -f "$SCRIPT_DIR/write_operator_checklist.py" ]]; then
+  python3 "$SCRIPT_DIR/write_operator_checklist.py" "$RESULTS_DIR" || echo "[rrp] operator checklist non-zero"
+fi
 echo "[rrp] triage bundle done under $RESULTS_DIR/triage"
 
 # Operator final rollup (aggregation only — no new active scans)
