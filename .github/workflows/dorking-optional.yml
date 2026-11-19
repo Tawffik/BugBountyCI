@@ -26,9 +26,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 
@@ -67,7 +67,7 @@ jobs:
           echo "Dorking finished (non-fatal empty OK). See results/dorking/summary.json"
 
       - name: Upload dorking artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: dorking-${{ inputs.target }}
           path: results/dorking/

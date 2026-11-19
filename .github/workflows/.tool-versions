@@ -1,8 +1,11 @@
-subfinder 2.6.0
-httpx 1.4.0
-nuclei 3.2.0
-dnsx 1.2.0
+# Pinned Go tool versions used by zero-track-hunter.yml.
+# Keep this file in sync with the install_if_missing lines in the workflow.
+# Nuclei is intentionally absent: it was removed from Zero Track (VulnRadar owns CVE-scoped nuclei).
+subfinder 2.6.6
+httpx 1.6.8
 katana 1.1.0
-gau 1.2.0
-anew 0.1.0
-gf 1.0.0
+dnsx 1.2.1
+gau 2.2.4
+naabu 2.6.1
+ffuf 2.1.0
+amass 4.2.0
