@@ -5322,13 +5322,26 @@ jobs:
             echo "skip=false" >> "$GITHUB_OUTPUT"
           fi
 
+      - name: "🧬 Export Agent handoff"
+        # Shared lifecycle contract (Agentic-Bug-Hunter schemas/lifecycle.schema.json).
+        # Artifact only; never committed and never auto-confirmed.
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 5
+        env:
+          RUN_URL: "https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+        run: |
+          python3 scripts/export_agent_handoff.py             --results "results/${TIMESTAMP}"             --target "${TARGET}"             --out "agent-handoff/${TARGET}"             --scope-file scope.txt             --run-url "$RUN_URL"             || echo "⚠️ handoff export skipped/failed"
+
       - name: "📤 Upload Results Artifact"
         if: always() && steps.artifact_preflight.outputs.skip != 'true'
         continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
           name: results-${{ env.TIMESTAMP }}-${{ env.TARGET }}
-          path: results/${{ env.TIMESTAMP }}/
+          path: |
+            results/${{ env.TIMESTAMP }}/
+            agent-handoff/${{ env.TARGET }}/
           retention-days: 5
           compression-level: 9
           if-no-files-found: warn

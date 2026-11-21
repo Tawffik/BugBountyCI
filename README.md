@@ -39,6 +39,8 @@ After **one authorized run**, you should answer within minutes:
 
 Primary workflow: [`.github/workflows/zero-track-hunter.yml`](./.github/workflows/zero-track-hunter.yml) (~75 named steps).
 
+**Lifecycle handoff:** every run exports `agent-handoff/<target>/` using the shared schema; see [docs/LIFECYCLE_INTEGRATION.md](./docs/LIFECYCLE_INTEGRATION.md).
+
 ```text
 Authorized scope
   → Discovery (subs / ASN inventory)
