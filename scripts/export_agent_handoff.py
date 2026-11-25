@@ -45,6 +45,29 @@ def read_jsonl(path: Path) -> list[dict]:
     return rows
 
 
+def run_date_from_summary(results: Path) -> str | None:
+    """Best-effort run date from the results dir's summary.md ('Last Updated: ...').
+
+    Returns an ISO date (YYYY-MM-DD) or None when unavailable. Used so exported
+    first_seen reflects the actual run instead of the export time.
+    """
+    summary = results / "summary.md"
+    if not summary.exists():
+        matches = list(results.rglob("summary.md"))
+        if not matches:
+            return None
+        summary = matches[0]
+    try:
+        for line in summary.read_text(encoding="utf-8", errors="replace").splitlines():
+            line = line.strip()
+            if line.lower().startswith("last updated:"):
+                stamp = line.split(":", 1)[1].strip()
+                return datetime.fromisoformat(stamp.replace("Z", "+00:00")).date().isoformat()
+    except (ValueError, IndexError):
+        return None
+    return None
+
+
 def find_first(results: Path, names: tuple[str, ...]) -> Path | None:
     for name in names:
         path = results / name
@@ -84,6 +107,9 @@ def build(results: Path, target: str, platform: str, program: str,
         deduped.setdefault(lead["dedupe_key"], lead)
     leads = list(deduped.values())
 
+    run_date = run_date_from_summary(results)
+    export_date = datetime.now(timezone.utc).date().isoformat()
+
     asset_path = find_first(results, ASSET_CANDIDATES)
     assets = []
     seen = set()
@@ -93,12 +119,19 @@ def build(results: Path, target: str, platform: str, program: str,
             if not host or host in seen:
                 continue
             seen.add(host)
-            assets.append({
+            asset = {
                 "host": host,
                 "source": str(asset_path.name),
-                "first_seen": datetime.now(timezone.utc).date().isoformat(),
+                # Run-level observation context only: the run date proves when
+                # this run saw the host, NOT when it was first ever seen.
+                "observed_in_run": run_date,
+                "observation_source": "run_summary" if run_date else "unknown",
                 "scope_status": "in_scope" if scope_file and host_matches_scope(host, scope_file) else "unknown",
-            })
+            }
+            # first_seen is emitted only when a genuine earliest-observation
+            # record exists; current results dirs carry none, so it is omitted
+            # rather than fabricated from export time or run date.
+            assets.append(asset)
             if len(assets) >= 500:
                 break
 
@@ -133,6 +166,7 @@ def build(results: Path, target: str, platform: str, program: str,
         "evidence": evidence,
         "run_meta": {
             "run_id": results.name,
+            "run_date": run_date,
             "target": target,
             "producer": "BugBountyCI",
             "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
