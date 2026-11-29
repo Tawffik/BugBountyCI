@@ -161,28 +161,13 @@ env:
   TARGET:             ${{ inputs.target }}
   HUNTING_MODE:       ${{ inputs.hunting_mode || 'normal' }}
   TIMESTAMP:          ${{ github.run_id }}-${{ github.run_number }}
-  DISCORD_WEBHOOK:    ${{ secrets.DISCORD_WEBHOOK || '' }}
-  ANTHROPIC_API_KEY:  ${{ secrets.ANTHROPIC_API_KEY || '' }}
-  OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY || '' }}
-  GROQ_API_KEY:       ${{ secrets.GROQ_API_KEY || '' }}
-  GEMINI_API_KEY:     ${{ secrets.GEMINI_API_KEY || '' }}
-  OPENAI_API_KEY:     ${{ secrets.OPENAI_API_KEY || '' }}
-  CEREBRAS_API_KEY:   ${{ secrets.CEREBRAS_API_KEY || '' }}
   # tokenrouter.com - an OpenAI-compatible multi-provider gateway (same schema
   # family as OpenRouter/TokenRouter.io/.me). Not independently verified against
   # the live api.tokenrouter.com endpoint from this project's dev environment -
   # the base URL and model ID below come directly from the account's own
   # dashboard (Base URL field, and the model picker's autocomplete list), so
   # confirm the first real run succeeds before relying on it.
-  TOKENROUTER_API_KEY: ${{ secrets.TOKENROUTER_API_KEY || '' }}
-  EXPERIENTIAL_LABS_API_KEY: ${{ secrets.EXPERIENTIAL_LABS_API_KEY || '' }}
-  TOR_BRIDGE_LINES:   ${{ secrets.TOR_BRIDGE_LINES || '' }}
-  PDCP_API_KEY:       ${{ secrets.PDCP_API_KEY || '' }}
-  AUTH_COOKIE:        ${{ secrets.AUTH_COOKIE || '' }}
-  AUTH_HEADER:         ${{ secrets.AUTH_HEADER || '' }}
   # Optional — improves waymore passive yield when set (non-IP fix)
-  URLSCAN_API_KEY:     ${{ secrets.URLSCAN_API_KEY || '' }}
-  VIRUSTOTAL_API_KEY:  ${{ secrets.VIRUSTOTAL_API_KEY || '' }}
   PYTHONUNBUFFERED:   "1"
   # Centralized model names: change once here instead of in every AI Agent step.
   ANTHROPIC_MODEL_NAME:  "claude-sonnet-5"
@@ -373,6 +358,14 @@ jobs:
 
       - name: "✅ Environment Validation"
         env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY || '' }}
+          CEREBRAS_API_KEY: ${{ secrets.CEREBRAS_API_KEY || '' }}
+          EXPERIENTIAL_LABS_API_KEY: ${{ secrets.EXPERIENTIAL_LABS_API_KEY || '' }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY || '' }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY || '' }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY || '' }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY || '' }}
+          TOKENROUTER_API_KEY: ${{ secrets.TOKENROUTER_API_KEY || '' }}
           # Passed via env: (not interpolated directly into the script text below) so a
           # target value containing shell metacharacters (`$(...)`, backticks, etc.)
           # can never be executed as code on the runner - it's just an inert string.
@@ -411,6 +404,8 @@ jobs:
       - name: "🧅 Setup Tor Proxy (optional fallback — DIRECT is primary on sengi)"
         continue-on-error: true
         timeout-minutes: 20
+        env:
+          TOR_BRIDGE_LINES: ${{ secrets.TOR_BRIDGE_LINES || '' }}
         run: |
           set -uo pipefail
           echo "Installing Tor + proxychains4 + build deps..."
@@ -868,6 +863,8 @@ jobs:
       - name: "🌐 Subdomain Enumeration"
         continue-on-error: true
         timeout-minutes: 50
+        env:
+          PDCP_API_KEY: ${{ secrets.PDCP_API_KEY || '' }}
         run: |
           RD="results/${{ env.TIMESTAMP }}"
           TARGET="${{ env.TARGET }}"
@@ -1116,6 +1113,8 @@ jobs:
       - name: "🌐 ASN/CIDR Discovery"
         continue-on-error: true
         timeout-minutes: 25
+        env:
+          PDCP_API_KEY: ${{ secrets.PDCP_API_KEY || '' }}
         run: |
           RD="results/${{ env.TIMESTAMP }}"
           : > "$RD/subdomains/asn_ips.txt"
@@ -1286,6 +1285,9 @@ jobs:
       - name: "🌍 Live Host Probing & Fingerprinting"
         continue-on-error: true
         timeout-minutes: 30
+        env:
+          AUTH_COOKIE: ${{ secrets.AUTH_COOKIE || '' }}
+          AUTH_HEADER: ${{ secrets.AUTH_HEADER || '' }}
         run: USE_TOR="${{ env.USE_TOR }}" NETWORK_MODE="${{ env.NETWORK_MODE }}" bash scripts/live_host_probing.sh
 
 
@@ -1420,6 +1422,11 @@ jobs:
       - name: "📜 URL Collection"
         continue-on-error: true
         timeout-minutes: 120
+        env:
+          AUTH_COOKIE: ${{ secrets.AUTH_COOKIE || '' }}
+          AUTH_HEADER: ${{ secrets.AUTH_HEADER || '' }}
+          URLSCAN_API_KEY: ${{ secrets.URLSCAN_API_KEY || '' }}
+          VIRUSTOTAL_API_KEY: ${{ secrets.VIRUSTOTAL_API_KEY || '' }}
         run: bash scripts/url_collection.sh
 
       - name: "🚦 Quality Gate — URL surface"
@@ -1915,6 +1922,8 @@ jobs:
         continue-on-error: true
         # Cycle stop: tool finishes its host/param list. Ceiling only.
         timeout-minutes: 35
+        env:
+          AUTH_COOKIE: ${{ secrets.AUTH_COOKIE || '' }}
         run: |
           # Placement (researcher methodology):
           #   wafw00f  → early fingerprint (tune later scanners)
@@ -2852,7 +2861,7 @@ jobs:
         # Runs only on feed/* built from Arjun + PI + API + gf. Empty feed = skip (success).
         timeout-minutes: 40
         env:
-          AUTH_COOKIE: ${{ env.AUTH_COOKIE }}
+          AUTH_COOKIE: ${{ secrets.AUTH_COOKIE || '' }}
         run: |
           RD="results/${{ env.TIMESTAMP }}"
           TARGET="${{ env.TARGET }}"
@@ -3216,6 +3225,15 @@ jobs:
       - name: "🧠 AI Agent Phase 1: Target Intelligence"
         continue-on-error: true
         timeout-minutes: 25
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY || '' }}
+          CEREBRAS_API_KEY: ${{ secrets.CEREBRAS_API_KEY || '' }}
+          EXPERIENTIAL_LABS_API_KEY: ${{ secrets.EXPERIENTIAL_LABS_API_KEY || '' }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY || '' }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY || '' }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY || '' }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY || '' }}
+          TOKENROUTER_API_KEY: ${{ secrets.TOKENROUTER_API_KEY || '' }}
         run: |
           python3 << 'PYEOF'
           import json, os, sys, urllib.request, urllib.error, re, time
@@ -3417,6 +3435,9 @@ jobs:
       - name: "☢️ AI Agent Phase 2: Payload Injection"
         continue-on-error: true
         timeout-minutes: 35
+        env:
+          AUTH_COOKIE: ${{ secrets.AUTH_COOKIE || '' }}
+          AUTH_HEADER: ${{ secrets.AUTH_HEADER || '' }}
         run: |
           python3 << 'PYEOF'
           # Route all urllib traffic through Tor SOCKS5 proxy
@@ -3871,6 +3892,9 @@ jobs:
       - name: "🔄 AI Agent Phase 5: IDOR Testing"
         continue-on-error: true
         timeout-minutes: 25
+        env:
+          AUTH_COOKIE: ${{ secrets.AUTH_COOKIE || '' }}
+          AUTH_HEADER: ${{ secrets.AUTH_HEADER || '' }}
         run: |
           python3 << 'PYEOF'
           # Route all urllib traffic through Tor SOCKS5 proxy — ONLY if
@@ -4113,6 +4137,15 @@ jobs:
       - name: "🧬 AI Agent Phase 6: Chain Analysis"
         continue-on-error: true
         timeout-minutes: 15
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY || '' }}
+          CEREBRAS_API_KEY: ${{ secrets.CEREBRAS_API_KEY || '' }}
+          EXPERIENTIAL_LABS_API_KEY: ${{ secrets.EXPERIENTIAL_LABS_API_KEY || '' }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY || '' }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY || '' }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY || '' }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY || '' }}
+          TOKENROUTER_API_KEY: ${{ secrets.TOKENROUTER_API_KEY || '' }}
         run: |
           python3 << 'PYEOF'
           # This step only calls AI providers (Anthropic/OpenAI/Groq/Gemini/
@@ -4270,6 +4303,15 @@ jobs:
       - name: "📋 AI Final Security Report"
         continue-on-error: true
         timeout-minutes: 15
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY || '' }}
+          CEREBRAS_API_KEY: ${{ secrets.CEREBRAS_API_KEY || '' }}
+          EXPERIENTIAL_LABS_API_KEY: ${{ secrets.EXPERIENTIAL_LABS_API_KEY || '' }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY || '' }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY || '' }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY || '' }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY || '' }}
+          TOKENROUTER_API_KEY: ${{ secrets.TOKENROUTER_API_KEY || '' }}
         run: |
           RD="results/${{ env.TIMESTAMP }}"
           # Figure out how much of the scan traffic actually got through vs got
@@ -5347,10 +5389,13 @@ jobs:
           if-no-files-found: warn
 
       - name: "📣 Discord Notification"
-        if: ${{ always() && inputs.discord_notify == true && env.DISCORD_WEBHOOK != '' }}
+        if: ${{ always() && inputs.discord_notify == true }}
         continue-on-error: true
         timeout-minutes: 3
+        env:
+          DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK || '' }}
         run: |
+          if [ -z "${DISCORD_WEBHOOK:-}" ]; then echo "DISCORD_WEBHOOK not set, skipping notification"; exit 0; fi
           RD="results/${{ env.TIMESTAMP }}"
           SUBS=$(wc -l < "$RD/subdomains/all_subs.txt" 2>/dev/null || true); SUBS=${SUBS:-0}
           LIVE=$(wc -l < "$RD/live/live.txt" 2>/dev/null || true); LIVE=${LIVE:-0}
@@ -5413,4 +5458,4 @@ jobs:
               ],
               footer:{text:("Run #"+$run+" | Mode: ${{ env.HUNTING_MODE }} | AI Autonomous Hunter")}
             }]
-          }' | curl -s -X POST "${{ env.DISCORD_WEBHOOK }}" -H "Content-Type: application/json" -d @- || true
+          }' | curl -s -X POST "$DISCORD_WEBHOOK" -H "Content-Type: application/json" -d @- || true
