@@ -14,8 +14,19 @@ import argparse
 import hashlib
 import json
 import os
+import sys
 from datetime import datetime, timezone
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+SCHEMA_VERSION = "1.1"
+SEVERITIES = {"info", "low", "medium", "high", "critical"}
+CONFIDENCES = {"low", "medium", "high"}
+# Producers may only say these. verified_candidate and reported are set by the gate and a human.
+PRODUCER_STATUSES = {"new", "investigating", "parked", "killed"}
+PHASE_MAP = {"OK": "OK", "SUCCESS": "OK", "PASS": "OK", "PASSED": "OK", "EMPTY_VALID": "EMPTY_VALID",
+             "PARTIAL": "PARTIAL", "ERROR": "ERROR", "FAILED": "ERROR", "FAIL": "ERROR",
+             "NOT_RUN": "NOT_RUN", "SKIPPED": "NOT_RUN"}
 
 LEAD_CANDIDATES = (
     "extracted/triage/leads.jsonl",
@@ -57,26 +68,61 @@ def find_first(results: Path, names: tuple[str, ...]) -> Path | None:
     return None
 
 
+def scope_hash(scope: list[str]) -> str:
+    """Same rule as lifecycle/validate_handoff.py: sorted, lower-cased, de-duplicated."""
+    norm = sorted({s.strip().lower() for s in scope if s.strip()})
+    return hashlib.sha256("\n".join(norm).encode()).hexdigest()
+
+
+def lead_id(dedupe_key: str) -> str:
+    return hashlib.sha256(dedupe_key.encode()).hexdigest()[:16]
+
+
+def read_phase_health(results: Path) -> dict:
+    """meta/phases/*.json -> {phase: OK|EMPTY_VALID|PARTIAL|ERROR|NOT_RUN}.
+
+    ASSUMPTION: each file has a status/state/verdict string. Unrecognised values become
+    PARTIAL (never OK), so a format change cannot make a broken run look healthy.
+    """
+    health = {}
+    for path in sorted((results / "meta" / "phases").glob("*.json")) if (results / "meta" / "phases").is_dir() else []:
+        try:
+            data = json.loads(path.read_text(encoding="utf-8", errors="replace"))
+        except json.JSONDecodeError:
+            health[path.stem] = "ERROR"
+            continue
+        raw = ""
+        if isinstance(data, dict):
+            raw = str(data.get("status") or data.get("state") or data.get("verdict") or "").upper()
+        health[path.stem] = PHASE_MAP.get(raw, "PARTIAL")
+    return health
+
+
 def normalize_lead(row: dict, index: int) -> dict:
     raw_id = row.get("id") or row.get("dedupe_key") or f"lead-{index}"
-    key = row.get("dedupe_key") or raw_id
+    key = str(row.get("dedupe_key") or raw_id)
+    sev = str(row.get("severity") or "info").lower()
+    conf = str(row.get("confidence") or "low").lower()
+    status = str(row.get("status") or "new").lower()
     return {
-        "id": str(raw_id),
+        "id": lead_id(key),
+        "host": str(row.get("host") or "").lower(),
         "class": str(row.get("class") or row.get("type") or "unknown"),
         "title": str(row.get("title") or row.get("signal") or row.get("type") or "lead"),
-        "severity": str(row.get("severity") or "info").lower(),
-        "confidence": str(row.get("confidence") or "medium").lower(),
-        "status": str(row.get("status") or "new").lower(),
+        "severity": sev if sev in SEVERITIES else "info",
+        "confidence": conf if conf in CONFIDENCES else "low",
+        "status": status if status in PRODUCER_STATUSES else "new",
         "source": str(row.get("source") or "BugBountyCI"),
-        "evidence_ref": str(row.get("evidence") or ""),
-        "dedupe_key": str(key),
+        "_evidence_path": str(row.get("evidence") or ""),
+        "dedupe_key": key,
         "next_action": str(row.get("next_action") or "verify scope and reproduce"),
-        "never_auto_confirmed": True,
+        "x": {"never_auto_confirmed": True, "producer_lead_id": str(raw_id)},
     }
 
 
 def build(results: Path, target: str, platform: str, program: str,
-          scope_file: Path | None, technologies: list[dict], run_url: str) -> dict:
+          scope_file: Path | None, technologies: list[dict], run_url: str,
+          authorized: bool = False) -> dict:
     lead_path = find_first(results, LEAD_CANDIDATES)
     leads = [normalize_lead(row, i) for i, row in enumerate(read_jsonl(lead_path) if lead_path else [])]
     deduped = {}
@@ -107,19 +153,30 @@ def build(results: Path, target: str, platform: str, program: str,
         scope = [line.strip() for line in scope_file.read_text(encoding="utf-8", errors="replace").splitlines()
                  if line.strip() and not line.strip().startswith("#")]
 
+    in_scope_hosts = {a["host"] for a in assets if a["scope_status"] == "in_scope"}
     evidence = []
     for lead in leads:
-        raw = lead.get("evidence_ref", "")
-        evidence.append({
-            "id": f"ev-{lead['id']}",
-            "type": "lead-evidence",
-            "ref": raw[:2000],
-            "sha256": hashlib.sha256(raw.encode()).hexdigest(),
-            "status": "LEAD",
-        })
+        rel = lead.pop("_evidence_path", "")
+        lead["evidence_ref"] = []
+        # A lead only gets an evidence row when a real artifact file is hashed.
+        # The old exporter hashed the reference string itself, which proves nothing.
+        art = (results / rel) if rel else None
+        if art is not None and art.is_file() and results.resolve() in art.resolve().parents:
+            ev_id = f"ev-{lead['id']}"
+            evidence.append({
+                "id": ev_id,
+                "type": "artifact",
+                "ref": str(art.resolve().relative_to(results.resolve())),
+                "sha256": hashlib.sha256(art.read_bytes()).hexdigest(),
+                "status": "LEAD",
+            })
+            lead["evidence_ref"] = [ev_id]
+        # A lead may only point at a host that is in scope.
+        if lead.get("host") not in in_scope_hosts:
+            lead.pop("host", None)
 
     return {
-        "schema_version": "1.0",
+        "schema_version": SCHEMA_VERSION,
         "target_profile": {
             "target": target,
             "scope": scope,
@@ -127,6 +184,8 @@ def build(results: Path, target: str, platform: str, program: str,
             "program": program,
             "technologies": technologies,
             "known_issues": [],
+            "scope_hash": scope_hash(scope),
+            "authorization": "AUTHORIZED" if (authorized and scope) else "UNKNOWN",
         },
         "assets": assets,
         "leads": leads,
@@ -136,6 +195,9 @@ def build(results: Path, target: str, platform: str, program: str,
             "target": target,
             "producer": "BugBountyCI",
             "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "producer_version": (os.environ.get("GITHUB_SHA") or "unknown")[:12],
+            "scope_hash": scope_hash(scope),
+            "phase_health": read_phase_health(results),
             "run_url": run_url,
             "artifact": str(results),
         },
@@ -154,18 +216,16 @@ def host_matches_scope(host: str, scope_file: Path) -> bool:
     return False
 
 
-def validate(handoff: dict) -> None:
-    for section in ("target_profile", "assets", "leads", "evidence", "run_meta"):
-        if section not in handoff:
-            raise ValueError(f"missing {section}")
-    profile = handoff["target_profile"]
-    for field in ("target", "scope", "platform", "program", "technologies"):
-        if field not in profile:
-            raise ValueError(f"target_profile missing {field}")
-    for i, lead in enumerate(handoff["leads"]):
-        for field in ("id", "class", "severity", "confidence", "status", "source", "dedupe_key"):
-            if not lead.get(field):
-                raise ValueError(f"leads[{i}] missing {field}")
+def validate(handoff: dict, scope_file: Path | None = None) -> None:
+    """Fail the export on any contract problem (shared validator, vendored in scripts/lifecycle)."""
+    from lifecycle.validate_handoff import validate as shared_validate
+    local = None
+    if scope_file and scope_file.exists():
+        local = [l.strip() for l in scope_file.read_text(encoding="utf-8", errors="replace").splitlines()
+                 if l.strip() and not l.strip().startswith("#")]
+    problems = shared_validate(handoff, local)
+    if problems:
+        raise ValueError("; ".join(f"{c}: {d}" for c, d in problems))
 
 
 def main() -> int:
@@ -178,6 +238,7 @@ def main() -> int:
     parser.add_argument("--scope-file", default="scope.txt")
     parser.add_argument("--tech", default="", help="comma-separated vendor:product pairs")
     parser.add_argument("--run-url", default="")
+    parser.add_argument("--authorized", action="store_true", help="scope file is the program's written scope (sets authorization=AUTHORIZED)")
     args = parser.parse_args()
 
     results = Path(args.results)
@@ -192,8 +253,8 @@ def main() -> int:
 
     handoff = build(results, args.target, args.platform, args.program,
                     Path(args.scope_file) if args.scope_file else None,
-                    technologies, args.run_url)
-    validate(handoff)
+                    technologies, args.run_url, args.authorized)
+    validate(handoff, Path(args.scope_file) if args.scope_file else None)
 
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -217,3 +278,4 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+

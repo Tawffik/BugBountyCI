@@ -1,0 +1,7 @@
+{
+ "source": "Tawffik/security-research-agent spine/ at commit 6044cff31ca759d1057ce7e66dc167740d5bca7a (PR #13)",
+ "sha256": {
+  "validate_handoff.py": "b363aaddf9c6058cca7c4b2a55d401a74b6355625999a37149ae01af987184ce",
+  "schemas/lifecycle.schema.json": "f68a647b49742e54fdc751e910a70999b4c8c56c4b3270a4edb8c86ea8ac588c"
+ }
+}
