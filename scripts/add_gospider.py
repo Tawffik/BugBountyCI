@@ -11,12 +11,12 @@ if "urls/gospider.txt" in c:
     raise SystemExit(0)
 
 # install after hakrawler
-inst = "          install_if_missing hakrawler go install github.com/hakluke/hakrawler@latest\n"
+inst = "          install_if_missing hakrawler go install github.com/hakluke/hakrawler@v0.0.0-20260805040537-52a16fe61bd1\n"
 if inst not in c:
     raise SystemExit("hakrawler install marker missing")
 c = c.replace(
     inst,
-    inst + "          install_if_missing gospider go install github.com/jaeles-project/gospider@latest\n",
+    inst + "          install_if_missing gospider go install github.com/jaeles-project/gospider@v1.1.6\n",
     1,
 )
 print("OK: install")

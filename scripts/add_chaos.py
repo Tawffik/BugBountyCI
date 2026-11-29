@@ -14,13 +14,13 @@ if "subdomains/chaos.txt" in c:
     raise SystemExit(0)
 
 # 1) install near asnmap
-inst = "          install_if_missing asnmap    go install github.com/projectdiscovery/asnmap/cmd/asnmap@latest\n"
+inst = "          install_if_missing asnmap    go install github.com/projectdiscovery/asnmap/cmd/asnmap@v1.2.0\n"
 if inst not in c:
     raise SystemExit("asnmap install marker not found")
 c = c.replace(
     inst,
     inst
-    + "          install_if_missing chaos     go install github.com/projectdiscovery/chaos-client/cmd/chaos@latest\n",
+    + "          install_if_missing chaos     go install github.com/projectdiscovery/chaos-client/cmd/chaos@v0.5.2\n",
     1,
 )
 print("OK: chaos install")

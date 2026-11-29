@@ -638,21 +638,21 @@ jobs:
           install_if_missing gf        go install github.com/tomnomnom/gf@v0.0.0-20200618134122-dcd4c361f9f5
           install_if_missing alterx    go install github.com/projectdiscovery/alterx/cmd/alterx@v0.1.0
           install_if_missing naabu     go install github.com/projectdiscovery/naabu/v2/cmd/naabu@v2.6.1
-          install_if_missing tlsx     go install github.com/projectdiscovery/tlsx/cmd/tlsx@latest
+          install_if_missing tlsx     go install github.com/projectdiscovery/tlsx/cmd/tlsx@v1.5.0
           install_if_missing ffuf      go install github.com/ffuf/ffuf/v2@v2.1.0
           install_if_missing amass     go install -v github.com/owasp-amass/amass/v4/...@v4.2.0
-          install_if_missing cariddi   go install github.com/edoardottt/cariddi/cmd/cariddi@latest
-          install_if_missing gitleaks  go install github.com/zricethezav/gitleaks/v8@latest
-          install_if_missing mantra    go install github.com/brosck/mantra@latest
-          install_if_missing dalfox    go install github.com/hahwul/dalfox/v2@latest
-          install_if_missing subzy     go install -v github.com/PentestPad/subzy@latest
-          install_if_missing crlfuzz   go install github.com/dwisiswant0/crlfuzz/cmd/crlfuzz@latest
+          install_if_missing cariddi   go install github.com/edoardottt/cariddi/cmd/cariddi@v1.4.6
+          install_if_missing gitleaks  go install github.com/zricethezav/gitleaks/v8@v8.30.1
+          install_if_missing mantra    go install github.com/brosck/mantra@v0.0.0-20260312130105-6026816210df
+          install_if_missing dalfox    go install github.com/hahwul/dalfox/v2@v2.13.1
+          install_if_missing subzy     go install -v github.com/PentestPad/subzy@v1.2.1
+          install_if_missing crlfuzz   go install github.com/dwisiswant0/crlfuzz/cmd/crlfuzz@v1.4.1
           # BUGFIX: hakrawler is used later in "URL Collection" (with a fallback
           # message "hakrawler not installed or no live hosts - skipping") but was
           # never actually installed anywhere in this step - so that fallback fired
           # on literally every single run regardless of live hosts.
-          install_if_missing hakrawler go install github.com/hakluke/hakrawler@latest
-          install_if_missing gospider go install github.com/jaeles-project/gospider@latest
+          install_if_missing hakrawler go install github.com/hakluke/hakrawler@v0.0.0-20260805040537-52a16fe61bd1
+          install_if_missing gospider go install github.com/jaeles-project/gospider@v1.1.6
 
           if ! command -v gowitness >/dev/null 2>&1; then
             echo "⬇️ Installing gowitness..."
@@ -663,8 +663,8 @@ jobs:
             echo "✅ gowitness already available — skipping install"
           fi
 
-          install_if_missing asnmap    go install github.com/projectdiscovery/asnmap/cmd/asnmap@latest
-          install_if_missing chaos     go install github.com/projectdiscovery/chaos-client/cmd/chaos@latest
+          install_if_missing asnmap    go install github.com/projectdiscovery/asnmap/cmd/asnmap@v1.2.0
+          install_if_missing chaos     go install github.com/projectdiscovery/chaos-client/cmd/chaos@v0.5.2
 
           if ! command -v trufflehog >/dev/null 2>&1; then
             echo "⬇️ Installing trufflehog..."
