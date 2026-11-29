@@ -149,7 +149,6 @@ on:
 
 permissions:
   contents: read
-  actions: write
 
 concurrency:
   # Serialize runs per target. Never cancel an in-flight scan (it may have spent
@@ -858,7 +857,10 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: .previous_snapshot
-          key: snapshot-${{ env.TARGET }}
+          # Immutable per-run keys: restore the newest snapshot of this target via the prefix.
+          key: snapshot-${{ env.TARGET }}-none
+          restore-keys: |
+            snapshot-${{ env.TARGET }}-
 
       - name: "🌐 Subdomain Enumeration"
         continue-on-error: true
@@ -4692,10 +4694,8 @@ jobs:
           cp "$RD/smart-fuzzing/strategy_outcome.json" .previous_snapshot/strategy_outcome.json 2>/dev/null || true
           # Merge nuclei findings into one snapshot file
           cat "$RD/nuclei/findings.jsonl" "$RD/nuclei/findings_exposure.jsonl" 2>/dev/null > .previous_snapshot/nuclei.jsonl || touch .previous_snapshot/nuclei.jsonl
-          # Cache entries are immutable once saved, so this run's snapshot needs the old
-          # one deleted first, otherwise the save below would just be silently skipped
-          # and future diffs would keep comparing against a stale, outdated baseline.
-          gh cache delete "snapshot-${{ env.TARGET }}" 2>/dev/null || true
+          # Cache entries are immutable: each run saves under its own key and the restore step
+          # takes the newest by prefix, so no cache delete (and no actions: write) is needed.
 
       - name: "💾 Save Snapshot Cache"
         if: always()
@@ -4703,7 +4703,7 @@ jobs:
         uses: actions/cache/save@v6
         with:
           path: .previous_snapshot
-          key: snapshot-${{ env.TARGET }}
+          key: snapshot-${{ env.TARGET }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: "📜 Historical 404/URL Pivot (offline correlation)"
         if: always()
