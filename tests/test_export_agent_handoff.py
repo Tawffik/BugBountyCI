@@ -25,7 +25,7 @@ def test_export_handoff(tmp_path):
                            "--program", "example"], capture_output=True, text=True)
     assert proc.returncode == 0, proc.stderr
     handoff = json.loads((out / "handoff.json").read_text())
-    assert handoff["schema_version"] == "1.0"
+    assert handoff["schema_version"] == "1.1"
     assert handoff["target_profile"]["platform"] == "bugcrowd"
     assert handoff["leads"][0]["class"] == "IDOR"
     assert len(handoff["assets"]) == 2

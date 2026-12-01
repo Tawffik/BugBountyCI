@@ -1,0 +1,105 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "lifecycle.schema.json",
+  "title": "Zero Track lifecycle handoff v1.1",
+  "type": "object",
+  "required": ["schema_version", "target_profile", "assets", "leads", "evidence", "run_meta"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {"enum": ["1.0", "1.1"]},
+    "x": {"type": "object"},
+    "target_profile": {
+      "type": "object",
+      "required": ["target", "scope", "platform", "program", "technologies", "scope_hash", "authorization"],
+      "additionalProperties": false,
+      "properties": {
+        "target": {"type": "string", "minLength": 1},
+        "scope": {"type": "array", "items": {"type": "string", "minLength": 1}},
+        "scope_hash": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "authorization": {"enum": ["AUTHORIZED", "UNKNOWN"]},
+        "platform": {"type": "string"},
+        "program": {"type": "string"},
+        "payout": {"type": ["number", "string"]},
+        "known_issues": {"type": "array", "items": {"type": "string"}},
+        "technologies": {"type": "array", "items": {"type": "object"}},
+        "x": {"type": "object"}
+      }
+    },
+    "assets": {"type": "array", "items": {"$ref": "#/definitions/asset"}},
+    "leads": {"type": "array", "items": {"$ref": "#/definitions/lead"}},
+    "evidence": {"type": "array", "items": {"$ref": "#/definitions/evidence"}},
+    "run_meta": {
+      "type": "object",
+      "required": ["run_id", "target", "producer", "producer_version", "generated_at", "scope_hash", "phase_health"],
+      "additionalProperties": false,
+      "properties": {
+        "run_id": {"type": "string", "minLength": 1},
+        "target": {"type": "string", "minLength": 1},
+        "producer": {"type": "string", "minLength": 1},
+        "producer_version": {"type": "string", "minLength": 1},
+        "generated_at": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T"},
+        "scope_hash": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "run_url": {"type": "string"},
+        "artifact": {"type": "string"},
+        "phase_health": {
+          "type": "object",
+          "additionalProperties": {"enum": ["OK", "EMPTY_VALID", "PARTIAL", "ERROR", "NOT_RUN"]}
+        },
+        "x": {"type": "object"}
+      }
+    }
+  },
+  "definitions": {
+    "asset": {
+      "type": "object",
+      "required": ["host", "source", "scope_status"],
+      "additionalProperties": false,
+      "properties": {
+        "host": {"type": "string", "minLength": 1},
+        "url": {"type": "string"},
+        "tech": {"type": "array"},
+        "source": {"type": "string", "minLength": 1},
+        "first_seen": {"type": "string"},
+        "scope_status": {"enum": ["in_scope", "out_of_scope", "unknown"]},
+        "x": {"type": "object"}
+      }
+    },
+    "lead": {
+      "type": "object",
+      "required": ["id", "class", "severity", "confidence", "status", "source", "dedupe_key", "evidence_ref"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {"type": "string", "pattern": "^[0-9a-f]{16}$"},
+        "class": {"type": "string", "minLength": 1},
+        "title": {"type": "string"},
+        "host": {"type": "string"},
+        "severity": {"enum": ["info", "low", "medium", "high", "critical"]},
+        "confidence": {"enum": ["low", "medium", "high"]},
+        "status": {"enum": ["new", "investigating", "verified_candidate", "killed", "parked", "reported"]},
+        "decided_by": {"enum": ["human"]},
+        "source": {"type": "string", "minLength": 1},
+        "dedupe_key": {"type": "string", "minLength": 1},
+        "evidence_ref": {"type": "array", "items": {"type": "string"}},
+        "next_action": {"type": "string"},
+        "x": {"type": "object"}
+      }
+    },
+    "evidence": {
+      "type": "object",
+      "required": ["id", "type", "ref", "sha256"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "type": {"type": "string", "minLength": 1},
+        "ref": {"type": "string", "minLength": 1},
+        "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "captured_at": {"type": "string"},
+        "producer_version": {"type": "string"},
+        "sealed": {"type": "boolean"},
+        "contains_pii": {"type": "boolean"},
+        "status": {"type": "string"},
+        "x": {"type": "object"}
+      }
+    }
+  }
+}
