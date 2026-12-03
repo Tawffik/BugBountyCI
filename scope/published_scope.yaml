@@ -20,6 +20,7 @@ hosts:
       - 'Never test DoS vulnerabilities on GitLab.com.'
       - 'Disruptive activity includes: Mass creation of users, groups, and projects; Spam-like or other high volume activity'
       - 'Always choose a non disruptive option to demonstrate the impact.'
+    filing_blocked: "2026-12-03, Main relay: program requires a Signal level he does not have, so he cannot file here right now. Scope ALLOWED stands, but the target is unreachable for submission until the Signal requirement is resolved. Do not count gitlab.com as a live target."
     note: "The 'written permission' line on https://about.gitlab.com/security/disclosure/ sits under 'Penetration Testing Rules of Engagement' and says 'If you want to conduct penetration testing against GitLab.com you will need written permission upfront. Customers can contact Support or the Field Security team.' It addresses independent penetration testing by customers, not the bounty program, which has its own rules above and invites testing on GitLab.com with HackerOne-alias test accounts."
   - host: us-federal-gitlab.com
     program: gitlab-h1
