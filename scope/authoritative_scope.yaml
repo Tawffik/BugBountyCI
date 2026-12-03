@@ -205,7 +205,6 @@ pending_decision:
     - {domain: doctolib.com, status: blocked_by_program_terms, source: "https://yeswehack.com/programs/doctolib-public-bug-bounty-program", note: "Automated tools only \"the gentle way\" (max 10 req/s); reports from automated scanners excluded. Apex not read as named."}
     - {domain: okx.com, status: blocked_by_program_terms, source: "https://www.okx.com/en-us/help/bug-bounty-learn-more", note: "Aggregators call it a private program; automated-tool reports excluded."}
     - {domain: klaviyo.com, status: blocked_by_program_terms, source: "https://www.klaviyo.com/security/bug-reporting", note: "Program is invite-only per Klaviyo page. No access shown for this account."}
-    - {domain: gitlab.com, status: unverified, source: "https://hackerone.com/gitlab/policy_scopes", note: "page fetch returned no usable scope text (or not read); not verified by this check"}
     - {domain: stripe.com, status: unverified, source: "https://hackerone.com/stripe/policy_scopes", note: "page fetch returned no usable scope text (or not read); not verified by this check"}
     - {domain: cloudflare.com, status: unverified, source: "https://hackerone.com/cloudflare/policy_scopes", note: "page fetch returned no usable scope text (or not read); not verified by this check"}
     - {domain: vercel.com, status: unverified, source: "https://hackerone.com/vercel/policy_scopes", note: "page fetch returned no usable scope text (or not read); not verified by this check"}

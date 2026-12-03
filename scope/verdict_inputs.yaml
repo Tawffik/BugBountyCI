@@ -1,0 +1,25 @@
+# Per-program columns for `zt verdict`. Schema: scope/SCHEMA.md. Missing or empty field => UNKNOWN => blocks GO.
+# Each lane fills only its column and gives a source. Never invent a value.
+global:
+  hackerone_alias:
+    handle: tawfiksolimantawfik
+    email: tawfiksolimantawfik@wearehackerone.com
+    source: "relayed by Main from the owner's signed-in HackerOne session, 2026-12-03; not independently checked by harness"
+  payment_setup:
+    status: handled_by_owner_ruling
+    blocks_go: false
+    source: "owner Telegram message id 54720747, 2026-12-03 (relayed by Main; harness has not seen the text)"
+    note: "Payment/tax setup is not a GO input. The payout column is the program's reward ceiling, not this."
+programs:
+  dropbox:
+    adversarial:
+      verdict: pursue
+      link: "https://github.com/Tawffik/BugBountyCI/blob/main/scope/authoritative_scope.yaml"
+      by: variant lane, 2026-12-03
+      note: "core Tier 1 asset, 5 rps cap + headers known; payout and dup risk still unread"
+  gitlab-h1:
+    adversarial:
+      verdict: park
+      link: "https://hackerone.com/gitlab/policy_scopes"
+      by: variant lane, 2026-12-03
+      note: "gitlab.com In scope/Critical/Eligible (live read); no candidate bug identified yet; bounty path is open under its own rules (test accounts via the H1 alias, nothing you do not own, no DoS, no mass creation, no scanner output). The written-permission line on the disclosure page is the customer pentest rules of engagement, not the bounty path (per main 18:51)"
