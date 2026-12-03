@@ -33,10 +33,6 @@ on:
         description: "Enable source map analysis for JS files"
         type: boolean
         default: true
-      authorized_open_scan:
-        description: "Allow run when scope.txt is missing/empty"
-        type: boolean
-        default: false
       runner_label:
         description: "Runner: ubuntu-latest (always works) or sengi-standard-2-ubuntu-2404 (needs Sengi GitHub App on this repo)"
         required: false
@@ -297,11 +293,10 @@ jobs:
 
       - name: "🔒 Verify Target Is In Authorized Scope"
         # Format validation always on.
-        # workflow_dispatch: target input is auto-authorized for this run (operator-selected).
-        # Other events: scope.txt allow-list if present; else AUTHORIZED_OPEN_SCAN.
+        # Single source of truth: scope/authoritative_scope.yaml in THIS repo (own checkout, no secret).
+        # Fail closed: target not listed (or file unreadable) => run stops. No auto-authorize, no open mode.
         env:
           TARGET_INPUT: ${{ inputs.target }}
-          AUTHORIZED_OPEN_SCAN: ${{ inputs.authorized_open_scan }}
           EVENT_NAME: ${{ github.event_name }}
         run: |
           set -euo pipefail
@@ -333,42 +328,23 @@ jobs:
             exit 1
           fi
 
-          # Auto-authorize operator-selected dispatch target (no static scope.txt gate).
-          if [[ "${EVENT_NAME}" == "workflow_dispatch" ]]; then
-            {
-              echo "# auto-generated for this workflow_dispatch run"
-              echo "$target_lower"
-              echo "*.$target_lower"
-            } > scope.txt
-            echo "✅ Target auto-authorized (workflow_dispatch): $target_lower"
-            echo "TARGET=$target_lower" >> "$GITHUB_ENV"
-            exit 0
-          fi
-
-          if [[ ! -f "scope.txt" ]] || [[ ! -s "scope.txt" ]]; then
-            if [[ "${AUTHORIZED_OPEN_SCAN:-}" != "true" ]]; then
-              echo "::error::No scope.txt. Set AUTHORIZED_OPEN_SCAN=true for open-scope (Gap L)."
-              exit 1
-            fi
-            echo "::warning::No scope.txt — open mode (AUTHORIZED_OPEN_SCAN=true)."
-            echo "TARGET=$target_lower" >> "$GITHUB_ENV"
-            exit 0
-          fi
-          matched=0
-          while IFS= read -r line || [[ -n "$line" ]]; do
-            ll="$(echo "$line" | sed 's/#.*//' | xargs | tr '[:upper:]' '[:lower:]')"
-            [[ -z "$ll" ]] && continue
-            if [[ "$ll" == "$target_lower" ]]; then matched=1; break; fi
-            if [[ "$ll" == \*.* ]]; then
-              base="${ll#\*.}"
-              if [[ "$target_lower" == *".$base" || "$target_lower" == "$base" ]]; then matched=1; break; fi
-            fi
-          done < scope.txt
-          if [[ "$matched" != "1" ]]; then
-            echo "::error::'$target' is NOT listed in scope.txt."
+          # Authority: the checked-out authoritative scope file. Offline parse, no network to the target.
+          if [[ ! -f "scope/check_lanes.py" || ! -f "scope/authoritative_scope.yaml" ]]; then
+            echo "::error::scope/authoritative_scope.yaml missing from checkout. Failing closed."
             exit 1
           fi
-          echo "✅ Target authorized: $target_lower (matched scope.txt)"
+          pip install -q pyyaml
+          python3 scope/check_lanes.py --self-check --host "$target_lower" || {
+            echo "::error::'$target' is NOT allowed by scope/authoritative_scope.yaml. Failing closed."
+            exit 1
+          }
+          # scope.txt below is a DERIVED artifact for later steps. It is written only after the check passed.
+          {
+            echo "# derived from scope/authoritative_scope.yaml after check passed. Do not edit."
+            echo "$target_lower"
+            echo "*.$target_lower"
+          } > scope.txt
+          echo "✅ Target authorized by authoritative scope file: $target_lower"
           echo "TARGET=$target_lower" >> "$GITHUB_ENV"
 
       - name: "✅ Environment Validation"
