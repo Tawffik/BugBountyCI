@@ -16,6 +16,7 @@ import check_lanes as cl  # noqa: E402
 
 SCOPE = cl.DEFAULT
 INPUTS = os.path.join(HERE, "verdict_inputs.yaml")
+PUBLISHED = os.path.join(HERE, "published_scope.yaml")
 COLS = ["payout", "standing", "adversarial", "preflight"]
 
 
@@ -40,16 +41,43 @@ def inputs_for(program, path=INPUTS):
     return (d.get("programs") or {}).get(program) or {}
 
 
-def verdict(host, scope=SCOPE, inputs=INPUTS):
+def published_for(host, path=PUBLISHED):
+    """What a program's OWN published scope says about host, if a lane recorded it with a source.
+    Returns {in_scope: bool, program, source, as_of} or None (we do not know)."""
+    if not os.path.exists(path):
+        return None
+    d = yaml.safe_load(open(path, encoding="utf-8")) or {}
+    for e in d.get("hosts") or []:
+        if e.get("host", "").lower() == host and e.get("source") and e.get("as_of"):
+            return e
+    return None
+
+
+def verdict(host, scope=SCOPE, inputs=INPUTS, published=PUBLISHED):
     host = host.strip().lower()
     s = scope_column(host, scope)
     row = {"host": host, "scope": s, "cols": {}, "verdict": None, "why": []}
     if s["status"] != "ALLOWED":
-        row["verdict"] = "KILL"
-        row["why"].append("not in authoritative scope")
         for c in COLS:
             row["cols"][c] = "UNKNOWN"
-        return row
+        pub = published_for(host, published)
+        if pub is None:
+            s["state"] = "unconfirmed"
+            row["verdict"] = "UNKNOWN"
+            row["why"].append("program scope page not recorded for this host")
+        elif pub.get("in_scope") is False:
+            s["state"] = "out_of_program"
+            row["verdict"] = "KILL"
+            row["why"].append("program published scope excludes it")
+        else:
+            s.update({"status": "ALLOWED", "program": pub.get("program"), "evidence": "policy_page_read",
+                      "rps": pub.get("rate_limit_rps"), "headers": [], "pub_source": pub["source"], "rules_read": bool(pub.get("rules_read"))})
+            if not s["rules_read"]:
+                row["why"].append("program rules page not read (rate limit, automation, accounts)")
+            for c in COLS:
+                row["cols"][c] = "UNKNOWN"
+        if s["status"] != "ALLOWED":
+            return row
     inp = inputs_for(s["program"], inputs)
     for c in COLS:
         v = inp.get(c)
@@ -74,7 +102,10 @@ def verdict(host, scope=SCOPE, inputs=INPUTS):
 
 def line(r):
     s = r["scope"]
-    sc = "ALLOWED " + str(s["program"]) + (" rps=%s" % s["rps"] if s.get("rps") else "") if s["status"] == "ALLOWED" else "DENIED"
+    if s["status"] != "ALLOWED":
+        sc = {"unconfirmed": "UNCONFIRMED", "out_of_program": "OUT-OF-PROGRAM"}[s["state"]]
+    else:
+        sc = ("ALLOWED " if s.get("evidence") == "policy_page_read" else "UNVERIFIED ") + str(s["program"]) + (" rps=%s" % s["rps"] if s.get("rps") else "")
     cols = " | ".join("%s=%s" % (c, (r["cols"][c].get("verdict") if isinstance(r["cols"][c], dict) else r["cols"][c])) for c in COLS)
     return "%-4s %s | %s | %s" % (r["verdict"], r["host"], sc, cols) + ((" | " + "; ".join(r["why"])) if r["why"] else "")
 
@@ -85,8 +116,12 @@ AR = {"payout": "الدفع", "standing": "وضعك", "adversarial": "حكم ا�
 def _ar(w):
     if w.endswith(" UNKNOWN") and w.split()[0] in AR:
         return "ناقص: " + AR[w.split()[0]]
-    if w.startswith("not in authoritative"):
-        return "ليس في ملف النطاق"
+    if w.startswith("program scope page not recorded"):
+        return "لم نسجّل نطاق البرنامج المنشور لهذا المضيف"
+    if w.startswith("program rules page not read"):
+        return "قواعد البرنامج (الحد، الأتمتة، الحسابات) لم تُقرأ"
+    if w.startswith("program published scope excludes"):
+        return "نطاق البرنامج المنشور لا يشمله"
     if w.startswith("program policy page not read"):
         return "صفحة سياسة البرنامج لم تُقرأ"
     if w.startswith("adversarial verdict: dead"):
@@ -99,14 +134,20 @@ def _ar(w):
 def page(rows):
     css = ("body{font-family:system-ui;margin:12px;background:#fff;color:#111}"
            ".r{border:1px solid #ccc;border-radius:8px;padding:10px;margin:8px 0}"
-           ".GO{border-color:#1a7f37}.KILL{border-color:#cf222e}.UNKNOWN{border-color:#9a6700}"
+           ".CHOICE{border-color:#0969da}.CHOICE .v{color:#0969da}.GO{border-color:#1a7f37}.KILL{border-color:#cf222e}.UNKNOWN{border-color:#9a6700}"
            ".v{font-weight:700;font-size:1.2em}.GO .v{color:#1a7f37}.KILL .v{color:#cf222e}.UNKNOWN .v{color:#9a6700}"
            ".c{font-size:.9em;margin-top:4px}")
     lab = {"payout": "الدفع", "standing": "وضعك", "adversarial": "حكم المراجعة", "preflight": "فحص التقرير"}
     out = ['<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>verdict</title><style>%s</style><body>' % css]
     for r in rows:
         s = r["scope"]
-        sc = ("داخل النطاق: %s%s" % (s["program"], (" · حد %s طلب/ث" % s["rps"]) if s.get("rps") else "")) if s["status"] == "ALLOWED" else "خارج النطاق"
+        if s["status"] != "ALLOWED":
+            sc = {"unconfirmed": "غير مؤكد: لم تُسجَّل صفحة نطاق البرنامج",
+                  "out_of_program": "خارج نطاق البرنامج"}[s["state"]]
+        elif s.get("evidence") != "policy_page_read":
+            sc = "غير مؤكد: %s (صفحة السياسة لم تُقرأ)" % s["program"]
+        else:
+            sc = "داخل نطاق البرنامج المنشور: %s%s" % (s["program"], (" · حد %s طلب/ث" % s["rps"]) if s.get("rps") else "")
         hd = ("، هيدر مطلوب" if s.get("headers") else "")
         out.append('<div class="r %s"><div class="v">%s &nbsp; <span dir="ltr">%s</span></div><div class="c" dir="auto">%s%s</div>' % (r["verdict"], r["verdict"], html.escape(r["host"]), html.escape(sc), hd))
         for c in COLS:

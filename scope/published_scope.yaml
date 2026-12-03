@@ -1,0 +1,12 @@
+# What a program's OWN published scope says about a host. One entry per host, each with a source URL
+# and the date it was read. No source or no date => the entry is ignored (host stays unknown).
+# This file records the program's statement. It is NOT permission to test: the workflow gate
+# (authoritative_scope.yaml) is separate. rules_read: false blocks GO until the rules page is read.
+hosts:
+  - host: gitlab.com
+    program: gitlab-h1
+    in_scope: true
+    source: "https://hackerone.com/gitlab/policy_scopes"
+    as_of: "2026-12-03"
+    rules_read: false    # hackerone.com/gitlab guidelines page returned no readable text (JS page)
+    note: "Table row: gitlab.com, Domain, In scope, Critical, Eligible. GitLab's disclosure page requires written permission for penetration testing of GitLab.com: https://about.gitlab.com/security/disclosure/"
