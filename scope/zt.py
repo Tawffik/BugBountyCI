@@ -79,6 +79,23 @@ def line(r):
     return "%-4s %s | %s | %s" % (r["verdict"], r["host"], sc, cols) + ((" | " + "; ".join(r["why"])) if r["why"] else "")
 
 
+AR = {"payout": "الدفع", "standing": "وضعك", "adversarial": "حكم المراجعة", "preflight": "فحص التقرير"}
+
+
+def _ar(w):
+    if w.endswith(" UNKNOWN") and w.split()[0] in AR:
+        return "ناقص: " + AR[w.split()[0]]
+    if w.startswith("not in authoritative"):
+        return "ليس في ملف النطاق"
+    if w.startswith("program policy page not read"):
+        return "صفحة سياسة البرنامج لم تُقرأ"
+    if w.startswith("adversarial verdict: dead"):
+        return "حكم المراجعة: ميت"
+    if w.startswith("adversarial verdict: park"):
+        return "حكم المراجعة: مؤجل"
+    return w
+
+
 def page(rows):
     css = ("body{font-family:system-ui;margin:12px;background:#fff;color:#111}"
            ".r{border:1px solid #ccc;border-radius:8px;padding:10px;margin:8px 0}"
@@ -91,13 +108,14 @@ def page(rows):
         s = r["scope"]
         sc = ("داخل النطاق: %s%s" % (s["program"], (" · حد %s طلب/ث" % s["rps"]) if s.get("rps") else "")) if s["status"] == "ALLOWED" else "خارج النطاق"
         hd = ("، هيدر مطلوب" if s.get("headers") else "")
-        out.append('<div class="r %s"><div class="v">%s &nbsp; <span dir="ltr">%s</span></div><div class="c">النطاق: %s%s</div>' % (r["verdict"], r["verdict"], html.escape(r["host"]), html.escape(sc), hd))
+        out.append('<div class="r %s"><div class="v">%s &nbsp; <span dir="ltr">%s</span></div><div class="c" dir="auto">%s%s</div>' % (r["verdict"], r["verdict"], html.escape(r["host"]), html.escape(sc), hd))
         for c in COLS:
             v = r["cols"][c]
             v = v.get("verdict", "") + " " + str(v.get("link", "")) if isinstance(v, dict) else v
-            out.append('<div class="c">%s: <span dir="ltr">%s</span></div>' % (lab[c], html.escape(str(v))))
+            out.append('<div class="c">%s: <bdi dir="ltr">%s</bdi></div>' % (lab[c], html.escape(str(v))))
         if r["why"]:
-            out.append('<div class="c">%s</div>' % html.escape("؛ ".join(r["why"])))
+            for w in r["why"]:
+                out.append('<div class="c" dir="auto">%s</div>' % html.escape(_ar(w)))
         out.append("</div>")
     out.append("</body></html>")
     return "\n".join(out)
