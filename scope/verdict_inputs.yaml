@@ -22,4 +22,4 @@ programs:
       verdict: park
       link: "https://hackerone.com/gitlab/policy_scopes"
       by: variant lane, 2026-12-03
-      note: "gitlab.com In scope/Critical/Eligible (live read); no candidate bug identified yet; pen-testing needs written permission per disclosure page"
+      note: "gitlab.com In scope/Critical/Eligible (live read); no candidate bug identified yet; bounty path is open under its own rules (test accounts via the H1 alias, nothing you do not own, no DoS, no mass creation, no scanner output). The written-permission line on the disclosure page is the customer pentest rules of engagement, not the bounty path (per main 18:51)"
