@@ -79,3 +79,9 @@ def test_published_entry_without_rules_read_not_allowed(tmp_path):
     (d / "published_scope.yaml").write_text("hosts:\n - {host: r.example, program: p, in_scope: true, source: 'https://x.invalid', as_of: '2026-12-03', rules_read: false}\n")
     allow, deny = c.load(str(d / "authoritative_scope.yaml"))
     assert not c.allowed("r.example", allow, deny)
+
+
+def test_payment_setup_never_blocks_go():
+    g = zt.global_inputs()
+    assert g["payment_setup"]["blocks_go"] is False and "54720747" in g["payment_setup"]["source"]
+    assert g["hackerone_alias"]["handle"]

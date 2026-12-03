@@ -46,6 +46,12 @@ def inputs_for(program, path=INPUTS):
     return (d.get("programs") or {}).get(program) or {}
 
 
+def global_inputs(path=INPUTS):
+    if not os.path.exists(path):
+        return {}
+    return (yaml.safe_load(open(path, encoding="utf-8")) or {}).get("global") or {}
+
+
 def published_for(host, path=PUBLISHED):
     """What a program's OWN published scope says about host, if a lane recorded it with a source.
     Returns {in_scope: bool, program, source, as_of} or None (we do not know)."""
