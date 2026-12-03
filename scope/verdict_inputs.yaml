@@ -1,0 +1,7 @@
+# Per-program columns for `zt verdict`. A missing or empty field shows UNKNOWN and blocks GO.
+# Each lane fills only its column and gives a source. Never invent a value.
+#   payout:      what the program pays at the top for the class, quoted from its own page + rewards-table date
+#   standing:    his standing and duplicate risk on that asset
+#   adversarial: {verdict: pursue|park|dead, link: evidence url}
+#   preflight:   pass|fail (report has no placeholder, no secret, has a proof line)
+programs: {}
