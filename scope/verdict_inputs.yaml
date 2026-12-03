@@ -4,4 +4,16 @@
 #   standing:    his standing and duplicate risk on that asset
 #   adversarial: {verdict: pursue|park|dead, link: evidence url}
 #   preflight:   pass|fail (report has no placeholder, no secret, has a proof line)
-programs: {}
+programs:
+  dropbox:
+    adversarial:
+      verdict: pursue
+      link: "https://github.com/Tawffik/BugBountyCI/blob/main/scope/authoritative_scope.yaml"
+      by: variant lane, 2026-12-03
+      note: "core Tier 1 asset, 5 rps cap + headers known; payout and dup risk still unread"
+  gitlab-h1:
+    adversarial:
+      verdict: park
+      link: "https://hackerone.com/gitlab/policy_scopes"
+      by: variant lane, 2026-12-03
+      note: "gitlab.com In scope/Critical/Eligible (live read); no candidate bug identified yet; pen-testing needs written permission per disclosure page"
