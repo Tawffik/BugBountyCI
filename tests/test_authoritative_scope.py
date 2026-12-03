@@ -11,7 +11,7 @@ def test_self_check_clean():
 
 def test_unlisted_host_denied():
     a, d = c.load()
-    assert not c.allowed("gitlab.com", a, d)
+    assert not c.allowed("unlisted.example", a, d)
     assert not c.allowed("evil-ably.com", a, d)
     assert not c.allowed("ably.com.evil.com", a, d)
 

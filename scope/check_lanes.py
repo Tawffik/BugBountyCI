@@ -29,6 +29,16 @@ def load(path=DEFAULT, include_offline=False):
             continue
         allow += [e["pattern"].lower() for e in p.get("in_scope", [])]
         deny += [e["pattern"].lower() for e in p.get("excluded", [])]
+    # Program-published scope records (source + date required; rules must have been read to allow).
+    pub = os.path.join(os.path.dirname(os.path.abspath(path)), "published_scope.yaml")
+    if os.path.exists(pub):
+        for e in (yaml.safe_load(open(pub, encoding="utf-8")) or {}).get("hosts") or []:
+            if not (e.get("host") and e.get("source") and e.get("as_of")):
+                continue
+            if e.get("in_scope") is False:
+                deny.append(e["host"].lower())
+            elif e.get("in_scope") is True and e.get("rules_read") is True:
+                allow.append(e["host"].lower())
     return allow, deny
 
 

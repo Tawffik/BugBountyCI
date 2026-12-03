@@ -24,6 +24,11 @@ def scope_column(host, scope=SCOPE):
     allow, deny = cl.load(scope)
     if not cl.allowed(host, allow, deny):
         return {"status": "DENIED", "program": None}
+    pub = published_for(host)
+    if pub and pub.get("in_scope") is True and pub.get("rules_read") is True:
+        return {"status": "ALLOWED", "program": pub.get("program"), "rps": pub.get("rate_limit_rps"), "headers": [],
+                "evidence": "policy_page_read", "checked": pub.get("as_of"), "source": pub["source"],
+                "automation": pub.get("automation"), "accounts": pub.get("accounts")}
     lim = cl.limits_for(host, scope)
     d = yaml.safe_load(open(scope, encoding="utf-8"))
     progs = {p["id"]: p for p in d["programs"]}

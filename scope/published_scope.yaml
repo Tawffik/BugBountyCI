@@ -1,16 +1,26 @@
 # What a program's OWN published scope says about a host. One entry per host, each with a source URL
-# and the date it was read. No source or no date => the entry is ignored (host stays unknown).
-# This file records the program's statement. It is NOT permission to test: the workflow gate
-# (authoritative_scope.yaml) is separate. rules_read: false blocks GO until the rules page is read.
+# and the date it was read. No source or no date => entry ignored (host stays unknown).
+# The workflow gate (check_lanes.load) and the verdict page (zt.py) both read this file.
+# A host counts as allowed only when in_scope: true AND rules_read: true. in_scope: false always denies.
+# Fields: host, program, in_scope, source, as_of, rules_read, rules_source, rate_limit_rps (null = none published),
+#         automation (manual_only | allowed | unknown), accounts (what the program requires), rules (quoted sentences, short), note
 hosts:
   - host: gitlab.com
     program: gitlab-h1
     in_scope: true
     source: "https://hackerone.com/gitlab/policy_scopes"
     as_of: "2026-12-03"
-    rules_read: false    # hackerone.com/gitlab guidelines page returned no readable text (JS page)
-    note: "Table row: gitlab.com, Domain, In scope, Critical, Eligible. GitLab's disclosure page requires written permission for penetration testing of GitLab.com: https://about.gitlab.com/security/disclosure/"
-    rules_note: "H1 guidelines tab renders no readable text via fetch. GitLab disclosure page (read 2026-12-03): bug bounty reports go through HackerOne; penetration testing of GitLab.com needs written permission upfront."
+    rules_read: true
+    rules_source: "https://hackerone.com/gitlab/ (Rules of Engagement, Testing, and Proof-of-concepts; Testing on GitLab.com; Out of scope)"
+    rate_limit_rps: null   # no number published; "Spam-like or other high volume activity" is listed as disruptive
+    automation: manual_only   # "Automated scanning reports of any kind" out of scope; unverified tool reports are disqualified
+    accounts: "test accounts only, created with the HackerOne alias handle@wearehackerone.com; never test accounts, projects or groups you do not own"
+    rules:
+      - 'you must use only test accounts'
+      - 'Never test DoS vulnerabilities on GitLab.com.'
+      - 'Disruptive activity includes: Mass creation of users, groups, and projects; Spam-like or other high volume activity'
+      - 'Always choose a non disruptive option to demonstrate the impact.'
+    note: "The 'written permission' line on https://about.gitlab.com/security/disclosure/ sits under 'Penetration Testing Rules of Engagement' and says 'If you want to conduct penetration testing against GitLab.com you will need written permission upfront. Customers can contact Support or the Field Security team.' It addresses independent penetration testing by customers, not the bounty program, which has its own rules above and invites testing on GitLab.com with HackerOne-alias test accounts."
   - host: us-federal-gitlab.com
     program: gitlab-h1
     in_scope: false

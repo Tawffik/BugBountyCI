@@ -62,3 +62,20 @@ def test_published_scope_states(tmp_path):
     assert zt.verdict("b.example", inputs=ip, published=str(pub))["verdict"] == "KILL"
     assert zt.verdict("nosource.example", inputs=ip, published=str(pub))["verdict"] == "UNKNOWN"
     assert zt.verdict("c.example", inputs=ip, published=str(pub))["verdict"] == "UNKNOWN"
+
+
+def test_gate_reads_published_scope_with_rules_read():
+    import check_lanes as c
+    allow, deny = c.load()
+    assert c.allowed("gitlab.com", allow, deny)
+    assert not c.allowed("docs.gitlab.com", allow, deny)       # not listed: default-deny
+    assert not c.allowed("example.org", allow, deny)
+
+
+def test_published_entry_without_rules_read_not_allowed(tmp_path):
+    import check_lanes as c, shutil
+    d = tmp_path / "scope"; d.mkdir()
+    shutil.copy(c.DEFAULT, d / "authoritative_scope.yaml")
+    (d / "published_scope.yaml").write_text("hosts:\n - {host: r.example, program: p, in_scope: true, source: 'https://x.invalid', as_of: '2026-12-03', rules_read: false}\n")
+    allow, deny = c.load(str(d / "authoritative_scope.yaml"))
+    assert not c.allowed("r.example", allow, deny)
