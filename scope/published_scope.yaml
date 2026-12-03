@@ -10,3 +10,35 @@ hosts:
     as_of: "2026-12-03"
     rules_read: false    # hackerone.com/gitlab guidelines page returned no readable text (JS page)
     note: "Table row: gitlab.com, Domain, In scope, Critical, Eligible. GitLab's disclosure page requires written permission for penetration testing of GitLab.com: https://about.gitlab.com/security/disclosure/"
+    rules_note: "H1 guidelines tab renders no readable text via fetch. GitLab disclosure page (read 2026-12-03): bug bounty reports go through HackerOne; penetration testing of GitLab.com needs written permission upfront."
+  - host: us-federal-gitlab.com
+    program: gitlab-h1
+    in_scope: false
+    source: "https://hackerone.com/gitlab/policy_scopes"
+    as_of: "2026-12-03"
+    note: "Out of scope row on the H1 page (Ineligible)."
+  - host: gitlabtraining.cloud
+    program: gitlab-h1
+    in_scope: false
+    source: "https://hackerone.com/gitlab/policy_scopes"
+    as_of: "2026-12-03"
+    note: "Out of scope row on the H1 page (Ineligible)."
+  - host: status.coinbase.com
+    program: coinbase
+    in_scope: false
+    source: "https://hackerone.com/coinbase/policy_scopes"
+    as_of: "2026-12-03"
+    note: "Out of scope on the H1 page (also status.*.coinbase.com; wildcards not matched by this file)."
+  - host: status.slack.com
+    program: slack
+    in_scope: false
+    source: "https://hackerone.com/slack/policy_scopes"
+    as_of: "2026-12-03"
+    note: "Out of scope on the H1 page."
+  - host: slackhq.com
+    program: slack
+    in_scope: false
+    source: "https://hackerone.com/slack/policy_scopes"
+    as_of: "2026-12-03"
+    note: "Out of scope on the H1 page (also *.slackhq.com; wildcards not matched by this file)."
+
