@@ -291,18 +291,9 @@ jobs:
           python-version: "3.11"
 
 
-      - name: "📜 Fetch authoritative scope file"
-        uses: actions/checkout@v7
-        with:
-          repository: Tawffik/security-research-agent
-          ref: ${{ vars.SCOPE_AUTHORITY_REF || 'main' }}
-          token: ${{ secrets.SCOPE_REPO_TOKEN }}
-          path: .scope-authority
-          sparse-checkout: scope
-
       - name: "🔒 Verify Target Is In Authorized Scope"
         # Format validation always on.
-        # Single source of truth: scope/authoritative_scope.yaml in Tawffik/security-research-agent.
+        # Single source of truth: scope/authoritative_scope.yaml in THIS repo (own checkout, no secret).
         # Fail closed: target not listed (or file unreadable) => run stops. No auto-authorize, no open mode.
         env:
           TARGET_INPUT: ${{ inputs.target }}
@@ -338,12 +329,12 @@ jobs:
           fi
 
           # Authority: the checked-out authoritative scope file. Offline parse, no network to the target.
-          if [[ ! -f ".scope-authority/scope/check_lanes.py" || ! -f ".scope-authority/scope/authoritative_scope.yaml" ]]; then
-            echo "::error::Authoritative scope file not available (set secret SCOPE_REPO_TOKEN and var SCOPE_AUTHORITY_REF). Failing closed."
+          if [[ ! -f "scope/check_lanes.py" || ! -f "scope/authoritative_scope.yaml" ]]; then
+            echo "::error::scope/authoritative_scope.yaml missing from checkout. Failing closed."
             exit 1
           fi
           pip install -q pyyaml
-          python3 .scope-authority/scope/check_lanes.py --self-check --host "$target_lower" || {
+          python3 scope/check_lanes.py --self-check --host "$target_lower" || {
             echo "::error::'$target' is NOT allowed by scope/authoritative_scope.yaml. Failing closed."
             exit 1
           }

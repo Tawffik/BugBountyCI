@@ -1,0 +1,223 @@
+# AUTHORITATIVE SCOPE: the only file ScopeGuard and every lane check read.
+# Lives in BugBountyCI so the workflow reads its own checkout (no cross-repo token).
+# SRA's ScopeGuard reads it via SCOPE_AUTHORITY_PATH.
+# Generated once from the legacy scope files (2026-12-03) and hand-maintained after.
+# Rules: fail closed. Not listed = denied. `excluded` always beats `in_scope`.
+# No implicit wildcards: "*.x.com" does not cover "x.com" and the reverse.
+#
+# NOTE ON PROVENANCE: the legacy files labelled these entries as authorized.
+# That label was copied, not re-verified against each program's live policy page.
+# `source` on each entry says where it came from. Review before relying on it.
+#
+# `pending_decision` entries are NOT authorization. They appeared in a lane list
+# (targets-bb.txt or VulnRadar targets) but in no scope file. The owner decides.
+version: 1
+default_max_risk_tier: active_safe   # ScopeGuard's own default; no legacy file set a tier
+programs:
+  - id: bbci-measurement
+    live: true   # false = offline/fixture only, never live traffic
+    evidence: legacy_label_copied_unverified   # no policy URL or date checked yet; needs a live policy read + owner go per entry
+    source: "BugBountyCI/scope.txt"
+    in_scope:
+      - {pattern: "*.superdrug.com"}
+      - {pattern: "superdrug.com"}
+      - {pattern: "*.ably.com"}
+      - {pattern: "ably.com"}
+      - {pattern: "*.aiven.io"}
+      - {pattern: "aiven.io"}
+      - {pattern: "*.cloudinary.com"}
+      - {pattern: "cloudinary.com"}
+      - {pattern: "*.atlassian.com"}
+      - {pattern: "atlassian.com"}
+      - {pattern: "*.asana.com"}
+      - {pattern: "asana.com"}
+      - {pattern: "*.shopify.com"}
+      - {pattern: "shopify.com"}
+      - {pattern: "*.intercom.com"}
+      - {pattern: "intercom.com"}
+      - {pattern: "*.capital.com"}
+      - {pattern: "capital.com"}
+    excluded: []
+  - id: shopify-h1
+    live: true   # false = offline/fixture only, never live traffic
+    evidence: legacy_label_copied_unverified   # no policy URL or date checked yet; needs a live policy read + owner go per entry
+    source: "security-research-agent/docs/shopify-lane/scope-in.txt + scope-out.txt"
+    note: "Non-host entries your-store.myshopify.com (placeholder) and repo:Shopify/* are under non_host_assets, not here."
+    in_scope:
+      - {pattern: "partners.shopify.com"}
+      - {pattern: "accounts.shopify.com"}
+      - {pattern: "admin.shopify.com"}
+      - {pattern: "shop.app"}
+      - {pattern: "shop.com"}
+      - {pattern: "shopify.plus"}
+      - {pattern: "shopifyinbox.com"}
+      - {pattern: "help.shop.app"}
+      - {pattern: "arrive-server.shopifycloud.com"}
+      - {pattern: "*.shopify.com"}
+      - {pattern: "*.shopify.io"}
+      - {pattern: "*.shopifykloud.com"}
+      - {pattern: "*.shopifycloud.com"}
+      - {pattern: "*.shopifycs.com"}
+      - {pattern: "*.shopifysvc.com"}
+      - {pattern: "*.pci.shopifyinc.com"}
+    excluded:
+      - {pattern: "*.email.shopify.com", note: ""}
+      - {pattern: "cdn.shopify.com", note: ""}
+      - {pattern: "livechat.shopify.com", note: ""}
+      - {pattern: "community.shopify.com", note: ""}
+      - {pattern: "community.shopify.dev", note: ""}
+      - {pattern: "supplier-portal.shopifycloud.com", note: ""}
+      - {pattern: "shopify.photo", note: ""}
+      - {pattern: "shopifypartnerships.com", note: ""}
+      - {pattern: "shopifyevents.com", note: ""}
+  - id: oneplus-offline-fixture
+    live: false   # false = offline/fixture only, never live traffic
+    source: "security-research-agent/examples/fixtures/bbci/oneplus_offline_scope.yaml"
+    in_scope:
+      - {pattern: "oneplus.ch", note: "offline artifact study only"}
+      - {pattern: "*.oneplus.ch", note: "offline artifact study only"}
+    excluded:
+      - {pattern: "*.internal.oneplus.ch", note: "internal hosts excluded"}
+  - id: capital-offline-fixture
+    live: false   # false = offline/fixture only, never live traffic
+    source: "security-research-agent/examples/fixtures/bbci/capital_offline_scope.yaml"
+    in_scope:
+      - {pattern: "capital.com"}
+      - {pattern: "*.capital.com"}
+      - {pattern: "api-website.capital.com"}
+      - {pattern: "cmp.capital.com"}
+      - {pattern: "test-cmp.capital.com"}
+    excluded: []
+  - id: acme-demo-fixture
+    live: false   # false = offline/fixture only, never live traffic
+    source: "security-research-agent/examples/demo_program_scope.yaml"
+    in_scope:
+      - {pattern: "app.acme-demo.test", note: "primary web app"}
+      - {pattern: "api.acme-demo.test", note: "API layer"}
+    excluded:
+      - {pattern: "billing.acme-demo.test", note: "payment processor"}
+      - {pattern: "*.internal.acme-demo.test", note: "internal-only"}
+  - id: coinbase
+    live: true
+    evidence: policy_page_read
+    source: "https://hackerone.com/coinbase/policy_scopes"
+    checked: "2026-12-03"
+    approved_by: "owner, relayed in chat 2026-12-03"
+    rate_limit_rps: null   # none published on the page read; runner default applies
+    note: "Only *.coinbase.com is named in scope. The apex coinbase.com is not named, so it is not allowed."
+    in_scope:
+      - {pattern: "*.coinbase.com", note: "Coinbase main domain, in scope on the H1 page"}
+    excluded:
+      - {pattern: "status.coinbase.com", note: "out of scope on the H1 page"}
+      - {pattern: "status.*.coinbase.com", note: "out of scope on the H1 page"}
+  - id: paypal
+    live: true
+    evidence: policy_page_read
+    source: "https://hackerone.com/paypal/policy_scopes"
+    checked: "2026-12-03"
+    approved_by: "owner, relayed in chat 2026-12-03"
+    rate_limit_rps: null
+    note: "Only *.paypal.com is named. The apex paypal.com is not named, so it is not allowed."
+    in_scope:
+      - {pattern: "*.paypal.com", note: "in scope on the H1 page"}
+    excluded: []
+  - id: slack
+    live: true
+    evidence: policy_page_read
+    source: "https://hackerone.com/slack/policy_scopes"
+    checked: "2026-12-03"
+    approved_by: "owner, relayed in chat 2026-12-03"
+    rate_limit_rps: null
+    in_scope:
+      - {pattern: "slack.com", note: "site and application"}
+      - {pattern: "app.slack.com"}
+      - {pattern: "api.slack.com"}
+      - {pattern: "edgeapi.slack.com"}
+    excluded:
+      - {pattern: "status.slack.com", note: "out of scope on the H1 page"}
+      - {pattern: "slackhq.com", note: "out of scope on the H1 page"}
+      - {pattern: "*.slackhq.com", note: "out of scope on the H1 page"}
+  - id: github
+    live: true
+    evidence: policy_page_read
+    source: "https://bounty.github.com/scope.html"
+    checked: "2026-12-03"
+    approved_by: "owner, relayed in chat 2026-12-03"
+    rate_limit_rps: null
+    note: "github.com exact only, no wildcard. Read the page's target pages and rules before testing."
+    in_scope:
+      - {pattern: "github.com", note: "exact host listed on GitHub's scope page"}
+    excluded: []
+  - id: dropbox
+    live: true
+    evidence: policy_page_read
+    source: "https://app.intigriti.com/programs/dropbox/dropbox/detail"
+    checked: "2026-12-03"
+    approved_by: "owner, relayed in chat 2026-12-03"
+    rate_limit_rps: 5   # program rule: automated tooling max 5 requests/sec
+    required_headers:   # program rule, names only; runner must add them
+      - "User-Agent: the one the Intigriti page publishes"
+      - "X-Intigriti-Username: <researcher username>"
+    note: "Intigriti account and @intigriti.me alias required. Use test accounts only. Only the hosts below are named; no wildcard."
+    in_scope:
+      - {pattern: "dropbox.com", note: "Tier 1; /paper path is Tier 2"}
+      - {pattern: "api.dropbox.com", note: "Tier 1"}
+      - {pattern: "sign.dropbox.com", note: "Tier 1"}
+    excluded: []
+  - id: classdojo
+    live: true
+    evidence: policy_page_read
+    source: "https://www.classdojo.com/bg-bg/securitydisclosureprogram/"
+    checked: "2026-12-03"
+    approved_by: "owner, relayed in chat 2026-12-03"
+    rate_limit_rps: null
+    note: "First-party VDP, report by email. Page also names dojo.me, doj.io, classdojo.co.uk; those were not added."
+    in_scope:
+      - {pattern: "classdojo.com"}
+      - {pattern: "*.classdojo.com"}
+    excluded: []
+
+non_host_assets:   # kept so nothing is dropped; ScopeGuard ignores them (not hosts)
+  - {program: shopify-h1, identifier: "your-store.myshopify.com", note: "placeholder in legacy scope-in.txt; no real dev store named"}
+  - {program: shopify-h1, identifier: "repo:Shopify/*", note: "public GitHub repos under Shopify org (SOURCE_CODE asset)"}
+  - {program: shopify-h1, identifier: "Shopify Third Party Apps", eligible_for_bounty: false, eligible_for_submission: true, source: "scope-assets.csv"}
+  - {program: shopify-h1, identifier: "Shopify Third Party Store", eligible_for_bounty: false, eligible_for_submission: true, source: "scope-assets.csv"}
+  - {program: shopify-h1, identifier: "Other", eligible_for_bounty: false, eligible_for_submission: false, source: "scope-assets.csv"}
+  - {program: shopify-h1, identifier: "Shopify Developed Apps", eligible_for_bounty: true, eligible_for_submission: true, source: "scope-assets.csv"}
+  - {program: shopify-h1, identifier: "Shopify Mobile Applications", eligible_for_bounty: true, eligible_for_submission: true, source: "scope-assets.csv"}
+  - {program: shopify-h1, identifier: "supplier-portal.shopifycloud.com", eligible_for_bounty: false, eligible_for_submission: false, source: "scope-assets.csv"}
+  - {program: shopify-h1, identifier: "Sidekick", eligible_for_bounty: true, eligible_for_submission: true, source: "scope-assets.csv"}
+  - {program: shopify-h1, identifier: "Shop Minis", eligible_for_bounty: true, eligible_for_submission: true, source: "scope-assets.csv"}
+
+# NOT AUTHORIZED. ScopeGuard and check_lanes.py never read this section.
+# Checked 2026-12-03 against first-party or platform policy pages by fetch. Sources only name
+# what a program says; the owner still has to say go per entry, and BBCI/VulnRadar are automated,
+# so programs that ban automated scanners stay blocked. To allow: move to a live program above with evidence.
+pending_decision:
+  checked: "2026-12-03"
+  entries:
+    - {domain: netflix.com, status: policy_read_partial, source: "https://hackerone.com/netflix/", note: "Policy names www.netflix.com as primary target and some secondary targets. Scanner-only reports closed N/A. Apex/wildcard not confirmed."}
+    - {domain: spotify.com, status: policy_read_partial, source: "https://hackerone.com/spotify/policy_scopes", note: "Specific assets listed; assets.spotify.com says no automated scans. Apex/wildcard not confirmed."}
+    - {domain: okta.com, status: blocked_by_program_terms, source: "https://www.okta.com/content/dam/okta---digital/en_us/legal/okta-vulnerability-disclosure-policy_v2.0.pdf", note: "Okta VDP says do not use automated vulnerability scanners. Scope lives on Bugcrowd, not read."}
+    - {domain: datadome.co, status: blocked_by_program_terms, source: "https://yeswehack.com/programs/datadome-bug-bounty", note: "Names app., api-app., customer-api., js. hosts. Policy says no automated scanners or high-traffic tools."}
+    - {domain: decathlon.com, status: blocked_by_program_terms, source: "https://yeswehack.com/programs/decathlon", note: "Only named *.shoppingapp.decathlon.com hosts seen; policy says no automated scanners."}
+    - {domain: ifood.com.br, status: blocked_by_program_terms, source: "https://bugcrowd.com/engagements/ifood-og", note: "www.ifood.com.br in scope; program asks to stop automated scanners, scripts max ~6 req/s."}
+    - {domain: doctolib.com, status: blocked_by_program_terms, source: "https://yeswehack.com/programs/doctolib-public-bug-bounty-program", note: "Automated tools only \"the gentle way\" (max 10 req/s); reports from automated scanners excluded. Apex not read as named."}
+    - {domain: okx.com, status: blocked_by_program_terms, source: "https://www.okx.com/en-us/help/bug-bounty-learn-more", note: "Aggregators call it a private program; automated-tool reports excluded."}
+    - {domain: klaviyo.com, status: blocked_by_program_terms, source: "https://www.klaviyo.com/security/bug-reporting", note: "Program is invite-only per Klaviyo page. No access shown for this account."}
+    - {domain: gitlab.com, status: unverified, source: "https://hackerone.com/gitlab/policy_scopes", note: "page fetch returned no usable scope text (or not read); not verified by this check"}
+    - {domain: stripe.com, status: unverified, source: "https://hackerone.com/stripe/policy_scopes", note: "page fetch returned no usable scope text (or not read); not verified by this check"}
+    - {domain: cloudflare.com, status: unverified, source: "https://hackerone.com/cloudflare/policy_scopes", note: "page fetch returned no usable scope text (or not read); not verified by this check"}
+    - {domain: vercel.com, status: unverified, source: "https://hackerone.com/vercel/policy_scopes", note: "page fetch returned no usable scope text (or not read); not verified by this check"}
+    - {domain: openai.com, status: unverified, source: "https://openai.com/policies/coordinated-vulnerability-disclosure-policy/", note: "page fetch returned no usable scope text (or not read); not verified by this check"}
+    - {domain: canva.com, status: unverified, source: "https://www.canva.com/security/bug-bounty/", note: "page fetch returned no usable scope text (or not read); not verified by this check"}
+    - {domain: linktr.ee, status: unverified, source: "https://hackerone.com/linktree", note: "page fetch returned no usable scope text (or not read); not verified by this check"}
+    - {domain: nintendo.com, status: unverified, source: "https://hackerone.com/nintendo", note: "page fetch returned no usable scope text (or not read); not verified by this check"}
+    - {domain: arlo.com, status: unverified, source: "https://bugcrowd.com/engagements/arlo-cash-rewards", note: "page fetch returned no usable scope text (or not read); not verified by this check"}
+    - {domain: elementor.com, status: unverified, source: "https://elementor.com/bug-bounty-programs/", note: "page fetch returned no usable scope text (or not read); not verified by this check"}
+    - {domain: expressvpn.com, status: unverified, source: "https://www.expressvpn.com/bug-bounty", note: "page fetch returned no usable scope text (or not read); not verified by this check"}
+    - {domain: fivetran.com, status: unverified, source: "https://fivetran.com/docs/security-and-privacy/security", note: "page fetch returned no usable scope text (or not read); not verified by this check"}
+    - {domain: gearset.com, status: unverified, source: "https://bugcrowd.com/engagements/gearset-mbb", note: "page fetch returned no usable scope text (or not read); not verified by this check"}
+    - {domain: glean.com, status: unverified, source: "https://docs.glean.com/security/", note: "page fetch returned no usable scope text (or not read); not verified by this check"}
+    - {domain: ibotta.com, status: unverified, source: "https://bugcrowd.com/engagements/ibotta", note: "page fetch returned no usable scope text (or not read); not verified by this check"}
+    - {domain: indeed.com, status: unverified, source: "https://www.indeed.com/security/vulnerability-disclosure-policy", note: "page fetch returned no usable scope text (or not read); not verified by this check"}
