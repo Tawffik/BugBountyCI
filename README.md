@@ -168,6 +168,9 @@ Repo → **Settings → Secrets and variables → Actions**
 | `URLSCAN_API_KEY` / `VIRUSTOTAL_API_KEY` | Optional passive enrichment (if configured) |
 | `AUTH_COOKIE` / `AUTH_HEADER` | Optional authenticated context |
 
+What is present after the 2026-12-09 recreate, what could not be restored and why:
+[`docs/SECRETS_STATE.md`](docs/SECRETS_STATE.md).
+
 ### 3. Run Zero Track
 
 **Actions → Zero Track / AI Autonomous Hunter → Run workflow**
