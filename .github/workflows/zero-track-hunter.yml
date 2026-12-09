@@ -869,7 +869,7 @@ jobs:
           # depends on getting real time per the adaptive-timeout fix above).
           # subfinder -all in particular is documented as much slower than
           # its default source set.
-          timeout 180 subfinder -d "$TARGET" -silent -all -o "$RD/subdomains/subfinder.txt" 2>>"$RD/logs/subfinder.log" || true
+          timeout 180 subfinder -d "$TARGET" -silent -all -o "$RD/subdomains/subfinder.txt" 2>>"$RD/logs/subfinder.log" || { rc=$?; echo "phase subdomain-enum/subfinder exit $rc" >> "$RD/logs/phase_failures.txt"; }
           echo "🔍 Assetfinder..."
           timeout 90 assetfinder --subs-only "$TARGET" > "$RD/subdomains/assetfinder.txt" 2>>"$RD/logs/assetfinder.log" || true
           echo "🔍 crt.sh..."
@@ -898,7 +898,7 @@ jobs:
           # can never blow this step's budget the way the old DNS brute-force
           # bug once did (see BUGFIX 2 below).
           if command -v amass >/dev/null 2>&1; then
-            timeout 300 amass enum -passive -d "$TARGET" -o "$RD/subdomains/amass.txt" 2>>"$RD/logs/amass.log" || true
+            timeout 300 amass enum -passive -d "$TARGET" -o "$RD/subdomains/amass.txt" 2>>"$RD/logs/amass.log" || { rc=$?; echo "phase subdomain-enum/amass exit $rc" >> "$RD/logs/phase_failures.txt"; }
           else
             echo "⚠️ amass not installed - skipping (see logs/tool_install.log)"
             touch "$RD/subdomains/amass.txt"
@@ -2794,8 +2794,8 @@ jobs:
                   fi
                   i=$((i+1))
                   timeout "$per_host" proxychains4 -q ffuf -w /tmp/content_wordlist.txt -u "${host}/FUZZ" -H "User-Agent: $SCAN_USER_AGENT" \
-                    -mc 200,204,301,302,307,401,403 -fs 0 -ac -t 8 -rate 20 -timeout 8 -of json -o /tmp/ffuf_out.json -s 2>>"$RD/logs/ffuf.log" || true
-                  jq -r '.results[]? | select((.length // 0) > 0) | "\(.url) [\(.status)] \(.length) bytes"' /tmp/ffuf_out.json 2>/dev/null >> "$RD/fuzzing/discovered.txt" || true
+                    -mc 200,204,301,302,307,401,403 -fs 0 -ac -t 8 -rate 20 -timeout 8 -of json -o /tmp/ffuf_out.json -s 2>>"$RD/logs/ffuf.log" || { rc=$?; echo "phase content-discovery/ffuf exit $rc on $host" >> "$RD/logs/phase_failures.txt"; }
+                  jq -r '.results[]? | select((.length // 0) > 0) | "\(.url) [\(.status)] \(.length) bytes"' /tmp/ffuf_out.json 2>/dev/null >> "$RD/fuzzing/discovered.txt" || { rc=$?; echo "phase content-discovery/jq exit $rc" >> "$RD/logs/phase_failures.txt"; }
                   rm -f /tmp/ffuf_out.json
                 done < "$FUZZ_INPUT"
               fi
@@ -3143,14 +3143,16 @@ jobs:
               # internal reference (SCALAR(0x...)) leaks into a field and corrupts the
               # row. Plain txt is the one format confirmed clean, parsed below with a
               # regex tested against real output rather than assumed.
-              timeout "$per_host" proxychains4 -q nikto -h "$host" -Format txt -output /tmp/nikto_one.txt -ask no -nointeractive >/dev/null 2>>"$RD/logs/nikto.log" || true
+              timeout "$per_host" proxychains4 -q nikto -h "$host" -Format txt -output /tmp/nikto_one.txt -ask no -nointeractive >/dev/null 2>>"$RD/logs/nikto.log" || { rc=$?; echo "phase nikto/nikto exit $rc on $host" >> "$RD/logs/phase_failures.txt"; }
               if [ -s /tmp/nikto_one.txt ]; then
-                grep -E '^\+ (GET|POST|HEAD) ' /tmp/nikto_one.txt | sed "s#^#[$host] #" >> "$RD/nuclei/nikto_findings.txt" || true
+                grep -E '^\+ (GET|POST|HEAD) ' /tmp/nikto_one.txt > /tmp/nikto_lines.txt 2>>"$RD/logs/nikto.log" || { rc=$?; [ "$rc" -eq 1 ] || echo "phase nikto/grep exit $rc on $host" >> "$RD/logs/phase_failures.txt"; }
+                sed "s#^#[$host] #" /tmp/nikto_lines.txt >> "$RD/nuclei/nikto_findings.txt" 2>>"$RD/logs/nikto.log" || { rc=$?; echo "phase nikto/sed exit $rc on $host" >> "$RD/logs/phase_failures.txt"; }
               fi
               rm -f /tmp/nikto_one.txt
             done < "$NIKTO_LIST"
           fi
-          echo "✅ Nikto findings: $(wc -l < "$RD/nuclei/nikto_findings.txt" 2>/dev/null || echo 0) (from $i/$total host(s) - time-budget driven, not a fixed count)"
+          NIKTO_HITS=$(wc -l < "$RD/nuclei/nikto_findings.txt" 2>/dev/null || echo 0)
+          echo "✅ Nikto findings: $NIKTO_HITS (from $i/$total host(s) - time-budget driven, not a fixed count)"
 
       - name: "🔭 OOB Setup (Interactsh)"
         continue-on-error: true
@@ -5019,7 +5021,7 @@ jobs:
           print(report)
           PYEOF
 
-          python3 scripts/nuclei_track_summary.py --results-dir "results/${{ env.TIMESTAMP }}" || true
+          python3 scripts/nuclei_track_summary.py --results-dir "results/${{ env.TIMESTAMP }}" || { rc=$?; echo "phase health-report/nuclei_track_summary exit $rc" >> "$RD/logs/phase_failures.txt"; }
           python3 scripts/write_pipeline_exports.py "results/${{ env.TIMESTAMP }}" || true
           # Tips mile: archive sensitive URLs → bounded live probe (before Easy-Wins rollup)
           if [ -f scripts/run_archive_sensitive_probe.py ]; then
@@ -5390,3 +5392,17 @@ jobs:
               footer:{text:("Run #"+$run+" | Mode: ${{ env.HUNTING_MODE }} | AI Autonomous Hunter")}
             }]
           }' | curl -s -X POST "${{ env.DISCORD_WEBHOOK }}" -H "Content-Type: application/json" -d @- || true
+
+
+      - name: "🚦 Phase Failure Gate"
+        if: always()
+        timeout-minutes: 2
+        run: |
+          RD="results/${{ env.TIMESTAMP }}"
+          F="$RD/logs/phase_failures.txt"
+          if [ -s "$F" ]; then
+            echo "::error::a core phase failed - this run did not measure what it reports:"
+            sort -u "$F"
+            exit 1
+          fi
+          echo "phase failure gate: every core tool invocation exited 0"
