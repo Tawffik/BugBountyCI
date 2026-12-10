@@ -2727,8 +2727,18 @@ jobs:
         timeout-minutes: 50
         run: |
           RD="results/${{ env.TIMESTAMP }}"
-          mkdir -p "$RD/fuzzing" "$RD/smart-fuzzing"
+          mkdir -p "$RD/fuzzing" "$RD/smart-fuzzing" "$RD/logs"
           : > "$RD/fuzzing/discovered.txt"
+
+          # This step is continue-on-error: true, so GitHub paints it green no
+          # matter what happens in here, and the Phase Failure Gate only reads
+          # logs/phase_failures.txt. A step that cannot report its own failure
+          # does not get to be continue-on-error: an unguarded failure under
+          # bash -e records itself for the gate instead of vanishing. Commands
+          # this step means to tolerate are already `|| true` or inside an
+          # if/|| test, and those never reach the ERR trap.
+          trap '_rc=$?; echo "phase content-discovery/step exit $_rc at line $LINENO" >> "$RD/logs/phase_failures.txt"' ERR
+          trap 'echo "phase content-discovery/step killed by SIGTERM (timeout-minutes: 50)" >> "$RD/logs/phase_failures.txt"; exit 143' TERM
 
           # V1 Target-Aware Adaptive Hunter Engine (pipeline/smart-fuzzing/):
           # builds a target-specific wordlist from this run's own recon
@@ -2748,12 +2758,19 @@ jobs:
           # Gap D: read meta/phases/smart_fuzzing.json (bug #16 wrote status;
           # this consumer previously only checked discovered.txt emptiness).
           if [ ! -s "$RD/fuzzing/discovered.txt" ]; then
+            # bash -e: a bare `x=$(cmd)` whose cmd exits non-zero kills the step
+            # before the next line runs. The gate exits 1 to MEAN "skip the
+            # fallback" (status ok / empty_valid), so that code has to be read
+            # rather than obeyed by the shell: `|| _gate_rc=$?` captures it.
+            _gate_rc=0
             _gate_reason=$(python3 pipeline/smart-fuzzing/fallback_gate.py \
-              "$RD/meta/phases/smart_fuzzing.json" 2>/dev/null)
-            _gate_rc=$?
+              "$RD/meta/phases/smart_fuzzing.json" 2>/dev/null) || _gate_rc=$?
             # Exit 1 from gate = skip common.txt (empty_valid or ok).
-            # Exit 0, or python missing/crash = allow fallback.
-            if [ -z "${_gate_reason}" ] && [ "${_gate_rc}" -ne 1 ]; then
+            # Exit 0, or python missing/crash = allow fallback. The gate only
+            # exits 1 after printing its reason, so an empty reason means it
+            # never reached a decision (no interpreter, crash, killed) - allow
+            # the fallback, which is what the line below was written to say.
+            if [ -z "${_gate_reason}" ]; then
               _gate_reason=missing_phase_status
               _gate_rc=0
             fi

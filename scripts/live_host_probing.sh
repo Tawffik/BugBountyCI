@@ -119,8 +119,12 @@ probe_hosts() {
 
       if [ ! -s "$out_file" ]; then
         # DECISIVE COMPARISON: curl when both DIRECT and optional Tor empty.
-        curl_status=$(curl -sk --max-time "$timeout_s" -o /dev/null -w "%{http_code}" "$host" 2>>"$RD/logs/httpx.log")
-          curl_exit=$?
+        # bash -e: a bare `x=$(cmd)` whose cmd exits non-zero kills this
+        # subshell before the next line runs, which is exactly when curl fails
+        # (7 refused, 28 timed out) - the case this branch exists to diagnose.
+        # Capture the code the same way url_collection.sh captures gau's.
+        curl_exit=0
+        curl_status=$(curl -sk --max-time "$timeout_s" -o /dev/null -w "%{http_code}" "$host" 2>>"$RD/logs/httpx.log") || curl_exit=$?
           echo "[diag-decisive] host=$host httpx_bytes=0(both_paths) curl_exit=$curl_exit curl_status=\"$curl_status\"" >> "$RD/logs/httpx.log"
           # REAL FALLBACK, not just diagnosis: if curl got a real status
           # code where httpx got nothing at all, write a minimal
