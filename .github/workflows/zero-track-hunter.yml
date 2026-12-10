@@ -3130,6 +3130,7 @@ jobs:
             total=$(wc -l < "$NIKTO_LIST")
             per_host=90
             i=0
+            capped=0
             SECONDS=0
             while IFS= read -r host; do
               host="$(echo "$host" | tr -d '\r' | xargs)"; [ -z "$host" ] && continue
@@ -3143,7 +3144,24 @@ jobs:
               # internal reference (SCALAR(0x...)) leaks into a field and corrupts the
               # row. Plain txt is the one format confirmed clean, parsed below with a
               # regex tested against real output rather than assumed.
-              timeout "$per_host" proxychains4 -q nikto -h "$host" -Format txt -output /tmp/nikto_one.txt -ask no -nointeractive >/dev/null 2>>"$RD/logs/nikto.log" || { rc=$?; echo "phase nikto/nikto exit $rc on $host" >> "$RD/logs/phase_failures.txt"; }
+              # BUGFIX (2026-12-10): the only per-host cap used to be the outer
+              # `timeout`, which SIGTERMs nikto mid-scan. A killed nikto writes no
+              # report, so every host it touched came back as "phase nikto/nikto
+              # exit 124" and the Phase Failure Gate reddened the whole run
+              # (run 48495558662: 4/22 hosts, 0 findings, red). nikto 2.1.5 ships
+              # its own per-host cap (-maxtime, accepts 90s / 10m / 1h) that ends
+              # the scan gracefully and still writes the report, so a slow host now
+              # costs its cap and yields whatever it found. The outer timeout stays
+              # 20s above it as a ceiling: if nikto ignores -maxtime and has to be
+              # killed, that is still a phase failure and still reds the run.
+              rc=0
+              timeout "$((per_host + 20))" proxychains4 -q nikto -h "$host" -maxtime "${per_host}s" -Format txt -output /tmp/nikto_one.txt -ask no -nointeractive >/dev/null 2>>"$RD/logs/nikto.log" || rc=$?
+              if [ "$rc" -eq 124 ] || { [ "$rc" -ne 0 ] && [ ! -s /tmp/nikto_one.txt ]; }; then
+                echo "phase nikto/nikto exit $rc on $host" >> "$RD/logs/phase_failures.txt"
+              elif [ "$rc" -ne 0 ]; then
+                capped=$((capped+1))
+                echo "⏱️ nikto exit $rc on $host after writing its report (per-host -maxtime cap) - not a phase failure"
+              fi
               if [ -s /tmp/nikto_one.txt ]; then
                 grep -E '^\+ (GET|POST|HEAD) ' /tmp/nikto_one.txt > /tmp/nikto_lines.txt 2>>"$RD/logs/nikto.log" || { rc=$?; [ "$rc" -eq 1 ] || echo "phase nikto/grep exit $rc on $host" >> "$RD/logs/phase_failures.txt"; }
                 sed "s#^#[$host] #" /tmp/nikto_lines.txt >> "$RD/nuclei/nikto_findings.txt" 2>>"$RD/logs/nikto.log" || { rc=$?; echo "phase nikto/sed exit $rc on $host" >> "$RD/logs/phase_failures.txt"; }
@@ -3152,7 +3170,7 @@ jobs:
             done < "$NIKTO_LIST"
           fi
           NIKTO_HITS=$(wc -l < "$RD/nuclei/nikto_findings.txt" 2>/dev/null || echo 0)
-          echo "✅ Nikto findings: $NIKTO_HITS (from $i/$total host(s) - time-budget driven, not a fixed count)"
+          echo "✅ Nikto findings: $NIKTO_HITS (from $i/$total host(s) - time-budget driven, not a fixed count; ${capped:-0} host(s) ended at their ${per_host:-90}s -maxtime cap)"
 
       - name: "🔭 OOB Setup (Interactsh)"
         continue-on-error: true
