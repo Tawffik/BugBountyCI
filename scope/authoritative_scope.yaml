@@ -184,9 +184,9 @@ programs:
     checked: "2026-12-10"
     approved_by: "owner, relayed in chat 2026-12-10"
     rate_limit_rps: null
-    note: "Programme names *.perlego.com and *.perlego.ai. Out of scope includes outcomes of automated tooling without a clear exploitable vulnerability, brute force, and lack of rate limiting, so recon may run but every report needs manual proof. Apex perlego.com is not named as a host, only the wildcard."
+    note: "Programme names *.perlego.com and *.perlego.ai. Out of scope includes outcomes of automated tooling without a clear exploitable vulnerability, brute force, and lack of rate limiting, so recon may run but every report needs manual proof. Apex perlego.com is not named as a host, only the wildcard. The out-of-scope section was read end to end on 2026-12-10: the apex is unmentioned there, and no out-of-scope category excludes it."
     in_scope:
-      - {pattern: "perlego.com", note: "SEED for the pipeline, which dispatches on an apex and derives *.<apex>. The VRP covers all services within the perlego.com domain and the apex redirects to www.perlego.com, which is a service. Read as covered, flagged for the owner."}
+      - {pattern: "perlego.com", note: "SEED for the pipeline, which dispatches on an apex and derives *.<apex>. Unmentioned in the policy: the VRP names only the wildcards, and its out-of-scope list, read end to end 2026-12-10, names no host and excludes nothing by category that covers the apex. Apex read as covered because it redirects to www.perlego.com, a service within the wildcard. Flagged for the owner."}
       - {pattern: "*.perlego.com", note: "Domains covered per the VRP"}
       - {pattern: "perlego.ai", note: "SEED, same reading as perlego.com"}
       - {pattern: "*.perlego.ai", note: "Domains covered per the VRP"}
