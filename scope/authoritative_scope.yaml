@@ -177,6 +177,42 @@ programs:
       - {pattern: "*.classdojo.com"}
     excluded: []
 
+  - id: perlego
+    live: true
+    evidence: policy_page_read
+    source: "https://security.perlego.com/VRP.pdf"
+    checked: "2026-12-10"
+    approved_by: "owner, relayed in chat 2026-12-10"
+    rate_limit_rps: null
+    note: "Programme names *.perlego.com and *.perlego.ai. Out of scope includes outcomes of automated tooling without a clear exploitable vulnerability, brute force, and lack of rate limiting, so recon may run but every report needs manual proof. Apex perlego.com is not named as a host, only the wildcard."
+    in_scope:
+      - {pattern: "perlego.com", note: "SEED for the pipeline, which dispatches on an apex and derives *.<apex>. The VRP covers all services within the perlego.com domain and the apex redirects to www.perlego.com, which is a service. Read as covered, flagged for the owner."}
+      - {pattern: "*.perlego.com", note: "Domains covered per the VRP"}
+      - {pattern: "perlego.ai", note: "SEED, same reading as perlego.com"}
+      - {pattern: "*.perlego.ai", note: "Domains covered per the VRP"}
+    excluded: []
+  - id: swisscom
+    live: true
+    evidence: policy_page_read
+    source: "https://github.com/swisscom/bugbounty/blob/77451eb/scope/inscope.txt"
+    checked: "2026-12-10"
+    approved_by: "owner, relayed in chat 2026-12-10"
+    rate_limit_rps: 5
+    note: "The in-scope and out-of-scope files are the authoritative list and out-of-scope beats in-scope. 5.4.2 allows automated tools but requires limiting requests per second, and bars spamming web forms or triggering reservations, so this entry carries an explicit rps cap. Only the patterns listed here are entered; the rest of the Swisscom list is not enabled by this entry."
+    in_scope:
+      - {pattern: "swisscom.ch", note: "SEED for the pipeline, which dispatches on an apex and derives *.<apex>. 5.2 says in principle any Swisscom-owned asset is in scope and the list is non-exhaustive, but it also says testing a non-declared asset is a violation, so this one is a judgement call and is flagged for the owner rather than treated as settled."}
+      - {pattern: "*.swisscom.ch", note: "Swisscom (Schweiz) AG, in-scope line 102"}
+      - {pattern: "bluewin.ch", note: "SEED, same judgement call as swisscom.ch"}
+      - {pattern: "*.bluewin.ch", note: "Swisscom (Schweiz) AG, in-scope line 64"}
+      - {pattern: "*.pk-complan.ch", note: "comPlan, in-scope line 42"}
+    excluded:
+      - {pattern: "*.cust.swisscom.ch", note: "out-of-scope line 64"}
+      - {pattern: "*.cust.swisscom.net", note: "out-of-scope line 65"}
+      - {pattern: "*.hospitality.swisscom.com", note: "out-of-scope line 70"}
+      - {pattern: "*.rnas-dyn.bluewin.ch", note: "out-of-scope line 79"}
+      - {pattern: "*.swisscom-printshop.ch", note: "out-of-scope line 82"}
+      - {pattern: "*.swisscom-umfrage.ch", note: "out-of-scope line 83"}
+
 non_host_assets:   # kept so nothing is dropped; ScopeGuard ignores them (not hosts)
   - {program: shopify-h1, identifier: "your-store.myshopify.com", note: "placeholder in legacy scope-in.txt; no real dev store named"}
   - {program: shopify-h1, identifier: "repo:Shopify/*", note: "public GitHub repos under Shopify org (SOURCE_CODE asset)"}

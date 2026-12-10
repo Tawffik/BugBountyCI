@@ -31,3 +31,7 @@ spotify.com
 canva.com
 openai.com
 okta.com
+
+# --- Programmes with a written policy read 2026-12-10 ---
+perlego.com
+swisscom.ch
