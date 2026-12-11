@@ -2,9 +2,12 @@
 # Each lane fills only its column and gives a source. Never invent a value.
 global:
   hackerone_alias:
-    handle: tawfiksolimantawfik
-    email: tawfiksolimantawfik@wearehackerone.com
-    source: "relayed by Main from the owner's signed-in HackerOne session, 2026-12-03; not independently checked by harness"
+    # The alias handle and its alias email are held privately (vault), not in this public
+    # repo. Left empty on purpose: under the schema an empty field is UNKNOWN and blocks
+    # GO, which is the correct state until a lane fills them from the private record.
+    handle: ""
+    email: ""
+    source: "owner-supplied 2026-12-03; value held privately and not recorded in this repo"
   payment_setup:
     status: handled_by_owner_ruling
     blocks_go: false
