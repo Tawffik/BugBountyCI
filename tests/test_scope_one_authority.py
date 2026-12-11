@@ -1,0 +1,60 @@
+"""One authority per concern: `published_scope.yaml` may not widen what the generated authority allows.
+
+The defect this closes, measured 2026-12-11: `scope/check_lanes.py --host gitlab.com` exited 0 while
+`scope/authoritative_scope.yaml` holds gitlab `not_approved` with no enabled pattern, because `load()` appended
+every `in_scope: true` row of `scope/published_scope.yaml` to its allow list. Two lists inside one gate, and the
+weaker one decided. The owner's rule 56 refuses GitLab outright, so the gate was allowing a host the owner had
+refused.
+"""
+import os
+import subprocess
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+CHECK = os.path.join(ROOT, "scope", "check_lanes.py")
+
+
+def run(*args):
+    p = subprocess.run([sys.executable, CHECK, *args], capture_output=True, text=True, cwd=ROOT)
+    return p.returncode, p.stdout + p.stderr
+
+
+def test_published_scope_cannot_allow_a_host_the_authority_refuses():
+    rc, out = run("--host", "gitlab.com")
+    assert rc == 1, "gitlab.com must be denied: the authority has gitlab not_approved, and rule 56 refuses it.\n" + out
+    assert "DENY host gitlab.com" in out
+
+
+def test_provenance_is_reported_and_not_honoured():
+    rc, out = run("--provenance")
+    assert rc == 0, out
+    assert "PROVENANCE-ONLY gitlab.com" in out, out
+    assert "not allowed" in out
+
+
+def test_self_check_passes():
+    rc, out = run("--self-check")
+    assert rc == 0, out
+    assert "self-check ok" in out
+
+
+def test_an_allowed_host_still_passes():
+    """The change must not break the allow side: a host the authority does name is still allowed."""
+    import yaml
+    d = yaml.safe_load(open(os.path.join(ROOT, "scope", "authoritative_scope.yaml"), encoding="utf-8"))
+    host = None
+    for prog in d.get("programs", []):
+        if prog.get("status") != "approved":
+            continue
+        for e in prog.get("in_scope", []):
+            pat = e["pattern"]
+            if pat.startswith("*."):
+                host = "probe." + pat[2:]
+            else:
+                host = pat
+            break
+        if host:
+            break
+    assert host, "no approved programme with an in_scope pattern to test the allow side"
+    rc, out = run("--host", host)
+    assert rc == 0, f"{host} should be allowed by the authority.\n{out}"

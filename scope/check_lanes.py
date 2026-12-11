@@ -29,17 +29,49 @@ def load(path=DEFAULT, include_offline=False):
             continue
         allow += [e["pattern"].lower() for e in p.get("in_scope", [])]
         deny += [e["pattern"].lower() for e in p.get("excluded", [])]
-    # Program-published scope records (source + date required; rules must have been read to allow).
-    pub = os.path.join(os.path.dirname(os.path.abspath(path)), "published_scope.yaml")
-    if os.path.exists(pub):
-        for e in (yaml.safe_load(open(pub, encoding="utf-8")) or {}).get("hosts") or []:
-            if not (e.get("host") and e.get("source") and e.get("as_of")):
-                continue
-            if e.get("in_scope") is False:
-                deny.append(e["host"].lower())
-            elif e.get("in_scope") is True and e.get("rules_read") is True:
-                allow.append(e["host"].lower())
+    # `published_scope.yaml` is PROVENANCE, not a second authority.
+    #
+    # Until 2026-12-11 this file could also ALLOW: a row with `in_scope: true` and `rules_read: true` was
+    # appended to `allow`. It made the gate weaker than the owner's own record - `--host gitlab.com` exited 0
+    # while the authority holds gitlab `not_approved` with no enabled pattern and the owner's rule 56 refuses
+    # it outright. A second list inside the gate is the fragmentation the one-authority rule exists to stop,
+    # so the allows are gone. Its DENIES stay: a programme's own page saying "out of scope" is restrictive,
+    # and nothing is widened by honouring it.
+    allow, deny = allow, deny + provenance_denies(path)
     return allow, deny
+
+
+def _published(path):
+    pub = os.path.join(os.path.dirname(os.path.abspath(path)), "published_scope.yaml")
+    if not os.path.exists(pub):
+        return []
+    rows = (yaml.safe_load(open(pub, encoding="utf-8")) or {}).get("hosts") or []
+    return [e for e in rows if e.get("host") and e.get("source") and e.get("as_of")]
+
+
+def provenance_denies(path=DEFAULT):
+    return [e["host"].lower() for e in _published(path) if e.get("in_scope") is False]
+
+
+def provenance_allows(path=DEFAULT):
+    """Hosts a programme's own page calls in scope, that the generated authority does not allow.
+
+    Printed, never honoured. Each one is a question for the owner: either the record is missing a host, or
+    the programme is not approved and the host stays closed.
+    """
+    allow, deny = [], []
+    d = yaml.safe_load(open(path, encoding="utf-8"))
+    for prog in d.get("programs", []):
+        allow += [e["pattern"].lower() for e in prog.get("in_scope", [])]
+        deny += [e["pattern"].lower() for e in prog.get("excluded", [])]
+    out = []
+    for e in _published(path):
+        if e.get("in_scope") is not True:
+            continue
+        h = e["host"].lower()
+        if not allowed(h, allow, deny):
+            out.append((h, e.get("program", "?")))
+    return out
 
 
 def limits_for(host, path=DEFAULT):
@@ -77,6 +109,11 @@ def self_check(path=DEFAULT):
             errs.append(f"wildcard over public suffix: {p}")
         if not re.fullmatch(r"[a-z0-9._*-]+", p):
             errs.append(f"malformed pattern: {p!r}")
+    # One authority per concern: `published_scope.yaml` may not widen what the generated authority allows.
+    for host, program in provenance_allows(path):
+        if allowed(host, allow, deny):
+            errs.append(f"provenance widened the authority: {host} ({program}) is allowed only because "
+                        f"published_scope.yaml names it")
     return errs
 
 
@@ -114,6 +151,9 @@ def main(argv=None):
     ap.add_argument("--host", action="append", default=[])
     ap.add_argument("--self-check", action="store_true")
     ap.add_argument("--rate", help="print JSON rate limit and required headers for HOST")
+    ap.add_argument("--provenance", action="store_true",
+                    help="list hosts a programme's page calls in scope that the authority does not allow; "
+                         "printed, never honoured")
     a = ap.parse_args(argv)
     rc = 0
     if a.self_check:
@@ -126,6 +166,12 @@ def main(argv=None):
     if a.rate:
         import json
         print(json.dumps(limits_for(a.rate, a.scope)))
+        return rc
+    if a.provenance:
+        rows = provenance_allows(a.scope)
+        for host, program in rows:
+            print(f"PROVENANCE-ONLY {host}  ({program}) - named by published_scope.yaml, not allowed")
+        print(f"{len(rows)} host(s) named by provenance and not by the authority")
         return rc
     allow, deny = load(a.scope)
     bad = 0

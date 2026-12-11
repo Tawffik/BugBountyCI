@@ -64,12 +64,22 @@ def test_published_scope_states(tmp_path):
     assert zt.verdict("c.example", inputs=ip, published=str(pub))["verdict"] == "UNKNOWN"
 
 
-def test_gate_reads_published_scope_with_rules_read():
+def test_published_scope_cannot_allow_what_the_authority_refuses():
+    """Reversed on 2026-12-11. This test used to assert the opposite.
+
+    It read `assert c.allowed("gitlab.com", ...)` and passed, because `load()` merged every `in_scope: true`
+    row of `scope/published_scope.yaml` into its allow list. The generated authority holds gitlab
+    `not_approved` with no enabled pattern, and the owner's rule 56 refuses GitLab outright, so the gate was
+    allowing a host the owner had refused: two authorities inside one gate, and the weaker one decided. The
+    allows from published_scope are gone; its denies stay, because a programme's own "out of scope" row only
+    ever restricts.
+    """
     import check_lanes as c
     allow, deny = c.load()
-    assert c.allowed("gitlab.com", allow, deny)
+    assert not c.allowed("gitlab.com", allow, deny)
     assert not c.allowed("docs.gitlab.com", allow, deny)       # not listed: default-deny
     assert not c.allowed("example.org", allow, deny)
+    assert ("gitlab.com", "gitlab-h1") in c.provenance_allows()
 
 
 def test_published_entry_without_rules_read_not_allowed(tmp_path):
