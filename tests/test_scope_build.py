@@ -207,3 +207,12 @@ def test_handoff_row_appends_to_a_tracked_index(tmp_path):
     jsonl, md = handoff_index.append_to_repo(row, str(tmp_path))
     assert (tmp_path / "runs" / "handoff-index.jsonl").is_file()
     assert "| demo.example |" in (tmp_path / "runs" / "HANDOFF-INDEX.md").read_text()
+
+
+def test_aiven_named_consoles_are_enabled_and_the_wildcard_is_not():
+    """The record names these two; the wildcard was never in it. Restored 2026-12-11."""
+    c, (allow, deny) = _lanes()
+    assert c.allowed("console.aiven.io", allow, deny)
+    assert c.allowed("api.aiven.io", allow, deny)
+    assert not c.allowed("*.aiven.io", allow, deny)
+    assert not c.allowed("other.aiven.io", allow, deny)

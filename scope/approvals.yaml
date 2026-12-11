@@ -55,6 +55,10 @@ programs:
     note: ''
   - pattern: '*.capital.com'
     note: ''
+  - pattern: console.aiven.io
+    note: named by the aiven record; restored 2026-12-11 after the narrowing removed it with the wildcard
+  - pattern: api.aiven.io
+    note: named by the aiven record; restored 2026-12-11 after the narrowing removed it with the wildcard
   excluded:
   - pattern: '*.email.shopify.com'
     note: carried from shopify-h1 when it was switched off, 2026-12-11
