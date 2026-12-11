@@ -5057,6 +5057,10 @@ jobs:
               python3 scripts/build_probe_fuel.py --results-dir "results/${{ env.TIMESTAMP }}" --target "${{ env.TARGET }}" 2>>"results/${{ env.TIMESTAMP }}/logs/probe_fuel.log" || true
             fi
           fi
+          # Rebuild Hunter AFTER relationships/endpoints export so RESEARCH_CONTEXT
+          # (HISTORICAL∩JS, JS∩live endpoint) is present — previous rebuilds run too early.
+          python3 pipeline/detection/hunter_queue_builder.py --results-dir "results/${{ env.TIMESTAMP }}" --target "${{ env.TARGET }}" || true
+          echo "hunter_queue_post_export_lines=$(wc -l < "results/${{ env.TIMESTAMP }}/detection/hunter_queue.md" 2>/dev/null || echo 0)"
           # RRP + Quality Gate + Delta (aggregation only; scripts no-op soft if thin meta)
           if [ -f scripts/run_rrp_triage_bundle.sh ]; then
             bash scripts/run_rrp_triage_bundle.sh "results/${{ env.TIMESTAMP }}" "${{ env.TARGET }}" || true
@@ -5069,10 +5073,6 @@ jobs:
           # Authoritative health AFTER exports: fix MD Overall + append Step Summary note
           # (first health MD/summary is written before write_pipeline_exports — #167 drift)
           [ -f scripts/sync_pipeline_health_md.py ] && python3 scripts/sync_pipeline_health_md.py "results/${{ env.TIMESTAMP }}" || true
-          # Rebuild Hunter AFTER relationships/endpoints export so RESEARCH_CONTEXT
-          # (HISTORICAL∩JS, JS∩live endpoint) is present — previous rebuilds run too early.
-          python3 pipeline/detection/hunter_queue_builder.py --results-dir "results/${{ env.TIMESTAMP }}" --target "${{ env.TARGET }}" || true
-          echo "hunter_queue_post_export_lines=$(wc -l < "results/${{ env.TIMESTAMP }}/detection/hunter_queue.md" 2>/dev/null || echo 0)"
 
       - name: "📋 Triage & Prioritization"
         id: triage
