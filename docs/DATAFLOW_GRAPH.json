@@ -1,12 +1,12 @@
 {
   "schema": "bugbountyci.dataflow_graph.v1",
   "summary": {
-    "steps_scanned": 79,
-    "files_produced": 285,
-    "files_consumed": 215,
-    "dead_outputs": 60,
-    "phantom_inputs": 27,
-    "order_violations": 6
+    "steps_scanned": 82,
+    "files_produced": 291,
+    "files_consumed": 225,
+    "dead_outputs": 61,
+    "phantom_inputs": 37,
+    "order_violations": 5
   },
   "dead_outputs": [
     {
@@ -76,6 +76,10 @@
     {
       "file": "js/github_recon_dropped.txt",
       "written_by": "\ud83d\udd75\ufe0f Extended Recon (GitHub / VHosts / Cloud Storage)"
+    },
+    {
+      "file": "live/blocked_surface.txt",
+      "written_by": "\ud83d\udce6 Archive sensitive probe (early \u2014 Tips mile after URLs)"
     },
     {
       "file": "live/blocked_surface_summary.json",
@@ -215,7 +219,7 @@
     },
     {
       "file": "targeted/wafw00f_findings.json",
-      "written_by": "\ud83c\udfaf Targeted Vulnerability Scanners (Dalfox + Corsy + wafw00f + Subzy + CRLFuzz + Arjun)"
+      "written_by": "\ud83c\udfaf Early scanners (wafw00f + Subzy + Arjun) \u2014 feed surface only"
     },
     {
       "file": "triage/triage.md",
@@ -284,12 +288,56 @@
       "read_by": "\ud83d\udccf Integration quality check (Q-bar)"
     },
     {
+      "file": "feed",
+      "read_by": "\ud83c\udfaf Late fed scanners (Dalfox + Corsy + CRLFuzz + Arjun API) \u2014 after PI/API"
+    },
+    {
+      "file": "feed/arjun_endpoints.txt",
+      "read_by": "\ud83c\udfaf Late fed scanners (Dalfox + Corsy + CRLFuzz + Arjun API) \u2014 after PI/API"
+    },
+    {
+      "file": "feed/corsy_urls.txt",
+      "read_by": "\ud83c\udfaf Late fed scanners (Dalfox + Corsy + CRLFuzz + Arjun API) \u2014 after PI/API"
+    },
+    {
+      "file": "feed/crlf_urls.txt",
+      "read_by": "\ud83c\udfaf Late fed scanners (Dalfox + Corsy + CRLFuzz + Arjun API) \u2014 after PI/API"
+    },
+    {
+      "file": "feed/dalfox_urls.txt",
+      "read_by": "\ud83c\udfaf Late fed scanners (Dalfox + Corsy + CRLFuzz + Arjun API) \u2014 after PI/API"
+    },
+    {
+      "file": "feed/summary.json",
+      "read_by": "\ud83c\udfaf Late fed scanners (Dalfox + Corsy + CRLFuzz + Arjun API) \u2014 after PI/API"
+    },
+    {
+      "file": "fuel",
+      "read_by": "\ud83d\udce6 Archive sensitive probe (early \u2014 Tips mile after URLs)"
+    },
+    {
+      "file": "fuel/403.txt",
+      "read_by": "\ud83d\udd10 Priority host status \u2192 blocked_surface"
+    },
+    {
+      "file": "fuel/content_leads.jsonl",
+      "read_by": "\ud83d\udce6 Archive sensitive probe (early \u2014 Tips mile after URLs)"
+    },
+    {
+      "file": "fuel/sensitive_paths.txt",
+      "read_by": "\ud83d\udce6 Archive sensitive probe (early \u2014 Tips mile after URLs)"
+    },
+    {
       "file": "github_exposure",
       "read_by": "\ud83d\udd75\ufe0f Extended Recon (GitHub / VHosts / Cloud Storage)"
     },
     {
       "file": "github_exposure/summary.json",
       "read_by": "\ud83d\udd75\ufe0f Extended Recon (GitHub / VHosts / Cloud Storage)"
+    },
+    {
+      "file": "gowitness",
+      "read_by": "\ud83e\uddf9 Prune heavy paths before artifact upload"
     },
     {
       "file": "info_disclosure/derived_probes.jsonl",
@@ -314,10 +362,6 @@
     {
       "file": "js_deep/linkfinder_urls.txt",
       "read_by": "\ud83d\udd13 Information Disclosure Scan (Git, Backups, Configs)"
-    },
-    {
-      "file": "live/blocked_surface.jsonl",
-      "read_by": "\ud83d\udd10 Priority host status \u2192 blocked_surface"
     },
     {
       "file": "live/cloud_url_hints.txt",
@@ -362,11 +406,6 @@
   ],
   "order_violations": [
     {
-      "file": "ai_agent/oob_findings.txt",
-      "first_read_step": "\ud83d\udccb Hunter Queue (Unified V1)",
-      "first_write_step": "\ud83d\udd2d OOB Check (Interactsh)"
-    },
-    {
       "file": "live/hostname_targets.txt",
       "first_read_step": "\ud83d\udee1\ufe0f WAF Bypass Recon & Header Rotation",
       "first_write_step": "\ud83d\udd13 Port Scanning"
@@ -378,12 +417,12 @@
     },
     {
       "file": "meta/relationships.jsonl",
-      "first_read_step": "\ud83d\udccb Hunter Queue (Unified V1)",
+      "first_read_step": "\ud83d\udd17 Historical Pivot Bounded Validation \u2192 Hunter",
       "first_write_step": "\ud83c\udfe5 Pipeline Health Report"
     },
     {
       "file": "meta/vocabulary.json",
-      "first_read_step": "\ud83d\udccb Hunter Queue (Unified V1)",
+      "first_read_step": "\ud83d\udd17 Historical Pivot Bounded Validation \u2192 Hunter",
       "first_write_step": "\ud83c\udfe5 Pipeline Health Report"
     },
     {
@@ -399,7 +438,7 @@
       "job": "full_scan",
       "reads": [],
       "writes": [],
-      "uses": "actions/checkout@v4"
+      "uses": "actions/checkout@v7"
     },
     {
       "index": 1,
@@ -415,7 +454,7 @@
       "job": "full_scan",
       "reads": [],
       "writes": [],
-      "uses": "actions/setup-go@v5"
+      "uses": "actions/setup-go@v7"
     },
     {
       "index": 3,
@@ -423,7 +462,7 @@
       "job": "full_scan",
       "reads": [],
       "writes": [],
-      "uses": "actions/setup-python@v5"
+      "uses": "actions/setup-python@v7"
     },
     {
       "index": 4,
@@ -471,7 +510,7 @@
       "job": "full_scan",
       "reads": [],
       "writes": [],
-      "uses": "actions/cache@v4"
+      "uses": "actions/cache@v6"
     },
     {
       "index": 10,
@@ -546,7 +585,7 @@
       "job": "full_scan",
       "reads": [],
       "writes": [],
-      "uses": "actions/cache/restore@v4"
+      "uses": "actions/cache/restore@v6"
     },
     {
       "index": 16,
@@ -567,6 +606,7 @@
         "logs/chaos.log",
         "logs/dnsx.log",
         "logs/findomain.log",
+        "logs/phase_failures.txt",
         "logs/subfinder.log",
         "meta/dns_resolve_path.txt",
         "meta/phases/dns_resolve.json",
@@ -873,11 +913,17 @@
       "name": "\ud83d\udce6 Archive sensitive probe (early \u2014 Tips mile after URLs)",
       "job": "full_scan",
       "reads": [
-        "info_disclosure/archive_sensitive_probes.jsonl"
+        "fuel",
+        "fuel/content_leads.jsonl",
+        "fuel/sensitive_paths.txt",
+        "info_disclosure/archive_sensitive_probes.jsonl",
+        "live/blocked_surface.jsonl"
       ],
       "writes": [
         "info_disclosure/archive_sensitive_summary.json",
+        "live/blocked_surface.txt",
         "logs/archive_sensitive_early.log",
+        "logs/probe_fuel.log",
         "meta/phases/archive_sensitive_probe.json"
       ],
       "uses": null
@@ -968,28 +1014,18 @@
     },
     {
       "index": 31,
-      "name": "\ud83c\udfaf Targeted Vulnerability Scanners (Dalfox + Corsy + wafw00f + Subzy + CRLFuzz + Arjun)",
+      "name": "\ud83c\udfaf Early scanners (wafw00f + Subzy + Arjun) \u2014 feed surface only",
       "job": "full_scan",
       "reads": [
         "live/expensive_targets.txt",
         "live/hostname_targets.txt",
-        "live/scan_order.txt",
-        "logs/arjun.log",
-        "meta/phases/arjun.json",
         "subdomains/all_subs.txt",
         "targeted/arjun_params.txt",
-        "targeted/corsy_findings.txt",
-        "targeted/crlfuzz_findings.txt",
-        "targeted/dalfox_xss.txt",
         "targeted/passive_params.txt",
-        "targeted/subzy_takeover.txt",
-        "urls/gf_categorized.txt"
+        "targeted/subzy_takeover.txt"
       ],
       "writes": [
         "logs/arjun.log",
-        "logs/corsy.log",
-        "logs/crlfuzz.log",
-        "logs/dalfox.log",
         "logs/passive_params.log",
         "logs/subzy.log",
         "logs/wafw00f.log",
@@ -1008,6 +1044,8 @@
       "name": "\ud83d\udd13 Information Disclosure Scan (Git, Backups, Configs)",
       "job": "full_scan",
       "reads": [
+        "fuel",
+        "fuel/content_leads.jsonl",
         "info_disclosure/backup_files.txt",
         "info_disclosure/config_files.txt",
         "info_disclosure/derived_probes.jsonl",
@@ -1019,6 +1057,7 @@
         "js/endpoints.txt",
         "js/files.txt",
         "js_deep/linkfinder_urls.txt",
+        "live/blocked_surface.jsonl",
         "live/expensive_targets.txt",
         "live/hostname_targets.txt",
         "live/live.txt",
@@ -1042,12 +1081,14 @@
         "info_disclosure/git_exposure.txt",
         "info_disclosure/priority_disclosure_summary.json",
         "info_disclosure/probe_results.jsonl",
+        "live/blocked_surface.txt",
         "live/cloud_buckets.txt",
         "logs/derived_disclosure.log",
         "logs/disclosure_classify.log",
         "logs/exposure_feed.log",
         "logs/info_disclosure.log",
         "logs/priority_disclosure.log",
+        "logs/probe_fuel.log",
         "meta/exposure_dataflow_derived.json",
         "meta/exposure_feed.json",
         "meta/phases/derived_disclosure.json",
@@ -1223,6 +1264,7 @@
         "fuzzing/discovered.txt",
         "logs/content_discovery.log",
         "logs/ffuf.log",
+        "logs/phase_failures.txt",
         "logs/smart_ffuf.log",
         "logs/smart_fuzzing.log",
         "smart-fuzzing/fallback_status.json"
@@ -1248,22 +1290,63 @@
     },
     {
       "index": 42,
-      "name": "\ud83d\udd10 Priority host status \u2192 blocked_surface",
+      "name": "\ud83c\udfaf Late fed scanners (Dalfox + Corsy + CRLFuzz + Arjun API) \u2014 after PI/API",
       "job": "full_scan",
       "reads": [
-        "live/blocked_surface.jsonl",
-        "meta/scope_rejections.jsonl"
+        "detection/parameter_intelligence.json",
+        "feed",
+        "feed/arjun_endpoints.txt",
+        "feed/corsy_urls.txt",
+        "feed/crlf_urls.txt",
+        "feed/dalfox_urls.txt",
+        "feed/summary.json",
+        "js/api_endpoints.txt",
+        "smart-fuzzing/target_profile.json",
+        "smart-fuzzing/vocabulary.json",
+        "targeted/arjun_params.txt",
+        "targeted/corsy_findings.txt",
+        "targeted/crlfuzz_findings.txt",
+        "targeted/dalfox_xss.txt",
+        "targeted/passive_params.txt",
+        "urls/gf_categorized.txt",
+        "urls/params.txt"
       ],
       "writes": [
-        "live/blocked_surface_summary.json",
-        "live/priority_host_status_summary.json",
-        "logs/blocked_surface.log",
-        "logs/priority_host_status.log"
+        "logs/arjun_late.log",
+        "logs/corsy.log",
+        "logs/crlfuzz.log",
+        "logs/dalfox.log",
+        "logs/scanner_feeds.log",
+        "meta/phases/late_fed_scanners.json",
+        "targeted/arjun_params.txt",
+        "targeted/corsy_findings.txt",
+        "targeted/crlfuzz_findings.txt",
+        "targeted/dalfox_xss.txt"
       ],
       "uses": null
     },
     {
       "index": 43,
+      "name": "\ud83d\udd10 Priority host status \u2192 blocked_surface",
+      "job": "full_scan",
+      "reads": [
+        "fuel",
+        "fuel/403.txt",
+        "live/blocked_surface.jsonl",
+        "meta/scope_rejections.jsonl"
+      ],
+      "writes": [
+        "live/blocked_surface.txt",
+        "live/blocked_surface_summary.json",
+        "live/priority_host_status_summary.json",
+        "logs/blocked_surface.log",
+        "logs/priority_host_status.log",
+        "logs/probe_fuel.log"
+      ],
+      "uses": null
+    },
+    {
+      "index": 44,
       "name": "\ud83d\udd10 Access-Control Intelligence (V1)",
       "job": "full_scan",
       "reads": [],
@@ -1273,7 +1356,7 @@
       "uses": null
     },
     {
-      "index": 44,
+      "index": 45,
       "name": "\ud83d\udee1\ufe0f Smart 403 Bypass (bounded, after Access-Control)",
       "job": "full_scan",
       "reads": [
@@ -1285,7 +1368,7 @@
       "uses": null
     },
     {
-      "index": 45,
+      "index": 46,
       "name": "\ud83c\udf10 Open Redirect Intelligence (V1)",
       "job": "full_scan",
       "reads": [],
@@ -1295,7 +1378,7 @@
       "uses": null
     },
     {
-      "index": 46,
+      "index": 47,
       "name": "\ud83d\udee1\ufe0f Security Analysis",
       "job": "full_scan",
       "reads": [
@@ -1312,7 +1395,7 @@
       "uses": null
     },
     {
-      "index": 47,
+      "index": 48,
       "name": "\ud83d\udd0c CMS Fingerprint (WordPress)",
       "job": "full_scan",
       "reads": [
@@ -1326,7 +1409,7 @@
       "uses": null
     },
     {
-      "index": 48,
+      "index": 49,
       "name": "\ud83d\udcf8 Screenshots",
       "job": "full_scan",
       "reads": [
@@ -1341,7 +1424,7 @@
       "uses": null
     },
     {
-      "index": 49,
+      "index": 50,
       "name": "\u2622\ufe0f Nuclei Vulnerability Scan",
       "job": "full_scan",
       "reads": [],
@@ -1352,7 +1435,7 @@
       "uses": null
     },
     {
-      "index": 50,
+      "index": 51,
       "name": "\ud83e\ude79 Nikto Scan",
       "job": "full_scan",
       "reads": [
@@ -1363,12 +1446,13 @@
       ],
       "writes": [
         "logs/nikto.log",
+        "logs/phase_failures.txt",
         "nuclei/nikto_findings.txt"
       ],
       "uses": null
     },
     {
-      "index": 51,
+      "index": 52,
       "name": "\ud83d\udd2d OOB Setup (Interactsh)",
       "job": "full_scan",
       "reads": [],
@@ -1376,7 +1460,7 @@
       "uses": null
     },
     {
-      "index": 52,
+      "index": 53,
       "name": "\ud83e\udde0 AI Agent Phase 1: Target Intelligence",
       "job": "full_scan",
       "reads": [
@@ -1389,7 +1473,7 @@
       "uses": null
     },
     {
-      "index": 53,
+      "index": 54,
       "name": "\u2622\ufe0f AI Agent Phase 2: Payload Injection",
       "job": "full_scan",
       "reads": [
@@ -1411,7 +1495,7 @@
       "uses": null
     },
     {
-      "index": 54,
+      "index": 55,
       "name": "\ud83d\udd0d AI Agent Phase 3: XXE Check",
       "job": "full_scan",
       "reads": [
@@ -1427,7 +1511,7 @@
       "uses": null
     },
     {
-      "index": 55,
+      "index": 56,
       "name": "\ud83d\udd77\ufe0f AI Agent Phase 4: GraphQL Attacks",
       "job": "full_scan",
       "reads": [
@@ -1439,7 +1523,7 @@
       "uses": null
     },
     {
-      "index": 56,
+      "index": 57,
       "name": "\ud83d\udd04 AI Agent Phase 5: IDOR Testing",
       "job": "full_scan",
       "reads": [
@@ -1453,38 +1537,13 @@
       "uses": null
     },
     {
-      "index": 57,
+      "index": 58,
       "name": "\ud83c\udfaf SSRF Intelligence (V1)",
       "job": "full_scan",
       "reads": [],
       "writes": [
         "logs/ssrf.log"
       ],
-      "uses": null
-    },
-    {
-      "index": 58,
-      "name": "\ud83d\udccb Hunter Queue (Unified V1)",
-      "job": "full_scan",
-      "reads": [
-        "ai_agent/idor_findings.txt",
-        "ai_agent/oob_findings.txt",
-        "detection/cloud_exposure_findings.jsonl",
-        "detection/engine_results.json",
-        "detection/hunter_queue.md",
-        "detection/parameter_intelligence.json",
-        "detection/smart_403_findings.jsonl",
-        "hunter_queue.md",
-        "info_disclosure/historical_validations.jsonl",
-        "info_disclosure/probe_results.jsonl",
-        "info_disclosure/representation_diffs.jsonl",
-        "js_deep/linkfinder_normalized.jsonl",
-        "meta/relationships.jsonl",
-        "meta/vocabulary.json",
-        "smart-fuzzing/interesting.txt",
-        "smart-fuzzing/response_ranking.json"
-      ],
-      "writes": [],
       "uses": null
     },
     {
@@ -1621,7 +1680,7 @@
       "job": "full_scan",
       "reads": [],
       "writes": [],
-      "uses": "actions/cache/save@v4"
+      "uses": "actions/cache/save@v6"
     },
     {
       "index": 67,
@@ -1715,6 +1774,9 @@
         "detection/parameter_intelligence.json",
         "detection/predicted_paths.json",
         "detection/smart_403_findings.jsonl",
+        "fuel",
+        "fuel/content_leads.jsonl",
+        "fuel/sensitive_paths.txt",
         "hunter_queue.md",
         "info_disclosure/archive_sensitive_probes.jsonl",
         "info_disclosure/historical_pivots.jsonl",
@@ -1725,6 +1787,7 @@
         "js/github_recon_raw.txt",
         "js_deep/linkfinder_endpoints.txt",
         "js_deep/linkfinder_normalized.jsonl",
+        "live/blocked_surface.jsonl",
         "live/critical_seeds.txt",
         "live/expensive_targets.txt",
         "live/hostname_targets.txt",
@@ -1784,12 +1847,14 @@
       ],
       "writes": [
         "info_disclosure/archive_sensitive_summary.json",
+        "live/blocked_surface.txt",
         "logs/gau.log",
         "logs/gospider.log",
         "logs/hakrawler.log",
         "logs/integration_quality.log",
         "logs/katana.log",
         "logs/katana_priority.log",
+        "logs/phase_failures.txt",
         "logs/url_priority_filter.log",
         "logs/urlscan.log",
         "logs/wayback.log",
@@ -1912,22 +1977,41 @@
     },
     {
       "index": 76,
-      "name": "\ud83d\udce6 Upload Toolchain Artifact",
+      "name": "\ud83e\uddf9 Prune heavy paths before artifact upload",
       "job": "full_scan",
-      "reads": [],
+      "reads": [
+        "gowitness",
+        "js/bodies"
+      ],
       "writes": [],
-      "uses": "actions/upload-artifact@v4"
+      "uses": null
     },
     {
       "index": 77,
+      "name": "\ud83d\udce6 Artifact preflight (quota guard)",
+      "job": "full_scan",
+      "reads": [],
+      "writes": [],
+      "uses": null
+    },
+    {
+      "index": 78,
+      "name": "\ud83e\uddec Export Agent handoff",
+      "job": "full_scan",
+      "reads": [],
+      "writes": [],
+      "uses": null
+    },
+    {
+      "index": 79,
       "name": "\ud83d\udce4 Upload Results Artifact",
       "job": "full_scan",
       "reads": [],
       "writes": [],
-      "uses": "actions/upload-artifact@v4"
+      "uses": "actions/upload-artifact@v7"
     },
     {
-      "index": 78,
+      "index": 80,
       "name": "\ud83d\udce3 Discord Notification",
       "job": "full_scan",
       "reads": [
@@ -1945,6 +2029,16 @@
         "source_maps/analysis/found.txt",
         "subdomains/all_subs.txt",
         "waf_bypass/bypass_results.txt"
+      ],
+      "writes": [],
+      "uses": null
+    },
+    {
+      "index": 81,
+      "name": "\ud83d\udea6 Phase Failure Gate",
+      "job": "full_scan",
+      "reads": [
+        "logs/phase_failures.txt"
       ],
       "writes": [],
       "uses": null
