@@ -174,3 +174,36 @@ def test_nothing_is_enabled_without_a_written_reason():
         for entry in prog["in_scope"]:
             assert entry["pattern"] in accepted or scope_build.named_by(entry["pattern"], record_hosts), (
                 "%s: %s is enabled with no record and no accepted exception" % (prog["id"], entry["pattern"]))
+
+
+def test_handoff_row_is_counts_only(tmp_path):
+    """One row per run: how much, never what."""
+    import json as _json
+    import handoff_index
+
+    h = tmp_path / "agent-handoff" / "demo.example"
+    h.mkdir(parents=True)
+    (h / "run_meta.json").write_text(_json.dumps({"run_id": "20261211T1200Z", "phases": {"recon": "OK", "hunt": "PARTIAL"}}))
+    (h / "assets.jsonl").write_text('{"host": "a.demo.example"}\n{"host": "b.demo.example"}\n')
+    (h / "leads.jsonl").write_text('{"title": "a lead"}\n')
+    (h / "evidence.json").write_text(_json.dumps([{"id": 1}, {"id": 2}, {"id": 3}]))
+
+    row = handoff_index.summarise(str(h), "demo.example", "https://example.invalid/runs/1")
+    assert row["run"] == "20261211T1200Z"
+    assert (row["assets"], row["leads"], row["evidence"], row["phases"]) == (2, 1, 3, 2)
+    flat = _json.dumps(row)
+    assert "a.demo.example" not in flat and "a lead" not in flat, "the row must not carry target data"
+    assert set(row) == set(handoff_index.ROW_FIELDS)
+
+
+def test_handoff_row_appends_to_a_tracked_index(tmp_path):
+    import json as _json
+    import handoff_index
+
+    h = tmp_path / "h"
+    h.mkdir()
+    (h / "assets.jsonl").write_text('{"host": "x"}\n')
+    row = handoff_index.summarise(str(h), "demo.example", "")
+    jsonl, md = handoff_index.append_to_repo(row, str(tmp_path))
+    assert (tmp_path / "runs" / "handoff-index.jsonl").is_file()
+    assert "| demo.example |" in (tmp_path / "runs" / "HANDOFF-INDEX.md").read_text()

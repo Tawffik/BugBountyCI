@@ -5336,6 +5336,19 @@ jobs:
           RUN_URL: "https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}"
         run: |
           python3 scripts/export_agent_handoff.py             --results "results/${TIMESTAMP}"             --target "${TARGET}"             --out "agent-handoff/${TARGET}"             --scope-file scope.txt             --run-url "$RUN_URL"             || echo "⚠️ handoff export skipped/failed"
+          # One row per run, counts only. The artifact carries the detail and expires in five days;
+          # this row is what survives it. No host, no URL, no lead title, no evidence body.
+          if [ -d "agent-handoff/${TARGET}" ]; then
+            SUMMARY_ROW=$(python3 scripts/handoff_index.py --handoff "agent-handoff/${TARGET}" --target "${TARGET}" --run-url "$RUN_URL" --out "results/${TIMESTAMP}/run-summary.json" 2>/dev/null | head -1) || true
+            if [ -n "${SUMMARY_ROW:-}" ]; then
+              {
+                echo "### Handoff row"
+                echo "| run | target | assets | leads | evidence | phases | run |"
+                echo "| --- | --- | --- | --- | --- | --- | --- |"
+                echo "$SUMMARY_ROW"
+              } >> "$GITHUB_STEP_SUMMARY"
+            fi
+          fi
 
       - name: "📤 Upload Results Artifact"
         if: always() && steps.artifact_preflight.outputs.skip != 'true'
