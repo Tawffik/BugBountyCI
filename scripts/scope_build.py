@@ -92,7 +92,10 @@ def load_records(directory):
         path = os.path.join(directory, name, "scope.json")
         if os.path.isfile(path):
             hosts, kind = record_hosts(path)
-            records[name] = {"slug": name, "path": path, "hosts": hosts, "kind": kind}
+            # A repo-relative path: the absolute one on the build box is not a fact about the estate.
+            records[name] = {"slug": name,
+                             "path": os.path.join(os.path.basename(os.path.abspath(directory)), name, "scope.json"),
+                             "hosts": hosts, "kind": kind}
     return records
 
 

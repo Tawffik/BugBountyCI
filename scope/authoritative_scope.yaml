@@ -45,27 +45,27 @@ programs:
   - intercom
   record_detail:
     superdrug:
-      path: /home/sandbox/estate/bounty-targets/programmes/superdrug/scope.json
+      path: programmes/superdrug/scope.json
       hosts: 30
       kind: hosts
     ably:
-      path: /home/sandbox/estate/bounty-targets/programmes/ably/scope.json
+      path: programmes/ably/scope.json
       hosts: 8
       kind: hosts
     aiven:
-      path: /home/sandbox/estate/bounty-targets/programmes/aiven/scope.json
+      path: programmes/aiven/scope.json
       hosts: 15
       kind: hosts
     cloudinary:
-      path: /home/sandbox/estate/bounty-targets/programmes/cloudinary/scope.json
+      path: programmes/cloudinary/scope.json
       hosts: 5
       kind: hosts
     capital:
-      path: /home/sandbox/estate/bounty-targets/programmes/capital/scope.json
+      path: programmes/capital/scope.json
       hosts: 14
       kind: hosts
     shopify:
-      path: /home/sandbox/estate/bounty-targets/programmes/shopify/scope.json
+      path: programmes/shopify/scope.json
       hosts: 38
       kind: hosts
   record_hosts:
@@ -335,7 +335,7 @@ programs:
   - shopify
   record_detail:
     shopify:
-      path: /home/sandbox/estate/bounty-targets/programmes/shopify/scope.json
+      path: programmes/shopify/scope.json
       hosts: 38
       kind: hosts
   note: The record is not an approval. Every host this programme's record names is refused by the gate
@@ -590,7 +590,7 @@ programs:
   - perlego
   record_detail:
     perlego:
-      path: /home/sandbox/estate/bounty-targets/programmes/perlego/scope.json
+      path: programmes/perlego/scope.json
       hosts: 3
       kind: hosts
   record_hosts:
@@ -638,7 +638,7 @@ programs:
   - swisscom
   record_detail:
     swisscom:
-      path: /home/sandbox/estate/bounty-targets/programmes/swisscom/scope.json
+      path: programmes/swisscom/scope.json
       hosts: 3
       kind: hosts
   rate_limit_rps: 5
@@ -695,7 +695,7 @@ programs:
   - ankr
   record_detail:
     ankr:
-      path: /home/sandbox/estate/bounty-targets/programmes/ankr/scope.json
+      path: programmes/ankr/scope.json
       hosts: 2
       kind: hosts
   record_hosts:
@@ -712,7 +712,7 @@ programs:
   - aswatson
   record_detail:
     aswatson:
-      path: /home/sandbox/estate/bounty-targets/programmes/aswatson/scope.json
+      path: programmes/aswatson/scope.json
       hosts: 88
       kind: hosts
   record_hosts:
@@ -815,7 +815,7 @@ programs:
   - automattic
   record_detail:
     automattic:
-      path: /home/sandbox/estate/bounty-targets/programmes/automattic/scope.json
+      path: programmes/automattic/scope.json
       hosts: 31
       kind: hosts
   record_hosts:
@@ -861,7 +861,7 @@ programs:
   - bitwarden
   record_detail:
     bitwarden:
-      path: /home/sandbox/estate/bounty-targets/programmes/bitwarden/scope.json
+      path: programmes/bitwarden/scope.json
       hosts: 25
       kind: hosts
   record_hosts:
@@ -901,7 +901,7 @@ programs:
   - doctolib
   record_detail:
     doctolib:
-      path: /home/sandbox/estate/bounty-targets/programmes/doctolib/scope.json
+      path: programmes/doctolib/scope.json
       hosts: 16
       kind: hosts
   record_hosts:
@@ -932,7 +932,7 @@ programs:
   - doit
   record_detail:
     doit:
-      path: /home/sandbox/estate/bounty-targets/programmes/doit/scope.json
+      path: programmes/doit/scope.json
       hosts: 3
       kind: hosts
   record_hosts:
@@ -950,7 +950,7 @@ programs:
   - gitlab
   record_detail:
     gitlab:
-      path: /home/sandbox/estate/bounty-targets/programmes/gitlab/scope.json
+      path: programmes/gitlab/scope.json
       hosts: 0
       kind: no_hosts
   record_hosts: []
@@ -965,7 +965,7 @@ programs:
   - google-vrp
   record_detail:
     google-vrp:
-      path: /home/sandbox/estate/bounty-targets/programmes/google-vrp/scope.json
+      path: programmes/google-vrp/scope.json
       hosts: 11
       kind: hosts
   record_hosts:
@@ -991,7 +991,7 @@ programs:
   - hookdeck
   record_detail:
     hookdeck:
-      path: /home/sandbox/estate/bounty-targets/programmes/hookdeck/scope.json
+      path: programmes/hookdeck/scope.json
       hosts: 8
       kind: hosts
   record_hosts:
@@ -1014,7 +1014,7 @@ programs:
   - hubstaff
   record_detail:
     hubstaff:
-      path: /home/sandbox/estate/bounty-targets/programmes/hubstaff/scope.json
+      path: programmes/hubstaff/scope.json
       hosts: 6
       kind: hosts
   record_hosts:
@@ -1035,7 +1035,7 @@ programs:
   - iciparisxl
   record_detail:
     iciparisxl:
-      path: /home/sandbox/estate/bounty-targets/programmes/iciparisxl/scope.json
+      path: programmes/iciparisxl/scope.json
       hosts: 20
       kind: hosts
   record_hosts:
@@ -1070,7 +1070,7 @@ programs:
   - intigriti
   record_detail:
     intigriti:
-      path: /home/sandbox/estate/bounty-targets/programmes/intigriti/scope.json
+      path: programmes/intigriti/scope.json
       hosts: 5
       kind: hosts
   record_hosts:
@@ -1090,7 +1090,7 @@ programs:
   - litellm
   record_detail:
     litellm:
-      path: /home/sandbox/estate/bounty-targets/programmes/litellm/scope.json
+      path: programmes/litellm/scope.json
       hosts: 0
       kind: no_hosts
   record_hosts: []
@@ -1105,7 +1105,7 @@ programs:
   - make-com
   record_detail:
     make-com:
-      path: /home/sandbox/estate/bounty-targets/programmes/make-com/scope.json
+      path: programmes/make-com/scope.json
       hosts: 1
       kind: hosts
   record_hosts:
@@ -1121,7 +1121,7 @@ programs:
   - marionnaud
   record_detail:
     marionnaud:
-      path: /home/sandbox/estate/bounty-targets/programmes/marionnaud/scope.json
+      path: programmes/marionnaud/scope.json
       hosts: 58
       kind: hosts
   record_hosts:
@@ -1194,7 +1194,7 @@ programs:
   - mattermost
   record_detail:
     mattermost:
-      path: /home/sandbox/estate/bounty-targets/programmes/mattermost/scope.json
+      path: programmes/mattermost/scope.json
       hosts: 1
       kind: hosts
   record_hosts:
@@ -1210,7 +1210,7 @@ programs:
   - mcp-use
   record_detail:
     mcp-use:
-      path: /home/sandbox/estate/bounty-targets/programmes/mcp-use/scope.json
+      path: programmes/mcp-use/scope.json
       hosts: 1
       kind: hosts
   record_hosts:
@@ -1226,7 +1226,7 @@ programs:
   - okx
   record_detail:
     okx:
-      path: /home/sandbox/estate/bounty-targets/programmes/okx/scope.json
+      path: programmes/okx/scope.json
       hosts: 16
       kind: hosts
   record_hosts:
@@ -1257,7 +1257,7 @@ programs:
   - ovhcloud
   record_detail:
     ovhcloud:
-      path: /home/sandbox/estate/bounty-targets/programmes/ovhcloud/scope.json
+      path: programmes/ovhcloud/scope.json
       hosts: 7
       kind: hosts
   record_hosts:
@@ -1279,7 +1279,7 @@ programs:
   - rowi
   record_detail:
     rowi:
-      path: /home/sandbox/estate/bounty-targets/programmes/rowi/scope.json
+      path: programmes/rowi/scope.json
       hosts: 5
       kind: hosts
   record_hosts:
@@ -1299,7 +1299,7 @@ programs:
   - ssv
   record_detail:
     ssv:
-      path: /home/sandbox/estate/bounty-targets/programmes/ssv/scope.json
+      path: programmes/ssv/scope.json
       hosts: 1
       kind: hosts
   record_hosts:
@@ -1315,7 +1315,7 @@ programs:
   - temu
   record_detail:
     temu:
-      path: /home/sandbox/estate/bounty-targets/programmes/temu/scope.json
+      path: programmes/temu/scope.json
       hosts: 6
       kind: hosts
   record_hosts:
@@ -1336,7 +1336,7 @@ programs:
   - theperfumeshop
   record_detail:
     theperfumeshop:
-      path: /home/sandbox/estate/bounty-targets/programmes/theperfumeshop/scope.json
+      path: programmes/theperfumeshop/scope.json
       hosts: 7
       kind: hosts
   record_hosts:
@@ -1358,7 +1358,7 @@ programs:
   - tiktok
   record_detail:
     tiktok:
-      path: /home/sandbox/estate/bounty-targets/programmes/tiktok/scope.json
+      path: programmes/tiktok/scope.json
       hosts: 30
       kind: hosts
   record_hosts:
@@ -1403,7 +1403,7 @@ programs:
   - vercel
   record_detail:
     vercel:
-      path: /home/sandbox/estate/bounty-targets/programmes/vercel/scope.json
+      path: programmes/vercel/scope.json
       hosts: 3
       kind: hosts
   record_hosts:
@@ -1421,7 +1421,7 @@ programs:
   - vinted
   record_detail:
     vinted:
-      path: /home/sandbox/estate/bounty-targets/programmes/vinted/scope.json
+      path: programmes/vinted/scope.json
       hosts: 15
       kind: hosts
   record_hosts:
@@ -1451,7 +1451,7 @@ programs:
   - volkis
   record_detail:
     volkis:
-      path: /home/sandbox/estate/bounty-targets/programmes/volkis/scope.json
+      path: programmes/volkis/scope.json
       hosts: 4
       kind: hosts
   record_hosts:
@@ -1470,7 +1470,7 @@ programs:
   - wordpress-plugins
   record_detail:
     wordpress-plugins:
-      path: /home/sandbox/estate/bounty-targets/programmes/wordpress-plugins/scope.json
+      path: programmes/wordpress-plugins/scope.json
       hosts: 2
       kind: hosts
   record_hosts:

@@ -216,3 +216,10 @@ def test_aiven_named_consoles_are_enabled_and_the_wildcard_is_not():
     assert c.allowed("api.aiven.io", allow, deny)
     assert not c.allowed("*.aiven.io", allow, deny)
     assert not c.allowed("other.aiven.io", allow, deny)
+
+
+def test_the_authority_carries_no_path_from_the_box_that_built_it():
+    doc = load()
+    for prog in doc["programs"]:
+        for detail in (prog.get("record_detail") or {}).values():
+            assert not detail["path"].startswith("/"), "%s: absolute path in the authority" % prog["id"]
