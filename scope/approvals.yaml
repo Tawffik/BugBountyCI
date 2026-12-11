@@ -1,0 +1,455 @@
+version: 1
+default_max_risk_tier: active_safe
+programs:
+- id: bbci-measurement
+  approved: true
+  approved_by: owner, relayed in chat
+  approved_on: null
+  evidence: legacy_label_copied_unverified
+  source: BugBountyCI/scope.txt
+  rate_limit_rps: null
+  required_headers: []
+  records:
+  - superdrug
+  - ably
+  - aiven
+  - cloudinary
+  - capital
+  - shopify
+  records_missing:
+  - atlassian
+  - asana
+  - intercom
+  enabled:
+  - pattern: '*.superdrug.com'
+    note: ''
+  - pattern: superdrug.com
+    note: ''
+  - pattern: '*.ably.com'
+    note: ''
+  - pattern: ably.com
+    note: ''
+  - pattern: '*.aiven.io'
+    note: ''
+  - pattern: aiven.io
+    note: ''
+  - pattern: '*.cloudinary.com'
+    note: ''
+  - pattern: cloudinary.com
+    note: ''
+  - pattern: '*.atlassian.com'
+    note: ''
+  - pattern: atlassian.com
+    note: ''
+  - pattern: '*.asana.com'
+    note: ''
+  - pattern: asana.com
+    note: ''
+  - pattern: '*.shopify.com'
+    note: ''
+  - pattern: shopify.com
+    note: ''
+  - pattern: '*.intercom.com'
+    note: ''
+  - pattern: intercom.com
+    note: ''
+  - pattern: '*.capital.com'
+    note: ''
+  - pattern: capital.com
+    note: ''
+  excluded: []
+  exceptions:
+  - pattern: '*.aiven.io'
+    reason: the record names aiven.io and its listed hosts but not the wildcard; this approval enables the wildcard,
+      which is broader than the record
+    owner_decision: pending
+    raised: '2026-12-11'
+  - pattern: '*.cloudinary.com'
+    reason: the record names cloudinary.com and its listed hosts but not the wildcard; this approval enables the
+      wildcard, which is broader than the record
+    owner_decision: pending
+    raised: '2026-12-11'
+  - pattern: '*.atlassian.com'
+    reason: the record names hosts, and none of them is *.atlassian.com; the record and this approval describe different
+      surfaces of the programme
+    owner_decision: pending
+    raised: '2026-12-11'
+  - pattern: atlassian.com
+    reason: the record names hosts, and none of them is atlassian.com; the record and this approval describe different
+      surfaces of the programme
+    owner_decision: pending
+    raised: '2026-12-11'
+  - pattern: '*.asana.com'
+    reason: the record names hosts, and none of them is *.asana.com; the record and this approval describe different
+      surfaces of the programme
+    owner_decision: pending
+    raised: '2026-12-11'
+  - pattern: asana.com
+    reason: the record names hosts, and none of them is asana.com; the record and this approval describe different
+      surfaces of the programme
+    owner_decision: pending
+    raised: '2026-12-11'
+  - pattern: '*.intercom.com'
+    reason: the record names hosts, and none of them is *.intercom.com; the record and this approval describe different
+      surfaces of the programme
+    owner_decision: pending
+    raised: '2026-12-11'
+  - pattern: intercom.com
+    reason: the record names hosts, and none of them is intercom.com; the record and this approval describe different
+      surfaces of the programme
+    owner_decision: pending
+    raised: '2026-12-11'
+  - pattern: capital.com
+    reason: the record names *.capital.com; this approval enables the apex capital.com, which the record does not
+      name (neither form implies the other)
+    owner_decision: pending
+    raised: '2026-12-11'
+- id: shopify-h1
+  approved: true
+  approved_by: owner, relayed in chat
+  approved_on: null
+  evidence: legacy_label_copied_unverified
+  source: security-research-agent/docs/shopify-lane/scope-in.txt + scope-out.txt
+  rate_limit_rps: null
+  required_headers: []
+  records:
+  - shopify
+  records_missing: []
+  enabled:
+  - pattern: partners.shopify.com
+    note: ''
+  - pattern: accounts.shopify.com
+    note: ''
+  - pattern: admin.shopify.com
+    note: ''
+  - pattern: shop.app
+    note: ''
+  - pattern: shop.com
+    note: ''
+  - pattern: shopify.plus
+    note: ''
+  - pattern: shopifyinbox.com
+    note: ''
+  - pattern: help.shop.app
+    note: ''
+  - pattern: arrive-server.shopifycloud.com
+    note: ''
+  - pattern: '*.shopify.com'
+    note: ''
+  - pattern: '*.shopify.io'
+    note: ''
+  - pattern: '*.shopifykloud.com'
+    note: ''
+  - pattern: '*.shopifycloud.com'
+    note: ''
+  - pattern: '*.shopifycs.com'
+    note: ''
+  - pattern: '*.shopifysvc.com'
+    note: ''
+  - pattern: '*.pci.shopifyinc.com'
+    note: ''
+  excluded:
+  - pattern: '*.email.shopify.com'
+    note: ''
+  - pattern: cdn.shopify.com
+    note: ''
+  - pattern: livechat.shopify.com
+    note: ''
+  - pattern: community.shopify.com
+    note: ''
+  - pattern: community.shopify.dev
+    note: ''
+  - pattern: supplier-portal.shopifycloud.com
+    note: ''
+  - pattern: shopify.photo
+    note: ''
+  - pattern: shopifypartnerships.com
+    note: ''
+  - pattern: shopifyevents.com
+    note: ''
+  exceptions: []
+- id: oneplus-offline-fixture
+  approved: false
+  approved_by: null
+  approved_on: null
+  evidence: null
+  source: security-research-agent/examples/fixtures/bbci/oneplus_offline_scope.yaml
+  rate_limit_rps: null
+  required_headers: []
+  records: []
+  records_missing: []
+  enabled:
+  - pattern: oneplus.ch
+    note: offline artifact study only
+  - pattern: '*.oneplus.ch'
+    note: offline artifact study only
+  excluded:
+  - pattern: '*.internal.oneplus.ch'
+    note: internal hosts excluded
+  exceptions: []
+  fixture: true
+- id: capital-offline-fixture
+  approved: false
+  approved_by: null
+  approved_on: null
+  evidence: null
+  source: security-research-agent/examples/fixtures/bbci/capital_offline_scope.yaml
+  rate_limit_rps: null
+  required_headers: []
+  records: []
+  records_missing: []
+  enabled:
+  - pattern: capital.com
+    note: ''
+  - pattern: '*.capital.com'
+    note: ''
+  - pattern: api-website.capital.com
+    note: ''
+  - pattern: cmp.capital.com
+    note: ''
+  - pattern: test-cmp.capital.com
+    note: ''
+  excluded: []
+  exceptions: []
+  fixture: true
+- id: acme-demo-fixture
+  approved: false
+  approved_by: null
+  approved_on: null
+  evidence: null
+  source: security-research-agent/examples/demo_program_scope.yaml
+  rate_limit_rps: null
+  required_headers: []
+  records: []
+  records_missing: []
+  enabled:
+  - pattern: app.acme-demo.test
+    note: primary web app
+  - pattern: api.acme-demo.test
+    note: API layer
+  excluded:
+  - pattern: billing.acme-demo.test
+    note: payment processor
+  - pattern: '*.internal.acme-demo.test'
+    note: internal-only
+  exceptions: []
+  fixture: true
+- id: coinbase
+  approved: true
+  approved_by: owner, relayed in chat 2026-12-03
+  approved_on: '2026-12-03'
+  evidence: policy_page_read
+  source: https://hackerone.com/coinbase/policy_scopes
+  rate_limit_rps: null
+  required_headers: []
+  records: []
+  records_missing:
+  - coinbase
+  enabled:
+  - pattern: '*.coinbase.com'
+    note: Coinbase main domain, in scope on the H1 page
+  excluded:
+  - pattern: status.coinbase.com
+    note: out of scope on the H1 page
+  - pattern: status.*.coinbase.com
+    note: out of scope on the H1 page
+  exceptions: []
+- id: paypal
+  approved: true
+  approved_by: owner, relayed in chat 2026-12-03
+  approved_on: '2026-12-03'
+  evidence: policy_page_read
+  source: https://hackerone.com/paypal/policy_scopes
+  rate_limit_rps: null
+  required_headers: []
+  records: []
+  records_missing:
+  - paypal
+  enabled:
+  - pattern: '*.paypal.com'
+    note: in scope on the H1 page
+  excluded: []
+  exceptions: []
+- id: slack
+  approved: true
+  approved_by: owner, relayed in chat 2026-12-03
+  approved_on: '2026-12-03'
+  evidence: policy_page_read
+  source: https://hackerone.com/slack/policy_scopes
+  rate_limit_rps: null
+  required_headers: []
+  records: []
+  records_missing:
+  - slack
+  enabled:
+  - pattern: slack.com
+    note: site and application
+  - pattern: app.slack.com
+    note: ''
+  - pattern: api.slack.com
+    note: ''
+  - pattern: edgeapi.slack.com
+    note: ''
+  excluded:
+  - pattern: status.slack.com
+    note: out of scope on the H1 page
+  - pattern: slackhq.com
+    note: out of scope on the H1 page
+  - pattern: '*.slackhq.com'
+    note: out of scope on the H1 page
+  exceptions: []
+- id: github
+  approved: true
+  approved_by: owner, relayed in chat 2026-12-03
+  approved_on: '2026-12-03'
+  evidence: policy_page_read
+  source: https://bounty.github.com/scope.html
+  rate_limit_rps: null
+  required_headers: []
+  records: []
+  records_missing:
+  - github
+  enabled:
+  - pattern: github.com
+    note: exact host listed on GitHub's scope page
+  excluded: []
+  exceptions: []
+- id: dropbox
+  approved: true
+  approved_by: owner, relayed in chat 2026-12-03
+  approved_on: '2026-12-03'
+  evidence: policy_page_read
+  source: https://app.intigriti.com/programs/dropbox/dropbox/detail
+  rate_limit_rps: 5
+  required_headers:
+  - 'User-Agent: the one the Intigriti page publishes'
+  - 'X-Intigriti-Username: <researcher username>'
+  records: []
+  records_missing:
+  - dropbox
+  enabled:
+  - pattern: dropbox.com
+    note: Tier 1; /paper path is Tier 2
+  - pattern: api.dropbox.com
+    note: Tier 1
+  - pattern: sign.dropbox.com
+    note: Tier 1
+  excluded: []
+  exceptions: []
+- id: classdojo
+  approved: true
+  approved_by: owner, relayed in chat 2026-12-03
+  approved_on: '2026-12-03'
+  evidence: policy_page_read
+  source: https://www.classdojo.com/bg-bg/securitydisclosureprogram/
+  rate_limit_rps: null
+  required_headers: []
+  records: []
+  records_missing:
+  - classdojo
+  enabled:
+  - pattern: classdojo.com
+    note: ''
+  - pattern: '*.classdojo.com'
+    note: ''
+  excluded: []
+  exceptions: []
+- id: perlego
+  approved: true
+  approved_by: owner, relayed in chat 2026-12-10
+  approved_on: '2026-12-10'
+  evidence: policy_page_read
+  source: https://security.perlego.com/VRP.pdf
+  rate_limit_rps: null
+  required_headers: []
+  records:
+  - perlego
+  records_missing: []
+  enabled:
+  - pattern: perlego.com
+    note: 'SEED for the pipeline, which dispatches on an apex and derives *.<apex>. Unmentioned in the policy: the
+      VRP names only the wildcards, and its out-of-scope list, read end to end 2026-12-10, names no host and is
+      framed by service and category rather than by hostname. The apex answers 301 to https://www.perlego.com/ (checked
+      2026-12-10), a service inside *.perlego.com, so a scan that starts at the apex is scanning a redirect into
+      an in-scope host. Apex read as covered on that basis, flagged for the owner.'
+  - pattern: '*.perlego.com'
+    note: Domains covered per the VRP
+  - pattern: perlego.ai
+    note: SEED, same reading as perlego.com
+  - pattern: '*.perlego.ai'
+    note: Domains covered per the VRP
+  excluded: []
+  exceptions:
+  - pattern: perlego.com
+    reason: the record names *.perlego.com; this approval enables the apex perlego.com, which the record does not
+      name (neither form implies the other)
+    owner_decision: pending
+    raised: '2026-12-11'
+  - pattern: perlego.ai
+    reason: the record names *.perlego.ai; this approval enables the apex perlego.ai, which the record does not
+      name (neither form implies the other)
+    owner_decision: pending
+    raised: '2026-12-11'
+- id: swisscom
+  approved: true
+  approved_by: owner, relayed in chat 2026-12-10
+  approved_on: '2026-12-10'
+  evidence: policy_page_read
+  source: https://github.com/swisscom/bugbounty/blob/77451eb/scope/inscope.txt
+  rate_limit_rps: 5
+  required_headers: []
+  records:
+  - swisscom
+  records_missing: []
+  enabled:
+  - pattern: swisscom.ch
+    note: SEED for the pipeline, which dispatches on an apex and derives *.<apex>. 5.2 says in principle any Swisscom-owned
+      asset is in scope and the list is non-exhaustive, but it also says testing a non-declared asset is a violation,
+      so this one is a judgement call and is flagged for the owner rather than treated as settled.
+  - pattern: '*.swisscom.ch'
+    note: Swisscom (Schweiz) AG, in-scope line 102
+  - pattern: bluewin.ch
+    note: SEED, same judgement call as swisscom.ch
+  - pattern: '*.bluewin.ch'
+    note: Swisscom (Schweiz) AG, in-scope line 64
+  - pattern: '*.pk-complan.ch'
+    note: comPlan, in-scope line 42
+  excluded:
+  - pattern: '*.cust.swisscom.ch'
+    note: out-of-scope line 64
+  - pattern: '*.cust.swisscom.net'
+    note: out-of-scope line 65
+  - pattern: '*.hospitality.swisscom.com'
+    note: out-of-scope line 70
+  - pattern: '*.rnas-dyn.bluewin.ch'
+    note: out-of-scope line 79
+  - pattern: '*.swisscom-printshop.ch'
+    note: out-of-scope line 82
+  - pattern: '*.swisscom-umfrage.ch'
+    note: out-of-scope line 83
+  exceptions:
+  - pattern: swisscom.ch
+    reason: the record names hosts, and none of them is swisscom.ch; the record and this approval describe different
+      surfaces of the programme
+    owner_decision: pending
+    raised: '2026-12-11'
+  - pattern: '*.swisscom.ch'
+    reason: the record names hosts, and none of them is *.swisscom.ch; the record and this approval describe different
+      surfaces of the programme
+    owner_decision: pending
+    raised: '2026-12-11'
+  - pattern: bluewin.ch
+    reason: the record names hosts, and none of them is bluewin.ch; the record and this approval describe different
+      surfaces of the programme
+    owner_decision: pending
+    raised: '2026-12-11'
+  - pattern: '*.bluewin.ch'
+    reason: the record names hosts, and none of them is *.bluewin.ch; the record and this approval describe different
+      surfaces of the programme
+    owner_decision: pending
+    raised: '2026-12-11'
+  - pattern: '*.pk-complan.ch'
+    reason: the record names hosts, and none of them is *.pk-complan.ch; the record and this approval describe different
+      surfaces of the programme
+    owner_decision: pending
+    raised: '2026-12-11'

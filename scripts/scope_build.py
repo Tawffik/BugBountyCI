@@ -1,0 +1,406 @@
+#!/usr/bin/env python3
+"""Build scope/authoritative_scope.yaml from the owner's approvals and the per-programme records.
+
+The authority has two inputs and only two:
+
+  scope/approvals.yaml                     hand-maintained: what the owner approved, the deny list,
+                                           the pacing. This is the only part a person edits.
+  bounty-targets/programmes/<slug>/scope.json
+                                           the record: the programme's own published scope, read and
+                                           written down by a lane. The single source of truth for what
+                                           a programme contains.
+
+Everything in scope/authoritative_scope.yaml is generated from those two. A hand edit there is
+overwritten on the next build and is a finding, not a change.
+
+  # rebuild (needs both checkouts)
+  python3 scripts/scope_build.py \
+      --records ../bounty-targets/programmes \
+      --records-ref "$(git -C ../bounty-targets rev-parse --short HEAD)"
+
+  # gate: fail when an enabled pattern is not named by the record it claims to come from
+  python3 scripts/scope_build.py --check --records ../bounty-targets/programmes
+
+  # one-time: turn the previous hand-maintained authority into approvals.yaml
+  python3 scripts/scope_build.py --migrate
+
+What the build will not do: widen. A pattern is enabled only because an approval enables it. The
+build adds no pattern of its own, and it refuses to write when an enabled pattern contradicts the
+record it names (unless the approval carries an explicit exception with a reason).
+"""
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import fnmatch
+import json
+import os
+import re
+import sys
+
+try:
+    import yaml
+except ImportError:  # pragma: no cover - the repo already depends on pyyaml for check_lanes
+    raise SystemExit("pyyaml is required (scope/check_lanes.py imports it too)")
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+AUTHORITY = os.path.join(ROOT, "scope", "authoritative_scope.yaml")
+APPROVALS = os.path.join(ROOT, "scope", "approvals.yaml")
+
+HOST_RE = re.compile(r"^(?:\*\.)?[a-z0-9][a-z0-9.-]*\.[a-z]{2,}$")
+HOST_FIELDS = ("covers", "tier", "asset", "host", "url", "entity", "target")
+
+
+# ----------------------------------------------------------------------------- records
+
+def record_hosts(path):
+    """Hosts a record names, and whether it names any at all.
+
+    Returns (hosts, kind) where kind is "hosts" when the record names hosts and "no_hosts" when it
+    only describes clusters, brands or prose. A record that names no host cannot verify anything,
+    and the build says so rather than treating it as agreement.
+    """
+    with open(path, encoding="utf-8") as fh:
+        data = json.load(fh)
+    hosts = [h.lower() for h in (data.get("in_scope_hosts") or []) if isinstance(h, str)]
+    for asset in data.get("assets") or []:
+        if not isinstance(asset, dict):
+            continue
+        for field in HOST_FIELDS:
+            value = asset.get(field)
+            if not isinstance(value, str):
+                continue
+            for token in re.split(r"[\s,;()\[\]<>\"']+", value):
+                token = token.strip().rstrip(".,")
+                if "://" in token:
+                    token = re.sub(r"^[a-z]+://", "", token).split("/")[0]
+                token = token.split("/")[0].lower()
+                if token.startswith(".") and HOST_RE.match(token[1:]):
+                    token = "*" + token
+                if HOST_RE.match(token):
+                    hosts.append(token)
+    hosts = sorted(set(hosts))
+    return hosts, ("hosts" if hosts else "no_hosts")
+
+
+def load_records(directory):
+    records = {}
+    if not directory or not os.path.isdir(directory):
+        return records
+    for name in sorted(os.listdir(directory)):
+        path = os.path.join(directory, name, "scope.json")
+        if os.path.isfile(path):
+            hosts, kind = record_hosts(path)
+            records[name] = {"slug": name, "path": path, "hosts": hosts, "kind": kind}
+    return records
+
+
+def named_by(host, patterns):
+    """A record names this host, or names a wildcard that covers it."""
+    for p in patterns:
+        if p == host:
+            return True
+        if p.startswith("*.") and fnmatch.fnmatch(host, p):
+            return True
+        if host.startswith("*.") and fnmatch.fnmatch(host, p):
+            return True
+    return False
+
+
+# ----------------------------------------------------------------------------- approvals
+
+def migrate(authority_path, out_path):
+    """Turn the hand-maintained authority into approvals.yaml, without changing a single pattern."""
+    with open(authority_path, encoding="utf-8") as fh:
+        doc = yaml.safe_load(fh)
+    approvals = {
+        "version": 1,
+        "default_max_risk_tier": doc.get("default_max_risk_tier", "active_safe"),
+        "programs": [],
+    }
+    for prog in doc.get("programs", []):
+        approvals["programs"].append({
+            "id": prog["id"],
+            "approved": bool(prog.get("live")),
+            "approved_by": prog.get("approved_by") or ("owner, relayed in chat" if prog.get("live") else None),
+            "approved_on": prog.get("checked"),
+            "evidence": prog.get("evidence"),
+            "source": prog.get("source"),
+            "rate_limit_rps": prog.get("rate_limit_rps"),
+            "required_headers": prog.get("required_headers") or [],
+            "records": [],          # filled by hand after the migration: which records this approval covers
+            "records_missing": [],
+            "enabled": [{"pattern": e["pattern"], "note": e.get("note", "")} for e in prog.get("in_scope", [])],
+            "excluded": [{"pattern": e["pattern"], "note": e.get("note", "")} for e in prog.get("excluded", [])],
+            "exceptions": [],
+        })
+    head = (
+        "# The owner's approvals - the only hand-maintained part of the scope authority.\n"
+        "#\n"
+        "# scope/authoritative_scope.yaml is generated from this file plus the per-programme records in\n"
+        "# Tawffik/bounty-targets (programmes/<slug>/scope.json). Edit this file, run\n"
+        "# scripts/scope_build.py, and the authority follows.\n"
+        "#\n"
+        "# Per program:\n"
+        "#   approved        whether the owner approved live traffic for it at all\n"
+        "#   records         the record slugs this approval covers (facts come from the record)\n"
+        "#   records_missing programmes covered by this approval that have no record yet - named, not dropped\n"
+        "#   enabled         the patterns enabled for live traffic; each must be named by one of `records`\n"
+        "#   excluded        the deny list, kept verbatim\n"
+        "#   exceptions      an enabled pattern the record does not name, with the reason. An exception is a\n"
+        "#                   finding for the owner, not a convenience.\n"
+        "#   rate_limit_rps  the pacing the owner approved; the build never invents or changes one\n"
+    )
+    with open(out_path, "w", encoding="utf-8") as fh:
+        fh.write(head)
+        yaml.safe_dump(approvals, fh, sort_keys=False, allow_unicode=True, width=100)
+    return approvals
+
+
+# ----------------------------------------------------------------------------- build
+
+def build(approvals_path, records_dir, records_ref=None):
+    with open(approvals_path, encoding="utf-8") as fh:
+        approvals = yaml.safe_load(fh)
+    records = load_records(records_dir)
+
+    out_programs, findings, covered_slugs = [], [], set()
+    for prog in approvals.get("programs", []):
+        approved = bool(prog.get("approved"))
+        slugs = list(prog.get("records") or [])
+        missing = list(prog.get("records_missing") or [])
+        covered_slugs.update(slugs)
+        covered_slugs.update(missing)
+
+        record_hosts_all, record_notes = [], {}
+        for slug in slugs:
+            rec = records.get(slug)
+            if rec is None:
+                findings.append(f"{prog['id']}: record '{slug}' does not exist")
+                continue
+            record_hosts_all += rec["hosts"]
+            record_notes[slug] = {"path": rec["path"], "hosts": len(rec["hosts"]), "kind": rec["kind"]}
+        record_hosts_all = sorted(set(record_hosts_all))
+
+        exception_patterns = {e["pattern"] for e in prog.get("exceptions") or []}
+        enabled = [e["pattern"] for e in prog.get("enabled") or []]
+
+        unverifiable = [s for s in slugs if records.get(s, {}).get("kind") == "no_hosts"]
+        drift = []
+        if approved and record_hosts_all:
+            for pattern in enabled:
+                if pattern in exception_patterns:
+                    continue
+                if not named_by(pattern, record_hosts_all):
+                    drift.append(pattern)
+        not_enabled = [h for h in record_hosts_all if not named_by(h, enabled)]
+
+        if drift:
+            findings.append(
+                "%s: enabled but not named by its record: %s" % (prog["id"], ", ".join(drift)))
+
+        entry = {
+            "id": prog["id"],
+            "approved": approved,
+            "live": approved,
+            "status": ("fixture" if prog.get("fixture") else ("approved" if approved else "not_approved")),
+            "evidence": prog.get("evidence"),
+            "approval": {
+                "by": prog.get("approved_by"),
+                "on": prog.get("approved_on"),
+                "evidence": prog.get("evidence"),
+            },
+            "source": prog.get("source"),
+            "records": slugs,
+        }
+        if missing:
+            entry["records_missing"] = missing
+        if record_notes:
+            entry["record_detail"] = record_notes
+        if unverifiable:
+            entry["verification"] = "unverifiable_from_record"
+            entry["verification_note"] = (
+                "the record names clusters, brands or prose and no host, so no enabled pattern can be "
+                "checked against it; %s" % ", ".join(unverifiable))
+        if prog.get("rate_limit_rps") is not None:
+            entry["rate_limit_rps"] = prog["rate_limit_rps"]
+        if prog.get("required_headers"):
+            entry["required_headers"] = prog["required_headers"]
+        if approved and record_hosts_all:
+            entry["record_hosts"] = record_hosts_all
+        if approved and not_enabled:
+            entry["not_enabled_from_record"] = not_enabled
+        if not approved:
+            entry["note"] = ("The record is not an approval. Every host this programme's record names is "
+                             "refused by the gate until the owner approves it.")
+            if record_hosts_all:
+                entry["record_hosts"] = record_hosts_all
+        if prog.get("enabled"):
+            entry["in_scope"] = [{"pattern": e["pattern"], "note": e.get("note", "")}
+                                 for e in prog["enabled"]]
+        else:
+            entry["in_scope"] = []
+        if prog.get("excluded"):
+            entry["excluded"] = [{"pattern": e["pattern"], "note": e.get("note", "")}
+                                 for e in prog["excluded"]]
+        if prog.get("exceptions"):
+            entry["exceptions"] = [
+                {"pattern": e["pattern"], "reason": e.get("reason", ""),
+                 "owner_decision": e.get("owner_decision", "pending"), "raised": e.get("raised")}
+                for e in prog["exceptions"]]
+        out_programs.append(entry)
+
+    # Every record the approvals do not name still appears, marked not approved. Nothing is dropped.
+    for slug in sorted(records):
+        if slug in covered_slugs:
+            continue
+        rec = records[slug]
+        out_programs.append({
+            "id": slug,
+            "approved": False,
+            "live": False,
+            "status": "not_approved",
+            "records": [slug],
+            "record_detail": {slug: {"path": rec["path"], "hosts": len(rec["hosts"]), "kind": rec["kind"]}},
+            "record_hosts": rec["hosts"],
+            "in_scope": [],
+            "note": ("The record is not an approval. Every host this programme's record names is refused by "
+                     "the gate until the owner approves it."),
+        })
+
+    doc = {
+        "version": 2,
+        "generated": {
+            "by": "scripts/scope_build.py",
+            "do_not_edit": "generated from scope/approvals.yaml + per-programme records; hand edits are overwritten",
+            "records_dir": "Tawffik/bounty-targets/programmes",
+            "records_ref": records_ref or "unrecorded",
+            "records_read": len(records),
+            "built_on": dt.date.today().isoformat(),
+        },
+        "default_max_risk_tier": approvals.get("default_max_risk_tier", "active_safe"),
+        "programs": out_programs,
+    }
+    # Keep the two blocks the lanes write by hand, unchanged.
+    with open(AUTHORITY, encoding="utf-8") as fh:
+        previous = yaml.safe_load(fh)
+    for key in ("non_host_assets", "pending_decision"):
+        if key in previous:
+            doc[key] = previous[key]
+    return doc, findings, records
+
+
+def render(doc, findings, records):
+    head = [
+        "# AUTHORITATIVE SCOPE - GENERATED FILE, DO NOT HAND-EDIT.",
+        "#",
+        "# Read by .github/workflows/zero-track-hunter.yml (the scope gate) and by SRA's ScopeGuard",
+        "# through SCOPE_AUTHORITY_PATH. Rules: fail closed, not listed = denied, `excluded` beats",
+        "# `in_scope`, no implicit wildcards.",
+        "#",
+        "# Built from two inputs and only two:",
+        "#   scope/approvals.yaml                    the owner's approvals, deny list and pacing (hand-maintained)",
+        "#   Tawffik/bounty-targets/programmes/*/scope.json",
+        "#                                           the record: each programme's published scope, read and written down",
+        "# Rebuild: python3 scripts/scope_build.py --records ../bounty-targets/programmes",
+        "# A hand edit here is overwritten by the next build and is a finding, not a change.",
+        "#",
+        "# records_ref: %s   records read: %d   built: %s"
+        % (doc["generated"]["records_ref"], doc["generated"]["records_read"], doc["generated"]["built_on"]),
+        "",
+    ]
+    body = yaml.safe_dump(doc, sort_keys=False, allow_unicode=True, width=100)
+    return "\n".join(head) + body
+
+
+def report(doc, records):
+    approved = [p for p in doc["programs"] if p["approved"]]
+    refused = [p for p in doc["programs"] if p["status"] == "not_approved"]
+    fixtures = [p for p in doc["programs"] if p["status"] == "fixture"]
+    unverifiable = [p for p in doc["programs"] if p.get("verification") == "unverifiable_from_record"]
+    lines = [
+        "programmes in the authority: %d" % len(doc["programs"]),
+        "  approved (live traffic):   %d  %s" % (len(approved), ", ".join(p["id"] for p in approved)),
+        "  not approved (refused):    %d" % len(refused),
+        "  offline fixtures:          %d" % len(fixtures),
+        "  unverifiable from record:  %d  %s" % (len(unverifiable), ", ".join(p["id"] for p in unverifiable)),
+        "",
+        "%-28s %-13s %6s %8s %6s" % ("programme", "status", "record", "enabled", "not_en"),
+    ]
+    for p in doc["programs"]:
+        rh = len(p.get("record_hosts") or [])
+        en = len(p.get("in_scope") or [])
+        ne = len(p.get("not_enabled_from_record") or [])
+        lines.append("%-28s %-13s %6d %8d %6d" % (p["id"], p["status"], rh, en, ne))
+    exc = [(p["id"], e["pattern"]) for p in doc["programs"] for e in (p.get("exceptions") or [])]
+    if exc:
+        lines.append("")
+        lines.append("exceptions - enabled by an approval, not named by its record, each waiting on the owner:")
+        for prog_id, pattern in exc:
+            lines.append("  %-24s %s" % (prog_id, pattern))
+    return "\n".join(lines)
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--records", default=os.path.join(os.path.dirname(ROOT), "bounty-targets", "programmes"))
+    ap.add_argument("--records-ref", default=None)
+    ap.add_argument("--approvals", default=APPROVALS)
+    ap.add_argument("--out", default=AUTHORITY)
+    ap.add_argument("--migrate", action="store_true", help="write approvals.yaml from the current authority")
+    ap.add_argument("--check", action="store_true", help="do not write; exit 1 on drift")
+    ap.add_argument("--strict", action="store_true", help="with --check, also fail on an unverifiable record")
+    args = ap.parse_args(argv)
+
+    if args.migrate:
+        migrate(AUTHORITY, args.approvals)
+        print("wrote %s from %s" % (args.approvals, AUTHORITY))
+        return 0
+
+    if not os.path.isfile(args.approvals):
+        print("error: %s not found (run --migrate once)" % args.approvals, file=sys.stderr)
+        return 2
+    if not os.path.isdir(args.records):
+        print("error: records directory not found: %s" % args.records, file=sys.stderr)
+        return 2
+
+    doc, findings, records = build(args.approvals, args.records, args.records_ref)
+    text = render(doc, findings, records)
+    print(report(doc, records))
+    if findings:
+        print("\nfindings:")
+        for f in findings:
+            print("  - " + f)
+
+    if args.check:
+        unverifiable = [p["id"] for p in doc["programs"] if p.get("verification") == "unverifiable_from_record"]
+        pending = [(p["id"], e["pattern"]) for p in doc["programs"]
+                   for e in (p.get("exceptions") or []) if e.get("owner_decision") != "accepted"]
+        if findings:
+            print("\nFAIL: an enabled pattern contradicts the record it claims to come from.")
+            return 1
+        if args.strict and unverifiable:
+            print("\nFAIL (strict): a record names no host, so its approval cannot be checked: %s"
+                  % ", ".join(unverifiable))
+            return 1
+        if args.strict and pending:
+            print("\nFAIL (strict): %d enabled pattern(s) wait on the owner's decision:" % len(pending))
+            for prog_id, pattern in pending:
+                print("  - %s: %s" % (prog_id, pattern))
+            return 1
+        print("\nCLEAN for drift: every enabled pattern is named by its record, or is an exception with a reason.")
+        print("  exceptions carried: %d, pending the owner's decision: %d" % (
+            sum(len(p.get("exceptions") or []) for p in doc["programs"]), len(pending)))
+        if unverifiable:
+            print("  unverifiable from record: %s" % ", ".join(unverifiable))
+        return 0
+
+    with open(args.out, "w", encoding="utf-8") as fh:
+        fh.write(text)
+    print("\nwrote %s" % args.out)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
