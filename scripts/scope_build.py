@@ -244,6 +244,13 @@ def build(approvals_path, records_dir, records_ref=None):
         if prog.get("excluded"):
             entry["excluded"] = [{"pattern": e["pattern"], "note": e.get("note", "")}
                                  for e in prog["excluded"]]
+        if prog.get("disabled_by_ruling"):
+            entry["disabled_by_ruling"] = [
+                {"pattern": e["pattern"], "reason": e.get("reason", ""), "ruling": e.get("ruling", "")}
+                for e in prog["disabled_by_ruling"]]
+        if approved and not (prog.get("enabled") or []):
+            entry["note"] = ("Approved, and nothing enabled: every pattern this approval carried is named by "
+                             "no record, so the gate refuses all of them until a record and an approval agree.")
         if prog.get("exceptions"):
             entry["exceptions"] = [
                 {"pattern": e["pattern"], "reason": e.get("reason", ""),

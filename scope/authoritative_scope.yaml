@@ -11,13 +11,13 @@
 # Rebuild: python3 scripts/scope_build.py --records ../bounty-targets/programmes
 # A hand edit here is overwritten by the next build and is a finding, not a change.
 #
-# records_ref: 7cfbb47ee   records read: 36   built: 2026-12-11
+# records_ref: 6f31471da   records read: 36   built: 2026-12-11
 version: 2
 generated:
   by: scripts/scope_build.py
   do_not_edit: generated from scope/approvals.yaml + per-programme records; hand edits are overwritten
   records_dir: Tawffik/bounty-targets/programmes
-  records_ref: 7cfbb47ee
+  records_ref: 6f31471da
   records_read: 36
   built_on: '2026-12-11'
 default_max_risk_tier: active_safe
@@ -194,28 +194,37 @@ programs:
   - affiliates.backend-capital.com
   - aivencloud.com
   - aivenhelp.zendesk.com
+  - api.aiven.io
+  - api.cloudinary.com
   - api.savers.co.uk
   - app.savers.co.uk
+  - aquarium.aiven.io
   - arrive-server.shopifycloud.com
   - bugcrowdninja.com
   - campaign.savers.co.uk
   - community.shopify.dev
+  - console.aiven.io
   - control.ably.net
   - devdegree.shopifycloud.com
+  - dimensions.cloudinary.com
   - ecom-data.savers.co.uk
   - eduapp.backend-capital.com
   - education.backend-capital.com
   - falcon-bug-bounty-flag-pgsql-dev-sandbox.e.aivencloud.com
   - fly.io
   - github.com
+  - help.aiven.io
   - help.shop.app
   - itunes.apple.com
   - main.realtime.ably.net
   - media.savers.co.uk
+  - mediaflows.cloudinary.com
   - myshopify.com
   - nsolid-test-console.shopifycloud.com
   - play.google.com
   - realtime.ably.io
+  - regatta.aiven.io
+  - res.cloudinary.com
   - rest.ably.io
   - savers.co.uk
   - shop.app
@@ -227,8 +236,11 @@ programs:
   - shopifykloud.com
   - shopifypartnerships.com
   - superdrugmobile.com
+  - support.aiven.io
   - texis.itcapital.io
+  - uptime.aiven.io
   - vendorvoice.shopifycloud.com
+  - video.aiven.io
   - www.savers.co.uk
   - www.superdrugmobile.com
   - your-store.myshopify.com
@@ -241,84 +253,76 @@ programs:
     note: ''
   - pattern: ably.com
     note: ''
-  - pattern: '*.aiven.io'
-    note: ''
   - pattern: aiven.io
     note: ''
-  - pattern: '*.cloudinary.com'
-    note: ''
   - pattern: cloudinary.com
-    note: ''
-  - pattern: '*.atlassian.com'
-    note: ''
-  - pattern: atlassian.com
-    note: ''
-  - pattern: '*.asana.com'
-    note: ''
-  - pattern: asana.com
     note: ''
   - pattern: '*.shopify.com'
     note: ''
   - pattern: shopify.com
     note: ''
-  - pattern: '*.intercom.com'
-    note: ''
-  - pattern: intercom.com
-    note: ''
   - pattern: '*.capital.com'
     note: ''
-  - pattern: capital.com
-    note: ''
-  exceptions:
+  excluded:
+  - pattern: '*.email.shopify.com'
+    note: carried from shopify-h1 when it was switched off, 2026-12-11
+  - pattern: cdn.shopify.com
+    note: carried from shopify-h1 when it was switched off, 2026-12-11
+  - pattern: livechat.shopify.com
+    note: carried from shopify-h1 when it was switched off, 2026-12-11
+  - pattern: community.shopify.com
+    note: carried from shopify-h1 when it was switched off, 2026-12-11
+  - pattern: community.shopify.dev
+    note: carried from shopify-h1 when it was switched off, 2026-12-11
+  - pattern: supplier-portal.shopifycloud.com
+    note: carried from shopify-h1 when it was switched off, 2026-12-11
+  - pattern: shopify.photo
+    note: carried from shopify-h1 when it was switched off, 2026-12-11
+  - pattern: shopifypartnerships.com
+    note: carried from shopify-h1 when it was switched off, 2026-12-11
+  - pattern: shopifyevents.com
+    note: carried from shopify-h1 when it was switched off, 2026-12-11
+  disabled_by_ruling:
   - pattern: '*.aiven.io'
     reason: the record names aiven.io and its listed hosts but not the wildcard; this approval enables
       the wildcard, which is broader than the record
-    owner_decision: pending
-    raised: '2026-12-11'
+    ruling: 'owner, relayed 2026-12-11: narrow to the record'
   - pattern: '*.cloudinary.com'
     reason: the record names cloudinary.com and its listed hosts but not the wildcard; this approval enables
       the wildcard, which is broader than the record
-    owner_decision: pending
-    raised: '2026-12-11'
+    ruling: 'owner, relayed 2026-12-11: narrow to the record'
   - pattern: '*.atlassian.com'
     reason: the record names hosts, and none of them is *.atlassian.com; the record and this approval
       describe different surfaces of the programme
-    owner_decision: pending
-    raised: '2026-12-11'
+    ruling: 'owner, relayed 2026-12-11: narrow to the record'
   - pattern: atlassian.com
     reason: the record names hosts, and none of them is atlassian.com; the record and this approval describe
       different surfaces of the programme
-    owner_decision: pending
-    raised: '2026-12-11'
+    ruling: 'owner, relayed 2026-12-11: narrow to the record'
   - pattern: '*.asana.com'
     reason: the record names hosts, and none of them is *.asana.com; the record and this approval describe
       different surfaces of the programme
-    owner_decision: pending
-    raised: '2026-12-11'
+    ruling: 'owner, relayed 2026-12-11: narrow to the record'
   - pattern: asana.com
     reason: the record names hosts, and none of them is asana.com; the record and this approval describe
       different surfaces of the programme
-    owner_decision: pending
-    raised: '2026-12-11'
+    ruling: 'owner, relayed 2026-12-11: narrow to the record'
   - pattern: '*.intercom.com'
     reason: the record names hosts, and none of them is *.intercom.com; the record and this approval describe
       different surfaces of the programme
-    owner_decision: pending
-    raised: '2026-12-11'
+    ruling: 'owner, relayed 2026-12-11: narrow to the record'
   - pattern: intercom.com
     reason: the record names hosts, and none of them is intercom.com; the record and this approval describe
       different surfaces of the programme
-    owner_decision: pending
-    raised: '2026-12-11'
+    ruling: 'owner, relayed 2026-12-11: narrow to the record'
   - pattern: capital.com
     reason: the record names *.capital.com; this approval enables the apex capital.com, which the record
       does not name (neither form implies the other)
-    owner_decision: pending
-    raised: '2026-12-11'
+    ruling: 'owner, relayed 2026-12-11: narrow to the record'
 - id: shopify-h1
-  approved: true
-  live: true
-  status: approved
+  approved: false
+  live: false
+  status: not_approved
   evidence: legacy_label_copied_unverified
   approval:
     by: owner, relayed in chat
@@ -332,6 +336,8 @@ programs:
       path: /home/sandbox/estate/bounty-targets/programmes/shopify/scope.json
       hosts: 38
       kind: hosts
+  note: The record is not an approval. Every host this programme's record names is refused by the gate
+    until the owner approves it.
   record_hosts:
   - '*.email.shopify.com'
   - '*.myshopify.com'
@@ -371,71 +377,11 @@ programs:
   - vendorvoice.shopifycloud.com
   - www.shopify.com
   - your-store.myshopify.com
-  not_enabled_from_record:
-  - '*.myshopify.com'
-  - community.shopify.dev
-  - github.com
-  - itunes.apple.com
-  - myshopify.com
-  - play.google.com
-  - shopify.com
-  - shopifycloud.com
-  - shopifyevents.com
-  - shopifykloud.com
-  - shopifypartnerships.com
-  - your-store.myshopify.com
-  in_scope:
-  - pattern: partners.shopify.com
-    note: ''
-  - pattern: accounts.shopify.com
-    note: ''
-  - pattern: admin.shopify.com
-    note: ''
-  - pattern: shop.app
-    note: ''
-  - pattern: shop.com
-    note: ''
-  - pattern: shopify.plus
-    note: ''
-  - pattern: shopifyinbox.com
-    note: ''
-  - pattern: help.shop.app
-    note: ''
-  - pattern: arrive-server.shopifycloud.com
-    note: ''
-  - pattern: '*.shopify.com'
-    note: ''
-  - pattern: '*.shopify.io'
-    note: ''
-  - pattern: '*.shopifykloud.com'
-    note: ''
-  - pattern: '*.shopifycloud.com'
-    note: ''
-  - pattern: '*.shopifycs.com'
-    note: ''
-  - pattern: '*.shopifysvc.com'
-    note: ''
-  - pattern: '*.pci.shopifyinc.com'
-    note: ''
-  excluded:
-  - pattern: '*.email.shopify.com'
-    note: ''
-  - pattern: cdn.shopify.com
-    note: ''
-  - pattern: livechat.shopify.com
-    note: ''
-  - pattern: community.shopify.com
-    note: ''
-  - pattern: community.shopify.dev
-    note: ''
-  - pattern: supplier-portal.shopifycloud.com
-    note: ''
-  - pattern: shopify.photo
-    note: ''
-  - pattern: shopifypartnerships.com
-    note: ''
-  - pattern: shopifyevents.com
-    note: ''
+  in_scope: []
+  disabled_by_ruling:
+  - pattern: perlego.ai
+    reason: the programme is enabled by this approval
+    ruling: 'owner, relayed 2026-12-11: shopify-h1 is off'
 - id: oneplus-offline-fixture
   approved: false
   live: false
@@ -665,14 +611,16 @@ programs:
     note: Domains covered per the VRP
   exceptions:
   - pattern: perlego.com
-    reason: the record names *.perlego.com; this approval enables the apex perlego.com, which the record
-      does not name (neither form implies the other)
-    owner_decision: pending
+    reason: 'the record names *.perlego.com; this approval enables the apex perlego.com, which the record
+      does not name (neither form implies the other) - owner ruling 2026-12-11: it stays enabled because
+      there are active filed reports on the apex and the record wildcard does not cover it'
+    owner_decision: accepted
     raised: '2026-12-11'
   - pattern: perlego.ai
-    reason: the record names *.perlego.ai; this approval enables the apex perlego.ai, which the record
-      does not name (neither form implies the other)
-    owner_decision: pending
+    reason: 'the record names *.perlego.ai; this approval enables the apex perlego.ai, which the record
+      does not name (neither form implies the other) - owner ruling 2026-12-11: it stays enabled because
+      there are active filed reports on the apex and the record wildcard does not cover it'
+    owner_decision: accepted
     raised: '2026-12-11'
 - id: swisscom
   approved: true
@@ -700,20 +648,7 @@ programs:
   - local.ch
   - mycommerce.shop
   - search.ch
-  in_scope:
-  - pattern: swisscom.ch
-    note: SEED for the pipeline, which dispatches on an apex and derives *.<apex>. 5.2 says in principle
-      any Swisscom-owned asset is in scope and the list is non-exhaustive, but it also says testing a
-      non-declared asset is a violation, so this one is a judgement call and is flagged for the owner
-      rather than treated as settled.
-  - pattern: '*.swisscom.ch'
-    note: Swisscom (Schweiz) AG, in-scope line 102
-  - pattern: bluewin.ch
-    note: SEED, same judgement call as swisscom.ch
-  - pattern: '*.bluewin.ch'
-    note: Swisscom (Schweiz) AG, in-scope line 64
-  - pattern: '*.pk-complan.ch'
-    note: comPlan, in-scope line 42
+  in_scope: []
   excluded:
   - pattern: '*.cust.swisscom.ch'
     note: out-of-scope line 64
@@ -727,32 +662,29 @@ programs:
     note: out-of-scope line 82
   - pattern: '*.swisscom-umfrage.ch'
     note: out-of-scope line 83
-  exceptions:
+  disabled_by_ruling:
   - pattern: swisscom.ch
     reason: the record names hosts, and none of them is swisscom.ch; the record and this approval describe
       different surfaces of the programme
-    owner_decision: pending
-    raised: '2026-12-11'
+    ruling: 'owner, relayed 2026-12-11: narrow to the record'
   - pattern: '*.swisscom.ch'
     reason: the record names hosts, and none of them is *.swisscom.ch; the record and this approval describe
       different surfaces of the programme
-    owner_decision: pending
-    raised: '2026-12-11'
+    ruling: 'owner, relayed 2026-12-11: narrow to the record'
   - pattern: bluewin.ch
     reason: the record names hosts, and none of them is bluewin.ch; the record and this approval describe
       different surfaces of the programme
-    owner_decision: pending
-    raised: '2026-12-11'
+    ruling: 'owner, relayed 2026-12-11: narrow to the record'
   - pattern: '*.bluewin.ch'
     reason: the record names hosts, and none of them is *.bluewin.ch; the record and this approval describe
       different surfaces of the programme
-    owner_decision: pending
-    raised: '2026-12-11'
+    ruling: 'owner, relayed 2026-12-11: narrow to the record'
   - pattern: '*.pk-complan.ch'
     reason: the record names hosts, and none of them is *.pk-complan.ch; the record and this approval
       describe different surfaces of the programme
-    owner_decision: pending
-    raised: '2026-12-11'
+    ruling: 'owner, relayed 2026-12-11: narrow to the record'
+  note: 'Approved, and nothing enabled: every pattern this approval carried is named by no record, so
+    the gate refuses all of them until a record and an approval agree.'
 - id: ankr
   approved: false
   live: false

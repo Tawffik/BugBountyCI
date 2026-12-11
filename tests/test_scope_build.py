@@ -126,3 +126,51 @@ def test_build_is_deterministic(tmp_path):
     a, _f1, _r1 = scope_build.build(str(approvals), str(records))
     b, _f2, _r2 = scope_build.build(str(approvals), str(records))
     assert a == b
+
+
+def _lanes():
+    import check_lanes
+    return check_lanes, check_lanes.load()
+
+
+def test_the_ruling_narrowed_the_patterns_no_record_names():
+    """Owner ruling, relayed 2026-12-11: narrow to the record."""
+    c, (allow, deny) = _lanes()
+    for host in ("*.aiven.io", "*.cloudinary.com", "capital.com", "swisscom.ch", "bluewin.ch"):
+        assert not c.allowed(host, allow, deny), "%s should have been narrowed off" % host
+    # the record's own named hosts are untouched by a narrowing that only removes patterns
+    assert c.allowed("aiven.io", allow, deny)
+
+
+def test_perlego_apexes_stay_enabled_by_the_ruling():
+    c, (allow, deny) = _lanes()
+    assert c.allowed("perlego.com", allow, deny)
+    assert c.allowed("perlego.ai", allow, deny)
+    doc = load()
+    perlego = next(p for p in doc["programs"] if p["id"] == "perlego")
+    assert {e["pattern"] for e in perlego["exceptions"]} == {"perlego.com", "perlego.ai"}
+    assert all(e["owner_decision"] == "accepted" for e in perlego["exceptions"])
+
+
+def test_shopify_is_off_and_its_exclusions_still_deny():
+    """shopify-h1 approved: false on 2026-12-11; its deny list moved to the entry that still names shopify."""
+    c, (allow, deny) = _lanes()
+    doc = load()
+    shop = next(p for p in doc["programs"] if p["id"] == "shopify-h1")
+    assert shop["approved"] is False and shop["in_scope"] == []
+    assert not c.allowed("community.shopify.com", allow, deny)
+    assert not c.allowed("cdn.shopify.com", allow, deny)
+
+
+def test_nothing_is_enabled_without_a_written_reason():
+    doc = load()
+    for prog in doc["programs"]:
+        if not prog.get("approved") or not prog.get("in_scope"):
+            continue
+        record_hosts = prog.get("record_hosts") or []
+        accepted = {e["pattern"] for e in prog.get("exceptions") or [] if e.get("owner_decision") == "accepted"}
+        if not record_hosts:
+            continue
+        for entry in prog["in_scope"]:
+            assert entry["pattern"] in accepted or scope_build.named_by(entry["pattern"], record_hosts), (
+                "%s: %s is enabled with no record and no accepted exception" % (prog["id"], entry["pattern"]))
