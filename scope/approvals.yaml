@@ -1,3 +1,19 @@
+# The owner's approvals - the only hand-maintained part of the scope authority.
+#
+# scope/authoritative_scope.yaml is generated from this file plus the per-programme records in
+# Tawffik/bounty-targets (programmes/<slug>/scope.json). Edit this file, run
+# scripts/scope_build.py, and the authority follows.
+#
+# Per program:
+#   approved        whether the owner approved live traffic for it at all
+#   records         the record slugs this approval covers (facts come from the record)
+#   records_missing programmes covered by this approval that have no record yet - named, not dropped
+#   enabled         the patterns enabled for live traffic; each must be named by one of `records`
+#   excluded        the deny list, kept verbatim
+#   exceptions      an enabled pattern the record does not name, with the reason. An exception is a
+#                   finding for the owner, not a convenience.
+#   rate_limit_rps  the pacing the owner approved; the build never invents or changes one
+#   fixture         an offline fixture: never live traffic, kept only so the parser is exercised
 version: 1
 default_max_risk_tier: active_safe
 programs:

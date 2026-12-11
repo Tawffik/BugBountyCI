@@ -29,6 +29,12 @@ def test_authority_says_it_is_generated():
     assert "DO NOT HAND-EDIT" in text.splitlines()[0].upper() or "DO NOT HAND-EDIT" in text[:400].upper()
 
 
+def test_approvals_file_says_how_to_edit_it():
+    text = (ROOT / "scope" / "approvals.yaml").read_text(encoding="utf-8")
+    assert text.startswith("# The owner's approvals"), "approvals.yaml lost its header"
+    assert "scripts/scope_build.py" in text[:600]
+
+
 def test_not_approved_programmes_enable_nothing():
     doc = load()
     for prog in doc["programs"]:
