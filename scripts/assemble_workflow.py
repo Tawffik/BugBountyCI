@@ -57,8 +57,29 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--check", action="store_true", help="Compare payload with the committed workflow")
     ap.add_argument("--write-current", action="store_true",
                     help="Overwrite the committed workflow (explicit restore only)")
+    ap.add_argument("--write-payload", action="store_true",
+                    help="Regenerate the payload parts from the committed workflow (after an intentional edit)")
     ap.add_argument("--json", action="store_true", help="Machine-readable summary")
     args = ap.parse_args(argv)
+
+    if args.write_payload:
+        raw = CURRENT.read_bytes()
+        if not raw:
+            raise SystemExit(f"no committed workflow at {CURRENT}")
+        PARTS_DIR.mkdir(parents=True, exist_ok=True)
+        b64 = base64.b64encode(gzip.compress(raw, mtime=0)).decode("ascii")
+        chunk = 17600  # 176 lines of 100, the shape the committed parts already have
+        chunks = [b64[i:i + chunk] for i in range(0, len(b64), chunk)]
+        if len(chunks) > 1 and len(chunks[-1]) < 1024:
+            last = chunks.pop()
+            chunks[-1] = chunks[-1] + last
+        for p in sorted(PARTS_DIR.glob("part_*.b64")):
+            p.unlink()
+        for i, c in enumerate(chunks):
+            wrapped = "\n".join(c[j:j + 100] for j in range(0, len(c), 100))
+            (PARTS_DIR / f"part_{i}.b64").write_text(wrapped + "\n")
+        print(f"wrote {len(chunks)} payload parts from {CURRENT} ({len(raw)} bytes)")
+        return 0
 
     raw = assemble()
     parts = load_parts()

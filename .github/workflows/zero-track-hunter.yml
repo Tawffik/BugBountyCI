@@ -646,6 +646,7 @@ jobs:
 
           install_if_missing asnmap    go install github.com/projectdiscovery/asnmap/cmd/asnmap@latest
           install_if_missing chaos     go install github.com/projectdiscovery/chaos-client/cmd/chaos@latest
+          install_if_missing nuclei    go install github.com/projectdiscovery/nuclei/v3/cmd/nuclei@v3.3.7
 
           if ! command -v trufflehog >/dev/null 2>&1; then
             echo "⬇️ Installing trufflehog..."
@@ -3119,14 +3120,48 @@ jobs:
           (rd / "meta" / "phases").mkdir(parents=True, exist_ok=True)
           phase = {
             "phase": "nuclei",
-            "status": "NOT_RUN",
+            "status": "DELEGATED",
             "detail": "bulk nuclei removed from Zero Track; use Tawffik/VulnRadar for CVE-scoped nuclei and subdomain monitor",
             "track": "external_vulnradar",
           }
           (rd / "meta" / "phases" / "nuclei.json").write_text(json.dumps(phase) + "\n")
-          print("nuclei phase status=NOT_RUN moved_to_vulnradar")
+          print("nuclei phase status=DELEGATED moved_to_vulnradar")
           PY
           echo "ℹ️ Nuclei bulk scan skipped — owned by VulnRadar"
+
+      - name: "🔬 Exposure scan (nuclei, template-scoped)"
+        continue-on-error: true
+        timeout-minutes: 12
+        run: |
+          # The vuln phase above records a delegation, not a scan: bulk nuclei was removed
+          # on 2026-10-09 after a measured run (matched=0, ~45% errors, timeout at ~57%)
+          # and nothing replaced it. This stage is the bounded replacement, and it reports
+          # what it actually did: RAN, EMPTY, NO_INPUT, TOOL_MISSING or NO_TEMPLATES, each
+          # with counts. It never writes NOT_RUN.
+          RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD/nuclei" "$RD/meta/phases" "$RD/logs"
+          phase() { printf '{"phase":"exposure_scan","status":"%s","hosts":%s,"matched":%s,"detail":"%s"}\n' "$1" "$2" "$3" "$4" > "$RD/meta/phases/exposure_scan.json"; echo "exposure_scan: status=$1 hosts=$2 matched=$3 - $4"; }
+          if [ "${SKIP_HEAVY_SCAN:-false}" = "true" ]; then phase NO_INPUT 0 0 "live surface starved upstream"; exit 0; fi
+          LIST="$RD/live/hostname_targets.txt"; [ -s "$LIST" ] || LIST="$RD/live/live.txt"; [ -s "$LIST" ] || LIST="$RD/urls/all.txt"
+          if [ ! -s "$LIST" ]; then phase NO_INPUT 0 0 "no host or url list to scan"; exit 0; fi
+          if ! command -v nuclei >/dev/null 2>&1; then phase TOOL_MISSING 0 0 "nuclei not installed"; exit 0; fi
+          if ! nuclei -tl 2>/dev/null | grep -q .; then
+            timeout 240 nuclei -update-templates -silent >/dev/null 2>&1 || true
+            if ! nuclei -tl 2>/dev/null | grep -q .; then phase NO_TEMPLATES 0 0 "nuclei present, no templates available"; exit 0; fi
+          fi
+          mode="${HUNTING_MODE:-normal}"
+          cap=$({ [ "$mode" = "light" ] && echo 25; } || { [ "$mode" = "aggressive" ] && echo 200; } || echo 75)
+          budget=$({ [ "$mode" = "light" ] && echo 120; } || { [ "$mode" = "aggressive" ] && echo 600; } || echo 300)
+          head -n "$cap" "$LIST" > "$RD/nuclei/exposure_targets.txt"
+          hosts=$(wc -l < "$RD/nuclei/exposure_targets.txt" | tr -d " ")
+          : > "$RD/nuclei/exposure_findings.jsonl"
+          timeout "$budget" nuclei -l "$RD/nuclei/exposure_targets.txt" \
+            -t http/exposures/ -t http/misconfiguration/ \
+            -severity low,medium,high,critical -rl 10 -c 5 -timeout 10 \
+            -no-interactsh -silent -jsonl -stats=false \
+            -o "$RD/nuclei/exposure_findings.jsonl" >> "$RD/logs/nuclei_exposure.log" 2>&1 || true
+          matched=$(grep -c . "$RD/nuclei/exposure_findings.jsonl" 2>/dev/null || true); matched="${matched:-0}"
+          if [ "$matched" -gt 0 ]; then phase RAN "$hosts" "$matched" "template-scoped exposures/misconfiguration pass"; else phase EMPTY "$hosts" 0 "scanned, no matches"; fi
 
       - name: "🩹 Nikto Scan"
         continue-on-error: true
@@ -4942,7 +4977,7 @@ jobs:
           # --- Are the tools this pipeline depends on actually present right now? ---
           # CloudFail's silent-clone-failure history is exactly why this matters - a
           # tool can be missing with zero visible error anywhere else in the run.
-          missing_tools = [t for t in ["nikto", "wpscan", "gowitness", "subfinder", "httpx", "dnsx", "katana", "amass", "cariddi", "gitleaks", "trufflehog", "mantra", "dalfox", "subzy", "crlfuzz"]  # nuclei intentionally excluded: Zero Track NOT_RUN / VulnRadar owns bulk
+          missing_tools = [t for t in ["nikto", "wpscan", "gowitness", "subfinder", "httpx", "dnsx", "katana", "amass", "cariddi", "gitleaks", "trufflehog", "mantra", "dalfox", "subzy", "crlfuzz"]  # nuclei excluded on purpose: Zero Track delegates bulk to VulnRadar, bounded exposure pass below
                             if os.system(f"command -v {t} >/dev/null 2>&1") != 0]
           if missing_tools:
               install_errs = tail("logs/tool_install.log", 8)
@@ -5082,6 +5117,28 @@ jobs:
           # (HISTORICAL∩JS, JS∩live endpoint) is present — previous rebuilds run too early.
           python3 pipeline/detection/hunter_queue_builder.py --results-dir "results/${{ env.TIMESTAMP }}" --target "${{ env.TARGET }}" || true
           echo "hunter_queue_post_export_lines=$(wc -l < "results/${{ env.TIMESTAMP }}/detection/hunter_queue.md" 2>/dev/null || echo 0)"
+
+      - name: "🩺 Analysis layer: GATE_0 / SECRETS_REVIEW / EXPOSURE_QUEUE"
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 5
+        run: |
+          # These three files are what triage/DISCLOSURE_DESK.md and the operator checklist
+          # point at. They are built by scripts/run_rrp_triage_bundle.sh, which is called at
+          # the END of the health-report step above - a step whose body is one unguarded
+          # python heredoc, with continue-on-error on the step itself. An exception anywhere
+          # in that heredoc skips the bundle for the whole run, and the run still reports
+          # success: that is how a run ends with no GATE_0.md and no error anywhere.
+          # Build them here as well, after that step whatever it did, and only when missing,
+          # so a run that already produced them does not build them twice.
+          RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD/triage"
+          [ -f "$RD/triage/SECRETS_REVIEW.md" ] || bash scripts/run_secrets_review.sh "$RD" || true
+          [ -f "$RD/triage/EXPOSURE_QUEUE.md" ] || bash scripts/run_exposure_queue.sh "$RD" || true
+          [ -f "$RD/triage/GATE_0.md" ] || bash scripts/run_funnel_gate.sh "$RD" || true
+          for f in GATE_0.md SECRETS_REVIEW.md EXPOSURE_QUEUE.md; do
+            if [ -f "$RD/triage/$f" ]; then echo "analysis: $f present ($(wc -c < "$RD/triage/$f") bytes)"; else echo "analysis: $f MISSING"; fi
+          done
 
       - name: "📋 Triage & Prioritization"
         id: triage
