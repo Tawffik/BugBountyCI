@@ -4008,33 +4008,24 @@ jobs:
           # never a blind guess), narrowed to a curated real-world
           # SSRF-prone parameter-name list cross-pollinated with this
           # target's own vocabulary.json. Runs after OOB Setup (so
-          # $OOB_DOMAIN is available) and before Hunter Queue/Metrics/
-          # OOB Check below, so LEAD findings can register an
-          # Interactsh label and fire their OOB payload in time to be
-          # picked up by that shared step, AND so this run's own
-          # hunter_queue.md/metrics.json reflect what this engine found.
+          # $OOB_DOMAIN is available) and before Metrics Baseline/OOB
+          # Check below, so LEAD findings can register an Interactsh
+          # label and fire their OOB payload in time to be picked up by
+          # that shared step, AND so this run's own metrics.json reflects
+          # what this engine found. The Hunter Queue is rebuilt later,
+          # after OOB Check has written its findings.
           # See pipeline/detection/ssrf_engine.py and
           # pipeline/detection/adapters/interactsh.py.
           RD="$RD" TARGET="${{ env.TARGET }}" SCAN_USER_AGENT="$SCAN_USER_AGENT" \
             SSRF_USE_TOR=false OOB_DOMAIN="${OOB_DOMAIN:-}" \
             bash scripts/run_ssrf.sh 2>>"$RD/logs/ssrf.log" || true
 
-      - name: "📋 Hunter Queue (Unified V1)"
-        continue-on-error: true
-        timeout-minutes: 15
-        run: |
-          RD="results/${{ env.TIMESTAMP }}"
-          # Merges Access-Control + Open Redirect (detection/engine_results.json),
-          # IDOR (ai_agent/idor_findings.txt), and smart-fuzzing
-          # (smart-fuzzing/interesting.txt) into ONE prioritized
-          # detection/hunter_queue.md, so the researcher opens one file
-          # instead of cross-referencing several by hand. Runs after
-          # IDOR (the last of the three sources to finish) so all
-          # inputs are guaranteed to exist by this point. See
-          # pipeline/detection/hunter_queue_builder.py.
-          python3 pipeline/detection/hunter_queue_builder.py \
-            --results-dir "$RD" --target "${{ env.TARGET }}" || true
-
+      # The Hunter Queue is built only where its inputs already exist: the
+      # "🔗 Historical Pivot Bounded Validation → Hunter" step, the
+      # "🔀 Representation Differential" step, and the final rebuild in the export step
+      # ("Rebuild Hunter AFTER relationships/endpoints export"). A build sat here until
+      # 2026-12-11 and read oob_findings.txt, meta/relationships.jsonl and meta/vocabulary.json
+      # before any of them was written; its output was then overwritten three times.
       - name: "📊 Metrics Baseline"
         continue-on-error: true
         timeout-minutes: 2
@@ -4045,9 +4036,9 @@ jobs:
           # near-duplicate cluster detection - motivated directly by a
           # real run (okx.com) where 6 "INTERESTING" hits turned out on
           # manual review to be 2 real signal patterns reported 3 times
-          # each (same SPA catch-all-router behavior). Runs after
-          # Hunter Queue so detection/engine_results.json and
-          # smart-fuzzing/response_diffs.json both already exist. See
+          # each (same SPA catch-all-router behavior). Runs after the
+          # engines so detection/engine_results.json and
+          # smart-fuzzing/response_diffs.json already exist. See
           # pipeline/detection/metrics_builder.py.
           # parameter_intelligence.json is now generated earlier, in the
           # "SSRF Intelligence" step, specifically so its own findings
