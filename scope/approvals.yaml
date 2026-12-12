@@ -36,6 +36,12 @@ programs:
   - atlassian
   - asana
   - intercom
+  # 2026-12-12: `*.shopify.com` and `shopify.com` were enabled here and removed.
+  # The host's own programme row (shopify-h1) is not_approved with zero in_scope patterns,
+  # so the umbrella row was the only thing allowing shopify hosts, and an umbrella must not
+  # approve what a programme row refuses. Removing them denies every shopify host; the
+  # specific shopify exclusions below stay, and the record keeps its 37 hosts for the day
+  # shopify-h1 is approved. Nothing here is re-enabled without the owner's word.
   enabled:
   - pattern: '*.superdrug.com'
     note: ''
@@ -48,10 +54,6 @@ programs:
   - pattern: aiven.io
     note: ''
   - pattern: cloudinary.com
-    note: ''
-  - pattern: '*.shopify.com'
-    note: ''
-  - pattern: shopify.com
     note: ''
   - pattern: '*.capital.com'
     note: ''
