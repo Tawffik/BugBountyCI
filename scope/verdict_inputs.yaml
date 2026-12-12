@@ -2,12 +2,16 @@
 # Each lane fills only its column and gives a source. Never invent a value.
 global:
   hackerone_alias:
-    # The alias handle and its alias email are held privately (vault), not in this public
-    # repo. Left empty on purpose: under the schema an empty field is UNKNOWN and blocks
-    # GO, which is the correct state until a lane fills them from the private record.
-    handle: ""
+    # The handle is public: the platform prints it on his own profile, and the estate's account record carries it -
+    # `_shared/ACCOUNTS.md`, HackerOne row, "username `tawfiksolimantawfik`, displayed as `0xtefa
+    # (tawfiksolimantawfik)`", read 2026-12-12 04:15 EET. It was left empty until 2026-12-12 08:38 with a comment
+    # that called it private, which was wrong about the half that is printed on a public page and made the verdict
+    # read UNKNOWN for a fact the estate already held.
+    # The alias EMAIL is the private half and stays empty: under the schema an empty field is UNKNOWN and blocks GO,
+    # which is the correct state until a lane fills it from the vault.
+    handle: "tawfiksolimantawfik"
     email: ""
-    source: "owner-supplied 2026-12-03; value held privately and not recorded in this repo"
+    source: "handle: Tawffik/bounty-targets `_shared/ACCOUNTS.md`, HackerOne row (username `tawfiksolimantawfik`), read 2026-12-12 04:15 EET; the alias email is held privately in the vault and is not recorded in this repo"
   payment_setup:
     status: handled_by_owner_ruling
     blocks_go: false
