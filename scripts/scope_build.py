@@ -352,6 +352,36 @@ def report(doc, records):
     return "\n".join(lines)
 
 
+def drift_against_committed(doc, path=AUTHORITY):
+    """What the committed authority says that the records no longer say, and what it never learned.
+
+    Until 2026-12-12 08:35 `--check` compared enabled patterns with the records they claim to come from, and never
+    compared the committed file with what this build produces. So six programmes could hold a frozen record - eternal,
+    firo, lido-lend, reddit, soundcloud, zoho - and be named nowhere in the authority, which meant a lane holding a
+    valid record for any of them was refused by the gate as out of scope. That is two scope systems in one estate, and
+    this is the half that made it invisible.
+    """
+    try:
+        committed = yaml.safe_load(open(path, encoding="utf-8"))
+    except (OSError, yaml.YAMLError) as exc:
+        return ["the committed authority cannot be read (%s), so nothing can be said about coverage" % exc]
+    have = {p.get("id"): p for p in (committed.get("programs") or [])}
+    want = {p.get("id"): p for p in (doc.get("programs") or [])}
+    out = []
+    for slug in sorted(set(want) - set(have)):
+        out.append("%s: the record is on disk and the authority does not name it (a stage holding that record is "
+                   "refused as out of scope)" % slug)
+    for slug in sorted(set(have) - set(want)):
+        out.append("%s: the authority names it and no record is on disk" % slug)
+    for slug in sorted(set(have) & set(want)):
+        for field in ("in_scope", "excluded"):
+            a = sorted(e.get("pattern") for e in (have[slug].get(field) or []))
+            b = sorted(e.get("pattern") for e in (want[slug].get(field) or []))
+            if a != b:
+                out.append("%s: %s differs - committed %s, records %s" % (slug, field, a, b))
+    return out
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--records", default=os.path.join(os.path.dirname(ROOT), "bounty-targets", "programmes"))
@@ -387,8 +417,16 @@ def main(argv=None):
         unverifiable = [p["id"] for p in doc["programs"] if p.get("verification") == "unverifiable_from_record"]
         pending = [(p["id"], e["pattern"]) for p in doc["programs"]
                    for e in (p.get("exceptions") or []) if e.get("owner_decision") != "accepted"]
+        drift = drift_against_committed(doc)
         if findings:
             print("\nFAIL: an enabled pattern contradicts the record it claims to come from.")
+            return 1
+        if drift:
+            print("\nFAIL: the committed authority does not match the records it is built from (%d):" % len(drift))
+            for d in drift:
+                print("  - " + d)
+            print("  rebuild: python3 scripts/scope_build.py --records <bounty-targets>/programmes "
+                  "--records-ref \"$(git -C <bounty-targets> rev-parse --short HEAD)\"")
             return 1
         if args.strict and unverifiable:
             print("\nFAIL (strict): a record names no host, so its approval cannot be checked: %s"

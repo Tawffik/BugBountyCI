@@ -11,14 +11,14 @@
 # Rebuild: python3 scripts/scope_build.py --records ../bounty-targets/programmes
 # A hand edit here is overwritten by the next build and is a finding, not a change.
 #
-# records_ref: 3465b9d   records read: 41   built: 2026-12-12
+# records_ref: c88577245   records read: 48   built: 2026-12-12
 version: 2
 generated:
   by: scripts/scope_build.py
   do_not_edit: generated from scope/approvals.yaml + per-programme records; hand edits are overwritten
   records_dir: Tawffik/bounty-targets/programmes
-  records_ref: 3465b9d
-  records_read: 41
+  records_ref: c88577245
+  records_read: 48
   built_on: '2026-12-12'
 default_max_risk_tier: active_safe
 programs:
@@ -66,7 +66,7 @@ programs:
       kind: hosts
     shopify:
       path: programmes/shopify/scope.json
-      hosts: 38
+      hosts: 46
       kind: hosts
   record_hosts:
   - '*.ably-realtime.com'
@@ -125,6 +125,7 @@ programs:
   - ecom-data.superdrug.com
   - eduapp.backend-capital.com
   - education.backend-capital.com
+  - factures.shopify.io
   - falcon-bug-bounty-flag-pgsql-dev-sandbox.e.aivencloud.com
   - fly.io
   - github.com
@@ -134,6 +135,11 @@ programs:
   - help.capital.com
   - help.shop.app
   - innovation.superdrug.com
+  - invoices.shopify.cn
+  - invoices.shopify.de
+  - invoices.shopify.fr
+  - invoices.shopify.io
+  - invoices.shopify.jp
   - itunes.apple.com
   - livechat.shopify.com
   - main.realtime.ably.net
@@ -166,6 +172,7 @@ programs:
   - shopifypartnerships.com
   - superdrug.com
   - superdrugmobile.com
+  - supplier-portal.shopifycloud.com
   - support.aiven.io
   - texis.itcapital.io
   - uptime.aiven.io
@@ -173,6 +180,7 @@ programs:
   - video.aiven.io
   - videogp-api.superdrug.com
   - videogp.superdrug.com
+  - wearehackerone.com
   - www.savers.co.uk
   - www.shopify.com
   - www.superdrug.com
@@ -216,11 +224,17 @@ programs:
   - ecom-data.savers.co.uk
   - eduapp.backend-capital.com
   - education.backend-capital.com
+  - factures.shopify.io
   - falcon-bug-bounty-flag-pgsql-dev-sandbox.e.aivencloud.com
   - fly.io
   - github.com
   - help.aiven.io
   - help.shop.app
+  - invoices.shopify.cn
+  - invoices.shopify.de
+  - invoices.shopify.fr
+  - invoices.shopify.io
+  - invoices.shopify.jp
   - itunes.apple.com
   - livechat.shopify.com
   - main.realtime.ably.net
@@ -245,11 +259,13 @@ programs:
   - shopifykloud.com
   - shopifypartnerships.com
   - superdrugmobile.com
+  - supplier-portal.shopifycloud.com
   - support.aiven.io
   - texis.itcapital.io
   - uptime.aiven.io
   - vendorvoice.shopifycloud.com
   - video.aiven.io
+  - wearehackerone.com
   - www.savers.co.uk
   - www.shopify.com
   - www.superdrugmobile.com
@@ -344,7 +360,7 @@ programs:
   record_detail:
     shopify:
       path: programmes/shopify/scope.json
-      hosts: 38
+      hosts: 46
       kind: hosts
   note: The record is not an approval. Every host this programme's record names is refused by the gate
     until the owner approves it.
@@ -367,8 +383,14 @@ programs:
   - community.shopify.com
   - community.shopify.dev
   - devdegree.shopifycloud.com
+  - factures.shopify.io
   - github.com
   - help.shop.app
+  - invoices.shopify.cn
+  - invoices.shopify.de
+  - invoices.shopify.fr
+  - invoices.shopify.io
+  - invoices.shopify.jp
   - itunes.apple.com
   - livechat.shopify.com
   - myshopify.com
@@ -384,7 +406,9 @@ programs:
   - shopifyinbox.com
   - shopifykloud.com
   - shopifypartnerships.com
+  - supplier-portal.shopifycloud.com
   - vendorvoice.shopifycloud.com
+  - wearehackerone.com
   - www.shopify.com
   - your-store.myshopify.com
   in_scope: []
@@ -647,17 +671,283 @@ programs:
   record_detail:
     swisscom:
       path: programmes/swisscom/scope.json
-      hosts: 3
+      hosts: 136
       kind: hosts
   rate_limit_rps: 5
   record_hosts:
+  - '*.079.ch'
+  - '*.adapt-solutions.ch'
+  - '*.ajila.com'
+  - '*.audiovideo-sa.ch'
+  - '*.axept.ch'
+  - '*.blue-plus.ch'
+  - '*.blue.ch'
+  - '*.bluecinema.ch'
+  - '*.bluenews.ch'
+  - '*.blueplus.ch'
+  - '*.bluewin.ch'
+  - '*.cablex-toolbox.ch'
+  - '*.cablex.ch'
+  - '*.conextrade.com'
+  - '*.crowdinsider.ch'
+  - '*.cura-med.ch'
+  - '*.curabill.ch'
+  - '*.digital.deals'
+  - '*.digitalassessment.ch'
+  - '*.digitalone.ch'
+  - '*.directories.ch'
+  - '*.directoriesdata.ch'
+  - '*.e-directories.ch'
+  - '*.ealarm-safemode.ch'
+  - '*.ealarmstarter.ch'
+  - '*.ellb.ch'
+  - '*.etv.ch'
+  - '*.eventcore.io'
+  - '*.eventict.ch'
+  - '*.glipac.ch'
+  - '*.globalipaction.ch'
+  - '*.h-net.ch'
+  - '*.hcard.ch'
+  - '*.i-web-status.ch'
+  - '*.i-web.ch'
+  - '*.intswisscom.com'
+  - '*.ip-plus.net'
+  - '*.itnetx.ch'
+  - '*.jlr-connect.ch'
+  - '*.jls.ch'
+  - '*.jls.digital'
+  - '*.kit.ag'
+  - '*.kitag.com'
+  - '*.kitagcinemas.ch'
+  - '*.kmudigital.ch'
+  - '*.labnet.ch'
+  - '*.local.ch'
+  - '*.localcities.ch'
+  - '*.localclubs.ch'
+  - '*.localina.com'
+  - '*.localreservation.ch'
+  - '*.localsearch-business.ch'
+  - '*.localsearch-free.ch'
+  - '*.localsearch-hosting.ch'
+  - '*.localsearch.ch'
+  - '*.localsearch.tech'
+  - '*.localsearchweb.ch'
+  - '*.mccip.ch'
+  - '*.medicalconnector.ch'
+  - '*.medicalexchange.ch'
+  - '*.medicalshare.ch'
+  - '*.mucc-services.ch'
+  - '*.multisource.ch'
+  - '*.multisourcepro.ch'
+  - '*.mycablex.ch'
+  - '*.mycloud.ch'
+  - '*.mycloudswisscom.ch'
+  - '*.mycommerce.shop'
+  - '*.mylocalina.ch'
+  - '*.owt.swiss'
+  - '*.pk-complan.ch'
+  - '*.projectmm.ch'
+  - '*.provis.ch'
+  - '*.provisag.ch'
+  - '*.public-directory.ch'
+  - '*.pwlan.ch'
+  - '*.renovero.ch'
+  - '*.sbcdc.ch'
+  - '*.scbs.ch'
+  - '*.scdag.net'
+  - '*.scsstatic.ch'
+  - '*.sctv.ch'
+  - '*.search.ch'
+  - '*.securepop.ch'
+  - '*.sinso.ch'
+  - '*.smeoffer.ch'
+  - '*.sospos.ch'
+  - '*.swisscloud.io'
+  - '*.swisscom-alarm.ch'
+  - '*.swisscom-flaechen.ch'
+  - '*.swisscom-learningcenter.ch'
+  - '*.swisscom-mcc.ch'
+  - '*.swisscom-shop.ch'
+  - '*.swisscom-tv.com'
+  - '*.swisscom.ai'
+  - '*.swisscom.ch'
+  - '*.swisscom.com'
+  - '*.swisscomcdn.ch'
+  - '*.swisscomcloud.com'
+  - '*.swisscomras.ch'
+  - '*.swisscomstream.ch'
+  - '*.swissdigicert.ch'
+  - '*.swisslist.ch'
+  - '*.swisstrustcert.ch'
+  - '*.swisstrustroom.ch'
+  - '*.swisstrustroom.com'
+  - '*.teldas.ch'
+  - '*.teleclub.ch'
+  - '*.teleclubsport.ch'
+  - '*.triamed.ch'
+  - '*.truvami.com'
+  - '*.truvuna.ch'
+  - '*.u-s-p.ch'
+  - '*.united-security-providers.ch'
+  - '*.veertly.ch'
+  - '*.veertly.de'
+  - '*.viaas.ch'
+  - '*.videoinsider.ch'
+  - '*.volvo-online.ch'
+  - '*.websheep.com'
+  - '*.webtiser.ch'
+  - '*.webtiser.com'
+  - '*.wingo.ch'
+  - '*.worklink.ch'
+  - api.mailarchiver.mtfcloud.ch
+  - bgv.filecloud.mtfcloud.ch
+  - filecloud.mtfcloud.ch
   - local.ch
   - mycommerce.shop
   - search.ch
+  - status.mtfcloud.ch
+  - testsrv.numberportability.ch
+  - ws.numberportability.ch
+  - ws.testsrv.numberportability.ch
+  - www.numberportability.ch
+  - zabbix.mtf.li
   not_enabled_from_record:
+  - '*.079.ch'
+  - '*.adapt-solutions.ch'
+  - '*.ajila.com'
+  - '*.audiovideo-sa.ch'
+  - '*.axept.ch'
+  - '*.blue-plus.ch'
+  - '*.blue.ch'
+  - '*.bluecinema.ch'
+  - '*.bluenews.ch'
+  - '*.blueplus.ch'
+  - '*.bluewin.ch'
+  - '*.cablex-toolbox.ch'
+  - '*.cablex.ch'
+  - '*.conextrade.com'
+  - '*.crowdinsider.ch'
+  - '*.cura-med.ch'
+  - '*.curabill.ch'
+  - '*.digital.deals'
+  - '*.digitalassessment.ch'
+  - '*.digitalone.ch'
+  - '*.directories.ch'
+  - '*.directoriesdata.ch'
+  - '*.e-directories.ch'
+  - '*.ealarm-safemode.ch'
+  - '*.ealarmstarter.ch'
+  - '*.ellb.ch'
+  - '*.etv.ch'
+  - '*.eventcore.io'
+  - '*.eventict.ch'
+  - '*.glipac.ch'
+  - '*.globalipaction.ch'
+  - '*.h-net.ch'
+  - '*.hcard.ch'
+  - '*.i-web-status.ch'
+  - '*.i-web.ch'
+  - '*.intswisscom.com'
+  - '*.ip-plus.net'
+  - '*.itnetx.ch'
+  - '*.jlr-connect.ch'
+  - '*.jls.ch'
+  - '*.jls.digital'
+  - '*.kit.ag'
+  - '*.kitag.com'
+  - '*.kitagcinemas.ch'
+  - '*.kmudigital.ch'
+  - '*.labnet.ch'
+  - '*.local.ch'
+  - '*.localcities.ch'
+  - '*.localclubs.ch'
+  - '*.localina.com'
+  - '*.localreservation.ch'
+  - '*.localsearch-business.ch'
+  - '*.localsearch-free.ch'
+  - '*.localsearch-hosting.ch'
+  - '*.localsearch.ch'
+  - '*.localsearch.tech'
+  - '*.localsearchweb.ch'
+  - '*.mccip.ch'
+  - '*.medicalconnector.ch'
+  - '*.medicalexchange.ch'
+  - '*.medicalshare.ch'
+  - '*.mucc-services.ch'
+  - '*.multisource.ch'
+  - '*.multisourcepro.ch'
+  - '*.mycablex.ch'
+  - '*.mycloud.ch'
+  - '*.mycloudswisscom.ch'
+  - '*.mycommerce.shop'
+  - '*.mylocalina.ch'
+  - '*.owt.swiss'
+  - '*.pk-complan.ch'
+  - '*.projectmm.ch'
+  - '*.provis.ch'
+  - '*.provisag.ch'
+  - '*.public-directory.ch'
+  - '*.pwlan.ch'
+  - '*.renovero.ch'
+  - '*.sbcdc.ch'
+  - '*.scbs.ch'
+  - '*.scdag.net'
+  - '*.scsstatic.ch'
+  - '*.sctv.ch'
+  - '*.search.ch'
+  - '*.securepop.ch'
+  - '*.sinso.ch'
+  - '*.smeoffer.ch'
+  - '*.sospos.ch'
+  - '*.swisscloud.io'
+  - '*.swisscom-alarm.ch'
+  - '*.swisscom-flaechen.ch'
+  - '*.swisscom-learningcenter.ch'
+  - '*.swisscom-mcc.ch'
+  - '*.swisscom-shop.ch'
+  - '*.swisscom-tv.com'
+  - '*.swisscom.ai'
+  - '*.swisscom.ch'
+  - '*.swisscom.com'
+  - '*.swisscomcdn.ch'
+  - '*.swisscomcloud.com'
+  - '*.swisscomras.ch'
+  - '*.swisscomstream.ch'
+  - '*.swissdigicert.ch'
+  - '*.swisslist.ch'
+  - '*.swisstrustcert.ch'
+  - '*.swisstrustroom.ch'
+  - '*.swisstrustroom.com'
+  - '*.teldas.ch'
+  - '*.teleclub.ch'
+  - '*.teleclubsport.ch'
+  - '*.triamed.ch'
+  - '*.truvami.com'
+  - '*.truvuna.ch'
+  - '*.u-s-p.ch'
+  - '*.united-security-providers.ch'
+  - '*.veertly.ch'
+  - '*.veertly.de'
+  - '*.viaas.ch'
+  - '*.videoinsider.ch'
+  - '*.volvo-online.ch'
+  - '*.websheep.com'
+  - '*.webtiser.ch'
+  - '*.webtiser.com'
+  - '*.wingo.ch'
+  - '*.worklink.ch'
+  - api.mailarchiver.mtfcloud.ch
+  - bgv.filecloud.mtfcloud.ch
+  - filecloud.mtfcloud.ch
   - local.ch
   - mycommerce.shop
   - search.ch
+  - status.mtfcloud.ch
+  - testsrv.numberportability.ch
+  - ws.numberportability.ch
+  - ws.testsrv.numberportability.ch
+  - www.numberportability.ch
+  - zabbix.mtf.li
   in_scope: []
   excluded:
   - pattern: '*.cust.swisscom.ch'
@@ -957,12 +1247,73 @@ programs:
   record_detail:
     doit:
       path: programmes/doit/scope.json
-      hosts: 3
+      hosts: 5
       kind: hosts
   record_hosts:
   - '*.doit-intl.com'
   - '*.doit.com'
   - '*.perfectscale.io'
+  - help.doit.com
+  - trust.doit.com
+  in_scope: []
+  note: The record is not an approval. Every host this programme's record names is refused by the gate
+    until the owner approves it.
+- id: eternal
+  approved: false
+  live: false
+  status: not_approved
+  records:
+  - eternal
+  record_detail:
+    eternal:
+      path: programmes/eternal/scope.json
+      hosts: 29
+      kind: hosts
+  record_hosts:
+  - '*.blinkit.com'
+  - '*.district.in'
+  - '*.edition.in'
+  - '*.eternal.com'
+  - '*.grofer.io'
+  - '*.grofers.com'
+  - '*.hyperpure.com'
+  - '*.insider.in'
+  - '*.runnr.in'
+  - '*.ticketnew.com'
+  - '*.tktnew.com'
+  - '*.zdev.net'
+  - '*.zomans.com'
+  - '*.zomato.com'
+  - api.grofers.com
+  - api2.grofers.com
+  - apps.apple.com
+  - bistro-api.blinkit.com
+  - blinkit.com
+  - com.application.zomato
+  - com.application.zomato.district
+  - com.application.zomato.ordering
+  - com.application.zomatomerchant
+  - com.blinkit.bistro
+  - com.grofers.customerapp
+  - mcp-server.zomato.com
+  - play.google.com
+  - winecellar.zomato.com
+  - www.district.in
+  in_scope: []
+  note: The record is not an approval. Every host this programme's record names is refused by the gate
+    until the owner approves it.
+- id: firo
+  approved: false
+  live: false
+  status: not_approved
+  records:
+  - firo
+  record_detail:
+    firo:
+      path: programmes/firo/scope.json
+      hosts: 0
+      kind: no_hosts
+  record_hosts: []
   in_scope: []
   note: The record is not an approval. Every host this programme's record names is refused by the gate
     until the owner approves it.
@@ -1103,6 +1454,23 @@ programs:
   - login.pwn.intigriti.rocks
   - posthog.intigriti.com
   - www.intigriti.com
+  in_scope: []
+  note: The record is not an approval. Every host this programme's record names is refused by the gate
+    until the owner approves it.
+- id: lido-lend
+  approved: false
+  live: false
+  status: not_approved
+  records:
+  - lido-lend
+  record_detail:
+    lido-lend:
+      path: programmes/lido-lend/scope.json
+      hosts: 2
+      kind: hosts
+  record_hosts:
+  - docs.lido.fi
+  - github.com
   in_scope: []
   note: The record is not an approval. Every host this programme's record names is refused by the gate
     until the owner approves it.
@@ -1311,6 +1679,28 @@ programs:
   in_scope: []
   note: The record is not an approval. Every host this programme's record names is refused by the gate
     until the owner approves it.
+- id: reddit
+  approved: false
+  live: false
+  status: not_approved
+  records:
+  - reddit
+  record_detail:
+    reddit:
+      path: programmes/reddit/scope.json
+      hosts: 7
+      kind: hosts
+  record_hosts:
+  - '*.reddit.com'
+  - '*.snooguts.net'
+  - api.reddit.com
+  - gateway.reddit.com
+  - gql.reddit.com
+  - matrix.redditspace.com
+  - meta-api.reddit.com
+  in_scope: []
+  note: The record is not an approval. Every host this programme's record names is refused by the gate
+    until the owner approves it.
 - id: riot-games
   approved: false
   live: false
@@ -1343,6 +1733,29 @@ programs:
   - my.sellplus.ru
   - rowi.com
   - rowi.tbank.ru
+  in_scope: []
+  note: The record is not an approval. Every host this programme's record names is refused by the gate
+    until the owner approves it.
+- id: soundcloud
+  approved: false
+  live: false
+  status: not_approved
+  records:
+  - soundcloud
+  record_detail:
+    soundcloud:
+      path: programmes/soundcloud/scope.json
+      hosts: 8
+      kind: hosts
+  record_hosts:
+  - '*.s-cloud.net'
+  - '*.services.repostnetwork.com'
+  - '*.soundcloud.com'
+  - '*.soundcloud.org'
+  - api-*.soundcloud.com
+  - artists.soundcloud.com
+  - soundcloud.com
+  - soundcloud.org
   in_scope: []
   note: The record is not an approval. Every host this programme's record names is refused by the gate
     until the owner approves it.
@@ -1431,7 +1844,7 @@ programs:
   record_detail:
     tiktok:
       path: programmes/tiktok/scope.json
-      hosts: 30
+      hosts: 36
       kind: hosts
   record_hosts:
   - '*.pipopay.com'
@@ -1440,6 +1853,7 @@ programs:
   - '*.tiktokcdn.com'
   - '*.tiktokpublishers.com'
   - '*.tiktokv.com'
+  - academy-outbound-ads.tiktok.com
   - ads.tiktok.com
   - affiliate-id.tokopedia.com
   - business.tiktok.com
@@ -1461,7 +1875,12 @@ programs:
   - seller-id.tokopedia.com
   - shop-id.tokopedia.com
   - shop.tiktok.com
+  - soundonw.us
   - tiktok.com
+  - tiktokcdn-us.com
+  - tiktokv.us
+  - usds.tiktok.com
+  - usdsjv.tiktok.com
   - www.pangleglobal.com
   - www.soundon.global
   in_scope: []
@@ -1476,12 +1895,19 @@ programs:
   record_detail:
     vercel:
       path: programmes/vercel/scope.json
-      hosts: 3
+      hosts: 10
       kind: hosts
   record_hosts:
+  - '*.vercel.app'
+  - '*.vercel.com'
+  - '*.vercel.live'
   - github.com
   - next.js
   - nextjs.org
+  - v0.app
+  - v0.dev
+  - vercel.app
+  - vercel.com
   in_scope: []
   note: The record is not an approval. Every host this programme's record names is refused by the gate
     until the owner approves it.
