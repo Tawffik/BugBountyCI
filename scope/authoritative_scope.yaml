@@ -11,14 +11,14 @@
 # Rebuild: python3 scripts/scope_build.py --records ../bounty-targets/programmes
 # A hand edit here is overwritten by the next build and is a finding, not a change.
 #
-# records_ref: c88577245   records read: 48   built: 2026-12-12
+# records_ref: 2f685502f   records read: 50   built: 2026-12-12
 version: 2
 generated:
   by: scripts/scope_build.py
   do_not_edit: generated from scope/approvals.yaml + per-programme records; hand edits are overwritten
   records_dir: Tawffik/bounty-targets/programmes
-  records_ref: c88577245
-  records_read: 48
+  records_ref: 2f685502f
+  records_read: 50
   built_on: '2026-12-12'
 default_max_risk_tier: active_safe
 programs:
@@ -1679,6 +1679,28 @@ programs:
   in_scope: []
   note: The record is not an approval. Every host this programme's record names is refused by the gate
     until the owner approves it.
+- id: plaid
+  approved: false
+  live: false
+  status: not_approved
+  records:
+  - plaid
+  record_detail:
+    plaid:
+      path: programmes/plaid/scope.json
+      hosts: 7
+      kind: hosts
+  record_hosts:
+  - cdn.plaid.com
+  - dashboard.plaid.com
+  - demo.plaid.com
+  - my.plaid.com
+  - plaid.com
+  - production.plaid.com
+  - secure.plaid.com
+  in_scope: []
+  note: The record is not an approval. Every host this programme's record names is refused by the gate
+    until the owner approves it.
 - id: reddit
   approved: false
   live: false
@@ -1810,6 +1832,21 @@ programs:
   - seller.temu.com
   - temu.com
   - www.temu.com
+  in_scope: []
+  note: The record is not an approval. Every host this programme's record names is refused by the gate
+    until the owner approves it.
+- id: temu-2fa
+  approved: false
+  live: false
+  status: not_approved
+  records:
+  - temu-2fa
+  record_detail:
+    temu-2fa:
+      path: programmes/temu-2fa/scope.json
+      hosts: 0
+      kind: no_hosts
+  record_hosts: []
   in_scope: []
   note: The record is not an approval. Every host this programme's record names is refused by the gate
     until the owner approves it.
