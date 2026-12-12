@@ -11,15 +11,15 @@
 # Rebuild: python3 scripts/scope_build.py --records ../bounty-targets/programmes
 # A hand edit here is overwritten by the next build and is a finding, not a change.
 #
-# records_ref: 67fabcd7b   records read: 40   built: 2026-12-11
+# records_ref: 3465b9d   records read: 41   built: 2026-12-12
 version: 2
 generated:
   by: scripts/scope_build.py
   do_not_edit: generated from scope/approvals.yaml + per-programme records; hand edits are overwritten
   records_dir: Tawffik/bounty-targets/programmes
-  records_ref: 67fabcd7b
-  records_read: 40
-  built_on: '2026-12-11'
+  records_ref: 3465b9d
+  records_read: 41
+  built_on: '2026-12-12'
 default_max_risk_tier: active_safe
 programs:
 - id: bbci-measurement
@@ -180,27 +180,35 @@ programs:
   - your-store.myshopify.com
   not_enabled_from_record:
   - '*.ably-realtime.com'
+  - '*.email.shopify.com'
   - '*.itcapital.io'
   - '*.myshopify.com'
   - '*.pci.shopifyinc.com'
   - '*.realtime.ably.net'
   - '*.savers.co.uk'
+  - '*.shopify.com'
   - '*.shopify.io'
   - '*.shopifycloud.com'
   - '*.shopifycs.com'
   - '*.shopifykloud.com'
   - '*.shopifysvc.com'
   - 3cxby.itcapital.io
+  - accounts.shopify.com
+  - admin.shopify.com
   - affiliates.backend-capital.com
   - aivencloud.com
   - aivenhelp.zendesk.com
   - api.cloudinary.com
   - api.savers.co.uk
   - app.savers.co.uk
+  - apps.shopify.com
   - aquarium.aiven.io
   - arrive-server.shopifycloud.com
+  - bugbounty.shopify.com
   - bugcrowdninja.com
   - campaign.savers.co.uk
+  - cdn.shopify.com
+  - community.shopify.com
   - community.shopify.dev
   - control.ably.net
   - devdegree.shopifycloud.com
@@ -214,11 +222,13 @@ programs:
   - help.aiven.io
   - help.shop.app
   - itunes.apple.com
+  - livechat.shopify.com
   - main.realtime.ably.net
   - media.savers.co.uk
   - mediaflows.cloudinary.com
   - myshopify.com
   - nsolid-test-console.shopifycloud.com
+  - partners.shopify.com
   - play.google.com
   - realtime.ably.io
   - regatta.aiven.io
@@ -227,6 +237,7 @@ programs:
   - savers.co.uk
   - shop.app
   - shop.com
+  - shopify.com
   - shopify.plus
   - shopifycloud.com
   - shopifyevents.com
@@ -240,6 +251,7 @@ programs:
   - vendorvoice.shopifycloud.com
   - video.aiven.io
   - www.savers.co.uk
+  - www.shopify.com
   - www.superdrugmobile.com
   - your-store.myshopify.com
   in_scope:
@@ -254,10 +266,6 @@ programs:
   - pattern: aiven.io
     note: ''
   - pattern: cloudinary.com
-    note: ''
-  - pattern: '*.shopify.com'
-    note: ''
-  - pattern: shopify.com
     note: ''
   - pattern: '*.capital.com'
     note: ''
@@ -1540,6 +1548,26 @@ programs:
   record_hosts:
   - wordfence.com
   - www.wordfence.com
+  in_scope: []
+  note: The record is not an approval. Every host this programme's record names is refused by the gate
+    until the owner approves it.
+- id: zoho
+  approved: false
+  live: false
+  status: not_approved
+  records:
+  - zoho
+  record_detail:
+    zoho:
+      path: programmes/zoho/scope.json
+      hosts: 5
+      kind: hosts
+  record_hosts:
+  - books.zoho.com
+  - bugbounty.zohocorp.com
+  - desk.zoho.com
+  - manageengine.com
+  - zoho.com
   in_scope: []
   note: The record is not an approval. Every host this programme's record names is refused by the gate
     until the owner approves it.
