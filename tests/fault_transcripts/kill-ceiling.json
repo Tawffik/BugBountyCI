@@ -70,10 +70,10 @@
   "phase_failures": [],
   "health_overall": "## Overall: \ud83d\udd34 BROKEN \u2014 critical stage failure",
   "expected_gate_exit": 1,
-  "expected_gate_line": "step s_url_collection was cancelled - it hit its timeout ceiling and its stage never finished, so do not read the stage as clean",
+  "expected_gate_line": "step s_url_collection was cancelled - the step or the run was cancelled before it finished, so do not read the stage as clean",
   "gate_stdout": [
     "::error::this run did not measure what it reports:",
-    "::error::step s_url_collection was cancelled - it hit its timeout ceiling and its stage never finished, so do not read the stage as clean",
+    "::error::step s_url_collection was cancelled - the step or the run was cancelled before it finished, so do not read the stage as clean",
     "::error::critical phase: \u26a0\ufe0f **url_collection phase file absent** \u2014 this stage did not report, so do not read the stage as EMPTY_VALID. A missing file means the step either never ran or died before it could write one; check the step log for that name.",
     "::error::pipeline health verdict: \ud83d\udd34 BROKEN \u2014 critical stage failure",
     "phase failure gate: 3 reason(s) - see above"
