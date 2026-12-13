@@ -6,8 +6,6 @@ Every workflow run in this repository since 2026-12-07T14:24:15Z has been create
 
 Cause, measured on 13 December: private repositories drew no runner while a public repository on the same account ran ten steps in the same minute. https://github.com/Tawffik/BugBountyCI/actions/runs/49160189137 (0 steps, no runner) beside https://github.com/Tawffik/hunter-runner-public/actions/runs/49160308861 (ten steps, success). It is the private-repository allowance, not the workflow and not the token.
 
-Decision, 13 December 2026: this repository stays private permanently. There is no public window. CI returns when the spending limit is raised or at the monthly reset, and until then the suite runs locally and the gate is enforced locally.
-
 ## Setting up `BB_SCOPE_DATA`
 
 The scope records are not in this repository. They name live programmes and the hosts a run may touch, so
@@ -26,9 +24,19 @@ There is no default and no fallback to a copy in the tree. If the variable is un
 absent authority. The suites that assert against the real authority skip when it is unset; everything else
 runs, so a checkout without the records still tests the code.
 
-## This repository was public on 13 December 2026
+## Why this repository is public
 
-BugBountyCI was made public at 22:55 EET on 13 December 2026 for one reason: private repositories on this account had been drawing no runner since 2026-12-07T14:24:15Z, and a public repository draws on the free runner pool. The exit condition is a green run on a real runner: the workflow checks, the phase gate and the fault-transcript suite. It goes back to private when that run is green, not before. It was not meant to be public for its own sake, and it was not public before that date; if you are reading it later and it is still public, the exit condition has not been met.
+BugBountyCI is public so that GitHub Actions will run it. Private repositories on this account stopped being
+assigned a runner at 2026-12-07T14:24:15Z: a dispatch on a public repository on the same account ran ten steps
+in the same minute that a private one was created, given no runner and finished in three seconds. Public
+repositories draw on the free runner pool, so this one is public.
+
+It went public for that reason on 13 December 2026 at 22:55 EET, went back to private for three minutes that
+night while a data question was settled, and has been public since. It was not public before that date.
+
+There is no exit condition tied to a green run. Whether it goes back to private is the owner's decision, and
+until he makes it this is the tree CI runs on. It carries no capture data and no scope records: the test
+fixtures are synthetic and the scope records live outside the repository behind `BB_SCOPE_DATA`.
 
 
 **Authorized reconnaissance and security-signal pipeline on GitHub Actions.**
