@@ -26,11 +26,13 @@ _ROOT = Path(__file__).resolve().parents[1]
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 from pipeline.scope import in_scope_url, resolve_target_domain  # noqa: E402
+import os as _os, sys as _sys
+_sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
+import scope_guard  # noqa: E402
 
 DEFAULT_BUDGET = 120
 BACKUP_SUFFIXES = (".bak", ".old", ".orig", "~")
 MAP_SUFFIX = ".map"
-UA = os.environ.get("SCAN_USER_AGENT", "Mozilla/5.0 BugBountyCI-derived-disclosure/1.0")
 
 # High-ROI misconfiguration / disclosure paths (passive GET only). Never CONFIRMED.
 # Ordered roughly by historical bug-bounty yield; budget truncates.
@@ -313,7 +315,7 @@ def candidates_from_paths(rd: Path, cap: int) -> list[tuple[str, str]]:
 def probe(url: str, timeout: float = 6.0) -> tuple[int | None, str, str]:
     req = urllib.request.Request(
         url,
-        headers={"User-Agent": UA, "Accept": "*/*"},
+        headers=scope_guard.headers_or_exit(url, {"Accept": "*/*"}),
         method="GET",
     )
     try:

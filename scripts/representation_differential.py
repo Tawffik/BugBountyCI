@@ -27,10 +27,12 @@ import time
 import urllib.error
 import urllib.request
 from urllib.parse import urlparse
+import os as _os, sys as _sys
+_sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
+import scope_guard  # noqa: E402
 
 DEFAULT_BUDGET = 25  # pairs ≈ up to 50 GETs
 TIMEOUT_S = 8
-UA = os.environ.get("SCAN_USER_AGENT", "BugBountyCI-RepDiff/1.0")
 
 API_HINT = re.compile(
     # Path-segment oriented — avoid font false positives (/figtree/v9/...)
@@ -58,7 +60,7 @@ def probe(url: str, accept: str) -> dict:
 
     req = urllib.request.Request(
         url, method="GET",
-        headers={"User-Agent": UA, "Accept": accept},
+        headers=scope_guard.headers_or_exit(url, {"Accept": accept}),
     )
     opener = urllib.request.build_opener(NoRedirect, urllib.request.HTTPSHandler(context=ctx))
     try:

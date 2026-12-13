@@ -32,11 +32,13 @@ _ROOT = _P(__file__).resolve().parents[1]
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 from pipeline.scope import in_scope_url  # noqa: E402
+import os as _os, sys as _sys
+_sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
+import scope_guard  # noqa: E402
 
 
 DEFAULT_BUDGET = 40
 TIMEOUT_S = 8
-UA = os.environ.get("SCAN_USER_AGENT", "BugBountyCI-HistoricalValidate/1.0")
 
 
 def path_key(u: str) -> str:
@@ -142,7 +144,7 @@ def probe(url: str, timeout: int = TIMEOUT_S) -> dict:
     req = urllib.request.Request(
         url,
         method="GET",
-        headers={"User-Agent": UA, "Accept": "*/*"},
+        headers=scope_guard.headers_or_exit(url, {"Accept": "*/*"}),
     )
     # do not follow redirects automatically — use custom opener
     class NoRedirect(urllib.request.HTTPRedirectHandler):

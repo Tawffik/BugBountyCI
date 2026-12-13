@@ -17,6 +17,9 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+import os as _os, sys as _sys
+_sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
+import scope_guard  # noqa: E402
 
 # (name, header_regex OR body_regex)
 HEADER_RULES = [
@@ -50,6 +53,8 @@ BODY_RULES = [
 
 
 def curl_probe(url: str, timeout: int, ua: str) -> tuple[int, str, str]:
+    # the agent comes from the authority, not from the caller
+    ua = scope_guard.headers_or_exit(url, {})["User-Agent"]
     """Return (status, headers_text, body_sample)."""
     cmd = [
         "curl", "-skL", "--max-time", str(timeout),

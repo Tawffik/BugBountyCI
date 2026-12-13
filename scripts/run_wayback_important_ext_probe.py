@@ -27,6 +27,9 @@ if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
 from pipeline.scope import in_scope_url  # noqa: E402
+import os as _os, sys as _sys
+_sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
+import scope_guard  # noqa: E402
 
 try:
     from scripts.classify_info_disclosure_body import classify_fixed_path_body
@@ -110,7 +113,6 @@ SOURCES = (
     "urls/all.txt",  # last resort, still filtered by EXT
 )
 
-UA = "BugBountyCI-wayback-important-ext/1.0"
 
 
 def _lines(path: Path, limit: int) -> list[str]:
@@ -147,7 +149,7 @@ def _normalize(url: str) -> str:
 
 
 def _probe(url: str, timeout: float = 8.0) -> dict[str, Any]:
-    req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "*/*"}, method="GET")
+    req = urllib.request.Request(url, headers=scope_guard.headers_or_exit(url, {"Accept": "*/*"}), method="GET")
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             status = int(getattr(resp, "status", None) or resp.getcode())

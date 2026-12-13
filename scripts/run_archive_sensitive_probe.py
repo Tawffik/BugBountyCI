@@ -18,6 +18,9 @@ _ROOT = Path(__file__).resolve().parents[1]
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 from pipeline.scope import in_scope_url  # noqa: E402
+import os as _os, sys as _sys
+_sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
+import scope_guard  # noqa: E402
 
 SENS = re.compile(
     r"(\.env($|\?|\.)|\.git|/backup|\.bak($|\?)|\.sql($|\?)|\.map($|\?)|"
@@ -50,7 +53,7 @@ def _lines(path: Path, limit: int) -> list[str]:
 def _fetch(url: str, timeout: float = 12.0) -> dict[str, Any]:
     req = urllib.request.Request(
         url,
-        headers={"User-Agent": "BugBountyCI-archive-sensitive-probe"},
+        headers=scope_guard.headers_or_exit(url, {}),
         method="GET",
     )
     try:

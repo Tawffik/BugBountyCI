@@ -19,6 +19,9 @@ _ROOT = Path(__file__).resolve().parents[1]
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 from pipeline.scope import in_scope_url  # noqa: E402
+import os as _os, sys as _sys
+_sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
+import scope_guard  # noqa: E402
 
 SENS = re.compile(
     r"(?i)(\.env|\.git|/backup|\.bak|\.sql|\.zip|\.tar|\.map(\?|$)|"
@@ -32,7 +35,7 @@ SPA = ("<!doctype html", "<html", "__next_data__", 'id="root"')
 
 def _fetch(url: str) -> tuple[int | None, str]:
     req = urllib.request.Request(
-        url, headers={"User-Agent": "BugBountyCI-priority-disclosure"}, method="GET"
+        url, headers=scope_guard.headers_or_exit(url, {}), method="GET"
     )
     try:
         with urllib.request.urlopen(req, timeout=10) as resp:

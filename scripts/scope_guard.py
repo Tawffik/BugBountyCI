@@ -1,0 +1,178 @@
+#!/usr/bin/env python3
+"""scope_guard - the gate every request to a programme host passes before it is sent.
+
+Why this exists. `scope/authoritative_scope.yaml` records, per programme, the pacing the owner
+approved (`rate_limit_rps`) and the headers the programme's own policy requires
+(`required_headers`). Nothing read either field before a request went out: every probe script
+carried its own hardcoded User-Agent, so a programme whose policy says "User-Agent must contain X,
+under five requests a second" was probed with a different agent at an unmeasured rate.
+
+An empty field is not "none required". It is "not recorded", and that difference decides whether a
+request is allowed. So this module refuses rather than defaulting:
+
+  host not in the authority                   -> refuse
+  programme with no rate_limit_rps            -> refuse, naming the programme and the field
+  programme with no required_headers          -> refuse, naming the programme and the field
+  no User-Agent among the required headers    -> refuse
+  a User-Agent that is a description          -> refuse (a value that cannot be sent verbatim is
+                                                 not a value; the test is a space with no "/",
+                                                 which real agent strings all carry)
+
+Use it at the request site, not earlier:
+
+    from scope_guard import headers_for, pace
+    headers = headers_for(url, {"Accept": "*/*"})   # raises ScopeTermsError
+    pace(url)                                        # raises ScopeTermsError; returns rps
+    ... send the request with those headers ...
+
+`headers_for` never returns a default agent. A probe that cannot get one from the authority does not
+run, and a caller that catches ScopeTermsError to carry on is choosing to probe a programme whose
+terms are unknown - not a decision this module makes for it.
+
+CLI, for the shell pipeline and for the self-test:
+
+    python3 scripts/scope_guard.py --check https://api.example.com/x   # 0 allowed, 1 refused, 2 cannot check
+    python3 scripts/scope_guard.py --show  https://api.example.com/x   # the terms as JSON
+"""
+from __future__ import annotations
+
+import argparse
+import importlib.util
+import json
+import os
+import sys
+import urllib.parse
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+AUTHORITY = os.path.join(HERE, "..", "scope", "authoritative_scope.yaml")
+
+
+class ScopeTermsError(RuntimeError):
+    """The authority does not carry usable request terms for this host."""
+
+
+def _check_lanes():
+    spec = importlib.util.spec_from_file_location(
+        "check_lanes", os.path.join(HERE, "..", "scope", "check_lanes.py"))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def host_of(target: str) -> str:
+    """Accept a URL, a host or host:port and return the bare lower-case host."""
+    t = str(target).strip()
+    if "://" in t:
+        t = urllib.parse.urlsplit(t).hostname or ""
+    else:
+        t = t.split("/")[0].split(":")[0]
+    return t.lower().rstrip(".")
+
+
+def terms(target: str, authority: str = AUTHORITY) -> dict:
+    """The authority's terms for a host, unmodified. No defaults are applied."""
+    h = host_of(target)
+    info = _check_lanes().limits_for(h, authority)
+    return {"host": h, "programs": info.get("programs") or [],
+            "rate_limit_rps": info.get("rate_limit_rps"),
+            "required_headers": list(info.get("required_headers") or [])}
+
+
+def require_terms(target: str, authority: str = AUTHORITY) -> dict:
+    """The terms for a host, or ScopeTermsError. Never returns a default."""
+    t = terms(target, authority)
+    h, programs = t["host"], t["programs"]
+    if not programs:
+        raise ScopeTermsError(f"{h}: not in the authority - refusing")
+    label = ", ".join(programs)
+    if t["rate_limit_rps"] is None:
+        raise ScopeTermsError(
+            f"{h}: {label} records no rate_limit_rps. Record the pacing the policy allows in "
+            f"scope/authoritative_scope.yaml before probing; an empty field is not 'no limit'.")
+    if not t["required_headers"]:
+        raise ScopeTermsError(
+            f"{h}: {label} records no required_headers. Record what the programme's policy "
+            f"requires in scope/authoritative_scope.yaml before probing; an empty field is not "
+            f"'none required'.")
+    return t
+
+
+def _split_header(entry: str):
+    if ":" not in entry:
+        return None
+    name, _, value = entry.partition(":")
+    return name.strip(), value.strip()
+
+
+def headers_for(target: str, base: dict | None = None, authority: str = AUTHORITY) -> dict:
+    """Headers to send, taken from the authority. Raises rather than defaulting."""
+    t = require_terms(target, authority)
+    out = dict(base or {})
+    ua = None
+    for entry in t["required_headers"]:
+        pair = _split_header(entry)
+        if not pair:
+            raise ScopeTermsError(f"{t['host']}: required_headers entry {entry!r} is not 'Name: value'")
+        name, value = pair
+        if not value:
+            raise ScopeTermsError(f"{t['host']}: required header {name!r} has no value recorded")
+        if name.lower() == "user-agent":
+            if " " in value and "/" not in value:
+                raise ScopeTermsError(
+                    f"{t['host']}: the recorded User-Agent {value!r} is a description, not a value "
+                    f"that can be sent. Record the literal string the policy names.")
+            ua = value
+        out[name] = value
+    if ua is None:
+        raise ScopeTermsError(
+            f"{t['host']}: required_headers records no User-Agent, and a request without one from "
+            f"the authority does not run.")
+    out["User-Agent"] = ua
+    return out
+
+
+def pace(target: str, authority: str = AUTHORITY) -> float:
+    """Requests per second the owner approved for this host. Raises rather than defaulting."""
+    return float(require_terms(target, authority)["rate_limit_rps"])
+
+
+def headers_or_exit(target: str, base: dict | None = None, authority: str = AUTHORITY) -> dict:
+    """headers_for, but a refusal ends the process with exit 3.
+
+    Probe scripts use this so a refusal cannot be swallowed by a broad `except` and read as
+    "no result": a stage that did not run must not look like a stage that found nothing.
+    """
+    try:
+        return headers_for(target, base, authority)
+    except ScopeTermsError as e:
+        print(f"REFUSED {e}", file=sys.stderr)
+        raise SystemExit(3)
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--check", metavar="URL")
+    ap.add_argument("--show", metavar="URL")
+    ap.add_argument("--authority", default=AUTHORITY)
+    a = ap.parse_args()
+    if not a.check and not a.show:
+        ap.print_usage(sys.stderr)
+        return 2
+    try:
+        if a.show:
+            print(json.dumps(require_terms(a.show, a.authority), indent=2))
+        else:
+            h = headers_for(a.check, authority=a.authority)
+            print(json.dumps({"allowed": True, "host": host_of(a.check),
+                              "headers": sorted(h), "rps": pace(a.check, a.authority)}))
+        return 0
+    except ScopeTermsError as e:
+        print(f"REFUSED {e}", file=sys.stderr)
+        return 1
+    except Exception as e:  # cannot check is not a pass
+        print(f"CANNOT CHECK {type(e).__name__}: {e}", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

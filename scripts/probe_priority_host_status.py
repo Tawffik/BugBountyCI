@@ -26,13 +26,16 @@ except Exception:
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from scope_host import host_in_scope, url_host  # noqa: E402
+import os as _os, sys as _sys
+_sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
+import scope_guard  # noqa: E402
 
 
 def status_of(url: str) -> int | None:
     req = urllib.request.Request(
         url,
         method="GET",
-        headers={"User-Agent": "BugBountyCI-priority-status"},
+        headers=scope_guard.headers_or_exit(url, {}),
     )
     try:
         with urllib.request.urlopen(req, timeout=8) as resp:
