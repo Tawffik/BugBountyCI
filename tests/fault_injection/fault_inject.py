@@ -454,6 +454,20 @@ REQUIRED_TRANSCRIPT_FIELDS = ("id", "stage", "swallowed_by", "input",
                               "expected_gate_exit", "expected_gate_line")
 
 
+def workflow_pin(repo: Path) -> dict:
+    """The two things a transcript depends on: the gate's body and the step ids."""
+    import hashlib
+    import yaml
+    doc = yaml.safe_load((repo / ".github/workflows/zero-track-hunter.yml").read_text())
+    steps = doc["jobs"]["full_scan"]["steps"]
+    gate = next(s for s in steps if s.get("name") == "\U0001f6a6 Phase Failure Gate")
+    return {
+        "gate_step_sha256": hashlib.sha256(gate.get("run", "").encode()).hexdigest(),
+        "step_ids_sha256": hashlib.sha256(
+            "\n".join(str(s.get("id", "")) for s in steps).encode()).hexdigest(),
+    }
+
+
 def transcript_for(fn_name: str, res: dict, sb: Path) -> dict:
     """One failing run, recorded so it can be replayed and asserted."""
     rd = results_dir(sb)
@@ -543,6 +557,7 @@ def main() -> int:
             t = transcript_for(fn.__name__, res, sb)
             t["workflow_sha256"] = __import__("hashlib").sha256(
                 (wf.repo / ".github/workflows/zero-track-hunter.yml").read_bytes()).hexdigest()
+            t["workflow_pin"] = workflow_pin(wf.repo)
             missing = [f for f in REQUIRED_TRANSCRIPT_FIELDS if not t.get(f) and t.get(f) != 0]
             if missing:
                 print("TRANSCRIPT MISSING", missing)

@@ -14,12 +14,14 @@ Regenerate the transcripts with:
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import subprocess
 import sys
 from pathlib import Path
 
 import pytest
+import yaml
 
 REPO = Path(__file__).resolve().parents[1]
 TRANSCRIPTS = Path(__file__).resolve().parent / "fault_transcripts"
@@ -27,7 +29,21 @@ GATE = REPO / "scripts" / "phase_gate.py"
 ALLOWLIST = REPO / ".github" / "phase_gate_allowlist.txt"
 
 REQUIRED = ("id", "stage", "swallowed_by", "input",
-            "expected_gate_exit", "expected_gate_line")
+            "expected_gate_exit", "expected_gate_line", "workflow_pin")
+
+WORKFLOW = REPO / ".github" / "workflows" / "zero-track-hunter.yml"
+GATE_STEP = "\U0001f6a6 Phase Failure Gate"
+
+
+def workflow_pin() -> dict:
+    """What a transcript depends on: the gate's body and the step ids it names."""
+    steps = yaml.safe_load(WORKFLOW.read_text())["jobs"]["full_scan"]["steps"]
+    gate = next(s for s in steps if s.get("name") == GATE_STEP)
+    return {
+        "gate_step_sha256": hashlib.sha256(gate.get("run", "").encode()).hexdigest(),
+        "step_ids_sha256": hashlib.sha256(
+            "\n".join(str(s.get("id", "")) for s in steps).encode()).hexdigest(),
+    }
 
 
 def transcript_paths() -> list[Path]:
@@ -73,6 +89,25 @@ def test_transcript_names_its_evidence(path: Path) -> None:
     assert t["stage"].get("step_id"), f"{path.name} does not name the stage"
     assert t["input"].get("fault"), f"{path.name} does not name the input"
     assert "recorded_on" in t, f"{path.name} does not say where it was recorded"
+
+
+@pytest.mark.parametrize("path", transcript_paths(), ids=lambda p: p.stem)
+def test_transcript_still_matches_the_workflow(path: Path) -> None:
+    """A transcript that does not pin its input is a claim about a run, not a test.
+
+    The pin covers the gate step's body and the step ids, so an unrelated edit to
+    the workflow does not trip it and a change that the replay actually depends on
+    does. When it trips, the transcript is stale: regenerate it.
+    """
+    t = json.loads(path.read_text())
+    pin = t.get("workflow_pin") or {}
+    now = workflow_pin()
+    changed = [k for k in now if pin.get(k) != now[k]]
+    assert not changed, (
+        f"{path.name} was recorded against a different workflow ({', '.join(changed)} "
+        f"changed). The replay would otherwise be testing a workflow that no longer "
+        f"exists. Regenerate: python3 tests/fault_injection/fault_inject.py "
+        f"--repo <clone> --out /tmp/fi --transcripts tests/fault_transcripts")
 
 
 @pytest.mark.parametrize("path", transcript_paths(), ids=lambda p: p.stem)

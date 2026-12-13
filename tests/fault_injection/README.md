@@ -42,10 +42,26 @@ no network, no scanner tools and no runner.
 * **It does not cover the ceiling trap.** The harness kills with SIGKILL, which
   cannot be trapped, so the TERM trap on the long steps never fires here. Those
   transcripts are carried by the step-outcome rule.
-* **It is not one per stage of the workflow.** There are six, one per class of
-  failure that was measured on 2026-12-13, plus a control. Adding a stage means
-  adding a scenario to `fault_inject.py`, regenerating, and letting the replay
-  check it.
+* **It is not one per stage of the workflow.** Six recorded failing runs is not
+  coverage of 83 stages, and anyone reading "six recorded failing runs" should not
+  conclude the pipeline is covered. There are six, one per class of failure that
+  was measured on 2026-12-13, plus a control. Adding a stage means adding a
+  scenario to `fault_inject.py`, regenerating, and letting the replay check it.
+
+## When the workflow changes
+
+Each transcript pins the two things the replay depends on: the sha256 of the gate
+step's body, and the sha256 of the list of step ids. The replay test compares both
+with the workflow on disk and **fails** when either has moved, naming the file and
+the command to regenerate. It does not warn and it does not silently test against
+a workflow that no longer exists: a transcript that does not pin its input is a
+claim about a run rather than a test.
+
+An edit the replay does not depend on - a comment, a step's `timeout-minutes`, a
+new step with its own id - does not trip it, because the pin covers the gate body
+and the id list rather than the whole file. Both behaviours are checked by hand:
+appending a comment to the workflow leaves 19 tests passing, and changing one
+character of the gate step fails the pin test for every transcript.
 
 ## Adding a scenario
 
