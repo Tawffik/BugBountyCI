@@ -871,7 +871,6 @@ jobs:
         timeout-minutes: 50
         run: |
           RD="results/${{ env.TIMESTAMP }}"
-          trap '_rc=$?; echo "phase subdomain_enumeration/ceiling exit $_rc" >> "$RD/logs/phase_failures.txt" 2>/dev/null || true' TERM
           TARGET="${{ env.TARGET }}"
           echo "🔍 Subfinder..."
           # BUGFIX: subfinder/assetfinder/amass(-passive) only ever query third-party
@@ -1121,7 +1120,6 @@ jobs:
         timeout-minutes: 25
         run: |
           RD="results/${{ env.TIMESTAMP }}"
-          trap '_rc=$?; echo "phase asn_cidr_discovery/ceiling exit $_rc" >> "$RD/logs/phase_failures.txt" 2>/dev/null || true' TERM
           : > "$RD/subdomains/asn_ips.txt"
           mkdir -p "$RD/meta"
           if [ -n "${{ env.PDCP_API_KEY }}" ] && command -v asnmap >/dev/null; then
@@ -1519,7 +1517,6 @@ jobs:
         timeout-minutes: 30
         run: |
           RD="results/${{ env.TIMESTAMP }}"
-          trap '_rc=$?; echo "phase wayback_important_extensions_live_200_40/ceiling exit $_rc" >> "$RD/logs/phase_failures.txt" 2>/dev/null || true' TERM
           mkdir -p "$RD/info_disclosure" "$RD/meta/phases" "$RD/logs" "$RD/urls"
           BUDGET=80
           case "${HUNTING_MODE:-normal}" in
@@ -1543,7 +1540,6 @@ jobs:
           # Run once early so derived/info-disc/Easy-Wins consumers in mid-run
           # can see archive leads; export step may refresh with a higher budget.
           RD="results/${{ env.TIMESTAMP }}"
-          trap '_rc=$?; echo "phase archive_sensitive_probe_early_tips_mile/ceiling exit $_rc" >> "$RD/logs/phase_failures.txt" 2>/dev/null || true' TERM
           mkdir -p "$RD/info_disclosure" "$RD/meta/phases" "$RD/logs"
           if [ -f scripts/run_archive_sensitive_probe.py ]; then
             python3 scripts/run_archive_sensitive_probe.py --results-dir "$RD" --target "$TARGET" --budget 40 \
@@ -1562,7 +1558,6 @@ jobs:
         timeout-minutes: 45
         run: |
           RD="results/${{ env.TIMESTAMP }}"
-          trap '_rc=$?; echo "phase javascript_analysis/ceiling exit $_rc" >> "$RD/logs/phase_failures.txt" 2>/dev/null || true' TERM
           INPUT="$RD/urls/all.txt"
           mode="${HUNTING_MODE:-normal}"
           cap=$({ [ "$mode" = "light" ] && echo 100; } || { [ "$mode" = "aggressive" ] && echo 500; } || echo 200)
@@ -1864,7 +1859,6 @@ jobs:
           # engines entirely, so they catch things the regexes above miss -
           # this is additive, not a replacement for the step above.
           RD="results/${{ env.TIMESTAMP }}"
-          trap '_rc=$?; echo "phase js_deep_extraction_linkfinder_mantra_car/ceiling exit $_rc" >> "$RD/logs/phase_failures.txt" 2>/dev/null || true' TERM
           mkdir -p "$RD/js_deep"
           BODIES_DIR="$RD/js/bodies"
 
@@ -1990,7 +1984,6 @@ jobs:
           #   Arjun    → BEFORE Parameter Intelligence (feeds PI)
           # Dalfox/Corsy/CRLFuzz moved to "Late fed scanners" AFTER PI+API.
           RD="results/${{ env.TIMESTAMP }}"
-          trap '_rc=$?; echo "phase early_scanners_wafw00f_subzy_arjun_feed/ceiling exit $_rc" >> "$RD/logs/phase_failures.txt" 2>/dev/null || true' TERM
           mkdir -p "$RD/targeted" "$RD/logs" "$RD/meta/phases"
           AUTH_ARGS=()
           [ -n "${{ env.AUTH_COOKIE }}" ] && AUTH_ARGS+=(--headers "Cookie: ${{ env.AUTH_COOKIE }}")
@@ -2067,7 +2060,6 @@ jobs:
           # Case study #142/#143: step burned full 28m (1681s) on expensive_targets
           # cross-product (hosts×paths×proxychains). Budget died with little signal.
           RD="results/${{ env.TIMESTAMP }}"
-          trap '_rc=$?; echo "phase information_disclosure_scan_git_backups/ceiling exit $_rc" >> "$RD/logs/phase_failures.txt" 2>/dev/null || true' TERM
           mkdir -p "$RD/info_disclosure" "$RD/meta/phases" "$RD/logs"
           # Bounded probe evidence for body classifier (PR #14 contract)
           : > "$RD/info_disclosure/probe_results.jsonl"
@@ -2250,7 +2242,6 @@ jobs:
         timeout-minutes: 35
         run: |
           RD="results/${{ env.TIMESTAMP }}"
-          trap '_rc=$?; echo "phase source_map_analysis/ceiling exit $_rc" >> "$RD/logs/phase_failures.txt" 2>/dev/null || true' TERM
           # Stage-local outputs (do not wipe derived_disclosure prior map hits)
           mkdir -p "$RD/source_maps/analysis"
           : > "$RD/source_maps/analysis/found.txt"
@@ -2294,7 +2285,6 @@ jobs:
         timeout-minutes: 30
         run: |
           RD="results/${{ env.TIMESTAMP }}"
-          trap '_rc=$?; echo "phase ai_infrastructure_reconnaissance_strix_m/ceiling exit $_rc" >> "$RD/logs/phase_failures.txt" 2>/dev/null || true' TERM
           mkdir -p "$RD/ai_infra"
           INPUT="$RD/live/hostname_targets.txt"
           [ -s "$INPUT" ] || INPUT="$RD/live/scan_order.txt"
@@ -2442,7 +2432,6 @@ jobs:
         timeout-minutes: 35
         run: |
           RD="results/${{ env.TIMESTAMP }}"
-          trap '_rc=$?; echo "phase extended_recon_github_vhosts_cloud_stora/ceiling exit $_rc" >> "$RD/logs/phase_failures.txt" 2>/dev/null || true' TERM
           TARGET="${{ env.TARGET }}"
           BASE_NAME="$(echo "$TARGET" | sed -E 's/\.(com|net|org|io|ch|co|dev|app)(\.[a-z]{2})?$//' | sed -E 's/.*\.//')"
 
@@ -2587,7 +2576,6 @@ jobs:
         timeout-minutes: 25
         run: |
           RD="results/${{ env.TIMESTAMP }}"
-          trap '_rc=$?; echo "phase cloud_origin_discovery_cloudfail_cloakqu/ceiling exit $_rc" >> "$RD/logs/phase_failures.txt" 2>/dev/null || true' TERM
           : > "$RD/cloud/cloudfail.txt"
           : > "$RD/cloud/cloakquest.txt"
           if [ -f /tmp/CloudFail/cloudfail/__main__.py ]; then
@@ -2641,7 +2629,6 @@ jobs:
           # reportable WAF-bypass finding on its own, independent of anything
           # else in this pipeline.
           RD="results/${{ env.TIMESTAMP }}"
-          trap '_rc=$?; echo "phase direct_to_origin_ip_probe_signals_only_n/ceiling exit $_rc" >> "$RD/logs/phase_failures.txt" 2>/dev/null || true' TERM
           : > "$RD/waf_bypass/origin_bypass.txt"
 
           # Extract plausible IPv4 candidates from both discovery tools' free-
@@ -2711,7 +2698,6 @@ jobs:
           # touching the pipeline itself. If the file isn't present, this
           # step just skips cleanly.
           RD="results/${{ env.TIMESTAMP }}"
-          trap '_rc=$?; echo "phase ip_spoofing_header_bypass_optional_legac/ceiling exit $_rc" >> "$RD/logs/phase_failures.txt" 2>/dev/null || true' TERM
           WORDLIST=".github/wordlists/ip-spoof-headers.txt"
           : > "$RD/waf_bypass/ip_spoof_bypass.txt"
 
@@ -2783,7 +2769,6 @@ jobs:
         timeout-minutes: 45
         run: |
           RD="results/${{ env.TIMESTAMP }}"
-          trap '_rc=$?; echo "phase api_discovery/ceiling exit $_rc" >> "$RD/logs/phase_failures.txt" 2>/dev/null || true' TERM
           INPUT="$RD/live/hostname_targets.txt"
           [ -s "$INPUT" ] || INPUT="$RD/live/expensive_targets.txt"
           [ -s "$INPUT" ] || INPUT="$RD/live/scan_order.txt"
@@ -2837,7 +2822,6 @@ jobs:
         timeout-minutes: 50
         run: |
           RD="results/${{ env.TIMESTAMP }}"
-          trap '_rc=$?; echo "phase content_discovery_fuzzing/ceiling exit $_rc" >> "$RD/logs/phase_failures.txt" 2>/dev/null || true' TERM
           mkdir -p "$RD/fuzzing" "$RD/smart-fuzzing" "$RD/logs"
           : > "$RD/fuzzing/discovered.txt"
 
@@ -2940,7 +2924,6 @@ jobs:
         timeout-minutes: 20
         run: |
           RD="results/${{ env.TIMESTAMP }}"
-          trap '_rc=$?; echo "phase parameter_intelligence/ceiling exit $_rc" >> "$RD/logs/phase_failures.txt" 2>/dev/null || true' TERM
           mkdir -p "$RD/detection"
           # Gap I: build endpoint→parameter map AFTER Content Discovery / Smart Fuzzing
           # and BEFORE Access-Control / Open-Redirect / SSRF so engines
@@ -2962,7 +2945,6 @@ jobs:
           AUTH_COOKIE: ${{ env.AUTH_COOKIE }}
         run: |
           RD="results/${{ env.TIMESTAMP }}"
-          trap '_rc=$?; echo "phase late_fed_scanners_dalfox_corsy_crlfuzz_a/ceiling exit $_rc" >> "$RD/logs/phase_failures.txt" 2>/dev/null || true' TERM
           TARGET="${{ env.TARGET }}"
           mkdir -p "$RD/logs" "$RD/targeted" "$RD/feed"
           # Ensure Corsy present (same install path as toolchain)
@@ -2984,7 +2966,6 @@ jobs:
         timeout-minutes: 20
         run: |
           RD="results/${{ env.TIMESTAMP }}"
-          trap '_rc=$?; echo "phase priority_host_status_blocked_surface/ceiling exit $_rc" >> "$RD/logs/phase_failures.txt" 2>/dev/null || true' TERM
           TARGET="${{ env.TARGET }}"
           if [ -f scripts/build_blocked_surface.py ]; then
             python3 scripts/build_blocked_surface.py --results-dir "$RD" 2>>"$RD/logs/blocked_surface.log" || true
@@ -3002,7 +2983,6 @@ jobs:
         timeout-minutes: 30
         run: |
           RD="results/${{ env.TIMESTAMP }}"
-          trap '_rc=$?; echo "phase access_control_intelligence_v1/ceiling exit $_rc" >> "$RD/logs/phase_failures.txt" 2>/dev/null || true' TERM
           mkdir -p "$RD/detection"
           # First real engine on pipeline/detection/'s Detection Engine
           # Framework. Reads the 401/403 hits Content Discovery Fuzzing
@@ -3028,7 +3008,6 @@ jobs:
           SMART_403_MAX_ENDPOINTS: "12"
         run: |
           RD="results/${{ env.TIMESTAMP }}"
-          trap '_rc=$?; echo "phase smart_403_bypass_bounded_after_access_co/ceiling exit $_rc" >> "$RD/logs/phase_failures.txt" 2>/dev/null || true' TERM
           export RD TARGET
           mkdir -p "$RD/logs" "$RD/detection" "$RD/meta/phases"
           # Notion Smart 403 Framework — adaptive techniques on observed 401/403 only
@@ -3049,7 +3028,6 @@ jobs:
         timeout-minutes: 25
         run: |
           RD="results/${{ env.TIMESTAMP }}"
-          trap '_rc=$?; echo "phase open_redirect_intelligence_v1/ceiling exit $_rc" >> "$RD/logs/phase_failures.txt" 2>/dev/null || true' TERM
           mkdir -p "$RD/detection"
           # Second real engine on the Detection Engine Framework.
           # Candidates only come from redirect-like parameters
@@ -3070,7 +3048,6 @@ jobs:
         timeout-minutes: 40
         run: |
           RD="results/${{ env.TIMESTAMP }}"
-          trap '_rc=$?; echo "phase security_analysis/ceiling exit $_rc" >> "$RD/logs/phase_failures.txt" 2>/dev/null || true' TERM
           SECONDS=0
           SOFT_LIMIT=1080
           budget_ok() { [ "$SECONDS" -lt "$SOFT_LIMIT" ]; }
@@ -3126,7 +3103,6 @@ jobs:
         timeout-minutes: 20
         run: |
           RD="results/${{ env.TIMESTAMP }}"
-          trap '_rc=$?; echo "phase cms_fingerprint_wordpress/ceiling exit $_rc" >> "$RD/logs/phase_failures.txt" 2>/dev/null || true' TERM
           : > "$RD/files/cms_findings.txt"
           if ! grep -qi 'wordpress' "$RD/live/tech.json" 2>/dev/null; then
             echo "ℹ️ No WordPress detected via tech-detect, skipping CMS checks"
@@ -3200,7 +3176,6 @@ jobs:
         timeout-minutes: 25
         run: |
           RD="results/${{ env.TIMESTAMP }}"
-          trap '_rc=$?; echo "phase screenshots/ceiling exit $_rc" >> "$RD/logs/phase_failures.txt" 2>/dev/null || true' TERM
           mkdir -p "$RD/screenshots"
           SCREEN_LIST="$RD/live/hostname_targets.txt"; [ -s "$SCREEN_LIST" ] || SCREEN_LIST="$RD/live/scan_order.txt"; [ -s "$SCREEN_LIST" ] || SCREEN_LIST="$RD/live/live.txt"
           if [ -s "$SCREEN_LIST" ] && command -v gowitness >/dev/null; then
@@ -3268,7 +3243,6 @@ jobs:
             exit 0
           fi
           RD="results/${{ env.TIMESTAMP }}"
-          trap '_rc=$?; echo "phase nikto_scan/ceiling exit $_rc" >> "$RD/logs/phase_failures.txt" 2>/dev/null || true' TERM
           : > "$RD/nuclei/nikto_findings.txt"
           NIKTO_LIST="$RD/live/hostname_targets.txt"; [ -s "$NIKTO_LIST" ] || NIKTO_LIST="$RD/live/expensive_targets.txt"; [ -s "$NIKTO_LIST" ] || NIKTO_LIST="$RD/live/scan_order.txt"
           if ! command -v nikto >/dev/null 2>&1; then
@@ -4137,7 +4111,6 @@ jobs:
         timeout-minutes: 30
         run: |
           RD="results/${{ env.TIMESTAMP }}"
-          trap '_rc=$?; echo "phase ssrf_intelligence_v1/ceiling exit $_rc" >> "$RD/logs/phase_failures.txt" 2>/dev/null || true' TERM
           mkdir -p "$RD/detection" "$RD/ai_agent"
           # parameter_intelligence.json is generated after Content Discovery /
           # Smart Fuzzing and before Access-Control + Open-Redirect (Gap I order fix).
@@ -4831,7 +4804,6 @@ jobs:
         timeout-minutes: 20
         run: |
           RD="results/${{ env.TIMESTAMP }}"
-          trap '_rc=$?; echo "phase historical_pivot_bounded_validation_hunt/ceiling exit $_rc" >> "$RD/logs/phase_failures.txt" 2>/dev/null || true' TERM
           # Close the loop: HISTORICAL_PATH_CURRENT_HOST → bounded GET → evidence
           # → re-run Hunter Queue so actionable validations appear in detection/hunter_queue.md
           # Budget keeps this from becoming a request amplifier.
@@ -4850,7 +4822,6 @@ jobs:
         timeout-minutes: 20
         run: |
           RD="results/${{ env.TIMESTAMP }}"
-          trap '_rc=$?; echo "phase representation_differential_accept_html/ceiling exit $_rc" >> "$RD/logs/phase_failures.txt" 2>/dev/null || true' TERM
           # Intelligence-driven candidates only; bounded budget; not a second fuzz engine.
           python3 scripts/representation_differential.py --results-dir "$RD" --target "${{ env.TARGET }}" --budget 25 || true
           if [ -f "$RD/info_disclosure/representation_summary.json" ]; then
@@ -5620,3 +5591,4 @@ jobs:
             --results-dir "$RD" \
             --steps /tmp/phase_gate_steps.json \
             --allowlist .github/phase_gate_allowlist.txt
+
