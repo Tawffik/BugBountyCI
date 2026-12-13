@@ -1,0 +1,148 @@
+#!/usr/bin/env python3
+"""Phase Failure Gate.
+
+Fails the run when a stage did not measure what the run reports. Four checks,
+each one a fact the pipeline can verify about itself:
+
+  1. every step's own outcome (from the GitHub steps context) is success, or is
+     on the advisory allowlist. A step that is `continue-on-error: true` still
+     reports its raw `outcome`, so this sees failures the green tick hides.
+  2. `logs/phase_failures.txt` exists. A run whose failure log never appeared
+     cannot claim "every core tool invocation exited 0".
+  3. every critical phase wrote its status file, and none says ERROR/PARTIAL.
+  4. the pipeline health verdict is not BROKEN.
+
+Exit 0 only when all four hold. Exit 1 prints one `::error::` per reason.
+
+  python3 scripts/phase_gate.py --results-dir results/123-4 \
+      --steps /tmp/steps.json --allowlist .github/phase_gate_allowlist.txt
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+# a step that is allowed to fail without making the run untrustworthy
+DEFAULT_ADVISORY = {
+    "s_check_for_newer_tool_versions",
+    "s_discord_notification",
+    "s_save_snapshot_cache",
+}
+
+PHASE_BAD_MARKERS = (
+    "phase file absent",
+    "phase=not_configured",
+    "phase=ERROR",
+    "phase=PARTIAL",
+    "phase file malformed",
+    "phase file unexpected type",
+)
+
+
+def load_allowlist(path: str | None) -> set[str]:
+    allow = set(DEFAULT_ADVISORY)
+    if not path:
+        return allow
+    p = Path(path)
+    if not p.exists():
+        return allow
+    for line in p.read_text(errors="replace").splitlines():
+        line = line.strip()
+        if line and not line.startswith("#"):
+            allow.add(line)
+    return allow
+
+
+def step_errors(steps_path: str | None, allow: set[str]) -> list[str]:
+    """A step whose raw outcome was failure or cancelled, minus the allowlist."""
+    if not steps_path:
+        return ["no steps context was supplied - the gate cannot see step outcomes"]
+    p = Path(steps_path)
+    if not p.exists():
+        return [f"steps context {steps_path} does not exist"]
+    try:
+        data = json.loads(p.read_text() or "{}")
+    except (OSError, ValueError) as exc:
+        return [f"steps context unreadable: {exc}"]
+    if not isinstance(data, dict):
+        return ["steps context is not an object"]
+    errors = []
+    for sid, st in sorted(data.items()):
+        if not isinstance(st, dict):
+            continue
+        outcome = str(st.get("outcome") or st.get("conclusion") or "").lower()
+        if sid in allow or outcome not in ("failure", "cancelled"):
+            continue
+        if outcome == "cancelled":
+            errors.append(
+                f"step {sid} was cancelled - it hit its timeout ceiling and its "
+                f"stage never finished, so do not read the stage as clean")
+        else:
+            errors.append(f"step {sid} outcome=failure")
+    return errors
+
+
+def failure_log_errors(rd: Path) -> list[str]:
+    f = rd / "logs" / "phase_failures.txt"
+    if not f.exists():
+        return ["logs/phase_failures.txt was never created - the failure log itself "
+                "did not report, which is not the same fact as no failures"]
+    body = f.read_text(errors="replace").strip()
+    if not body:
+        return []
+    return [f"phase failure: {line}" for line in body.splitlines() if line.strip()]
+
+
+def phase_integrity_errors(rd: Path) -> list[str]:
+    try:
+        from collect_phase_integrity_flags import collect_phase_integrity_flags
+    except Exception as exc:  # pragma: no cover - import is local to the repo
+        return [f"phase integrity check unavailable: {exc}"]
+    errors = []
+    for flag in collect_phase_integrity_flags(str(rd)):
+        if any(marker in flag for marker in PHASE_BAD_MARKERS):
+            errors.append(f"critical phase: {flag.lstrip('- ')}")
+    return errors
+
+
+def health_errors(rd: Path) -> list[str]:
+    report = rd / "meta" / "pipeline_health.md"
+    if not report.exists():
+        return []
+    for line in report.read_text(errors="replace").splitlines():
+        if line.startswith("## Overall:") and "BROKEN" in line:
+            return [f"pipeline health verdict: {line.split('## Overall:', 1)[1].strip()}"]
+    return []
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description="Fail the run when a stage did not report.")
+    ap.add_argument("--results-dir", required=True)
+    ap.add_argument("--steps", help="JSON of the GitHub steps context (toJSON(steps))")
+    ap.add_argument("--allowlist", help="one step id per line; failures are advisory")
+    a = ap.parse_args(argv)
+
+    rd = Path(a.results_dir)
+    allow = load_allowlist(a.allowlist)
+    errors = (step_errors(a.steps, allow)
+              + failure_log_errors(rd)
+              + phase_integrity_errors(rd)
+              + health_errors(rd))
+
+    if not errors:
+        print("phase failure gate: every step outcome clean, every critical phase "
+              "reported, health not BROKEN")
+        return 0
+    print("::error::this run did not measure what it reports:")
+    for err in errors:
+        print(f"::error::{err}")
+    print(f"phase failure gate: {len(errors)} reason(s) - see above")
+    return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

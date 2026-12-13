@@ -28,7 +28,11 @@ write_phase_status() {
     "$(printf '%s' "$detail" | python3 -c 'import json,sys; print(json.dumps(sys.stdin.read()))' 2>/dev/null || echo "\"$detail\"")" \
     "$ts" \
     "${NETWORK_MODE:-unknown}" \
-    > "$out" 2>/dev/null || echo "{\"phase\":\"$phase\",\"status\":\"$status\"}" > "$out"
+    > "$out" 2>/dev/null || {
+      # a phase write that fails must say so where the gate can read it
+      mkdir -p "$rd/logs" 2>/dev/null || true
+      echo "phase ${phase}/write exit $?" >> "$rd/logs/phase_failures.txt" 2>/dev/null || true
+    }
 }
 
 # Returns 0 if Tor fallback is allowed for this job

@@ -17,6 +17,12 @@ from pathlib import Path
 # below skipped a missing file silently, which is how a step that exited 1
 # (Information Disclosure, aiven.io run) left no trace in pipeline health.
 CRITICAL_PHASES = (
+    # phases every run writes, added 2026-12-13: a gate that watched only nine
+    # names could not see a stage whose status file never landed.
+    "dns_resolve",
+    "gate_live",
+    "gate_urls",
+    "github_recon",
     "smart_fuzzing",
     "information_disclosure",
     "ssrf",

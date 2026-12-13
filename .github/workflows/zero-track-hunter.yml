@@ -250,6 +250,7 @@ jobs:
 
     steps:
       - name: "📥 Checkout Repository"
+        id: s_checkout_repository
         uses: actions/checkout@v7
       - name: "🔧 Verify Toolchain"
         id: toolchain_check
@@ -272,6 +273,7 @@ jobs:
           echo "Total missing: $missing"
 
       - name: "⚡ Setup Go"
+        id: s_setup_go
         uses: actions/setup-go@v7
         with:
           # Pinned to "1.22" for a long time, but 4 tools now added to this
@@ -286,12 +288,14 @@ jobs:
           go-version: "stable"
 
       - name: "🐍 Setup Python"
+        id: s_setup_python
         uses: actions/setup-python@v7
         with:
           python-version: "3.11"
 
 
       - name: "🔒 Verify Target Is In Authorized Scope"
+        id: s_verify_target_is_in_authorized_scope
         # Format validation always on.
         # Single source of truth: scope/authoritative_scope.yaml in THIS repo (own checkout, no secret).
         # Fail closed: target not listed (or file unreadable) => run stops. No auto-authorize, no open mode.
@@ -352,6 +356,7 @@ jobs:
           echo "TARGET=$target_lower" >> "$GITHUB_ENV"
 
       - name: "✅ Environment Validation"
+        id: s_environment_validation
         env:
           # Passed via env: (not interpolated directly into the script text below) so a
           # target value containing shell metacharacters (`$(...)`, backticks, etc.)
@@ -389,6 +394,7 @@ jobs:
           fi
 
       - name: "🧅 Setup Tor Proxy (optional fallback — DIRECT is primary on sengi)"
+        id: s_setup_tor_proxy_optional_fallback_direct
         continue-on-error: true
         timeout-minutes: 20
         run: |
@@ -539,6 +545,7 @@ jobs:
           # Instead, we explicitly prefix commands with "proxychains4 -q" where needed.
 
       - name: "📦 Install System Dependencies"
+        id: s_install_system_dependencies
         continue-on-error: true
         run: |
           echo "Installing missing system dependencies..."
@@ -546,6 +553,7 @@ jobs:
           sudo gem install wpscan 2>/dev/null || echo "⚠️ wpscan gem install failed/skipped"
 
       - name: "🩺 Target Health Check"
+        id: s_target_health_check
         continue-on-error: true
         timeout-minutes: 2
         run: |
@@ -574,6 +582,7 @@ jobs:
           key: go-toolbin-v8-subfinder2.6.6-httpx1.6.8-katana1.1.0-dnsx1.2.1-assetfinder0.1.1-waybackurls0.1.0-gau2.2.4-alterx0.1.0-naabu2.6.1-ffuf2.1.0-gowitness3.0.3-asnmap
 
       - name: "📦 Install Go Tools"
+        id: s_install_go_tools
         continue-on-error: true
         run: |
           mkdir -p /tmp/toolbin
@@ -669,6 +678,7 @@ jobs:
           echo "✅ Go tools installation step finished"
 
       - name: "📦 Install Python Packages"
+        id: s_install_python_packages
         continue-on-error: true
         run: |
           # BUGFIX: ubuntu-latest is Ubuntu 24.04, which enforces PEP 668
@@ -713,6 +723,7 @@ jobs:
           pip3 install -q -r /tmp/Corsy/requirements.txt 2>/dev/null || true
 
       - name: "✅ Verify Tools"
+        id: s_verify_tools
         continue-on-error: true
         run: |
           export PATH="/tmp/toolbin:/usr/local/bin:$PATH"
@@ -726,6 +737,7 @@ jobs:
           done
 
       - name: "🔄 Check For Newer Tool Versions"
+        id: s_check_for_newer_tool_versions
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
@@ -812,6 +824,7 @@ jobs:
           PYEOF
 
       - name: "📂 Create Results Directory"
+        id: s_create_results_directory
         continue-on-error: true
         run: |
           # BUGFIX: the two brace groups below used to be separated by a space
@@ -824,6 +837,7 @@ jobs:
           mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta,triage,report}
           mkdir -p .previous_snapshot
           # Skeleton files: later steps must never `wc -l < missing` under set -e.
+          : > "$RD/logs/phase_failures.txt"
           touch "$RD/live/ports.txt" "$RD/live/live.txt" "$RD/live/live.json" "$RD/live/tech.json" \
                 "$RD/live/verified.txt" "$RD/live/waf.txt" \
                 "$RD/subdomains/all_subs.txt" "$RD/subdomains/resolved.txt" "$RD/subdomains/asn_ips.txt" \
@@ -846,10 +860,12 @@ jobs:
           key: snapshot-${{ env.TARGET }}
 
       - name: "🌐 Subdomain Enumeration"
+        id: s_subdomain_enumeration
         continue-on-error: true
         timeout-minutes: 50
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          trap '_rc=$?; echo "phase subdomain_enumeration/ceiling exit $_rc" >> "$RD/logs/phase_failures.txt" 2>/dev/null || true' TERM
           TARGET="${{ env.TARGET }}"
           echo "🔍 Subfinder..."
           # BUGFIX: subfinder/assetfinder/amass(-passive) only ever query third-party
@@ -1086,18 +1102,20 @@ jobs:
           if [ "${RESOLVED_N:-0}" -eq 0 ] && [ "${RAW_SUBS_COUNT:-0}" -gt 0 ]; then
             echo "::warning::DNS_FAILED: 0 resolved from ${RAW_SUBS_COUNT} raw candidates — pipeline will continue on seeds only; do NOT treat as clean target"
             echo "DNS_FAILED: 0 resolved / ${RAW_SUBS_COUNT} raw. Fallback dig also empty or partial. Downstream zeros are not a security verdict." > "$RD/meta/scan_health_warning.txt"
-            echo '{"phase":"dns_resolve","status":"error","detail":"0 resolved from raw>0"}' > "$RD/meta/phases/dns_resolve.json"
+            echo '{"phase":"dns_resolve","status":"error","detail":"0 resolved from raw>0"}' > "$RD/meta/phases/dns_resolve.json" || { rc=$?; echo "phase dns_resolve/write exit $rc" >> "$RD/logs/phase_failures.txt"; exit $rc; }
             echo "DNS_FAILED=true" >> "$GITHUB_ENV"
           else
-            echo '{"phase":"dns_resolve","status":"ok","detail":"resolved='"$RESOLVED_N"'"}' > "$RD/meta/phases/dns_resolve.json"
+            echo '{"phase":"dns_resolve","status":"ok","detail":"resolved='"$RESOLVED_N"'"}' > "$RD/meta/phases/dns_resolve.json" || { rc=$?; echo "phase dns_resolve/write exit $rc" >> "$RD/logs/phase_failures.txt"; exit $rc; }
             echo "DNS_FAILED=false" >> "$GITHUB_ENV"
           fi
 
       - name: "🌐 ASN/CIDR Discovery"
+        id: s_asn_cidr_discovery
         continue-on-error: true
         timeout-minutes: 25
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          trap '_rc=$?; echo "phase asn_cidr_discovery/ceiling exit $_rc" >> "$RD/logs/phase_failures.txt" 2>/dev/null || true' TERM
           : > "$RD/subdomains/asn_ips.txt"
           mkdir -p "$RD/meta"
           if [ -n "${{ env.PDCP_API_KEY }}" ] && command -v asnmap >/dev/null; then
@@ -1250,6 +1268,7 @@ jobs:
           python3 scripts/write_asn_discovery_phase.py --results-dir "$RD" || true
 
       - name: "🏚️ Subdomain Takeover Check"
+        id: s_subdomain_takeover_check
         continue-on-error: true
         timeout-minutes: 8
         run: |
@@ -1264,6 +1283,7 @@ jobs:
           echo "ℹ️ nuclei takeover scan removed — subzy owns takeover detection; use VulnRadar for CVE-scoped nuclei"
 
       - name: "🔒 Scope membership re-check (point of use)"
+        id: s_scope_membership_re_check_point_of_use
         # POINT OF USE: the write is where the widening happened, the use is where it
         # did the damage. Every candidate host is re-checked against the authority here,
         # immediately before anything talks to the target, and the drop is recorded so
@@ -1293,12 +1313,14 @@ jobs:
           fi
 
       - name: "🌍 Live Host Probing & Fingerprinting"
+        id: s_live_host_probing_fingerprinting
         continue-on-error: true
         timeout-minutes: 30
         run: USE_TOR="${{ env.USE_TOR }}" NETWORK_MODE="${{ env.NETWORK_MODE }}" bash scripts/live_host_probing.sh
 
 
       - name: "🚦 Quality Gate — Live surface"
+        id: s_quality_gate_live_surface
         continue-on-error: true
         run: |
           RD="results/${{ env.TIMESTAMP }}"
@@ -1313,14 +1335,15 @@ jobs:
           if [ "$LIVE_N" -lt "$THRESH" ] 2>/dev/null; then
             echo "SKIP_HEAVY_SCAN=true" >> "$GITHUB_ENV"
             echo "⚠️ LIVE STARVED ($LIVE_N < $THRESH) — heavy scan steps will soft-skip; not a clean-target verdict"
-            echo '{"phase":"gate_live","status":"skipped_starved","detail":"live<'"$THRESH"'","ts":"'"$(date -u +%Y-%m-%dT%H:%M:%SZ)"'"}' > "$RD/meta/phases/gate_live.json"
+            echo '{"phase":"gate_live","status":"skipped_starved","detail":"live<'"$THRESH"'","ts":"'"$(date -u +%Y-%m-%dT%H:%M:%SZ)"'"}' > "$RD/meta/phases/gate_live.json" || { rc=$?; echo "phase gate_live/write exit $rc" >> "$RD/logs/phase_failures.txt"; exit $rc; }
           else
             echo "SKIP_HEAVY_SCAN=false" >> "$GITHUB_ENV"
-            echo '{"phase":"gate_live","status":"ok","detail":"live='"$LIVE_N"'","ts":"'"$(date -u +%Y-%m-%dT%H:%M:%SZ)"'"}' > "$RD/meta/phases/gate_live.json"
+            echo '{"phase":"gate_live","status":"ok","detail":"live='"$LIVE_N"'","ts":"'"$(date -u +%Y-%m-%dT%H:%M:%SZ)"'"}' > "$RD/meta/phases/gate_live.json" || { rc=$?; echo "phase gate_live/write exit $rc" >> "$RD/logs/phase_failures.txt"; exit $rc; }
           fi
 
 
       - name: "🛡️ WAF Bypass Recon & Header Rotation"
+        id: s_waf_bypass_recon_header_rotation
         if: ${{ env.ENABLE_WAF_BYPASS == 'true' }}
         continue-on-error: true
         timeout-minutes: 15
@@ -1405,6 +1428,7 @@ jobs:
           echo "✅ Path bypass: $(wc -l < "$RD/waf_bypass/path_bypass.txt" 2>/dev/null || echo 0)"
 
       - name: "🔓 Port Scanning"
+        id: s_port_scanning
         continue-on-error: true
         timeout-minutes: 55
         env:
@@ -1416,6 +1440,7 @@ jobs:
           bash scripts/port_scan.sh
 
       - name: "🔐 Absorb TLS SAN hosts (same-run)"
+        id: s_absorb_tls_san_hosts_same_run
         continue-on-error: true
         timeout-minutes: 3
         env:
@@ -1427,11 +1452,13 @@ jobs:
             2>>"$RD/logs/tls_absorb.log" || echo "⚠️ tls absorb soft-failed"
 
       - name: "📜 URL Collection"
+        id: s_url_collection
         continue-on-error: true
         timeout-minutes: 120
         run: bash scripts/url_collection.sh
 
       - name: "🚦 Quality Gate — URL surface"
+        id: s_quality_gate_url_surface
         continue-on-error: true
         run: |
           RD="results/${{ env.TIMESTAMP }}"
@@ -1458,14 +1485,15 @@ jobs:
           echo "URL_COUNT=$U" >> "$GITHUB_ENV"
           echo "ℹ️ Quality gate URLs=$U"
           if [ "$U" -eq 0 ] 2>/dev/null && [ "${LIVE_HOST_COUNT:-0}" -gt 0 ] 2>/dev/null; then
-            echo '{"phase":"gate_urls","status":"empty","detail":"0 urls with live>0","ts":"'"$(date -u +%Y-%m-%dT%H:%M:%SZ)"'"}' > "$RD/meta/phases/gate_urls.json"
+            echo '{"phase":"gate_urls","status":"empty","detail":"0 urls with live>0","ts":"'"$(date -u +%Y-%m-%dT%H:%M:%SZ)"'"}' > "$RD/meta/phases/gate_urls.json" || { rc=$?; echo "phase gate_urls/write exit $rc" >> "$RD/logs/phase_failures.txt"; exit $rc; }
             echo "⚠️ URL surface empty while live hosts exist — passive/CDN block or timeout; not proof target is clean"
           else
-            echo '{"phase":"gate_urls","status":"ok","detail":"urls='"$U"'","ts":"'"$(date -u +%Y-%m-%dT%H:%M:%SZ)"'"}' > "$RD/meta/phases/gate_urls.json"
+            echo '{"phase":"gate_urls","status":"ok","detail":"urls='"$U"'","ts":"'"$(date -u +%Y-%m-%dT%H:%M:%SZ)"'"}' > "$RD/meta/phases/gate_urls.json" || { rc=$?; echo "phase gate_urls/write exit $rc" >> "$RD/logs/phase_failures.txt"; exit $rc; }
           fi
 
 
       - name: "🗺️ URL surface lanes — present (Katana) vs historical (Waymore)"
+        id: s_url_surface_lanes_present_katana_vs_hist
         continue-on-error: true
         run: |
           RD="results/${{ env.TIMESTAMP }}"
@@ -1480,10 +1508,12 @@ jobs:
 
 
       - name: "📁 Wayback important extensions → live 200/404 extract"
+        id: s_wayback_important_extensions_live_200_40
         continue-on-error: true
         timeout-minutes: 30
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          trap '_rc=$?; echo "phase wayback_important_extensions_live_200_40/ceiling exit $_rc" >> "$RD/logs/phase_failures.txt" 2>/dev/null || true' TERM
           mkdir -p "$RD/info_disclosure" "$RD/meta/phases" "$RD/logs" "$RD/urls"
           BUDGET=80
           case "${HUNTING_MODE:-normal}" in
@@ -1500,12 +1530,14 @@ jobs:
           fi
 
       - name: "📦 Archive sensitive probe (early — Tips mile after URLs)"
+        id: s_archive_sensitive_probe_early_tips_mile
         continue-on-error: true
         timeout-minutes: 25
         run: |
           # Run once early so derived/info-disc/Easy-Wins consumers in mid-run
           # can see archive leads; export step may refresh with a higher budget.
           RD="results/${{ env.TIMESTAMP }}"
+          trap '_rc=$?; echo "phase archive_sensitive_probe_early_tips_mile/ceiling exit $_rc" >> "$RD/logs/phase_failures.txt" 2>/dev/null || true' TERM
           mkdir -p "$RD/info_disclosure" "$RD/meta/phases" "$RD/logs"
           if [ -f scripts/run_archive_sensitive_probe.py ]; then
             python3 scripts/run_archive_sensitive_probe.py --results-dir "$RD" --target "$TARGET" --budget 40 \
@@ -1519,10 +1551,12 @@ jobs:
           fi
 
       - name: "📦 JavaScript Analysis"
+        id: s_javascript_analysis
         continue-on-error: true
         timeout-minutes: 45
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          trap '_rc=$?; echo "phase javascript_analysis/ceiling exit $_rc" >> "$RD/logs/phase_failures.txt" 2>/dev/null || true' TERM
           INPUT="$RD/urls/all.txt"
           mode="${HUNTING_MODE:-normal}"
           cap=$({ [ "$mode" = "light" ] && echo 100; } || { [ "$mode" = "aggressive" ] && echo 500; } || echo 200)
@@ -1814,6 +1848,7 @@ jobs:
           echo "✅ IDOR candidates: $(wc -l < "$RD/js/idor_candidates.txt" 2>/dev/null || echo 0)"
 
       - name: "🧬 JS Deep Extraction (LinkFinder + Mantra + Cariddi + TruffleHog + Gitleaks)"
+        id: s_js_deep_extraction_linkfinder_mantra_car
         continue-on-error: true
         timeout-minutes: 35
         run: |
@@ -1823,6 +1858,7 @@ jobs:
           # engines entirely, so they catch things the regexes above miss -
           # this is additive, not a replacement for the step above.
           RD="results/${{ env.TIMESTAMP }}"
+          trap '_rc=$?; echo "phase js_deep_extraction_linkfinder_mantra_car/ceiling exit $_rc" >> "$RD/logs/phase_failures.txt" 2>/dev/null || true' TERM
           mkdir -p "$RD/js_deep"
           BODIES_DIR="$RD/js/bodies"
 
@@ -1937,6 +1973,7 @@ jobs:
 
 
       - name: "🎯 Early scanners (wafw00f + Subzy + Arjun) — feed surface only"
+        id: s_early_scanners_wafw00f_subzy_arjun_feed
         continue-on-error: true
         # Cycle stop: tool finishes its host/param list. Ceiling only.
         timeout-minutes: 35
@@ -1947,6 +1984,7 @@ jobs:
           #   Arjun    → BEFORE Parameter Intelligence (feeds PI)
           # Dalfox/Corsy/CRLFuzz moved to "Late fed scanners" AFTER PI+API.
           RD="results/${{ env.TIMESTAMP }}"
+          trap '_rc=$?; echo "phase early_scanners_wafw00f_subzy_arjun_feed/ceiling exit $_rc" >> "$RD/logs/phase_failures.txt" 2>/dev/null || true' TERM
           mkdir -p "$RD/targeted" "$RD/logs" "$RD/meta/phases"
           AUTH_ARGS=()
           [ -n "${{ env.AUTH_COOKIE }}" ] && AUTH_ARGS+=(--headers "Cookie: ${{ env.AUTH_COOKIE }}")
@@ -2007,13 +2045,14 @@ jobs:
           fi
           arjun_n=$(wc -l < "$RD/targeted/arjun_params.txt" 2>/dev/null | tr -d ' ' || echo 0)
           echo "✅ Arjun hidden parameters: ${arjun_n:-0}"
-          echo "{\"phase\":\"arjun\",\"status\":\"OK\",\"detail\":\"params=${arjun_n:-0}\"}" > "$RD/meta/phases/arjun.json"
+          echo "{\"phase\":\"arjun\",\"status\":\"OK\",\"detail\":\"params=${arjun_n:-0}\"}" > "$RD/meta/phases/arjun.json" || { rc=$?; echo "phase arjun/write exit $rc" >> "$RD/logs/phase_failures.txt"; exit $rc; }
           # Placeholder files so late step / health never miss paths
           : >> "$RD/targeted/dalfox_xss.txt"
           : >> "$RD/targeted/corsy_findings.txt"
           : >> "$RD/targeted/crlfuzz_findings.txt"
 
       - name: "🔓 Information Disclosure Scan (Git, Backups, Configs)"
+        id: s_information_disclosure_scan_git_backups
         if: ${{ env.ENABLE_GIT_EXPOSURE == 'true' }}
         continue-on-error: true
         timeout-minutes: 45
@@ -2022,6 +2061,7 @@ jobs:
           # Case study #142/#143: step burned full 28m (1681s) on expensive_targets
           # cross-product (hosts×paths×proxychains). Budget died with little signal.
           RD="results/${{ env.TIMESTAMP }}"
+          trap '_rc=$?; echo "phase information_disclosure_scan_git_backups/ceiling exit $_rc" >> "$RD/logs/phase_failures.txt" 2>/dev/null || true' TERM
           mkdir -p "$RD/info_disclosure" "$RD/meta/phases" "$RD/logs"
           # Bounded probe evidence for body classifier (PR #14 contract)
           : > "$RD/info_disclosure/probe_results.jsonl"
@@ -2198,11 +2238,13 @@ jobs:
 
 
       - name: "🗺️ Source Map Analysis"
+        id: s_source_map_analysis
         if: ${{ env.ENABLE_SOURCE_MAPS == 'true' }}
         continue-on-error: true
         timeout-minutes: 35
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          trap '_rc=$?; echo "phase source_map_analysis/ceiling exit $_rc" >> "$RD/logs/phase_failures.txt" 2>/dev/null || true' TERM
           # Stage-local outputs (do not wipe derived_disclosure prior map hits)
           mkdir -p "$RD/source_maps/analysis"
           : > "$RD/source_maps/analysis/found.txt"
@@ -2241,10 +2283,12 @@ jobs:
           fi
 
       - name: "🤖 AI Infrastructure Reconnaissance (Strix Methodology)"
+        id: s_ai_infrastructure_reconnaissance_strix_m
         continue-on-error: true
         timeout-minutes: 30
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          trap '_rc=$?; echo "phase ai_infrastructure_reconnaissance_strix_m/ceiling exit $_rc" >> "$RD/logs/phase_failures.txt" 2>/dev/null || true' TERM
           mkdir -p "$RD/ai_infra"
           INPUT="$RD/live/hostname_targets.txt"
           [ -s "$INPUT" ] || INPUT="$RD/live/scan_order.txt"
@@ -2387,10 +2431,12 @@ jobs:
           echo "✅ AI recon complete -> ai_infra/summary.md"
 
       - name: "🕵️ Extended Recon (GitHub / VHosts / Cloud Storage)"
+        id: s_extended_recon_github_vhosts_cloud_stora
         continue-on-error: true
         timeout-minutes: 35
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          trap '_rc=$?; echo "phase extended_recon_github_vhosts_cloud_stora/ceiling exit $_rc" >> "$RD/logs/phase_failures.txt" 2>/dev/null || true' TERM
           TARGET="${{ env.TARGET }}"
           BASE_NAME="$(echo "$TARGET" | sed -E 's/\.(com|net|org|io|ch|co|dev|app)(\.[a-z]{2})?$//' | sed -E 's/.*\.//')"
 
@@ -2460,7 +2506,7 @@ jobs:
             echo "✅ GitHub recon kept=${kept_n} provider=${_ps:-n/a} slice=${_st:-n/a}"
           else
             echo "⚠️ No BBCI_GH_TOKEN/WORKFLOW_PAT/GITHUB_TOKEN — github_recon NOT_CONFIGURED"
-            echo '{"phase":"github_recon","status":"NOT_CONFIGURED","detail":"token missing"}' > "$RD/meta/phases/github_recon.json"
+            echo '{"phase":"github_recon","status":"NOT_CONFIGURED","detail":"token missing"}' > "$RD/meta/phases/github_recon.json" || { rc=$?; echo "phase github_recon/write exit $rc" >> "$RD/logs/phase_failures.txt"; exit $rc; }
           fi
 
           echo "🔍 Virtual host discovery on shared IPs (Host + SNI via --resolve)..."
@@ -2530,10 +2576,12 @@ jobs:
           echo "✅ Cloud exposure candidates/leads: $(wc -l < "$RD/live/cloud_buckets.txt" 2>/dev/null || echo 0) (see detection/cloud_exposure_summary.json)"
 
       - name: "🌩️ Cloud Origin Discovery (CloudFail + CloakQuest3r)"
+        id: s_cloud_origin_discovery_cloudfail_cloakqu
         continue-on-error: true
         timeout-minutes: 25
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          trap '_rc=$?; echo "phase cloud_origin_discovery_cloudfail_cloakqu/ceiling exit $_rc" >> "$RD/logs/phase_failures.txt" 2>/dev/null || true' TERM
           : > "$RD/cloud/cloudfail.txt"
           : > "$RD/cloud/cloakquest.txt"
           if [ -f /tmp/CloudFail/cloudfail/__main__.py ]; then
@@ -2570,6 +2618,7 @@ jobs:
           python3 scripts/sanitize_cloud_origin_outputs.py "$RD" 2>>"$RD/logs/cloud.log" || true
 
       - name: "🎯 Direct-to-Origin IP Probe (signals only — not confirmed bypass)"
+        id: s_direct_to_origin_ip_probe_signals_only_n
         if: ${{ env.ENABLE_WAF_BYPASS == 'true' }}
         continue-on-error: true
         timeout-minutes: 25
@@ -2586,6 +2635,7 @@ jobs:
           # reportable WAF-bypass finding on its own, independent of anything
           # else in this pipeline.
           RD="results/${{ env.TIMESTAMP }}"
+          trap '_rc=$?; echo "phase direct_to_origin_ip_probe_signals_only_n/ceiling exit $_rc" >> "$RD/logs/phase_failures.txt" 2>/dev/null || true' TERM
           : > "$RD/waf_bypass/origin_bypass.txt"
 
           # Extract plausible IPv4 candidates from both discovery tools' free-
@@ -2642,6 +2692,7 @@ jobs:
           echo "✅ Direct-origin bypass findings: $(wc -l < "$RD/waf_bypass/origin_bypass.txt" 2>/dev/null || echo 0) ($confirmed signal rows — not vulns)"
 
       - name: "🎭 IP-Spoofing Header Bypass (optional/legacy — prefer Smart 403)"
+        id: s_ip_spoofing_header_bypass_optional_legac
         if: ${{ env.ENABLE_WAF_BYPASS == 'true' }}
         continue-on-error: true
         timeout-minutes: 25
@@ -2654,6 +2705,7 @@ jobs:
           # touching the pipeline itself. If the file isn't present, this
           # step just skips cleanly.
           RD="results/${{ env.TIMESTAMP }}"
+          trap '_rc=$?; echo "phase ip_spoofing_header_bypass_optional_legac/ceiling exit $_rc" >> "$RD/logs/phase_failures.txt" 2>/dev/null || true' TERM
           WORDLIST=".github/wordlists/ip-spoof-headers.txt"
           : > "$RD/waf_bypass/ip_spoof_bypass.txt"
 
@@ -2720,10 +2772,12 @@ jobs:
           echo "✅ IP-spoof bypass findings: $flips"
 
       - name: "🔌 API Discovery"
+        id: s_api_discovery
         continue-on-error: true
         timeout-minutes: 45
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          trap '_rc=$?; echo "phase api_discovery/ceiling exit $_rc" >> "$RD/logs/phase_failures.txt" 2>/dev/null || true' TERM
           INPUT="$RD/live/hostname_targets.txt"
           [ -s "$INPUT" ] || INPUT="$RD/live/expensive_targets.txt"
           [ -s "$INPUT" ] || INPUT="$RD/live/scan_order.txt"
@@ -2772,10 +2826,12 @@ jobs:
           echo "✅ Swagger: $(wc -l < "$RD/js/swagger.txt" 2>/dev/null || echo 0) | GraphQL: $(wc -l < "$RD/js/graphql.txt" 2>/dev/null || echo 0) | Admin: $(wc -l < "$RD/js/admin.txt" 2>/dev/null || echo 0)"
 
       - name: "🔎 Content Discovery Fuzzing"
+        id: s_content_discovery_fuzzing
         continue-on-error: true
         timeout-minutes: 50
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          trap '_rc=$?; echo "phase content_discovery_fuzzing/ceiling exit $_rc" >> "$RD/logs/phase_failures.txt" 2>/dev/null || true' TERM
           mkdir -p "$RD/fuzzing" "$RD/smart-fuzzing" "$RD/logs"
           : > "$RD/fuzzing/discovered.txt"
 
@@ -2873,10 +2929,12 @@ jobs:
 
 
       - name: "🗺️ Parameter Intelligence"
+        id: s_parameter_intelligence
         continue-on-error: true
         timeout-minutes: 20
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          trap '_rc=$?; echo "phase parameter_intelligence/ceiling exit $_rc" >> "$RD/logs/phase_failures.txt" 2>/dev/null || true' TERM
           mkdir -p "$RD/detection"
           # Gap I: build endpoint→parameter map AFTER Content Discovery / Smart Fuzzing
           # and BEFORE Access-Control / Open-Redirect / SSRF so engines
@@ -2890,6 +2948,7 @@ jobs:
           fi
 
       - name: "🎯 Late fed scanners (Dalfox + Corsy + CRLFuzz + Arjun API) — after PI/API"
+        id: s_late_fed_scanners_dalfox_corsy_crlfuzz_a
         continue-on-error: true
         # Runs only on feed/* built from Arjun + PI + API + gf. Empty feed = skip (success).
         timeout-minutes: 40
@@ -2897,6 +2956,7 @@ jobs:
           AUTH_COOKIE: ${{ env.AUTH_COOKIE }}
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          trap '_rc=$?; echo "phase late_fed_scanners_dalfox_corsy_crlfuzz_a/ceiling exit $_rc" >> "$RD/logs/phase_failures.txt" 2>/dev/null || true' TERM
           TARGET="${{ env.TARGET }}"
           mkdir -p "$RD/logs" "$RD/targeted" "$RD/feed"
           # Ensure Corsy present (same install path as toolchain)
@@ -2913,10 +2973,12 @@ jobs:
           fi
 
       - name: "🔐 Priority host status → blocked_surface"
+        id: s_priority_host_status_blocked_surface
         continue-on-error: true
         timeout-minutes: 20
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          trap '_rc=$?; echo "phase priority_host_status_blocked_surface/ceiling exit $_rc" >> "$RD/logs/phase_failures.txt" 2>/dev/null || true' TERM
           TARGET="${{ env.TARGET }}"
           if [ -f scripts/build_blocked_surface.py ]; then
             python3 scripts/build_blocked_surface.py --results-dir "$RD" 2>>"$RD/logs/blocked_surface.log" || true
@@ -2929,10 +2991,12 @@ jobs:
           echo "fuel_403 lines: $(wc -l < "$RD/fuel/403.txt" 2>/dev/null || echo 0)"
 
       - name: "🔐 Access-Control Intelligence (V1)"
+        id: s_access_control_intelligence_v1
         continue-on-error: true
         timeout-minutes: 30
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          trap '_rc=$?; echo "phase access_control_intelligence_v1/ceiling exit $_rc" >> "$RD/logs/phase_failures.txt" 2>/dev/null || true' TERM
           mkdir -p "$RD/detection"
           # First real engine on pipeline/detection/'s Detection Engine
           # Framework. Reads the 401/403 hits Content Discovery Fuzzing
@@ -2948,6 +3012,7 @@ jobs:
 
 
       - name: "🛡️ Smart 403 Bypass (bounded, after Access-Control)"
+        id: s_smart_403_bypass_bounded_after_access_co
         continue-on-error: true
         timeout-minutes: 30
         env:
@@ -2957,6 +3022,7 @@ jobs:
           SMART_403_MAX_ENDPOINTS: "12"
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          trap '_rc=$?; echo "phase smart_403_bypass_bounded_after_access_co/ceiling exit $_rc" >> "$RD/logs/phase_failures.txt" 2>/dev/null || true' TERM
           export RD TARGET
           mkdir -p "$RD/logs" "$RD/detection" "$RD/meta/phases"
           # Notion Smart 403 Framework — adaptive techniques on observed 401/403 only
@@ -2972,10 +3038,12 @@ jobs:
           fi
 
       - name: "🌐 Open Redirect Intelligence (V1)"
+        id: s_open_redirect_intelligence_v1
         continue-on-error: true
         timeout-minutes: 25
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          trap '_rc=$?; echo "phase open_redirect_intelligence_v1/ceiling exit $_rc" >> "$RD/logs/phase_failures.txt" 2>/dev/null || true' TERM
           mkdir -p "$RD/detection"
           # Second real engine on the Detection Engine Framework.
           # Candidates only come from redirect-like parameters
@@ -2991,10 +3059,12 @@ jobs:
 
 
       - name: "🛡️ Security Analysis"
+        id: s_security_analysis
         continue-on-error: true
         timeout-minutes: 40
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          trap '_rc=$?; echo "phase security_analysis/ceiling exit $_rc" >> "$RD/logs/phase_failures.txt" 2>/dev/null || true' TERM
           SECONDS=0
           SOFT_LIMIT=1080
           budget_ok() { [ "$SECONDS" -lt "$SOFT_LIMIT" ]; }
@@ -3045,10 +3115,12 @@ jobs:
           done
           echo "✅ CORS: $(wc -l < "$RD/cors/vulnerable.txt" 2>/dev/null || echo 0) | Sensitive: $(wc -l < "$RD/files/sensitive.txt" 2>/dev/null || echo 0)"
       - name: "🔌 CMS Fingerprint (WordPress)"
+        id: s_cms_fingerprint_wordpress
         continue-on-error: true
         timeout-minutes: 20
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          trap '_rc=$?; echo "phase cms_fingerprint_wordpress/ceiling exit $_rc" >> "$RD/logs/phase_failures.txt" 2>/dev/null || true' TERM
           : > "$RD/files/cms_findings.txt"
           if ! grep -qi 'wordpress' "$RD/live/tech.json" 2>/dev/null; then
             echo "ℹ️ No WordPress detected via tech-detect, skipping CMS checks"
@@ -3117,10 +3189,12 @@ jobs:
           echo "✅ CMS findings: $(wc -l < "$RD/files/cms_findings.txt" 2>/dev/null || echo 0)"
 
       - name: "📸 Screenshots"
+        id: s_screenshots
         continue-on-error: true
         timeout-minutes: 25
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          trap '_rc=$?; echo "phase screenshots/ceiling exit $_rc" >> "$RD/logs/phase_failures.txt" 2>/dev/null || true' TERM
           mkdir -p "$RD/screenshots"
           SCREEN_LIST="$RD/live/hostname_targets.txt"; [ -s "$SCREEN_LIST" ] || SCREEN_LIST="$RD/live/scan_order.txt"; [ -s "$SCREEN_LIST" ] || SCREEN_LIST="$RD/live/live.txt"
           if [ -s "$SCREEN_LIST" ] && command -v gowitness >/dev/null; then
@@ -3150,6 +3224,7 @@ jobs:
           echo "✅ Screenshots captured: $(find "$RD/screenshots" -iname '*.png' 2>/dev/null | wc -l)"
 
       - name: "☢️ Nuclei Vulnerability Scan"
+        id: s_nuclei_vulnerability_scan
         continue-on-error: true
         timeout-minutes: 2
         run: |
@@ -3178,6 +3253,7 @@ jobs:
           echo "ℹ️ Nuclei bulk scan skipped — owned by VulnRadar"
 
       - name: "🩹 Nikto Scan"
+        id: s_nikto_scan
         continue-on-error: true
         timeout-minutes: 20
         run: |
@@ -3186,6 +3262,7 @@ jobs:
             exit 0
           fi
           RD="results/${{ env.TIMESTAMP }}"
+          trap '_rc=$?; echo "phase nikto_scan/ceiling exit $_rc" >> "$RD/logs/phase_failures.txt" 2>/dev/null || true' TERM
           : > "$RD/nuclei/nikto_findings.txt"
           NIKTO_LIST="$RD/live/hostname_targets.txt"; [ -s "$NIKTO_LIST" ] || NIKTO_LIST="$RD/live/expensive_targets.txt"; [ -s "$NIKTO_LIST" ] || NIKTO_LIST="$RD/live/scan_order.txt"
           if ! command -v nikto >/dev/null 2>&1; then
@@ -3239,6 +3316,7 @@ jobs:
           echo "✅ Nikto findings: $NIKTO_HITS (from $i/$total host(s) - time-budget driven, not a fixed count; ${capped:-0} host(s) ended at their ${per_host:-90}s -maxtime cap)"
 
       - name: "🔭 OOB Setup (Interactsh)"
+        id: s_oob_setup_interactsh
         continue-on-error: true
         timeout-minutes: 2
         run: |
@@ -3276,6 +3354,7 @@ jobs:
           fi
 
       - name: "🧠 AI Agent Phase 1: Target Intelligence"
+        id: s_ai_agent_phase_1_target_intelligence
         continue-on-error: true
         timeout-minutes: 25
         run: |
@@ -3477,6 +3556,7 @@ jobs:
           PYEOF
 
       - name: "☢️ AI Agent Phase 2: Payload Injection"
+        id: s_ai_agent_phase_2_payload_injection
         continue-on-error: true
         timeout-minutes: 35
         run: |
@@ -3786,6 +3866,7 @@ jobs:
           PYEOF
 
       - name: "🔍 AI Agent Phase 3: XXE Check"
+        id: s_ai_agent_phase_3_xxe_check
         continue-on-error: true
         timeout-minutes: 20
         run: |
@@ -3881,6 +3962,7 @@ jobs:
           PYEOF
 
       - name: "🕷️ AI Agent Phase 4: GraphQL Attacks"
+        id: s_ai_agent_phase_4_graphql_attacks
         continue-on-error: true
         timeout-minutes: 20
         run: |
@@ -3931,6 +4013,7 @@ jobs:
           PYEOF
 
       - name: "🔄 AI Agent Phase 5: IDOR Testing"
+        id: s_ai_agent_phase_5_idor_testing
         continue-on-error: true
         timeout-minutes: 25
         run: |
@@ -4043,10 +4126,12 @@ jobs:
           PYEOF
 
       - name: "🎯 SSRF Intelligence (V1)"
+        id: s_ssrf_intelligence_v1
         continue-on-error: true
         timeout-minutes: 30
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          trap '_rc=$?; echo "phase ssrf_intelligence_v1/ceiling exit $_rc" >> "$RD/logs/phase_failures.txt" 2>/dev/null || true' TERM
           mkdir -p "$RD/detection" "$RD/ai_agent"
           # parameter_intelligence.json is generated after Content Discovery /
           # Smart Fuzzing and before Access-Control + Open-Redirect (Gap I order fix).
@@ -4076,6 +4161,7 @@ jobs:
       # 2026-12-11 and read oob_findings.txt, meta/relationships.jsonl and meta/vocabulary.json
       # before any of them was written; its output was then overwritten three times.
       - name: "📊 Metrics Baseline"
+        id: s_metrics_baseline
         continue-on-error: true
         timeout-minutes: 2
         run: |
@@ -4096,6 +4182,7 @@ jobs:
           python3 pipeline/detection/metrics_builder.py --results-dir "$RD" || true
 
       - name: "🔭 OOB Check (Interactsh)"
+        id: s_oob_check_interactsh
         continue-on-error: true
         timeout-minutes: 2
         run: |
@@ -4164,6 +4251,7 @@ jobs:
           fi
 
       - name: "🧬 AI Agent Phase 6: Chain Analysis"
+        id: s_ai_agent_phase_6_chain_analysis
         continue-on-error: true
         timeout-minutes: 15
         run: |
@@ -4321,6 +4409,7 @@ jobs:
           PYEOF
 
       - name: "📋 AI Final Security Report"
+        id: s_ai_final_security_report
         continue-on-error: true
         timeout-minutes: 15
         run: |
@@ -4562,6 +4651,7 @@ jobs:
           } >> "$GITHUB_ENV"
 
       - name: "🆚 Diff Against Previous Scan"
+        id: s_diff_against_previous_scan
         continue-on-error: true
         timeout-minutes: 3
         run: |
@@ -4685,6 +4775,7 @@ jobs:
           PYEOF
 
       - name: "💾 Save Current Scan Snapshot"
+        id: s_save_current_scan_snapshot
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
@@ -4709,6 +4800,7 @@ jobs:
           gh cache delete "snapshot-${{ env.TARGET }}" 2>/dev/null || true
 
       - name: "💾 Save Snapshot Cache"
+        id: s_save_snapshot_cache
         if: always()
         continue-on-error: true
         uses: actions/cache/save@v6
@@ -4717,6 +4809,7 @@ jobs:
           key: snapshot-${{ env.TARGET }}
 
       - name: "📜 Historical 404/URL Pivot (offline correlation)"
+        id: s_historical_404_url_pivot_offline_correla
         if: always()
         continue-on-error: true
         timeout-minutes: 3
@@ -4726,11 +4819,13 @@ jobs:
           echo "historical_pivots=$(wc -l < "$RD/info_disclosure/historical_pivots.jsonl" 2>/dev/null || echo 0)"
 
       - name: "🔗 Historical Pivot Bounded Validation → Hunter"
+        id: s_historical_pivot_bounded_validation_hunt
         if: always()
         continue-on-error: true
         timeout-minutes: 20
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          trap '_rc=$?; echo "phase historical_pivot_bounded_validation_hunt/ceiling exit $_rc" >> "$RD/logs/phase_failures.txt" 2>/dev/null || true' TERM
           # Close the loop: HISTORICAL_PATH_CURRENT_HOST → bounded GET → evidence
           # → re-run Hunter Queue so actionable validations appear in detection/hunter_queue.md
           # Budget keeps this from becoming a request amplifier.
@@ -4743,11 +4838,13 @@ jobs:
           echo "hunter_queue_lines=$(wc -l < "$RD/detection/hunter_queue.md" 2>/dev/null || echo 0)"
 
       - name: "🔀 Representation Differential (Accept html vs json)"
+        id: s_representation_differential_accept_html
         if: always()
         continue-on-error: true
         timeout-minutes: 20
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          trap '_rc=$?; echo "phase representation_differential_accept_html/ceiling exit $_rc" >> "$RD/logs/phase_failures.txt" 2>/dev/null || true' TERM
           # Intelligence-driven candidates only; bounded budget; not a second fuzz engine.
           python3 scripts/representation_differential.py --results-dir "$RD" --target "${{ env.TARGET }}" --budget 25 || true
           if [ -f "$RD/info_disclosure/representation_summary.json" ]; then
@@ -4757,6 +4854,7 @@ jobs:
           python3 pipeline/detection/hunter_queue_builder.py --results-dir "$RD" --target "${{ env.TARGET }}" || true
 
       - name: "🏥 Pipeline Health Report"
+        id: s_pipeline_health_report
         if: always()
         continue-on-error: true
         timeout-minutes: 15
@@ -4791,11 +4889,14 @@ jobs:
           rd = "results/" + os.environ.get("TIMESTAMP", "")
 
           def count(path):
+              # A missing file is not a zero. Returning 0 for "the stage never
+              # wrote anything" is how a run reports a clean funnel for stages
+              # that never ran.
               try:
                   with open(os.path.join(rd, path)) as f:
                       return sum(1 for l in f if l.strip())
               except Exception:
-                  return 0
+                  return None
 
           def text(path):
               try:
@@ -4865,6 +4966,11 @@ jobs:
           flags = []
 
           def row(label, val, prior=None, ratio_warn=None):
+              if val is None:
+                  rows.append(("⚪", label, "ABSENT"))
+                  flags.append(f"⚪ **{label}: no file** - this stage left no output at all, "
+                               f"which is not a zero. Check the step log for this stage.")
+                  return "⚪"
               status = "✅"
               if prior is not None and prior > 0 and val == 0:
                   status = "🔴"
@@ -4930,7 +5036,7 @@ jobs:
           if s6 == "🔴":
               flags.append("🔴 **0 URLs despite live hosts**: katana/gau/wayback all produced nothing even though hosts responded - check `logs/*.log` for crawler-specific errors.")
           elif s6 == "🟡":
-              url_ratio = round(counts["urls"] / counts["live"], 3) if counts["live"] else 0
+              url_ratio = round((counts["urls"] or 0) / counts["live"], 3) if counts["live"] else 0
               flags.append(f"🟡 **Low URL yield relative to live-host count** ({counts['urls']} URLs / {counts['live']} live hosts = {url_ratio}/host): this usually means wayback/gau/katana/hakrawler/gospider hit their fixed timeouts before covering the full surface on a large target, not that the target genuinely has few URLs - see `scripts/url_collection.sh`'s adaptive timeout scaling and `logs/gau.log`/`logs/wayback.log` for '*killed by timeout*' lines.")
 
           # --- Cloud origin tools: did they actually run, or crash/get skipped? ---
@@ -5146,6 +5252,7 @@ jobs:
           fi
 
       - name: "🔑 Manual Follow-up Commands (credential/SQLi candidates)"
+        id: s_manual_follow_up_commands_credential_sql
         continue-on-error: true
         timeout-minutes: 10
         run: |
@@ -5236,6 +5343,7 @@ jobs:
           echo "✅ Manual follow-up commands written to manual_followup/commands.md"
 
       - name: "📄 Professional Report Export"
+        id: s_professional_report_export
         if: always()
         continue-on-error: true
         timeout-minutes: 10
@@ -5315,6 +5423,7 @@ jobs:
           PYEOF
 
       - name: "📏 Integration quality check (Q-bar)"
+        id: s_integration_quality_check_q_bar
         continue-on-error: true
         run: |
           RD="results/${{ env.TIMESTAMP }}"
@@ -5324,6 +5433,7 @@ jobs:
           fi
 
       - name: "🔒 Redact secret-shaped values before artifact upload"
+        id: s_redact_secret_shaped_values_before_artif
         if: always()
         continue-on-error: true
         run: |
@@ -5331,6 +5441,7 @@ jobs:
           python3 scripts/redact_secrets_artifacts.py --results-dir "$RD" || true
 
       - name: "🧹 Prune heavy paths before artifact upload"
+        id: s_prune_heavy_paths_before_artifact_upload
         if: always()
         continue-on-error: true
         run: |
@@ -5376,6 +5487,7 @@ jobs:
           fi
 
       - name: "🧬 Export Agent handoff"
+        id: s_export_agent_handoff
         # Shared lifecycle contract (Agentic-Bug-Hunter schemas/lifecycle.schema.json).
         # Artifact only; never committed and never auto-confirmed.
         if: always()
@@ -5400,6 +5512,7 @@ jobs:
           fi
 
       - name: "📤 Upload Results Artifact"
+        id: s_upload_results_artifact
         if: always() && steps.artifact_preflight.outputs.skip != 'true'
         continue-on-error: true
         uses: actions/upload-artifact@v7
@@ -5413,6 +5526,7 @@ jobs:
           if-no-files-found: warn
 
       - name: "📣 Discord Notification"
+        id: s_discord_notification
         if: ${{ always() && inputs.discord_notify == true && env.DISCORD_WEBHOOK != '' }}
         continue-on-error: true
         timeout-minutes: 3
@@ -5483,14 +5597,20 @@ jobs:
 
 
       - name: "🚦 Phase Failure Gate"
+        id: s_phase_failure_gate
         if: always()
         timeout-minutes: 2
+        env:
+          STEPS_JSON: ${{ toJSON(steps) }}
         run: |
+          # A green tick that does not cover its own failure is the defect this
+          # gate exists to stop. Four checks, all of them facts about this run:
+          # step outcomes (raw `outcome`, so continue-on-error cannot hide one),
+          # the failure log actually existing, every critical phase reporting,
+          # and the health verdict not being BROKEN.
           RD="results/${{ env.TIMESTAMP }}"
-          F="$RD/logs/phase_failures.txt"
-          if [ -s "$F" ]; then
-            echo "::error::a core phase failed - this run did not measure what it reports:"
-            sort -u "$F"
-            exit 1
-          fi
-          echo "phase failure gate: every core tool invocation exited 0"
+          printf '%s' "${STEPS_JSON:-}" > /tmp/phase_gate_steps.json
+          python3 scripts/phase_gate.py \
+            --results-dir "$RD" \
+            --steps /tmp/phase_gate_steps.json \
+            --allowlist .github/phase_gate_allowlist.txt
