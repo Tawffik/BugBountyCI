@@ -1,0 +1,103 @@
+{
+  "schema": "bugbountyci.fault_transcript.v1",
+  "id": "remove-key",
+  "stage": {
+    "step_id": "s_extended_recon_github_vhosts_cloud_stora",
+    "description": "remove a key: no BBCI_GH_TOKEN / WORKFLOW_PAT / GITHUB_TOKEN"
+  },
+  "swallowed_by": "the step exits 0 - it reports the problem and returns success",
+  "input": {
+    "fault": "remove a key: no BBCI_GH_TOKEN / WORKFLOW_PAT / GITHUB_TOKEN",
+    "step_exit": 0,
+    "step_said": [
+      "{\"schema\": \"bugbountyci.github_exposure_slice_summary.v1\", \"target\": \"aiven.io\", \"provider_status\": \"NOT_CONFIGURED\", \"queries_run\": 0, \"candidates_kept\": 0, \"note\": \"GITHUB_TOKEN missing\"}",
+      "{\"schema\": \"bugbountyci.dorking_run_summary.v1\", \"provider_status\": \"NOT_CONFIGURED\", \"note\": \"No token \\u2014 dorking not run. Set BBCI_GH_TOKEN / WORKFLOW_PAT.\"}",
+      "\u26a0\ufe0f No BBCI_GH_TOKEN/WORKFLOW_PAT/GITHUB_TOKEN \u2014 github_recon NOT_CONFIGURED"
+    ]
+  },
+  "steps_context": {
+    "s_extended_recon_github_vhosts_cloud_stora": {
+      "outcome": "success",
+      "conclusion": "success"
+    }
+  },
+  "phases": {
+    "access_control": {
+      "status": "ok",
+      "detail": "harness seed"
+    },
+    "arjun": {
+      "status": "ok",
+      "detail": "harness seed"
+    },
+    "cloud_exposure": {
+      "status": "ok",
+      "detail": ""
+    },
+    "dns_resolve": {
+      "status": "ok",
+      "detail": "harness seed"
+    },
+    "dorking_optional": {
+      "status": "NOT_CONFIGURED",
+      "detail": "no token"
+    },
+    "gate_live": {
+      "status": "ok",
+      "detail": "harness seed"
+    },
+    "gate_urls": {
+      "status": "ok",
+      "detail": "harness seed"
+    },
+    "github_exposure_slice": {
+      "status": "NOT_CONFIGURED",
+      "detail": "no token"
+    },
+    "github_recon": {
+      "status": "NOT_CONFIGURED",
+      "detail": "token missing"
+    },
+    "information_disclosure": {
+      "status": "ok",
+      "detail": "harness seed"
+    },
+    "live_probe": {
+      "status": "ok",
+      "detail": "harness seed"
+    },
+    "open_redirect": {
+      "status": "ok",
+      "detail": "harness seed"
+    },
+    "port_scan": {
+      "status": "ok",
+      "detail": "harness seed"
+    },
+    "smart_fuzzing": {
+      "status": "ok",
+      "detail": "harness seed"
+    },
+    "ssrf": {
+      "status": "ok",
+      "detail": "harness seed"
+    },
+    "url_collection": {
+      "status": "ok",
+      "detail": "harness seed"
+    }
+  },
+  "phase_failures": [],
+  "health_overall": "## Overall: \ud83d\udfe1 DEGRADED \u2014 see engine_health / flags",
+  "expected_gate_exit": 1,
+  "expected_gate_line": "critical phase: \u2139\ufe0f **github_recon phase=not_configured** \u2014 token missing. This stage was never invoked, which is not the same fact as a stage that ran and found nothing.",
+  "gate_stdout": [
+    "::error::this run did not measure what it reports:",
+    "::error::critical phase: \u2139\ufe0f **github_recon phase=not_configured** \u2014 token missing. This stage was never invoked, which is not the same fact as a stage that ran and found nothing.",
+    "::error::critical phase: \u2139\ufe0f **dorking_optional phase=not_configured** \u2014 no token. This stage was never invoked, which is not the same fact as a stage that ran and found nothing.",
+    "::error::critical phase: \u2139\ufe0f **github_exposure_slice phase=not_configured** \u2014 no token. This stage was never invoked, which is not the same fact as a stage that ran and found nothing.",
+    "phase failure gate: 3 reason(s) - see above"
+  ],
+  "recorded_on": "offline harness (no runner); steps context synthesized from the step's real exit code: failure if non-zero, cancelled if killed",
+  "workflow_sha256": "9ab4cdb3fb26d7d0f8bce026c9299298213b18ef940860ed6c2818f641e2812f"
+}

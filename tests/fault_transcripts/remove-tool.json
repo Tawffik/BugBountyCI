@@ -1,0 +1,90 @@
+{
+  "schema": "bugbountyci.fault_transcript.v1",
+  "id": "remove-tool",
+  "stage": {
+    "step_id": "s_verify_tools",
+    "description": "remove a tool: subfinder/httpx/katana/... absent from PATH"
+  },
+  "swallowed_by": "the step exits 0 - it reports the problem and returns success",
+  "input": {
+    "fault": "remove a tool: subfinder/httpx/katana/... absent from PATH",
+    "step_exit": 0,
+    "step_said": [
+      "\u26a0\ufe0f subfinder missing",
+      "\u26a0\ufe0f katana missing",
+      "\u26a0\ufe0f dnsx missing",
+      "\u26a0\ufe0f gowitness missing"
+    ]
+  },
+  "steps_context": {
+    "s_verify_tools": {
+      "outcome": "success",
+      "conclusion": "success"
+    }
+  },
+  "phases": {
+    "access_control": {
+      "status": "ok",
+      "detail": "harness seed"
+    },
+    "arjun": {
+      "status": "ok",
+      "detail": "harness seed"
+    },
+    "dns_resolve": {
+      "status": "ok",
+      "detail": "harness seed"
+    },
+    "gate_live": {
+      "status": "ok",
+      "detail": "harness seed"
+    },
+    "gate_urls": {
+      "status": "ok",
+      "detail": "harness seed"
+    },
+    "github_recon": {
+      "status": "ok",
+      "detail": "harness seed"
+    },
+    "information_disclosure": {
+      "status": "ok",
+      "detail": "harness seed"
+    },
+    "live_probe": {
+      "status": "ok",
+      "detail": "harness seed"
+    },
+    "open_redirect": {
+      "status": "ok",
+      "detail": "harness seed"
+    },
+    "port_scan": {
+      "status": "ok",
+      "detail": "harness seed"
+    },
+    "smart_fuzzing": {
+      "status": "ok",
+      "detail": "harness seed"
+    },
+    "ssrf": {
+      "status": "ok",
+      "detail": "harness seed"
+    },
+    "url_collection": {
+      "status": "ok",
+      "detail": "harness seed"
+    }
+  },
+  "phase_failures": [],
+  "health_overall": "## Overall: \ud83d\udd34 BROKEN \u2014 critical stage failure",
+  "expected_gate_exit": 1,
+  "expected_gate_line": "pipeline health verdict: \ud83d\udd34 BROKEN \u2014 critical stage failure",
+  "gate_stdout": [
+    "::error::this run did not measure what it reports:",
+    "::error::pipeline health verdict: \ud83d\udd34 BROKEN \u2014 critical stage failure",
+    "phase failure gate: 1 reason(s) - see above"
+  ],
+  "recorded_on": "offline harness (no runner); steps context synthesized from the step's real exit code: failure if non-zero, cancelled if killed",
+  "workflow_sha256": "9ab4cdb3fb26d7d0f8bce026c9299298213b18ef940860ed6c2818f641e2812f"
+}
