@@ -1,12 +1,15 @@
 name: Ceiling trap check
 
-# Answers one question on a real runner: when a step hits its timeout-minutes
-# ceiling, does a TERM trap inside the step get to run?
+# Two questions, answered on a real runner:
+#   1. does a TERM trap run when a step is killed at timeout-minutes?  (answer on
+#      2026-12-13: no - see run 49165869841)
+#   2. does scripts/phase_gate.py fail the run and name the step when the only
+#      thing wrong is a step whose outcome is cancelled?  This job answers that
+#      with the real gate and the real steps context.
 #
-# The Phase Failure Gate's ceiling trap (29 long steps in zero-track-hunter.yml)
-# has never fired. A trap nobody has fired is a belief. This workflow fires one,
-# in about two minutes, and fails if it does not run - so the answer is either a
-# recorded line or a red run, never a guess.
+# The 29 trap lines this replaced were deleted from zero-track-hunter.yml because
+# (1) proved they cannot fire. This workflow is the replacement's proof, not a
+# decoration: it fails if the gate does not name the killed step.
 
 on:
   push:
@@ -22,34 +25,59 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: "Deliberate ceiling overrun (timeout-minutes: 1, sleeps 300s)"
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install YAML parser
+        run: python3 -m pip install -q pyyaml
+
+      - name: "A stage that exceeds its ceiling (timeout-minutes: 1, sleeps 300s)"
         id: overrun
         timeout-minutes: 1
         continue-on-error: true
         run: |
           set -uo pipefail
-          RD="$RUNNER_TEMP/ceiling-check"
-          mkdir -p "$RD/logs"
-          : > "$RD/logs/phase_failures.txt"
-          # the same trap shape the long steps carry
-          trap '_rc=$?; echo "phase ceiling-check/ceiling exit $_rc" >> "$RD/logs/phase_failures.txt" 2>/dev/null || true' TERM
-          echo "ceiling check: sleeping 300s under a 60s step ceiling"
+          trap '_rc=$?; echo "phase ceiling-check/ceiling exit $_rc" >> "$RUNNER_TEMP/ceiling-check/phase_failures.txt" 2>/dev/null || true' TERM
+          mkdir -p "$RUNNER_TEMP/ceiling-check"
+          echo "ceiling check: sleeping 300s under a 60s ceiling"
           sleep 300
-          echo "ceiling check: this line should never print"
 
-      - name: "Did the trap fire?"
+      - name: "Does the gate name the killed step?"
         if: always()
         run: |
           set -uo pipefail
-          RD="$RUNNER_TEMP/ceiling-check"
-          echo "overrun step outcome: ${{ steps.overrun.outcome }}"
-          echo "overrun step conclusion: ${{ steps.overrun.conclusion }}"
-          echo "--- phase_failures.txt ---"
-          cat "$RD/logs/phase_failures.txt" 2>/dev/null || echo "(file absent)"
-          echo "--------------------------"
-          if grep -q 'ceiling exit' "$RD/logs/phase_failures.txt" 2>/dev/null; then
-            echo "::notice::CEILING TRAP FIRED - the trap wrote: $(cat "$RD/logs/phase_failures.txt")"
-          else
-            echo "::error::CEILING TRAP DID NOT FIRE - a step killed at its ceiling cannot record the kill"
+          RD="$RUNNER_TEMP/results/1-1"
+          mkdir -p "$RD/meta/phases" "$RD/logs"
+          # an otherwise clean run: every critical phase reported, the failure log
+          # exists and is empty, no health verdict. The only fault is the kill.
+          for p in dns_resolve gate_live gate_urls github_recon smart_fuzzing \
+                   information_disclosure ssrf open_redirect access_control \
+                   port_scan live_probe url_collection arjun; do
+            printf '{"phase":"%s","status":"ok","detail":"ceiling check"}\n' "$p" > "$RD/meta/phases/$p.json"
+          done
+          : > "$RD/logs/phase_failures.txt"
+          printf '%s' '${{ toJSON(steps) }}' > /tmp/steps.json
+          echo "overrun step: outcome=${{ steps.overrun.outcome }} conclusion=${{ steps.overrun.conclusion }}"
+          set +e
+          python3 scripts/phase_gate.py --results-dir "$RD" --steps /tmp/steps.json \
+            --allowlist .github/phase_gate_allowlist.txt > /tmp/gate.out 2>&1
+          rc=$?
+          set -e
+          echo "--- gate output ---"; cat /tmp/gate.out; echo "-------------------"
+          echo "gate exit: $rc"
+          if [ "$rc" -eq 0 ]; then
+            echo "::error::THE STEP-OUTCOME RULE MISSED A KILLED STEP - the gate passed a run with a cancelled step"
             exit 1
           fi
+          if ! grep -q 's_overrun' /tmp/gate.out; then
+            echo "::error::THE GATE FAILED BUT DID NOT NAME THE STEP - a red with no attribution"
+            exit 1
+          fi
+          if ! grep -q 'cancelled' /tmp/gate.out; then
+            echo "::error::THE GATE NAMED THE STEP BUT NOT THE REASON (cancelled)"
+            exit 1
+          fi
+          echo "::notice::STEP-OUTCOME RULE PROVED - gate exit $rc, named s_overrun, reason cancelled"
