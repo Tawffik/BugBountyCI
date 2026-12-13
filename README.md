@@ -48,7 +48,7 @@ It is **not** an autonomous AI agent that â€œfinds and confirms bugs by itself.â
 > **Ops status (Notion):** Fix Control Center synced **2026-10-30** (main tip through PR **#96**). See Notion Fix Control Center + `docs/ENGINEERING_LEDGER.md`.
 
 [![GitHub Actions](https://img.shields.io/badge/GitHub%20Actions-Zero%20Track-2088FF?logo=githubactions&logoColor=white)](https://github.com/Tawffik/BugBountyCI/actions)
-[![Workflow](https://img.shields.io/badge/Pipeline-~75%20named%20steps-success)](./.github/workflows/zero-track-hunter.yml)
+[![Workflow](https://img.shields.io/badge/Pipeline-83%20named%20steps-success)](./.github/workflows/zero-track-hunter.yml)
 [![Scope](https://img.shields.io/badge/Scope-Authorized%20targets%20only-orange)](#legal--ethics)
 [![Nuclei](https://img.shields.io/badge/Bulk%20Nuclei-OFF%20(intentional)-lightgrey)](#what-zero-track-is-not)
 [![License](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
@@ -76,7 +76,7 @@ After **one authorized run**, you should answer within minutes:
 | **Operator surfaces (RRP)** | `GATE_0`, `SECRETS_REVIEW`, `EXPOSURE_QUEUE`, conservative triage |
 | **Export / health** | Artifacts, export caps metadata, engine/phase health |
 
-Primary workflow: [`.github/workflows/zero-track-hunter.yml`](./.github/workflows/zero-track-hunter.yml) (~75 named steps).
+Primary workflow: [`.github/workflows/zero-track-hunter.yml`](./.github/workflows/zero-track-hunter.yml) (83 named steps, every one with an id so the gate can read its outcome).
 
 **Lifecycle handoff:** every run exports `agent-handoff/<target>/` using the shared schema; see [docs/LIFECYCLE_INTEGRATION.md](./docs/LIFECYCLE_INTEGRATION.md).
 
