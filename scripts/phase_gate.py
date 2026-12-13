@@ -79,10 +79,17 @@ def step_errors(steps_path: str | None, allow: set[str]) -> list[str]:
             continue
         if outcome == "cancelled":
             errors.append(
-                f"step {sid} was cancelled - it hit its timeout ceiling and its "
-                f"stage never finished, so do not read the stage as clean")
+                f"step {sid} was cancelled - the step or the run was cancelled "
+                f"before it finished, so do not read the stage as clean")
         else:
-            errors.append(f"step {sid} outcome=failure")
+            # A step killed at timeout-minutes arrives here as outcome=failure,
+            # not cancelled: proved on run 49166801434, where a step under a 60s
+            # ceiling was killed and the steps context said outcome=failure. The
+            # gate cannot see why a step failed, so it names the step and leaves
+            # the cause to that step's log.
+            errors.append(
+                f"step {sid} outcome=failure - the step did not finish, so do not "
+                f"read its stage as clean")
     return errors
 
 
