@@ -53,14 +53,26 @@ jobs:
 
       - name: Run regression suite
         run: |
-          python3 scripts/ci_pytest_report.py
+          # The health-sync fixture writes "engine_health.overall: OK -> HEALTHY" into
+          # the job summary whenever GITHUB_STEP_SUMMARY is set, which put a green line
+          # inside a red job (run 49168517145). Application health is not this job's
+          # verdict, so the variable is emptied for the test run and restored for the
+          # verdict line below.
+          SUMMARY="$GITHUB_STEP_SUMMARY"
+          GITHUB_STEP_SUMMARY= python3 scripts/ci_pytest_report.py
           summary="$(tail -1 "$RUNNER_TEMP/pytest.log")"
-          echo "$summary" >> "$GITHUB_STEP_SUMMARY"
+          {
+            echo "### CI test verdict"
+            echo ""
+            echo "$summary"
+            echo ""
+            echo "_This summary is the test run's verdict. It is not an application health reading._"
+          } >> "$SUMMARY"
           if grep -qE "[0-9]+ skipped" "$RUNNER_TEMP/pytest.log"; then
             n="$(grep -oE "[0-9]+ skipped" "$RUNNER_TEMP/pytest.log" | tail -1 | cut -d" " -f1)"
             line="$n assertions skipped: BB_SCOPE_DATA is not set, and the scope records are not in this repository. Those assertions did not verify the records."
             echo "$line"
-            echo "$line" >> "$GITHUB_STEP_SUMMARY"
+            echo "$line" >> "$SUMMARY"
           fi
 
       - name: Python syntax (warnings as errors)
