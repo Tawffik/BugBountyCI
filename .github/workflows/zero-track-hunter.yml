@@ -338,26 +338,17 @@ jobs:
             echo "::error::'$target' is NOT allowed by scope/authoritative_scope.yaml. Failing closed."
             exit 1
           }
-          # scope.txt below is a DERIVED artifact for later steps. It is written only after the check passed,
-          # AND after the derived wildcard has itself been checked: the host check above proves one hostname,
-          # while this file claims a pattern. The authority can allow the first and refuse the second
-          # (`*.aiven.io` is disabled_by_ruling), so the pattern is validated before it is written, not after.
-          derived="$(mktemp)"
-          {
-            echo "$target_lower"
-            echo "*.$target_lower"
-          } > "$derived"
-          if ! python3 scope/check_lanes.py --lane "txt:$derived"; then
-            rm -f "$derived"
-            echo "::error::derived scope '*.$target_lower' is NOT allowed by scope/authoritative_scope.yaml. Failing closed."
+          # POINT OF WRITE: the authority's own patterns, never a derived wildcard.
+          # Until 2026-12-13 this block appended "*.$target_lower", which turned an
+          # apex-only authorisation into a wildcard grant that no downstream stage
+          # re-checked (measured on aiven.io: 41 of 45 hosts in the final URL surface
+          # were outside the authority). scripts/scope_derive.py fails closed.
+          python3 scripts/scope_derive.py --host "$target_lower" > scope.txt || {
+            echo "::error::could not derive scope from the authority for '$target_lower'. Failing closed."
             exit 1
-          fi
-          {
-            echo "# derived from scope/authoritative_scope.yaml after check passed. Do not edit."
-            cat "$derived"
-          } > scope.txt
-          rm -f "$derived"
-          echo "✅ Target authorized by authoritative scope file: $target_lower (derived pattern *.$target_lower also checked)"
+          }
+          echo "scope.txt patterns: $(grep -vc '^#' scope.txt)"
+          echo "✅ Target authorized by authoritative scope file: $target_lower"
           echo "TARGET=$target_lower" >> "$GITHUB_ENV"
 
       - name: "✅ Environment Validation"
@@ -1272,6 +1263,35 @@ jobs:
           : > "$RD/nuclei/takeover.jsonl"
           echo "ℹ️ nuclei takeover scan removed — subzy owns takeover detection; use VulnRadar for CVE-scoped nuclei"
 
+      - name: "🔒 Scope membership re-check (point of use)"
+        # POINT OF USE: the write is where the widening happened, the use is where it
+        # did the damage. Every candidate host is re-checked against the authority here,
+        # immediately before anything talks to the target, and the drop is recorded so
+        # a smaller surface is visible in the artifacts instead of silent.
+        continue-on-error: true
+        run: |
+          RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD/meta/phases" "$RD/logs"
+          BEFORE=0
+          for f in "$RD/subdomains/all_subs.txt" "$RD/subdomains/resolved.txt"; do
+            [ -s "$f" ] || continue
+            BEFORE=$((BEFORE + $(wc -l < "$f")))
+            python3 scripts/scope_derive.py --filter < "$f" > "$f.in" 2>>"$RD/logs/scope_use_check.log"
+            mv "$f.in" "$f"
+          done
+          AFTER=0
+          for f in "$RD/subdomains/all_subs.txt" "$RD/subdomains/resolved.txt"; do
+            [ -s "$f" ] && AFTER=$((AFTER + $(wc -l < "$f")))
+          done
+          DROPPED=$(grep -c '^scope_drop ' "$RD/logs/scope_use_check.log" 2>/dev/null || echo 0)
+          printf '{"phase":"scope_use_check","status":"%s","detail":"candidates=%s kept=%s dropped=%s","ts":"%s"}\n' \
+            "$([ "$DROPPED" -gt 0 ] && echo ok || echo ok)" "$BEFORE" "$AFTER" "$DROPPED" \
+            "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$RD/meta/phases/scope_use_check.json"
+          echo "scope re-check at point of use: candidates=$BEFORE kept=$AFTER dropped=$DROPPED"
+          if [ "$DROPPED" -gt 0 ]; then
+            echo "::warning::$DROPPED candidate host(s) were outside the authority and were removed before probing"
+          fi
+
       - name: "🌍 Live Host Probing & Fingerprinting"
         continue-on-error: true
         timeout-minutes: 30
@@ -1416,6 +1436,22 @@ jobs:
         run: |
           RD="results/${{ env.TIMESTAMP }}"
           mkdir -p "$RD/meta/phases"
+          # POINT OF USE (URL surface): historical sources (gau/wayback) return URLs for
+          # hosts the authority never granted, so the same membership check is applied to
+          # the URL surface before any gate or engine reads it.
+          if [ -s "$RD/urls/all.txt" ]; then
+            python3 - "$RD" <<'FILTER' 2>>"$RD/logs/scope_use_check.log"
+          import sys, subprocess, pathlib
+          rd = pathlib.Path(sys.argv[1]); f = rd / "urls" / "all.txt"
+          urls = [l for l in f.read_text().splitlines() if l.strip()]
+          hosts = sorted({u.split("://")[-1].split("/")[0].split(":")[0].lower() for u in urls if u.strip()})
+          keep = set(subprocess.run(["python3", "scripts/scope_derive.py", "--filter"],
+                                    input="\n".join(hosts), capture_output=True, text=True).stdout.split())
+          kept = [u for u in urls if u.split("://")[-1].split("/")[0].split(":")[0].lower() in keep]
+          f.write_text("\n".join(kept) + ("\n" if kept else ""))
+          print(f"url surface scope filter: urls {len(urls)}->{len(kept)} hosts {len(hosts)}->{len(keep)}")
+          FILTER
+          fi
           U=0
           [ -f "$RD/urls/all.txt" ] && U=$(wc -l < "$RD/urls/all.txt" | tr -d ' ')
           U=${U:-0}

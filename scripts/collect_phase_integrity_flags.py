@@ -12,6 +12,10 @@ import json
 import sys
 from pathlib import Path
 
+# A phase file that never appears is a finding of its own: the stage did not
+# report at all, so "empty" cannot be read from it. Until 2026-12-13 the loop
+# below skipped a missing file silently, which is how a step that exited 1
+# (Information Disclosure, aiven.io run) left no trace in pipeline health.
 CRITICAL_PHASES = (
     "smart_fuzzing",
     "information_disclosure",
@@ -33,6 +37,11 @@ def collect_phase_integrity_flags(results_dir: str) -> list[str]:
     for name in CRITICAL_PHASES:
         pj = phases / f"{name}.json"
         if not pj.is_file():
+            flags.append(
+                f"\u26a0\ufe0f **{name} phase file absent** \u2014 this stage did not report, so do not "
+                f"read the stage as EMPTY_VALID. A missing file means the step either never "
+                f"ran or died before it could write one; check the step log for that name."
+            )
             continue
         try:
             data = json.loads(pj.read_text(encoding="utf-8", errors="replace"))
@@ -48,6 +57,14 @@ def collect_phase_integrity_flags(results_dir: str) -> list[str]:
             continue
         st = str(data.get("status") or "")
         stu = st.upper()
+        stl = st.lower()
+        if stl == "not_configured":
+            detail = data.get("detail") or ""
+            flags.append(
+                f"\u2139\ufe0f **{name} phase=not_configured** \u2014 {detail}. This stage was never "
+                f"invoked, which is not the same fact as a stage that ran and found nothing."
+            )
+            continue
         if stu in ("ERROR", "PARTIAL") or st.lower() in ("error", "partial"):
             detail = data.get("detail") or ""
             flags.append(
@@ -68,6 +85,12 @@ def collect_phase_integrity_flags(results_dir: str) -> list[str]:
         if not isinstance(data, dict):
             flags.append(
                 f"⚠️ **{name} phase file unexpected type** — do not treat as clean empty."
+            )
+            continue
+        if str(data.get("status") or "").lower() == "not_configured":
+            flags.append(
+                f"ℹ️ **{name} phase=not_configured** — {data.get('detail', '')}. This stage was "
+                f"never invoked, which is not the same fact as a stage that ran and found nothing."
             )
     return flags
 

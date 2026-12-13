@@ -166,6 +166,8 @@ def main():
     # re-derive flags from phases for machine health.
     # Critical stages: error/partial must degrade overall (not only arjun/nuclei).
     # skipped_starved / empty / ok / NOT_RUN are not automatic failures.
+    # not_configured IS surfaced: the stage was never invoked, so a zero from it is an
+    # absence, not a measurement (added 2026-12-13).
     _CRITICAL_PHASES = (
         "smart_fuzzing", "information_disclosure", "ssrf", "open_redirect",
         "access_control", "port_scan", "live_probe", "url_collection",
@@ -175,7 +177,7 @@ def main():
         st = str(ph.get("status", "") or "")
         stu = st.upper()
         stl = st.lower()
-        if stu in ("ERROR", "PARTIAL") or stl in ("error", "partial"):
+        if stu in ("ERROR", "PARTIAL", "NOT_CONFIGURED") or stl in ("error", "partial", "not_configured"):
             flags.append(f"{pname} phase={st} — {ph.get('detail', '')}")
     # Keep arjun partial/error (may not be in critical list name variants)
     arj = phases.get("arjun") or {}

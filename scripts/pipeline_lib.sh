@@ -14,7 +14,10 @@ safe_count() {
 
 write_phase_status() {
   # write_phase_status <results_dir> <phase> <status> [detail]
-  # status: ok | empty | error | skipped_starved | skipped | cancelled
+  # status: ok | empty | error | skipped_starved | skipped | cancelled | not_configured
+  # not_configured: the stage was never invoked because its input was absent (no API
+  # key, no token, no tool). Record this rather than `empty`: an absence reported as a
+  # zero is indistinguishable from a stage that ran and found nothing.
   local rd="$1" phase="$2" status="$3" detail="${4:-}"
   mkdir -p "$rd/meta/phases"
   local out="$rd/meta/phases/${phase}.json"
@@ -35,4 +38,9 @@ tor_fallback_allowed() {
     direct) return 1 ;;
     direct_then_tor|tor_then_direct|*) return 0 ;;
   esac
+}
+
+write_phase_not_configured() {
+  # write_phase_not_configured <results_dir> <phase> <what was missing>
+  write_phase_status "$1" "$2" "not_configured" "never invoked: $3"
 }
