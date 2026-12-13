@@ -32,14 +32,19 @@ jobs:
 
       - name: Fetch the scope records
         env:
-          SCOPE_DATA_TOKEN: ${{ secrets.WORKFLOW_PAT }}
+          DEPLOY_KEY: ${{ secrets.SCOPE_DATA_DEPLOY_KEY }}
         run: |
           set -euo pipefail
-          if [ -z "${SCOPE_DATA_TOKEN:-}" ]; then
-            echo "::error::no token for the scope data repository; the assertions that read the records cannot run"
+          if [ -z "${DEPLOY_KEY:-}" ]; then
+            echo "::error::no deploy key for the scope data repository; the assertions that read the records cannot run"
             exit 1
           fi
-          git clone --depth 1 "https://x-access-token:${SCOPE_DATA_TOKEN}@github.com/Tawffik/scope-data.git" "$RUNNER_TEMP/scope"
+          mkdir -p "$HOME/.ssh" && chmod 700 "$HOME/.ssh"
+          printf '%s\n' "$DEPLOY_KEY" > "$HOME/.ssh/scope_data"
+          chmod 600 "$HOME/.ssh/scope_data"
+          ssh-keyscan -H github.com >> "$HOME/.ssh/known_hosts" 2>/dev/null
+          GIT_SSH_COMMAND="ssh -i $HOME/.ssh/scope_data -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes" \
+            git clone --depth 1 git@github.com:Tawffik/scope-data.git "$RUNNER_TEMP/scope"
           test -f "$RUNNER_TEMP/scope/authoritative_scope.yaml" || {
             echo "::error::the scope data clone has no authoritative_scope.yaml; failing closed rather than skipping the assertions"
             exit 1
