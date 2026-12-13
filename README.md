@@ -6,6 +6,10 @@ Every workflow run in this repository since 2026-12-07T14:24:15Z has been create
 
 Cause, measured on 13 December: private repositories drew no runner while a public repository on the same account ran ten steps in the same minute. https://github.com/Tawffik/BugBountyCI/actions/runs/49160189137 (0 steps, no runner) beside https://github.com/Tawffik/hunter-runner-public/actions/runs/49160308861 (ten steps, success). It is the private-repository allowance, not the workflow and not the token.
 
+## This repository was public on 13 December 2026
+
+BugBountyCI was made public at 22:55 EET on 13 December 2026 for one reason: private repositories on this account had been drawing no runner since 2026-12-07T14:24:15Z, and a public repository draws on the free runner pool. The exit condition is a green run on a real runner: the workflow checks, the phase gate and the fault-transcript suite. It goes back to private when that run is green, not before. It was not meant to be public for its own sake, and it was not public before that date; if you are reading it later and it is still public, the exit condition has not been met.
+
 
 **Authorized reconnaissance and security-signal pipeline on GitHub Actions.**
 
