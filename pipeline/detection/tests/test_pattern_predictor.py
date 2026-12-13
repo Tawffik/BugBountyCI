@@ -12,16 +12,16 @@ from pipeline.detection.pattern_predictor import (
 
 class TestScopeFilter(unittest.TestCase):
     def test_exact_and_subdomain_match(self):
-        self.assertTrue(in_scope("https://superdrug.com/x", "superdrug.com"))
-        self.assertTrue(in_scope("https://app.superdrug.com/x", "superdrug.com"))
-        self.assertTrue(in_scope("https://www.superdrug.com:80/x", "superdrug.com"))
+        self.assertTrue(in_scope("https://a live programme/x", "a live programme"))
+        self.assertTrue(in_scope("https://app.a live programme/x", "a live programme"))
+        self.assertTrue(in_scope("https://www.a live programme:80/x", "a live programme"))
 
     def test_third_party_domain_excluded(self):
-        # Real bug caught on the superdrug.com run: urls/all.txt mixed
+        # Real bug caught on the a live programme run: urls/all.txt mixed
         # in nhs.uk, sciencedirect.com, royalmail.com (linked/cited
         # pages) which are NOT the target's own application.
-        self.assertFalse(in_scope("https://www.nhs.uk/conditions/x", "superdrug.com"))
-        self.assertFalse(in_scope("https://personal.help.royalmail.com/x", "superdrug.com"))
+        self.assertFalse(in_scope("https://www.nhs.uk/conditions/x", "a live programme"))
+        self.assertFalse(in_scope("https://personal.help.royalmail.com/x", "a live programme"))
 
     def test_no_target_domain_means_unfiltered(self):
         self.assertTrue(in_scope("https://anything.example.org/x", None))
@@ -51,14 +51,14 @@ class TestSegmentClassification(unittest.TestCase):
         self.assertTrue(_looks_like_word("invoice"))
 
     def test_all_caps_random_token_rejected(self):
-        # real noise caught on superdrug.com: an analytics-beacon path
+        # real noise caught on a live programme: an analytics-beacon path
         # segment ("OHUXAQ") that happened to be pure a-z letters and
         # slipped past the plain word regex
         self.assertFalse(_looks_like_word("OHUXAQ"))
         self.assertFalse(_looks_like_word("NRXHW"))
 
     def test_mixed_case_random_token_rejected(self):
-        # Real bug caught on a LATER superdrug.com run, after the
+        # Real bug caught on a LATER a live programme run, after the
         # all-caps-only fix above shipped: a mixed-case analytics-beacon
         # segment ("IgIbxOc") is NOT all-uppercase, so it slipped
         # straight through the first fix and got paired with ~300
@@ -90,7 +90,7 @@ class TestShapeExtraction(unittest.TestCase):
 
 class TestGrammarLearningAndPrediction(unittest.TestCase):
     def setUp(self):
-        # Deliberately mirrors real observed superdrug.com structure:
+        # Deliberately mirrors real observed a live programme structure:
         # orders/{id}/delivery and profile/{id}/edit_profile exist, but
         # invoices/{id}/... and orders/{id}/edit_profile never appear —
         # a real predictor should suggest exactly those cross-overs.
@@ -168,18 +168,18 @@ class TestGrammarLearningAndPrediction(unittest.TestCase):
         self.assertEqual(predictions, [])
 
 
-class TestOnRealSuperdrugData(unittest.TestCase):
+class TestOnSyntheticStoreData(unittest.TestCase):
     """Same discipline as every other fix in this project: prove it on
-    real captured data, not just synthetic fixtures."""
+    synthetic fixtures that keep the shape of a captured run."""
 
-    FIXTURE = os.path.join(os.path.dirname(__file__), "fixtures", "real_superdrug_urls_sample.txt")
+    FIXTURE = os.path.join(os.path.dirname(__file__), "fixtures", "synthetic_store_urls_sample.txt")
 
     def test_learns_and_predicts_from_real_run_sample(self):
         if not os.path.isfile(self.FIXTURE):
             self.skipTest("real fixture not present")
         with open(self.FIXTURE) as f:
             urls = [l.strip() for l in f if l.strip()]
-        grammar = learn_grammar(urls, target_domain="superdrug.com")
+        grammar = learn_grammar(urls, target_domain="store.example.test")
         self.assertGreater(grammar["urls_scanned"], 0)
         predictions = predict(grammar)
         # Not asserting a specific count (real data varies) — just that

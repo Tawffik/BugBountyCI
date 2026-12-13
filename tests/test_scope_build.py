@@ -4,9 +4,11 @@ These tests do not need the bounty-targets checkout. They read the committed aut
 two properties the build exists to guarantee, then run the build against a fixture record to prove the
 gate still bites when a record stops naming a pattern.
 """
+import os
 import sys
 from pathlib import Path
 
+import pytest
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -15,7 +17,11 @@ sys.path.insert(0, str(ROOT / "scope"))
 
 import scope_build  # noqa: E402
 
-AUTHORITY = ROOT / "scope" / "authoritative_scope.yaml"
+DATA = os.environ.get("BB_SCOPE_DATA")
+needs_data = pytest.mark.skipif(
+    not DATA,
+    reason="BB_SCOPE_DATA is not set: the scope records live outside this repository")
+AUTHORITY = Path(DATA) / "authoritative_scope.yaml" if DATA else None
 
 
 def load():
@@ -23,18 +29,21 @@ def load():
         return yaml.safe_load(fh)
 
 
+@needs_data
 def test_authority_says_it_is_generated():
     text = AUTHORITY.read_text(encoding="utf-8")
     assert text.splitlines()[0].startswith("# AUTHORITATIVE SCOPE - GENERATED FILE")
     assert "DO NOT HAND-EDIT" in text.splitlines()[0].upper() or "DO NOT HAND-EDIT" in text[:400].upper()
 
 
+@needs_data
 def test_approvals_file_says_how_to_edit_it():
-    text = (ROOT / "scope" / "approvals.yaml").read_text(encoding="utf-8")
+    text = (Path(DATA) / "approvals.yaml").read_text(encoding="utf-8")
     assert text.startswith("# The owner's approvals"), "approvals.yaml lost its header"
     assert "scripts/scope_build.py" in text[:600]
 
 
+@needs_data
 def test_not_approved_programmes_enable_nothing():
     doc = load()
     for prog in doc["programs"]:
@@ -45,6 +54,7 @@ def test_not_approved_programmes_enable_nothing():
         assert prog.get("note"), "%s: a refused programme must say why it is refused" % prog["id"]
 
 
+@needs_data
 def test_every_enabled_pattern_is_named_by_its_record_or_an_exception():
     doc = load()
     for prog in doc["programs"]:
@@ -60,6 +70,7 @@ def test_every_enabled_pattern_is_named_by_its_record_or_an_exception():
                 "%s: %s is enabled and its record does not name it" % (prog["id"], pattern))
 
 
+@needs_data
 def test_an_exception_carries_a_reason_and_a_decision():
     doc = load()
     for prog in doc["programs"]:
@@ -68,6 +79,7 @@ def test_an_exception_carries_a_reason_and_a_decision():
             assert entry.get("owner_decision") in ("pending", "accepted"), (prog["id"], entry)
 
 
+@needs_data
 def test_every_record_the_build_read_is_present_as_a_programme():
     doc = load()
     named = set()
@@ -95,6 +107,7 @@ def _fixture(tmp_path, host):
     return path, tmp_path / "records"
 
 
+@needs_data
 def test_build_passes_when_the_record_names_the_pattern(tmp_path):
     approvals, records = _fixture(tmp_path, "demo.example")
     doc, findings, _ = scope_build.build(str(approvals), str(records))
@@ -104,6 +117,7 @@ def test_build_passes_when_the_record_names_the_pattern(tmp_path):
     assert prog["in_scope"][0]["pattern"] == "demo.example"
 
 
+@needs_data
 def test_build_reports_a_pattern_the_record_stops_naming(tmp_path):
     approvals, records = _fixture(tmp_path, "other.example")
     doc, findings, _ = scope_build.build(str(approvals), str(records))
@@ -112,6 +126,7 @@ def test_build_reports_a_pattern_the_record_stops_naming(tmp_path):
     assert doc["programs"][0]["not_enabled_from_record"] == ["other.example"]
 
 
+@needs_data
 def test_a_record_that_names_no_host_is_marked_unverifiable(tmp_path):
     approvals, records = _fixture(tmp_path, "demo.example")
     (records / "demo" / "scope.json").write_text(
@@ -121,6 +136,7 @@ def test_a_record_that_names_no_host_is_marked_unverifiable(tmp_path):
     assert doc["programs"][0]["verification"] == "unverifiable_from_record"
 
 
+@needs_data
 def test_build_is_deterministic(tmp_path):
     approvals, records = _fixture(tmp_path, "demo.example")
     a, _f1, _r1 = scope_build.build(str(approvals), str(records))
@@ -133,6 +149,7 @@ def _lanes():
     return check_lanes, check_lanes.load()
 
 
+@needs_data
 def test_the_ruling_narrowed_the_patterns_no_record_names():
     """Owner ruling, relayed 2026-12-11: narrow to the record."""
     c, (allow, deny) = _lanes()
@@ -142,6 +159,7 @@ def test_the_ruling_narrowed_the_patterns_no_record_names():
     assert c.allowed("aiven.io", allow, deny)
 
 
+@needs_data
 def test_perlego_apexes_stay_enabled_by_the_ruling():
     c, (allow, deny) = _lanes()
     assert c.allowed("perlego.com", allow, deny)
@@ -152,6 +170,7 @@ def test_perlego_apexes_stay_enabled_by_the_ruling():
     assert all(e["owner_decision"] == "accepted" for e in perlego["exceptions"])
 
 
+@needs_data
 def test_shopify_is_off_and_its_exclusions_still_deny():
     """shopify-h1 approved: false on 2026-12-11; its deny list moved to the entry that still names shopify."""
     c, (allow, deny) = _lanes()
@@ -162,6 +181,7 @@ def test_shopify_is_off_and_its_exclusions_still_deny():
     assert not c.allowed("cdn.shopify.com", allow, deny)
 
 
+@needs_data
 def test_nothing_is_enabled_without_a_written_reason():
     doc = load()
     for prog in doc["programs"]:
@@ -176,6 +196,7 @@ def test_nothing_is_enabled_without_a_written_reason():
                 "%s: %s is enabled with no record and no accepted exception" % (prog["id"], entry["pattern"]))
 
 
+@needs_data
 def test_handoff_row_is_counts_only(tmp_path):
     """One row per run: how much, never what."""
     import json as _json
@@ -196,6 +217,7 @@ def test_handoff_row_is_counts_only(tmp_path):
     assert set(row) == set(handoff_index.ROW_FIELDS)
 
 
+@needs_data
 def test_handoff_row_appends_to_a_tracked_index(tmp_path):
     import json as _json
     import handoff_index
@@ -209,6 +231,7 @@ def test_handoff_row_appends_to_a_tracked_index(tmp_path):
     assert "| demo.example |" in (tmp_path / "runs" / "HANDOFF-INDEX.md").read_text()
 
 
+@needs_data
 def test_aiven_named_consoles_are_enabled_and_the_wildcard_is_not():
     """The record names these two; the wildcard was never in it. Restored 2026-12-11."""
     c, (allow, deny) = _lanes()
@@ -218,6 +241,7 @@ def test_aiven_named_consoles_are_enabled_and_the_wildcard_is_not():
     assert not c.allowed("other.aiven.io", allow, deny)
 
 
+@needs_data
 def test_the_authority_carries_no_path_from_the_box_that_built_it():
     doc = load()
     for prog in doc["programs"]:

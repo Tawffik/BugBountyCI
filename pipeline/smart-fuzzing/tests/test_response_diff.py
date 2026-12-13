@@ -38,18 +38,18 @@ def run_response_diff(results_dir, ffuf_json_dir):
         return json.load(f)
 
 
-def test_real_superdrug_regression():
+def test_synthetic_store_regression():
     """The exact data that exposed the original bug. Before the fix:
     21/21 hits INTERESTING. After the fix: must be far fewer, with
     duplicates and/or unmatched hosts correctly separated out."""
     with tempfile.TemporaryDirectory() as tmp:
         os.makedirs(os.path.join(tmp, "smart-fuzzing"), exist_ok=True)
-        with open(os.path.join(FIXTURES, "real_superdrug_baseline.json")) as f:
+        with open(os.path.join(FIXTURES, "synthetic_store_baseline.json")) as f:
             baseline = json.load(f)
         with open(os.path.join(tmp, "smart-fuzzing", "baseline.json"), "w") as f:
             json.dump(baseline, f)
 
-        diffs = run_response_diff(tmp, os.path.join(FIXTURES, "real_superdrug_ffuf_raw"))
+        diffs = run_response_diff(tmp, os.path.join(FIXTURES, "synthetic_store_ffuf_raw"))
 
         total = len(diffs)
         interesting = sum(1 for d in diffs if d["classification"] == "INTERESTING")
@@ -61,7 +61,7 @@ def test_real_superdrug_regression():
             "matching bug (`or True`) may have come back."
         )
         assert duplicate > 0, "expected repeated block-page hits to be deduped"
-        print(f"  ✅ real superdrug fixture: {total} hits -> "
+        print(f"  ✅ synthetic store fixture: {total} hits -> "
               f"{interesting} INTERESTING, {duplicate} DUPLICATE (was 21/21 INTERESTING before fix)")
 
 
@@ -133,7 +133,7 @@ def test_unmatched_host_is_unknown_not_guessed():
 
 
 if __name__ == "__main__":
-    tests = [test_real_superdrug_regression, test_multi_host_no_cross_match,
+    tests = [test_synthetic_store_regression, test_multi_host_no_cross_match,
              test_unmatched_host_is_unknown_not_guessed]
     failed = 0
     for t in tests:

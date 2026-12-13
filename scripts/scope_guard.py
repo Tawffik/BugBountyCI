@@ -44,7 +44,13 @@ import sys
 import urllib.parse
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-AUTHORITY = os.path.join(HERE, "..", "scope", "authoritative_scope.yaml")
+sys.path.insert(0, os.path.join(HERE, "..", "scope"))
+import scope_paths  # noqa: E402
+
+
+def authority_path() -> str:
+    """The authority lives outside the repository; see scope/scope_paths.py."""
+    return scope_paths.authority()
 
 
 class ScopeTermsError(RuntimeError):
@@ -69,7 +75,8 @@ def host_of(target: str) -> str:
     return t.lower().rstrip(".")
 
 
-def terms(target: str, authority: str = AUTHORITY) -> dict:
+def terms(target: str, authority: str | None = None) -> dict:
+    authority = authority or authority_path()
     """The authority's terms for a host, unmodified. No defaults are applied."""
     h = host_of(target)
     info = _check_lanes().limits_for(h, authority)
@@ -78,7 +85,8 @@ def terms(target: str, authority: str = AUTHORITY) -> dict:
             "required_headers": list(info.get("required_headers") or [])}
 
 
-def require_terms(target: str, authority: str = AUTHORITY) -> dict:
+def require_terms(target: str, authority: str | None = None) -> dict:
+    authority = authority or authority_path()
     """The terms for a host, or ScopeTermsError. Never returns a default."""
     t = terms(target, authority)
     h, programs = t["host"], t["programs"]
@@ -104,7 +112,8 @@ def _split_header(entry: str):
     return name.strip(), value.strip()
 
 
-def headers_for(target: str, base: dict | None = None, authority: str = AUTHORITY) -> dict:
+def headers_for(target: str, base: dict | None = None, authority: str | None = None) -> dict:
+    authority = authority or authority_path()
     """Headers to send, taken from the authority. Raises rather than defaulting."""
     t = require_terms(target, authority)
     out = dict(base or {})
@@ -131,12 +140,14 @@ def headers_for(target: str, base: dict | None = None, authority: str = AUTHORIT
     return out
 
 
-def pace(target: str, authority: str = AUTHORITY) -> float:
+def pace(target: str, authority: str | None = None) -> float:
+    authority = authority or authority_path()
     """Requests per second the owner approved for this host. Raises rather than defaulting."""
     return float(require_terms(target, authority)["rate_limit_rps"])
 
 
-def headers_or_exit(target: str, base: dict | None = None, authority: str = AUTHORITY) -> dict:
+def headers_or_exit(target: str, base: dict | None = None, authority: str | None = None) -> dict:
+    authority = authority or authority_path()
     """headers_for, but a refusal ends the process with exit 3.
 
     Probe scripts use this so a refusal cannot be swallowed by a broad `except` and read as
@@ -153,7 +164,7 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--check", metavar="URL")
     ap.add_argument("--show", metavar="URL")
-    ap.add_argument("--authority", default=AUTHORITY)
+    ap.add_argument("--authority", default=None)
     a = ap.parse_args()
     if not a.check and not a.show:
         ap.print_usage(sys.stderr)

@@ -28,7 +28,7 @@ combined:
      first engine to consume parameter_intelligence.json instead of
      re-deriving its own weaker view of the same data.
 
-Verified live on superdrug.com's real parameter_intelligence.json: this
+Verified live on a live programme's real parameter_intelligence.json: this
 combination surfaces .../wp-json/oembed/1.0/embed?url= — WordPress's
 built-in oEmbed proxy, a well-documented real-world SSRF vector — from
 data this pipeline already had, with zero new recon.
@@ -90,7 +90,7 @@ except Exception:  # pragma: no cover
 # GET /latest/meta-data/ (newline-separated directory listing:
 # ami-id, ami-launch-index, iam/, instance-id, instance-type,
 # placement/, security-groups, ...). Confirmed-false-positive bug this
-# replaces (found on a real superdrug.com run: two candidates hit
+# replaces (found on a real a live programme run: two candidates hit
 # LEAD->HIGH_SIGNAL purely because their response body contained the
 # word "metadata" somewhere — completely ordinary, unrelated to SSRF —
 # and ai_agent/oob_findings.txt came back EMPTY for both, meaning the

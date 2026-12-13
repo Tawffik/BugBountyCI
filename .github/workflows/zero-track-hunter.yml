@@ -332,9 +332,15 @@ jobs:
             exit 1
           fi
 
-          # Authority: the checked-out authoritative scope file. Offline parse, no network to the target.
-          if [[ ! -f "scope/check_lanes.py" || ! -f "scope/authoritative_scope.yaml" ]]; then
-            echo "::error::scope/authoritative_scope.yaml missing from checkout. Failing closed."
+          # Authority: the scope records are not in this repository. They name live programmes, so
+          # they live in a private data directory the runner must be given as BB_SCOPE_DATA.
+          # Offline parse, no network to the target. Unset means stop, never a fallback copy.
+          if [[ ! -f "scope/check_lanes.py" ]]; then
+            echo "::error::scope/check_lanes.py missing from checkout. Failing closed."
+            exit 1
+          fi
+          if [[ -z "${BB_SCOPE_DATA:-}" || ! -f "${BB_SCOPE_DATA}/authoritative_scope.yaml" ]]; then
+            echo "::error::BB_SCOPE_DATA is unset or has no authoritative_scope.yaml. The scope records live outside this repository. Failing closed."
             exit 1
           fi
           pip install -q pyyaml

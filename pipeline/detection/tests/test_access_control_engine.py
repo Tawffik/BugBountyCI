@@ -3,7 +3,7 @@
 pipeline/detection/tests/test_access_control_engine.py
 
 Tests the first real engine (AccessControlEngine) end-to-end, including
-against the same real superdrug.com fixture data used to fix
+against the same real a live programme fixture data used to fix
 response_diff.py's baseline bug — this engine consumes THAT file's
 output, so testing against the real thing (not just synthetic data) is
 what actually proves the reuse works.
@@ -150,7 +150,7 @@ def test_unstable_replay_is_not_promoted():
 
 def test_edge_error_status_is_noise_not_signal():
     os.environ["TARGET"] = "example.com"
-    """Real bug found on the superdrug.com run: 3 of 4 candidates this
+    """Real bug found on the a live programme run: 3 of 4 candidates this
     engine classified HIGH_SIGNAL were actually status 525 (Cloudflare
     'SSL Handshake Failed'), triggered by the mutation breaking the
     request at the CDN edge - not an application response at all."""
@@ -177,14 +177,14 @@ def test_edge_error_status_is_noise_not_signal():
         shutil.rmtree(tmp)
 
 
-def test_against_real_superdrug_fixture():
+def test_against_synthetic_store_fixture():
     """The real fixture data used to fix response_diff.py's baseline bug.
     Confirms the two modules actually chain together correctly on real
     data, not just synthetic examples."""
-    real_baseline_path = os.path.join(SMART_FUZZING_FIXTURES, "real_superdrug_baseline.json")
-    real_ffuf_dir = os.path.join(SMART_FUZZING_FIXTURES, "real_superdrug_ffuf_raw")
+    real_baseline_path = os.path.join(SMART_FUZZING_FIXTURES, "synthetic_store_baseline.json")
+    real_ffuf_dir = os.path.join(SMART_FUZZING_FIXTURES, "synthetic_store_ffuf_raw")
     if not os.path.isdir(real_ffuf_dir):
-        print("  ⚠️ skipped: real superdrug fixture not found (expected if run outside this repo)")
+        print("  ⚠️ skipped: synthetic store fixture not found (expected if run outside this repo)")
         return
 
     # Reuse response_diff.py itself to produce real response_diffs.json,
@@ -197,7 +197,7 @@ def test_against_real_superdrug_fixture():
         shutil.copy(real_baseline_path, os.path.join(sf_dir, "baseline.json"))
         # TARGET must match fixture hosts during response_diff (R2 scope-at-write
         # filters OOS rows). Prior tests may leave TARGET=example.com in os.environ.
-        env = {**os.environ, "TARGET": "superdrug.com"}
+        env = {**os.environ, "TARGET": "store.example.test"}
         subprocess.run(
             [sys.executable, os.path.join(REPO_ROOT, "pipeline", "smart-fuzzing", "response_diff.py"),
              "--results-dir", tmp, "--ffuf-json-dir", real_ffuf_dir],
@@ -206,7 +206,7 @@ def test_against_real_superdrug_fixture():
 
         # No prober configured (no live network in this test environment) -
         # this still proves candidate generation reads the real file correctly.
-        os.environ["TARGET"] = "superdrug.com"
+        os.environ["TARGET"] = "store.example.test"
         try:
             engine = AccessControlEngine(results_dir=tmp)
             result = run_engine(engine, {}, {})
@@ -214,7 +214,7 @@ def test_against_real_superdrug_fixture():
             os.environ.pop("TARGET", None)
         assert result.ran is True
         assert result.candidates_generated > 0, "expected real 403 hits from the fixture to produce candidates"
-        print(f"  ✅ real superdrug fixture: {result.candidates_generated} access-control "
+        print(f"  ✅ synthetic store fixture: {result.candidates_generated} access-control "
               f"candidates generated from real 403 hits (0 evidence since no live prober configured, as expected)")
     finally:
         shutil.rmtree(tmp)
@@ -229,7 +229,7 @@ if __name__ == "__main__":
         test_stable_endpoint_specific_replay_promotes_to_high_signal,
         test_unstable_replay_is_not_promoted,
         test_edge_error_status_is_noise_not_signal,
-        test_against_real_superdrug_fixture,
+        test_against_synthetic_store_fixture,
     ]
     failed = 0
     for t in tests:

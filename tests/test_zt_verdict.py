@@ -1,3 +1,10 @@
+
+import os as _os
+import pytest as _pytest
+
+pytestmark = _pytest.mark.skipif(
+    not _os.environ.get("BB_SCOPE_DATA"),
+    reason="BB_SCOPE_DATA is not set: these assertions read the scope records, which live outside the repository")
 import os, sys, textwrap
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "scope"))
 import zt
@@ -75,6 +82,9 @@ def test_published_scope_cannot_allow_what_the_authority_refuses():
     ever restricts.
     """
     import check_lanes as c
+    if not os.environ.get("BB_SCOPE_DATA"):
+        import pytest
+        pytest.skip("BB_SCOPE_DATA is not set: the scope records live outside this repository")
     allow, deny = c.load()
     assert not c.allowed("gitlab.com", allow, deny)
     assert not c.allowed("docs.gitlab.com", allow, deny)       # not listed: default-deny
@@ -85,7 +95,11 @@ def test_published_scope_cannot_allow_what_the_authority_refuses():
 def test_published_entry_without_rules_read_not_allowed(tmp_path):
     import check_lanes as c, shutil
     d = tmp_path / "scope"; d.mkdir()
-    shutil.copy(c.DEFAULT, d / "authoritative_scope.yaml")
+    data = os.environ.get("BB_SCOPE_DATA")
+    if not data:
+        import pytest
+        pytest.skip("BB_SCOPE_DATA is not set: the scope records live outside this repository")
+    shutil.copy(c.default_path(), d / "authoritative_scope.yaml")
     (d / "published_scope.yaml").write_text("hosts:\n - {host: r.example, program: p, in_scope: true, source: 'https://x.invalid', as_of: '2026-12-03', rules_read: false}\n")
     allow, deny = c.load(str(d / "authoritative_scope.yaml"))
     assert not c.allowed("r.example", allow, deny)

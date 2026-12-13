@@ -1,0 +1,114 @@
+{
+ "http://api.store.example.test": {
+  "status": 404,
+  "length": 9,
+  "content_type": "text/html",
+  "fingerprint": "34bdcf8078a72bf6d360026e03118aa5",
+  "stable": true
+ },
+ "http://app.store.example.test": {
+  "status": 404,
+  "length": 9,
+  "content_type": "text/html",
+  "fingerprint": "34bdcf8078a72bf6d360026e03118aa5",
+  "stable": true
+ },
+ "http://onlinedoctor.store.example.test": {
+  "status": 301,
+  "length": 160,
+  "content_type": "text/html; charset=UTF-8",
+  "fingerprint": "d6402cec504bc8f063d07a6cf53579d0",
+  "stable": true
+ },
+ "http://store.example.test": {
+  "status": 403,
+  "length": 375,
+  "content_type": "text/html",
+  "fingerprint": "fc37bb2786cba53702bac070d9af6323",
+  "stable": false
+ },
+ "http://www.store.example.test": {
+  "status": 403,
+  "length": 383,
+  "content_type": "text/html",
+  "fingerprint": "705ee9183222b87128a7b0e2e45e6be8",
+  "stable": false
+ },
+ "https://api.store.example.test": {
+  "status": 404,
+  "length": 9,
+  "content_type": "text/html",
+  "fingerprint": "34bdcf8078a72bf6d360026e03118aa5",
+  "stable": true
+ },
+ "https://app.store.example.test": {
+  "status": 404,
+  "length": 9,
+  "content_type": "text/html",
+  "fingerprint": "34bdcf8078a72bf6d360026e03118aa5",
+  "stable": false
+ },
+ "https://onlinedoctor.store.example.test": {
+  "status": 403,
+  "length": 5569,
+  "content_type": "text/html; charset=UTF-8",
+  "fingerprint": "f6a8bf95ed5fd5281318b49a28b929fd",
+  "stable": false
+ },
+ "https://store.example.test": {
+  "status": 403,
+  "length": 377,
+  "content_type": "text/html",
+  "fingerprint": "b0ac8af3fb787c367b85e026a33833a6",
+  "stable": false
+ },
+ "https://www.store.example.test": {
+  "status": 403,
+  "length": 385,
+  "content_type": "text/html",
+  "fingerprint": "c5ad32e5e46d54e1fa0d8203abb95f1a",
+  "stable": false
+ },
+ "https://videogp-api.store.example.test": {
+  "status": 404,
+  "length": 0,
+  "content_type": "unknown",
+  "fingerprint": "d284ffa244d25de1f58488a9b7b97db0",
+  "stable": true
+ },
+ "http://videogp-api.store.example.test": {
+  "status": 404,
+  "length": 0,
+  "content_type": "unknown",
+  "fingerprint": "d284ffa244d25de1f58488a9b7b97db0",
+  "stable": true
+ },
+ "https://innovation.store.example.test": {
+  "status": 403,
+  "length": 390,
+  "content_type": "text/html",
+  "fingerprint": "1e7a4a2aa2fdbd5c35cc9e7efe66ad11",
+  "stable": false
+ },
+ "http://innovation.store.example.test": {
+  "status": 403,
+  "length": 390,
+  "content_type": "text/html",
+  "fingerprint": "8b6fa97b5159229dfbd0a3c7dcc2c2ad",
+  "stable": false
+ },
+ "http://appt.healthclinics.store.example.test": {
+  "status": 301,
+  "length": 0,
+  "content_type": "unknown",
+  "fingerprint": "d284ffa244d25de1f58488a9b7b97db0",
+  "stable": true
+ },
+ "http://autodiscover.store.example.test": {
+  "status": 500,
+  "length": 0,
+  "content_type": "unknown",
+  "fingerprint": "d284ffa244d25de1f58488a9b7b97db0",
+  "stable": true
+ }
+}

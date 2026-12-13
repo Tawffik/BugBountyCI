@@ -116,7 +116,7 @@ def _looks_like_word(segment: str) -> bool:
     learning from — rejects junk that survives _looks_like_id (long
     random tokens, cache-busting strings, single letters).
 
-    Real-data bug caught on superdrug.com, twice: analytics/tracking-
+    Real-data bug caught on a live programme, twice: analytics/tracking-
     pixel beacon URLs (e.g. ".../1GCOOA8_/Xr1uqbJ/.../OHUXAQ/...",
     later ".../zdNmBusA/9bQ8Fo7/IgIbxOc/...") have segments that are
     random Base62-ish tokens. The first fix only rejected pure
@@ -148,7 +148,7 @@ def _looks_like_word(segment: str) -> bool:
 def in_scope(url: str, target_domain: str | None) -> bool:
     """True if url's host is the target domain or a subdomain of it.
 
-    Real-data bug caught on superdrug.com: urls/all.txt (wayback/gau
+    Real-data bug caught on a live programme: urls/all.txt (wayback/gau
     output) contains third-party domains too (nhs.uk, sciencedirect.com,
     drugs.com, royalmail.com help-widget links, ...) — pages the target
     merely links to or cites, not the target's own application. Without
@@ -428,7 +428,7 @@ def main():
                      help="defaults to <results-dir>/urls/all.txt")
     ap.add_argument("--target", default=None,
                      help="base domain to restrict learning to (e.g. "
-                          "superdrug.com); defaults to target_profile.json's "
+                          "the apex domain); defaults to target_profile.json's "
                           "\"target\" field if present, else no filtering")
     ap.add_argument("--max-predictions", type=int, default=MAX_PREDICTIONS)
     args = ap.parse_args()

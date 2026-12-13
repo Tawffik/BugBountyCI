@@ -116,10 +116,10 @@ def test_missing_files_all_degrade_gracefully():
 
 def test_against_real_run_data():
     """Uses the actual response_diffs.json/interesting.txt fixture from
-    the real superdrug.com run already committed for response_diff.py's
+    the real a live programme run already committed for response_diff.py's
     own tests - not synthetic-only data."""
     fixtures = os.path.join(REPO_ROOT, "pipeline", "smart-fuzzing", "tests", "fixtures")
-    real_ffuf_dir = os.path.join(fixtures, "real_superdrug_ffuf_raw")
+    real_ffuf_dir = os.path.join(fixtures, "synthetic_store_ffuf_raw")
     if not os.path.isdir(real_ffuf_dir):
         print("  ⚠️ skipped: real superdrug fixture not found")
         return
@@ -129,7 +129,7 @@ def test_against_real_run_data():
     try:
         sf_dir = os.path.join(tmp, "smart-fuzzing")
         os.makedirs(sf_dir)
-        shutil.copy(os.path.join(fixtures, "real_superdrug_baseline.json"), os.path.join(sf_dir, "baseline.json"))
+        shutil.copy(os.path.join(fixtures, "synthetic_store_baseline.json"), os.path.join(sf_dir, "baseline.json"))
         subprocess.run(
             [sys.executable, os.path.join(REPO_ROOT, "pipeline", "smart-fuzzing", "response_diff.py"),
              "--results-dir", tmp, "--ffuf-json-dir", real_ffuf_dir],
@@ -137,7 +137,7 @@ def test_against_real_run_data():
         )
         entries = load_smart_fuzzing_interesting(tmp)
         assert len(entries) > 0, "expected at least one INTERESTING entry from the real fixture"
-        md = render_markdown(entries, "superdrug.com")
+        md = render_markdown(entries, "a live programme")
         assert "[INTERESTING]" in md
         print(f"  ✅ real superdrug fixture produces {len(entries)} INTERESTING entr{'y' if len(entries)==1 else 'ies'} "
               f"in the merged hunter queue")

@@ -18,14 +18,31 @@ CLAIM = re.compile(r"authoritative\s+scope|the\s+only\s+file\s+.{0,40}\b(?:read|
 CANONICAL = "authoritative_scope.yaml"
 
 
-def test_exactly_one_authority_file():
+def test_no_authority_file_lives_in_the_repository():
+    """Moved out on 13 December 2026: the records name live programmes, so the
+    repository holds none of them. This used to assert exactly one copy here."""
     named = [n for n in os.listdir(SCOPE) if n == CANONICAL]
-    assert named == [CANONICAL], named
+    assert named == [], named
 
 
 def test_the_authority_is_the_generated_one():
-    head = "".join(open(os.path.join(SCOPE, CANONICAL), encoding="utf-8").readlines()[:10])
+    data = os.environ.get("BB_SCOPE_DATA")
+    if not data:
+        import pytest
+        pytest.skip("BB_SCOPE_DATA is not set: the scope records live outside this repository")
+    head = "".join(open(os.path.join(data, CANONICAL), encoding="utf-8").readlines()[:10])
     assert "generated" in head.lower(), head
+
+
+def test_the_loader_refuses_to_run_without_the_data_dir():
+    """No fallback to a copy in the tree: unset means stop, not guess."""
+    import subprocess
+    import sys
+    env = {k: v for k, v in os.environ.items() if k != "BB_SCOPE_DATA"}
+    cp = subprocess.run([sys.executable, os.path.join(SCOPE, "check_lanes.py"), "--self-check"],
+                        capture_output=True, text=True, env=env)
+    assert cp.returncode != 0, cp.stdout + cp.stderr
+    assert "BB_SCOPE_DATA" in (cp.stdout + cp.stderr)
 
 
 def test_nothing_else_in_scope_claims_the_title():

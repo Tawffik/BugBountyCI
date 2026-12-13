@@ -9,7 +9,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..",
 from pipeline.detection.ssrf_engine import SSRFEngine, INTERNAL_PAYLOADS, BASELINE_CANARY
 
 
-def _ensure_target(domain="superdrug.com"):
+def _ensure_target(domain="a live programme"):
     os.environ["TARGET"] = domain
 
 
@@ -23,7 +23,7 @@ def load_fixture(name):
 
 class TestPrerequisites(unittest.TestCase):
     def setUp(self):
-        _ensure_target("superdrug.com")
+        _ensure_target("a live programme")
 
     def test_no_parameter_map_skips_engine(self):
         eng = SSRFEngine(parameter_map={"endpoints": []})
@@ -39,17 +39,17 @@ class TestCandidateGeneration(unittest.TestCase):
         self.parameter_map = {
             "endpoints": [
                 {
-                    "endpoint": "https://onlinepharmacy.superdrug.com/wp-json/oembed/1.0/embed",
+                    "endpoint": "https://onlinepharmacy.a live programme/wp-json/oembed/1.0/embed",
                     "parameters": [{"name": "url", "sources": ["js/api_endpoints"]}],
                 },
                 {
                     # not SSRF-relevant — must be excluded, this engine
                     # must not test every parameter on every endpoint
-                    "endpoint": "https://shop.superdrug.com/search",
+                    "endpoint": "https://shop.a live programme/search",
                     "parameters": [{"name": "query", "sources": ["urls/params"]}],
                 },
                 {
-                    "endpoint": "https://shop.superdrug.com/auth/logout/",
+                    "endpoint": "https://shop.a live programme/auth/logout/",
                     "parameters": [{"name": "redirect", "sources": ["urls/params"]}],
                 },
             ]
@@ -64,7 +64,7 @@ class TestCandidateGeneration(unittest.TestCase):
         self.assertNotIn("query", params)
 
     def test_real_wordpress_oembed_endpoint_surfaced(self):
-        # Real find on superdrug.com's actual parameter_intelligence.json:
+        # Real find on a live programme's actual parameter_intelligence.json:
         # WordPress's built-in oEmbed proxy is a well-documented
         # real-world SSRF vector — this must not get filtered out.
         eng = SSRFEngine(parameter_map=self.parameter_map)
@@ -76,7 +76,7 @@ class TestCandidateGeneration(unittest.TestCase):
         # A word this target itself uses (not in the static HUNT list)
         # but containing a known-relevant root must still count —
         # same "target's own evidence" philosophy as pattern_predictor.py.
-        pm = {"endpoints": [{"endpoint": "https://shop.superdrug.com/preview",
+        pm = {"endpoints": [{"endpoint": "https://shop.a live programme/preview",
                               "parameters": [{"name": "avatar_source_link", "sources": ["js"]}]}]}
         eng = SSRFEngine(parameter_map=pm)
         cands = eng.generate_candidates({}, {"avatar_source_link": {"count": 1, "sources": ["js"]}})
@@ -84,7 +84,7 @@ class TestCandidateGeneration(unittest.TestCase):
 
     def test_candidate_cap_respected(self):
         many = {"endpoints": [
-            {"endpoint": f"https://shop.superdrug.com/e{i}", "parameters": [{"name": "url", "sources": ["js"]}]}
+            {"endpoint": f"https://shop.a live programme/e{i}", "parameters": [{"name": "url", "sources": ["js"]}]}
             for i in range(200)
         ]}
         eng = SSRFEngine(parameter_map=many, max_candidates=10)
@@ -94,11 +94,11 @@ class TestCandidateGeneration(unittest.TestCase):
 
 class TestDetection(unittest.TestCase):
     def setUp(self):
-        _ensure_target("superdrug.com")
+        _ensure_target("a live programme")
 
     def _candidate(self):
         eng = SSRFEngine(parameter_map={
-            "endpoints": [{"endpoint": "https://shop.superdrug.com/fetch", "parameters": [{"name": "url", "sources": ["js"]}]}]
+            "endpoints": [{"endpoint": "https://shop.a live programme/fetch", "parameters": [{"name": "url", "sources": ["js"]}]}]
         })
         return eng, eng.generate_candidates({}, {})[0]
 
@@ -110,7 +110,7 @@ class TestDetection(unittest.TestCase):
         def prober(url):
             return {"status": 400, "body": "bad request", "elapsed_ms": 50}
         eng = SSRFEngine(prober=prober, parameter_map={
-            "endpoints": [{"endpoint": "https://shop.superdrug.com/fetch", "parameters": [{"name": "url", "sources": ["js"]}]}]
+            "endpoints": [{"endpoint": "https://shop.a live programme/fetch", "parameters": [{"name": "url", "sources": ["js"]}]}]
         })
         cand = eng.generate_candidates({}, {})[0]
         ev = eng.detect(cand)
@@ -122,7 +122,7 @@ class TestDetection(unittest.TestCase):
                 return {"status": 200, "body": "ami-id\ninstance-id\nmeta-data listing", "elapsed_ms": 80}
             return {"status": 400, "body": "invalid url", "elapsed_ms": 50}
         eng = SSRFEngine(prober=prober, parameter_map={
-            "endpoints": [{"endpoint": "https://shop.superdrug.com/fetch", "parameters": [{"name": "url", "sources": ["js"]}]}]
+            "endpoints": [{"endpoint": "https://shop.a live programme/fetch", "parameters": [{"name": "url", "sources": ["js"]}]}]
         })
         cand = eng.generate_candidates({}, {})[0]
         ev = eng.detect(cand)
@@ -130,7 +130,7 @@ class TestDetection(unittest.TestCase):
         self.assertEqual(ev.details["signal"], "reflected_body")
 
     def test_real_false_positive_regression_generic_metadata_word_not_lead(self):
-        # Real bug caught on a live superdrug.com run: two candidates
+        # Real bug caught on a live a live programme run: two candidates
         # were classified HIGH_SIGNAL purely because their response
         # body contained the ordinary word "metadata" somewhere (an
         # SEO <meta> tag, a JS bundle name, etc.) — completely
@@ -148,7 +148,7 @@ class TestDetection(unittest.TestCase):
                 "elapsed_ms": 60,
             }
         eng = SSRFEngine(prober=prober, parameter_map={
-            "endpoints": [{"endpoint": "https://shop.superdrug.com/fetch", "parameters": [{"name": "url", "sources": ["js"]}]}]
+            "endpoints": [{"endpoint": "https://shop.a live programme/fetch", "parameters": [{"name": "url", "sources": ["js"]}]}]
         })
         cand = eng.generate_candidates({}, {})[0]
         ev = eng.detect(cand)
@@ -164,7 +164,7 @@ class TestDetection(unittest.TestCase):
             from urllib.parse import unquote
             return {"status": 400, "body": f"Error: invalid URL supplied: {unquote(payload)}", "elapsed_ms": 40}
         eng = SSRFEngine(prober=prober, parameter_map={
-            "endpoints": [{"endpoint": "https://shop.superdrug.com/fetch", "parameters": [{"name": "url", "sources": ["js"]}]}]
+            "endpoints": [{"endpoint": "https://shop.a live programme/fetch", "parameters": [{"name": "url", "sources": ["js"]}]}]
         })
         cand = eng.generate_candidates({}, {})[0]
         ev = eng.detect(cand)
@@ -176,7 +176,7 @@ class TestDetection(unittest.TestCase):
                 return {"status": 500, "body": "connection refused", "elapsed_ms": 40}
             return {"status": 400, "body": "invalid url", "elapsed_ms": 45}
         eng = SSRFEngine(prober=prober, parameter_map={
-            "endpoints": [{"endpoint": "https://shop.superdrug.com/fetch", "parameters": [{"name": "url", "sources": ["js"]}]}]
+            "endpoints": [{"endpoint": "https://shop.a live programme/fetch", "parameters": [{"name": "url", "sources": ["js"]}]}]
         })
         cand = eng.generate_candidates({}, {})[0]
         ev = eng.detect(cand)
@@ -189,7 +189,7 @@ class TestDetection(unittest.TestCase):
                 return {"status": 400, "body": "invalid url", "elapsed_ms": 9000}  # hung trying to connect
             return {"status": 400, "body": "invalid url", "elapsed_ms": 60}
         eng = SSRFEngine(prober=prober, parameter_map={
-            "endpoints": [{"endpoint": "https://shop.superdrug.com/fetch", "parameters": [{"name": "url", "sources": ["js"]}]}]
+            "endpoints": [{"endpoint": "https://shop.a live programme/fetch", "parameters": [{"name": "url", "sources": ["js"]}]}]
         })
         cand = eng.generate_candidates({}, {})[0]
         ev = eng.detect(cand)
@@ -198,7 +198,7 @@ class TestDetection(unittest.TestCase):
 
 class TestVerify(unittest.TestCase):
     def setUp(self):
-        _ensure_target("superdrug.com")
+        _ensure_target("a live programme")
 
     def test_stable_reflection_stays_lead_without_oob(self):
         def prober(url):
@@ -206,7 +206,7 @@ class TestVerify(unittest.TestCase):
                 return {"status": 200, "body": "instance-id meta-data", "elapsed_ms": 80}
             return {"status": 400, "body": "invalid", "elapsed_ms": 40}
         eng = SSRFEngine(prober=prober, parameter_map={
-            "endpoints": [{"endpoint": "https://shop.superdrug.com/fetch", "parameters": [{"name": "url", "sources": ["js"]}]}]
+            "endpoints": [{"endpoint": "https://shop.a live programme/fetch", "parameters": [{"name": "url", "sources": ["js"]}]}]
         })
         cand = eng.generate_candidates({}, {})[0]
         ev = eng.verify(eng.detect(cand))
@@ -224,7 +224,7 @@ class TestVerify(unittest.TestCase):
             return {"status": 400, "body": "invalid", "elapsed_ms": 40}
 
         eng = SSRFEngine(prober=prober, parameter_map={
-            "endpoints": [{"endpoint": "https://shop.superdrug.com/fetch", "parameters": [{"name": "url", "sources": ["js"]}]}]
+            "endpoints": [{"endpoint": "https://shop.a live programme/fetch", "parameters": [{"name": "url", "sources": ["js"]}]}]
         })
         cand = eng.generate_candidates({}, {})[0]
         ev = eng.verify(eng.detect(cand))
@@ -239,7 +239,7 @@ class TestVerify(unittest.TestCase):
             return {"status": 400, "body": "same", "elapsed_ms": 40}
 
         eng = SSRFEngine(prober=prober, parameter_map={
-            "endpoints": [{"endpoint": "https://shop.superdrug.com/fetch", "parameters": [{"name": "url", "sources": ["js"]}]}]
+            "endpoints": [{"endpoint": "https://shop.a live programme/fetch", "parameters": [{"name": "url", "sources": ["js"]}]}]
         })
         cand = eng.generate_candidates({}, {})[0]
         ev = eng.detect(cand)
@@ -250,14 +250,14 @@ class TestVerify(unittest.TestCase):
 
 class TestAdapterIsDocumentedNoOp(unittest.TestCase):
     def setUp(self):
-        _ensure_target("superdrug.com")
+        _ensure_target("a live programme")
 
     def test_adapter_passes_evidence_through_unchanged(self):
         eng, cand = SSRFEngine(parameter_map={
-            "endpoints": [{"endpoint": "https://shop.superdrug.com/fetch", "parameters": [{"name": "url", "sources": ["js"]}]}]
+            "endpoints": [{"endpoint": "https://shop.a live programme/fetch", "parameters": [{"name": "url", "sources": ["js"]}]}]
         }), None
         eng2 = SSRFEngine(parameter_map={
-            "endpoints": [{"endpoint": "https://shop.superdrug.com/fetch", "parameters": [{"name": "url", "sources": ["js"]}]}]
+            "endpoints": [{"endpoint": "https://shop.a live programme/fetch", "parameters": [{"name": "url", "sources": ["js"]}]}]
         })
         cand = eng2.generate_candidates({}, {})[0]
         from pipeline.detection.engine import Evidence
@@ -271,12 +271,12 @@ class TestAdapterWithoutOOBSession(unittest.TestCase):
     interactsh servers unreachable, matching the workflow's own
     documented fallback), adapter() must be a pure no-op, not crash."""
     def setUp(self):
-        _ensure_target("superdrug.com")
+        _ensure_target("a live programme")
 
 
     def test_no_oob_domain_leaves_lead_unescalated(self):
         eng2 = SSRFEngine(parameter_map={
-            "endpoints": [{"endpoint": "https://shop.superdrug.com/fetch", "parameters": [{"name": "url", "sources": ["js"]}]}]
+            "endpoints": [{"endpoint": "https://shop.a live programme/fetch", "parameters": [{"name": "url", "sources": ["js"]}]}]
         })  # oob_domain defaults to ""
         cand = eng2.generate_candidates({}, {})[0]
         from pipeline.detection.engine import Evidence
@@ -287,7 +287,7 @@ class TestAdapterWithoutOOBSession(unittest.TestCase):
 
     def test_noise_never_escalated_even_with_oob_available(self):
         eng2 = SSRFEngine(parameter_map={
-            "endpoints": [{"endpoint": "https://shop.superdrug.com/fetch", "parameters": [{"name": "url", "sources": ["js"]}]}]
+            "endpoints": [{"endpoint": "https://shop.a live programme/fetch", "parameters": [{"name": "url", "sources": ["js"]}]}]
         }, oob_domain="abc.oast.fun", oob_correlation_path="/tmp/should-not-be-written-ssrf-test.jsonl")
         cand = eng2.generate_candidates({}, {})[0]
         from pipeline.detection.engine import Evidence
@@ -322,7 +322,7 @@ class TestAdapterWithRealOOBSession(unittest.TestCase):
             return {"status": 200, "body": "", "elapsed_ms": 10}
 
         eng = SSRFEngine(prober=prober, parameter_map={
-            "endpoints": [{"endpoint": "https://shop.superdrug.com/fetch", "parameters": [{"name": "url", "sources": ["js"]}]}]
+            "endpoints": [{"endpoint": "https://shop.a live programme/fetch", "parameters": [{"name": "url", "sources": ["js"]}]}]
         }, oob_domain="abc123.oast.fun", oob_correlation_path=self.correlation_path)
         cand = eng.generate_candidates({}, {})[0]
         from pipeline.detection.engine import Evidence
@@ -330,7 +330,7 @@ class TestAdapterWithRealOOBSession(unittest.TestCase):
         out = eng.adapter(cand, ev)
 
         expected_stable = hashlib.md5(
-            b"https://shop.superdrug.com/fetch|url|ssrf|ssrf-v1"
+            b"https://shop.a live programme/fetch|url|ssrf|ssrf-v1"
         ).hexdigest()[:12]
         label = out.details.get("oob_label") or ""
         self.assertEqual(len(label), 12)
@@ -339,7 +339,7 @@ class TestAdapterWithRealOOBSession(unittest.TestCase):
             rec = json.loads(f.readline())
         self.assertEqual(rec["label"], label)
         self.assertEqual(rec.get("stable_key"), expected_stable)
-        self.assertEqual(rec["url"], "https://shop.superdrug.com/fetch")
+        self.assertEqual(rec["url"], "https://shop.a live programme/fetch")
         self.assertEqual(rec["param"], "url")
         self.assertEqual(rec["vuln_class"], "ssrf")
 
@@ -359,7 +359,7 @@ class TestAdapterWithRealOOBSession(unittest.TestCase):
         bad_path = os.path.join(blocker, "ai_agent", "oob_correlation.jsonl")
         eng = SSRFEngine(prober=lambda u: {"status": 200, "body": "", "elapsed_ms": 1},
                           parameter_map={
-                              "endpoints": [{"endpoint": "https://shop.superdrug.com/fetch",
+                              "endpoints": [{"endpoint": "https://shop.a live programme/fetch",
                                              "parameters": [{"name": "url", "sources": ["js"]}]}]
                           }, oob_domain="abc.oast.fun", oob_correlation_path=bad_path)
         cand = eng.generate_candidates({}, {})[0]
@@ -369,20 +369,20 @@ class TestAdapterWithRealOOBSession(unittest.TestCase):
         self.assertNotIn("oob_label", out.details)
 
 
-class TestOnRealSuperdrugData(unittest.TestCase):
+class TestOnSyntheticStoreData(unittest.TestCase):
     """Same discipline as pattern_predictor.py and every other engine:
-    prove candidate generation on real captured recon, not just
-    synthetic fixtures."""
+    prove candidate generation on a fixture that keeps the shape of a
+    captured run."""
     def setUp(self):
-        os.environ["TARGET"] = "superdrug.com"
+        os.environ["TARGET"] = "store.example.test"
 
     def test_generates_candidates_from_real_parameter_intelligence(self):
-        fixture_path = os.path.join(FIXTURE_DIR, "real_superdrug_parameter_intelligence.json")
-        vocab_path = os.path.join(FIXTURE_DIR, "real_superdrug_vocabulary.json")
+        fixture_path = os.path.join(FIXTURE_DIR, "synthetic_store_parameter_intelligence.json")
+        vocab_path = os.path.join(FIXTURE_DIR, "synthetic_store_vocabulary.json")
         if not (os.path.isfile(fixture_path) and os.path.isfile(vocab_path)):
             self.skipTest("real fixtures not present")
-        pm = load_fixture("real_superdrug_parameter_intelligence.json")
-        vocab = load_fixture("real_superdrug_vocabulary.json")
+        pm = load_fixture("synthetic_store_parameter_intelligence.json")
+        vocab = load_fixture("synthetic_store_vocabulary.json")
         eng = SSRFEngine(parameter_map=pm, max_candidates=9999)
         cands = eng.generate_candidates({}, vocab)
         self.assertGreater(len(cands), 0)
@@ -396,10 +396,10 @@ class TestOnRealSuperdrugData(unittest.TestCase):
         # module docstring — assert it's still surfaced so a future
         # edit can't silently regress the exact case that justified
         # building this engine.
-        fixture_path = os.path.join(FIXTURE_DIR, "real_superdrug_parameter_intelligence.json")
+        fixture_path = os.path.join(FIXTURE_DIR, "synthetic_store_parameter_intelligence.json")
         if not os.path.isfile(fixture_path):
             self.skipTest("real fixture not present")
-        pm = load_fixture("real_superdrug_parameter_intelligence.json")
+        pm = load_fixture("synthetic_store_parameter_intelligence.json")
         eng = SSRFEngine(parameter_map=pm, max_candidates=9999)
         cands = eng.generate_candidates({}, {})
         self.assertTrue(any("oembed" in c.target for c in cands))

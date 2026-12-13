@@ -17,11 +17,21 @@ Exit 0 all allowed, 1 violations, 2 bad input.
 import argparse, fnmatch, glob, os, re, sys
 import yaml
 
-DEFAULT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "authoritative_scope.yaml")
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import scope_paths  # noqa: E402
+
+
+def default_path() -> str:
+    """The authority lives outside the repository; see scope/scope_paths.py."""
+    return scope_paths.authority()
+
+
+DEFAULT = None  # kept for callers that read the name; resolve with default_path()
 PUBLIC = {"com", "net", "org", "io", "co", "dev", "app", "ai", "uk", "co.uk"}
 
 
-def load(path=DEFAULT, include_offline=False):
+def load(path=None, include_offline=False):
+    path = path or default_path()
     d = yaml.safe_load(open(path, encoding="utf-8"))
     allow, deny = [], []
     for p in d.get("programs", []):
@@ -49,11 +59,13 @@ def _published(path):
     return [e for e in rows if e.get("host") and e.get("source") and e.get("as_of")]
 
 
-def provenance_denies(path=DEFAULT):
+def provenance_denies(path=None):
+    path = path or default_path()
     return [e["host"].lower() for e in _published(path) if e.get("in_scope") is False]
 
 
-def provenance_allows(path=DEFAULT):
+def provenance_allows(path=None):
+    path = path or default_path()
     """Hosts a programme's own page calls in scope, that the generated authority does not allow.
 
     Printed, never honoured. Each one is a question for the owner: either the record is missing a host, or
@@ -74,7 +86,8 @@ def provenance_allows(path=DEFAULT):
     return out
 
 
-def limits_for(host, path=DEFAULT):
+def limits_for(host, path=None):
+    path = path or default_path()
     """Rate limit (requests/sec) and required headers of the live program that allows `host`.
 
     Strictest limit wins when several programs match. Returns None for rps when no
@@ -99,7 +112,8 @@ def limits_for(host, path=DEFAULT):
     return {"programs": programs, "rate_limit_rps": rps, "required_headers": headers}
 
 
-def self_check(path=DEFAULT):
+def self_check(path=None):
+    path = path or default_path()
     allow, deny = load(path, include_offline=True)
     errs = []
     if not allow:
@@ -146,7 +160,7 @@ def read_lane(spec):
 
 def main(argv=None):
     ap = argparse.ArgumentParser()
-    ap.add_argument("--scope", default=DEFAULT)
+    ap.add_argument("--scope", default=None)
     ap.add_argument("--lane", action="append", default=[])
     ap.add_argument("--host", action="append", default=[])
     ap.add_argument("--self-check", action="store_true")

@@ -45,8 +45,16 @@ except ImportError:  # pragma: no cover - the repo already depends on pyyaml for
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-AUTHORITY = os.path.join(ROOT, "scope", "authoritative_scope.yaml")
-APPROVALS = os.path.join(ROOT, "scope", "approvals.yaml")
+sys.path.insert(0, os.path.join(ROOT, "scope"))
+import scope_paths  # noqa: E402
+
+
+def authority_path() -> str:
+    return scope_paths.authority()
+
+
+def approvals_path() -> str:
+    return scope_paths.approvals()
 
 HOST_RE = re.compile(r"^(?:\*\.)?[a-z0-9][a-z0-9.-]*\.[a-z]{2,}$")
 HOST_FIELDS = ("covers", "tier", "asset", "host", "url", "entity", "target")
@@ -293,7 +301,7 @@ def build(approvals_path, records_dir, records_ref=None):
         "programs": out_programs,
     }
     # Keep the two blocks the lanes write by hand, unchanged.
-    with open(AUTHORITY, encoding="utf-8") as fh:
+    with open(authority_path(), encoding="utf-8") as fh:
         previous = yaml.safe_load(fh)
     for key in ("non_host_assets", "pending_decision"):
         if key in previous:
@@ -352,7 +360,8 @@ def report(doc, records):
     return "\n".join(lines)
 
 
-def drift_against_committed(doc, path=AUTHORITY):
+def drift_against_committed(doc, path=None):
+    path = path or authority_path()
     """What the committed authority says that the records no longer say, and what it never learned.
 
     Until 2026-12-12 08:35 `--check` compared enabled patterns with the records they claim to come from, and never
@@ -386,16 +395,16 @@ def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--records", default=os.path.join(os.path.dirname(ROOT), "bounty-targets", "programmes"))
     ap.add_argument("--records-ref", default=None)
-    ap.add_argument("--approvals", default=APPROVALS)
-    ap.add_argument("--out", default=AUTHORITY)
+    ap.add_argument("--approvals", default=None)
+    ap.add_argument("--out", default=None)
     ap.add_argument("--migrate", action="store_true", help="write approvals.yaml from the current authority")
     ap.add_argument("--check", action="store_true", help="do not write; exit 1 on drift")
     ap.add_argument("--strict", action="store_true", help="with --check, also fail on an unverifiable record")
     args = ap.parse_args(argv)
 
     if args.migrate:
-        migrate(AUTHORITY, args.approvals)
-        print("wrote %s from %s" % (args.approvals, AUTHORITY))
+        migrate(authority_path(), args.approvals)
+        print("wrote %s from %s" % (args.approvals, args.out or authority_path()))
         return 0
 
     if not os.path.isfile(args.approvals):

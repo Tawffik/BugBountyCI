@@ -12,10 +12,16 @@ import json
 import sys
 from pathlib import Path
 
-# A phase file that never appears is a finding of its own: the stage did not
-# report at all, so "empty" cannot be read from it. Until 2026-12-13 the loop
-# below skipped a missing file silently, which is how a step that exited 1
-# (Information Disclosure, aiven.io run) left no trace in pipeline health.
+# A phase file that never appears is a finding of its own, but only when the run
+# was supposed to reach that stage. Until 2026-12-13 the loop below skipped a
+# missing file silently, which is how a step that exited 1 (Information
+# Disclosure, aiven.io run) left no trace in pipeline health. Flagging every
+# absent name unconditionally over-corrects: a run that aborts early genuinely
+# never reaches the later stages, and twelve "did not report" lines bury the one
+# that failed. So absence is judged only for a tree that looks like a pipeline
+# run at all, measured as at least half of CRITICAL_PHASES having written a file
+# (the aiven run had 12 of 13). A tree below that line is a partial run or a
+# fixture, and its absent names are not evidence about any stage.
 CRITICAL_PHASES = (
     # phases every run writes, added 2026-12-13: a gate that watched only nine
     # names could not see a stage whose status file never landed.
@@ -40,9 +46,13 @@ def collect_phase_integrity_flags(results_dir: str) -> list[str]:
     phases = Path(results_dir) / "meta" / "phases"
     if not phases.is_dir():
         return flags
+    present = sum(1 for name in CRITICAL_PHASES if (phases / f"{name}.json").is_file())
+    judge_absence = present * 2 >= len(CRITICAL_PHASES)
     for name in CRITICAL_PHASES:
         pj = phases / f"{name}.json"
         if not pj.is_file():
+            if not judge_absence:
+                continue
             flags.append(
                 f"\u26a0\ufe0f **{name} phase file absent** \u2014 this stage did not report, so do not "
                 f"read the stage as EMPTY_VALID. A missing file means the step either never "

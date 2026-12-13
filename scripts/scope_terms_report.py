@@ -18,7 +18,13 @@ import sys
 import yaml
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-AUTHORITY = os.path.join(HERE, "..", "scope", "authoritative_scope.yaml")
+sys.path.insert(0, os.path.join(HERE, "..", "scope"))
+import scope_paths  # noqa: E402
+
+
+def authority_path() -> str:
+    """The authority lives outside the repository; see scope/scope_paths.py."""
+    return scope_paths.authority()
 
 
 def usable_agent(headers):
@@ -39,7 +45,7 @@ def usable_agent(headers):
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--blocking", action="store_true")
-    ap.add_argument("--authority", default=AUTHORITY)
+    ap.add_argument("--authority", default=None)
     a = ap.parse_args()
     try:
         d = yaml.safe_load(open(a.authority, encoding="utf-8"))

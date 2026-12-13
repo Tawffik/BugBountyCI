@@ -13,14 +13,17 @@ import yaml
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import check_lanes as cl  # noqa: E402
+import scope_paths  # noqa: E402
 
-SCOPE = cl.DEFAULT
+SCOPE = None  # resolve with cl.default_path()
 INPUTS = os.path.join(HERE, "verdict_inputs.yaml")
-PUBLISHED = os.path.join(HERE, "published_scope.yaml")
+def published_path() -> str:
+    return scope_paths.published()
 COLS = ["payout", "standing", "adversarial", "preflight"]
 
 
-def scope_column(host, scope=SCOPE):
+def scope_column(host, scope=None):
+    scope = scope or cl.default_path()
     allow, deny = cl.load(scope)
     if not cl.allowed(host, allow, deny):
         return {"status": "DENIED", "program": None}
@@ -52,7 +55,8 @@ def global_inputs(path=INPUTS):
     return (yaml.safe_load(open(path, encoding="utf-8")) or {}).get("global") or {}
 
 
-def published_for(host, path=PUBLISHED):
+def published_for(host, path=None):
+    path = path or published_path()
     """What a program's OWN published scope says about host, if a lane recorded it with a source.
     Returns {in_scope: bool, program, source, as_of} or None (we do not know)."""
     if not os.path.exists(path):
@@ -64,7 +68,9 @@ def published_for(host, path=PUBLISHED):
     return None
 
 
-def verdict(host, scope=SCOPE, inputs=INPUTS, published=PUBLISHED):
+def verdict(host, scope=None, inputs=INPUTS, published=None):
+    scope = scope or cl.default_path()
+    published = published or published_path()
     host = host.strip().lower()
     s = scope_column(host, scope)
     row = {"host": host, "scope": s, "cols": {}, "verdict": None, "why": []}
@@ -178,7 +184,7 @@ def main(argv=None):
     ap.add_argument("cmd", choices=["verdict"])
     ap.add_argument("hosts", nargs="+")
     ap.add_argument("--html")
-    ap.add_argument("--scope", default=SCOPE)
+    ap.add_argument("--scope", default=None)
     ap.add_argument("--inputs", default=INPUTS)
     a = ap.parse_args(argv)
     errs = cl.self_check(a.scope)

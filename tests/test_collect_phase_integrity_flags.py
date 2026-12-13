@@ -42,3 +42,29 @@ def test_malformed_phase_file_flagged(tmp_path: Path):
     (phases / "access_control.json").write_text("{not-json")
     flags = _mod().collect_phase_integrity_flags(str(tmp_path))
     assert any("malformed" in f.lower() for f in flags)
+
+
+def test_full_run_still_flags_the_absent_phase(tmp_path: Path):
+    """The narrowing must not lose the aiven shape: 12 of 13 present, one absent."""
+    phases = tmp_path / "meta" / "phases"
+    phases.mkdir(parents=True)
+    for name in _mod().CRITICAL_PHASES:
+        if name == "information_disclosure":
+            continue
+        (phases / f"{name}.json").write_text(
+            json.dumps({"phase": name, "status": "ok", "detail": ""})
+        )
+    flags = _mod().collect_phase_integrity_flags(str(tmp_path))
+    assert any("information_disclosure" in f and "absent" in f for f in flags), flags
+    assert len(flags) == 1, flags
+
+
+def test_partial_tree_does_not_flag_absence(tmp_path: Path):
+    """A tree with two phases is a partial run, not thirteen silent failures."""
+    phases = tmp_path / "meta" / "phases"
+    phases.mkdir(parents=True)
+    for name in ("dns_resolve", "ssrf"):
+        (phases / f"{name}.json").write_text(
+            json.dumps({"phase": name, "status": "empty", "detail": "0 candidates"})
+        )
+    assert _mod().collect_phase_integrity_flags(str(tmp_path)) == []

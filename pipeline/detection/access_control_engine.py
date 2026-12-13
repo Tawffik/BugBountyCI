@@ -62,7 +62,7 @@ BLOCKED_STATUSES = (401, 403)
 # all (SSL handshake failure, origin timeout, origin unreachable, ...).
 # They are not a response from the application and must never be read
 # as a "the access-control behavior changed" signal. Confirmed on a
-# real run (superdrug.com): 3 of 4 candidates this engine classified
+# real run (a live programme): 3 of 4 candidates this engine classified
 # HIGH_SIGNAL were actually status 525 (Cloudflare "SSL Handshake
 # Failed") triggered by the mutation itself (a query string or
 # double-slash apparently breaking the TLS/SNI negotiation at the edge)

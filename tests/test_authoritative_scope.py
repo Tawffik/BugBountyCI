@@ -1,3 +1,10 @@
+
+import os as _os
+import pytest as _pytest
+
+pytestmark = _pytest.mark.skipif(
+    not _os.environ.get("BB_SCOPE_DATA"),
+    reason="BB_SCOPE_DATA is not set: these assertions read the scope records, which live outside the repository")
 import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scope"))
@@ -56,7 +63,7 @@ def test_dropbox_limits_readable():
 
 
 def test_pending_never_allowed():
-    data = yaml.safe_load(open(c.DEFAULT))
+    data = yaml.safe_load(open(c.default_path()))
     a, deny = c.load()
     for e in data["pending_decision"]["entries"]:
         assert not c.allowed(e["domain"], a, deny), e["domain"]

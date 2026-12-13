@@ -6,6 +6,13 @@ every `in_scope: true` row of `scope/published_scope.yaml` to its allow list. Tw
 weaker one decided. The owner's rule 56 refuses GitLab outright, so the gate was allowing a host the owner had
 refused.
 """
+
+import os as _os
+import pytest as _pytest
+
+pytestmark = _pytest.mark.skipif(
+    not _os.environ.get("BB_SCOPE_DATA"),
+    reason="BB_SCOPE_DATA is not set: these assertions read the scope records, which live outside the repository")
 import os
 import subprocess
 import sys
@@ -41,7 +48,11 @@ def test_self_check_passes():
 def test_an_allowed_host_still_passes():
     """The change must not break the allow side: a host the authority does name is still allowed."""
     import yaml
-    d = yaml.safe_load(open(os.path.join(ROOT, "scope", "authoritative_scope.yaml"), encoding="utf-8"))
+    data = os.environ.get("BB_SCOPE_DATA")
+    if not data:
+        import pytest
+        pytest.skip("BB_SCOPE_DATA is not set: the scope records live outside this repository")
+    d = yaml.safe_load(open(os.path.join(data, "authoritative_scope.yaml"), encoding="utf-8"))
     host = None
     for prog in d.get("programs", []):
         if prog.get("status") != "approved":
