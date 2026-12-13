@@ -55,6 +55,12 @@ It is **not** an autonomous AI agent that â€œfinds and confirms bugs by itself.â
 
 ---
 
+## What green means now
+
+The Phase Failure Gate (scripts/phase_gate.py) fails the run when a stage did not measure what the run reports: any step whose raw outcome is failure or cancelled, so continue-on-error cannot hide it; an absent logs/phase_failures.txt; a critical phase that never wrote its status file, or wrote ERROR, PARTIAL or not_configured; or a pipeline health verdict of BROKEN. The funnel prints ABSENT for a stage that left no file, never a zero.
+
+Green means those checks passed. It does not mean the pipeline is covered: tests/fault_transcripts/ holds six recorded failing runs, one per class of failure measured on 2026-12-13, against 83 steps. The ceiling trap on the 29 long steps has never fired: the fault harness kills with SIGKILL, which cannot be trapped, and no run since it landed has hit a timeout.
+
 ## North Star (operator outcomes)
 
 After **one authorized run**, you should answer within minutes:
