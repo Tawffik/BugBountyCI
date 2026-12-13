@@ -32,7 +32,16 @@ jobs:
 
       - name: Run regression suite
         run: |
-          python3 -m pytest tests/ -q --tb=line
+          set -o pipefail
+          python3 -m pytest tests/ -q --tb=line 2>&1 | tee "$RUNNER_TEMP/pytest.log"
+          summary="$(tail -1 "$RUNNER_TEMP/pytest.log")"
+          echo "$summary" >> "$GITHUB_STEP_SUMMARY"
+          if grep -qE "[0-9]+ skipped" "$RUNNER_TEMP/pytest.log"; then
+            n="$(grep -oE "[0-9]+ skipped" "$RUNNER_TEMP/pytest.log" | tail -1 | cut -d" " -f1)"
+            line="$n assertions skipped: BB_SCOPE_DATA is not set, and the scope records are not in this repository. Those assertions did not verify the records."
+            echo "$line"
+            echo "$line" >> "$GITHUB_STEP_SUMMARY"
+          fi
 
       - name: Python syntax (warnings as errors)
         run: |
