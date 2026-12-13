@@ -53,8 +53,7 @@ jobs:
 
       - name: Run regression suite
         run: |
-          set -o pipefail
-          python3 -m pytest tests/ -q --tb=line 2>&1 | tee "$RUNNER_TEMP/pytest.log"
+          python3 scripts/ci_pytest_report.py
           summary="$(tail -1 "$RUNNER_TEMP/pytest.log")"
           echo "$summary" >> "$GITHUB_STEP_SUMMARY"
           if grep -qE "[0-9]+ skipped" "$RUNNER_TEMP/pytest.log"; then
