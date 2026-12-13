@@ -1,3 +1,6 @@
+## 2026-12-13 - phase gate, CI red and green
+
+See [docs/ENGINEERING_LEDGER_2026-12-13.md](./ENGINEERING_LEDGER_2026-12-13.md).
 ## 2026-11-08 — Nuclei removed from Zero Track (owner: Tawffik/VulnRadar)
 
 Nuclei is now owned end-to-end by the **Tawffik/VulnRadar** repo (CVE-scoped
