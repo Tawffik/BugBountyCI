@@ -55,6 +55,15 @@ Proof that the gate reacts, in the repository: `tests/fault_transcripts/` holds 
 recorded failing runs plus a control, replayed by `tests/test_fault_transcripts.py`
 against `scripts/phase_gate.py` (19 tests). **The transcripts are offline**: the
 steps context is synthesized from each step's real exit code, and every file says
-so in `recorded_on`. The ceiling trap has never fired anywhere - the harness kills
-with SIGKILL, which cannot be trapped, and no run since it landed has hit a
-timeout.
+so in `recorded_on`. The ceiling trap has been fired, and it does not run. Run 49165869841 (workflow
+Ceiling trap check, .github/workflows/ceiling-trap-check.yml) put a step under
+timeout-minutes: 1 with the same TERM trap the 29 long steps carry, and slept 300s.
+The runner killed the step and the trap never executed. The run's own annotations:
+
+  The action 'Deliberate ceiling overrun (timeout-minutes: 1, sleeps 300s)' has timed out after 1 minutes.
+  CEILING TRAP DID NOT FIRE - a step killed at its ceiling cannot record the kill
+
+So a kill at the ceiling is recorded by the step-outcome rule in phase_gate.py
+(outcome=cancelled fails the run and names the step), not by the trap. The 29 trap
+lines in zero-track-hunter.yml cannot fire and should be removed rather than left
+to imply coverage they do not have.
