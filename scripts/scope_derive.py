@@ -33,6 +33,12 @@ def patterns_for(host, authority=AUTH):
     for p in allow:
         if fnmatch.fnmatch(host, p) or p == host:
             out.append(p)
+        # A pattern that covers a label under this host is the authority's own grant for the
+        # subdomains this run will touch; emitting it is not widening, because it is already
+        # in `allow`. Without this an apex target under an approved wildcard records only the
+        # apex, and the handoff says the scope was narrower than what was scanned.
+        elif fnmatch.fnmatch("x." + host, p):
+            out.append(p)
     # never emit a pattern the deny list overrides
     out = [p for p in out if not any(fnmatch.fnmatch(host, d) for d in deny)]
     return out
