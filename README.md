@@ -61,6 +61,8 @@ The Phase Failure Gate (scripts/phase_gate.py) fails the run when a stage did no
 
 Green means those checks passed. It does not mean the pipeline is covered: tests/fault_transcripts/ holds six recorded failing runs, one per class of failure measured on 2026-12-13, against 83 steps. The ceiling trap on the 29 long steps has never fired: the fault harness kills with SIGKILL, which cannot be trapped, and no run since it landed has hit a timeout.
 
+Red on a deliberately failing test is on the record: run 49164433473 failed at the step Run regression suite, and the revert, run 49164697001, came back green.
+
 ## North Star (operator outcomes)
 
 After **one authorized run**, you should answer within minutes:
