@@ -4,6 +4,8 @@
 
 Every workflow run in this repository since 2026-12-07T14:24:15Z has been created and then died before a runner picked it up: the jobs report 0 steps, no runner is assigned, and the run's log archive is a 22-byte empty zip. The last run anywhere in this account that actually executed a step is Tawffik/bounty-targets run 47841464557 at 2026-12-07T14:24:15Z, which ran 25 steps on a hosted runner; the next run from the same push, one second later, has an empty archive. The Actions billing endpoint returns 403 for the automation token, so the cause cannot be read from here: an account owner has to check Settings, Billing, Actions. Until that is fixed, a green checkmark in this repository does not mean the code ran.
 
+Cause, measured on 13 December: private repositories drew no runner while a public repository on the same account ran ten steps in the same minute. https://github.com/Tawffik/BugBountyCI/actions/runs/49160189137 (0 steps, no runner) beside https://github.com/Tawffik/hunter-runner-public/actions/runs/49160308861 (ten steps, success). It is the private-repository allowance, not the workflow and not the token.
+
 
 **Authorized reconnaissance and security-signal pipeline on GitHub Actions.**
 
