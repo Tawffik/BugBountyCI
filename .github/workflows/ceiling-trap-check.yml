@@ -1,0 +1,55 @@
+name: Ceiling trap check
+
+# Answers one question on a real runner: when a step hits its timeout-minutes
+# ceiling, does a TERM trap inside the step get to run?
+#
+# The Phase Failure Gate's ceiling trap (29 long steps in zero-track-hunter.yml)
+# has never fired. A trap nobody has fired is a belief. This workflow fires one,
+# in about two minutes, and fails if it does not run - so the answer is either a
+# recorded line or a red run, never a guess.
+
+on:
+  push:
+    paths:
+      - ".github/workflows/ceiling-trap-check.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  trap:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: "Deliberate ceiling overrun (timeout-minutes: 1, sleeps 300s)"
+        id: overrun
+        timeout-minutes: 1
+        continue-on-error: true
+        run: |
+          set -uo pipefail
+          RD="$RUNNER_TEMP/ceiling-check"
+          mkdir -p "$RD/logs"
+          : > "$RD/logs/phase_failures.txt"
+          # the same trap shape the long steps carry
+          trap '_rc=$?; echo "phase ceiling-check/ceiling exit $_rc" >> "$RD/logs/phase_failures.txt" 2>/dev/null || true' TERM
+          echo "ceiling check: sleeping 300s under a 60s step ceiling"
+          sleep 300
+          echo "ceiling check: this line should never print"
+
+      - name: "Did the trap fire?"
+        if: always()
+        run: |
+          set -uo pipefail
+          RD="$RUNNER_TEMP/ceiling-check"
+          echo "overrun step outcome: ${{ steps.overrun.outcome }}"
+          echo "overrun step conclusion: ${{ steps.overrun.conclusion }}"
+          echo "--- phase_failures.txt ---"
+          cat "$RD/logs/phase_failures.txt" 2>/dev/null || echo "(file absent)"
+          echo "--------------------------"
+          if grep -q 'ceiling exit' "$RD/logs/phase_failures.txt" 2>/dev/null; then
+            echo "::notice::CEILING TRAP FIRED - the trap wrote: $(cat "$RD/logs/phase_failures.txt")"
+          else
+            echo "::error::CEILING TRAP DID NOT FIRE - a step killed at its ceiling cannot record the kill"
+            exit 1
+          fi
