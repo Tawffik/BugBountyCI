@@ -316,27 +316,39 @@ jobs:
           target="${target%/}"
           if [[ "$target" == http://* || "$target" == https://* ]]; then
             echo "::error::Target must be a bare domain (e.g. example.com), not a URL: '$target'"
+          phase_statement "$RD" "scope_verify" "Target must be a bare domain e.g. example.com"
+          phase_require_statement "$RD" "scope_verify" ""
             exit 1
           fi
           if [[ "$target" == */* ]]; then
             echo "::error::Target must not contain a path: '$target'"
+          phase_statement "$RD" "scope_verify" "Target must not contain a path"
+          phase_require_statement "$RD" "scope_verify" ""
             exit 1
           fi
           if [[ "$target" =~ [[:space:]] ]] || [[ "$target" =~ [\;\|\&\$\`\(\)\{\}\<\>\'\"\!] ]]; then
             echo "::error::Target contains forbidden characters: '$target'"
+          phase_statement "$RD" "scope_verify" "Target contains forbidden characters"
+          phase_require_statement "$RD" "scope_verify" ""
             exit 1
           fi
           if [[ "$target" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "::error::Target must be a domain name, not an IP address: '$target'"
+          phase_statement "$RD" "scope_verify" "Target must be a domain name, not an IP address"
+          phase_require_statement "$RD" "scope_verify" ""
             exit 1
           fi
           if [[ "$target" == \** ]]; then
             echo "::error::Target must be a concrete domain (example.com), not a wildcard pattern: '$target'"
+          phase_statement "$RD" "scope_verify" "Target must be a concrete domain example.com, not"
+          phase_require_statement "$RD" "scope_verify" ""
             exit 1
           fi
           target_lower="$(echo "$target" | tr '[:upper:]' '[:lower:]')"
           if [[ ! "$target_lower" =~ ^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$ ]]; then
             echo "::error::Target is not a valid domain name: '$target'"
+          phase_statement "$RD" "scope_verify" "Target is not a valid domain name"
+          phase_require_statement "$RD" "scope_verify" ""
             exit 1
           fi
 
@@ -345,15 +357,21 @@ jobs:
           # Offline parse, no network to the target. Unset means stop, never a fallback copy.
           if [[ ! -f "scope/check_lanes.py" ]]; then
             echo "::error::scope/check_lanes.py missing from checkout. Failing closed."
+          phase_statement "$RD" "scope_verify" "scopecheck_lanes.py missing from checkout. Failing"
+          phase_require_statement "$RD" "scope_verify" ""
             exit 1
           fi
           if [[ -z "${BB_SCOPE_DATA:-}" || ! -f "${BB_SCOPE_DATA}/authoritative_scope.yaml" ]]; then
             echo "::error::BB_SCOPE_DATA is unset or has no authoritative_scope.yaml. The scope records live outside this repository. Failing closed."
+          phase_statement "$RD" "scope_verify" "BB_SCOPE_DATA is unset or has no authoritative_scop"
+          phase_require_statement "$RD" "scope_verify" ""
             exit 1
           fi
           pip install -q pyyaml
           python3 scope/check_lanes.py --self-check --host "$target_lower" || {
             echo "::error::'$target' is NOT allowed by scope/authoritative_scope.yaml. Failing closed."
+          phase_statement "$RD" "scope_verify" ""
+          phase_require_statement "$RD" "scope_verify" ""
             exit 1
           }
           # POINT OF WRITE: the authority's own patterns, never a derived wildcard.
@@ -363,6 +381,8 @@ jobs:
           # were outside the authority). scripts/scope_derive.py fails closed.
           python3 scripts/scope_derive.py --host "$target_lower" > scope.txt || {
             echo "::error::could not derive scope from the authority for '$target_lower'. Failing closed."
+          phase_statement "$RD" "scope_verify" "could not derive scope from the authority for"
+          phase_require_statement "$RD" "scope_verify" ""
             exit 1
           }
           echo "scope.txt patterns: $(grep -vc '^#' scope.txt)"
@@ -409,6 +429,8 @@ jobs:
           fi
           if [ "$FAILED" = "1" ]; then
             echo "::error::Environment validation failed - see above. Stopping before wasting any further job time."
+          phase_statement "$RD" "env_validation" "Environment validation failed - see above. Stopping"
+          phase_require_statement "$RD" "env_validation" ""
             exit 1
           fi
 
@@ -908,7 +930,7 @@ jobs:
           echo "ℹ️ NETWORK_MODE=${{ env.NETWORK_MODE }} USE_TOR=${{ env.USE_TOR }} (DIRECT primary on this runner)"
           cp /tmp/tool_install.log "$RD/logs/tool_install.log" 2>/dev/null || true
 
-          phase_statement "$RD" "results_dir" "ready=$( [ -d "$RD" ] && echo yes || echo no)"
+          phase_statement "$RD" "results_dir" "ready=$( [ -d"$RD" ] && echo yes || echo no)"
           phase_require_statement "$RD" "results_dir" "the step ended without stating its result"
       - name: "🗄️ Restore Previous Scan Snapshot (Diff Mode)"
         id: snapshot_restore
@@ -1169,7 +1191,7 @@ jobs:
             echo "DNS_FAILED=false" >> "$GITHUB_ENV"
           fi
 
-          phase_statement "$RD" "subdomain_enum" "subdomains=$(wc -l < "$RD/subdomains/all_subs.txt" 2>/dev/null || echo 0)"
+          phase_statement "$RD" "subdomain_enum" "subdomains=$(wc -l <"$RD/subdomains/all_subs.txt" 2>/dev/null || echo 0)"
           phase_require_statement "$RD" "subdomain_enum" "the step ended without stating its result"
       - name: "🌐 ASN/CIDR Discovery"
         id: s_asn_cidr_discovery
@@ -1507,7 +1529,7 @@ jobs:
           echo "✅ WAF fingerprint: $(wc -l < "$RD/waf_bypass/waf_fingerprint.txt" 2>/dev/null || echo 0)"
           echo "✅ Path bypass: $(wc -l < "$RD/waf_bypass/path_bypass.txt" 2>/dev/null || echo 0)"
 
-          phase_statement "$RD" "waf_bypass" "results=$(wc -l < "$RD/waf_bypass/bypass_results.txt" 2>/dev/null || echo 0) hosts=$(wc -l < /tmp/waf_hosts.txt 2>/dev/null || echo 0)"
+          phase_statement "$RD" "waf_bypass" "results=$(wc -l <"$RD/waf_bypass/bypass_results.txt" 2>/dev/null || echo 0) hosts=$(wc -l < /tmp/waf_hosts.txt 2>/dev/null || echo 0)"
           phase_require_statement "$RD" "waf_bypass" "the step ended without stating its result"
       - name: "🔓 Port Scanning"
         id: s_port_scanning
@@ -2421,7 +2443,7 @@ jobs:
             sort -u -o "$RD/source_maps/secrets.txt" "$RD/source_maps/secrets.txt" 2>/dev/null || true
           fi
 
-          phase_statement "$RD" "source_maps" "found=$(wc -l < "$RD/source_maps/analysis/found.txt" 2>/dev/null || echo 0) endpoints=$(wc -l < "$RD/source_maps/analysis/endpoints.txt" 2>/dev/null || echo 0)"
+          phase_statement "$RD" "source_maps" "found=$(wc -l <"$RD/source_maps/analysis/found.txt" 2>/dev/null || echo 0) endpoints=$(wc -l < "$RD/source_maps/analysis/endpoints.txt" 2>/dev/null || echo 0)"
           phase_require_statement "$RD" "source_maps" "the step ended without stating its result"
       - name: "🤖 AI Infrastructure Reconnaissance (Strix Methodology)"
         id: s_ai_infrastructure_reconnaissance_strix_m
@@ -2572,7 +2594,7 @@ jobs:
           } > "$RD/ai_infra/summary.md"
           echo "✅ AI recon complete -> ai_infra/summary.md"
 
-          phase_statement "$RD" "ai_infra" "summary_bytes=$(wc -c < "$RD/ai_infra/summary.md" 2>/dev/null || echo 0)"
+          phase_statement "$RD" "ai_infra" "summary_bytes=$(wc -c <"$RD/ai_infra/summary.md" 2>/dev/null || echo 0)"
           phase_require_statement "$RD" "ai_infra" "the step ended without stating its result"
       - name: "🕵️ Extended Recon (GitHub / VHosts / Cloud Storage)"
         id: s_extended_recon_github_vhosts_cloud_stora
@@ -2720,7 +2742,7 @@ jobs:
           bash scripts/run_cloud_exposure.sh "$RD" "$TARGET" || true
           echo "✅ Cloud exposure candidates/leads: $(wc -l < "$RD/live/cloud_buckets.txt" 2>/dev/null || echo 0) (see detection/cloud_exposure_summary.json)"
 
-          phase_statement "$RD" "extended_recon" "github=$(wc -l < "$RD/js/github_recon.txt" 2>/dev/null || echo 0) vhosts=$(wc -l < "$RD/live/vhosts.txt" 2>/dev/null || echo 0) cloud=$(wc -l < "$RD/live/cloud_buckets.txt" 2>/dev/null || echo 0)"
+          phase_statement "$RD" "extended_recon" "github=$(wc -l <"$RD/js/github_recon.txt" 2>/dev/null || echo 0) vhosts=$(wc -l < "$RD/live/vhosts.txt" 2>/dev/null || echo 0) cloud=$(wc -l < "$RD/live/cloud_buckets.txt" 2>/dev/null || echo 0)"
           phase_require_statement "$RD" "extended_recon" "the step ended without stating its result"
       - name: "🌩️ Cloud Origin Discovery (CloudFail + CloakQuest3r)"
         id: s_cloud_origin_discovery_cloudfail_cloakqu
@@ -2765,7 +2787,7 @@ jobs:
           # Strip ASCII banners so operators see IPs/hints only (not tool art)
           python3 scripts/sanitize_cloud_origin_outputs.py "$RD" 2>>"$RD/logs/cloud.log" || true
 
-          phase_statement "$RD" "cloud_origin" "cloudfail=$(wc -l < "$RD/cloud/cloudfail.txt" 2>/dev/null || echo 0) cloakquest=$(wc -l < "$RD/cloud/cloakquest.txt" 2>/dev/null || echo 0)"
+          phase_statement "$RD" "cloud_origin" "cloudfail=$(wc -l <"$RD/cloud/cloudfail.txt" 2>/dev/null || echo 0) cloakquest=$(wc -l < "$RD/cloud/cloakquest.txt" 2>/dev/null || echo 0)"
           phase_require_statement "$RD" "cloud_origin" "the step ended without stating its result"
       - name: "🎯 Direct-to-Origin IP Probe (signals only — not confirmed bypass)"
         id: s_direct_to_origin_ip_probe_signals_only_n
@@ -2799,6 +2821,8 @@ jobs:
           if [ ! -s /tmp/origin_candidates.txt ]; then
             echo "ℹ️ No candidate origin IPs discovered this run - nothing to verify"
             echo "✅ Direct-origin bypass findings: 0"
+          phase_statement "$RD" "origin_probe" "Direct-origin bypass findings: 0"
+          phase_require_statement "$RD" "origin_probe" ""
             exit 0
           fi
 
@@ -2842,7 +2866,7 @@ jobs:
           confirmed=$(grep -c "ORIGIN-IP-2XX-SIGNAL" "$RD/waf_bypass/origin_bypass.txt" 2>/dev/null || echo 0)
           echo "✅ Direct-origin bypass findings: $(wc -l < "$RD/waf_bypass/origin_bypass.txt" 2>/dev/null || echo 0) ($confirmed signal rows — not vulns)"
 
-          phase_statement "$RD" "origin_probe" "rows=$(wc -l < "$RD/waf_bypass/origin_bypass.txt" 2>/dev/null || echo 0) signals=$confirmed"
+          phase_statement "$RD" "origin_probe" "rows=$(wc -l <"$RD/waf_bypass/origin_bypass.txt" 2>/dev/null || echo 0) signals=$confirmed"
           phase_require_statement "$RD" "origin_probe" "the step ended without stating its result"
       - name: "🎭 IP-Spoofing Header Bypass (optional/legacy — prefer Smart 403)"
         id: s_ip_spoofing_header_bypass_optional_legac
@@ -2866,6 +2890,8 @@ jobs:
           if [ ! -f "$WORDLIST" ]; then
             echo "ℹ️ No wordlist at $WORDLIST - add one to enable this check (see the harness pattern for how external files are read)"
             echo "✅ IP-spoof bypass findings: 0"
+          phase_statement "$RD" "ip_spoof" "IP-spoof bypass findings: 0"
+          phase_require_statement "$RD" "ip_spoof" ""
             exit 0
           fi
 
@@ -2889,6 +2915,8 @@ jobs:
           if [ ! -s /tmp/blocked_candidates.txt ]; then
             echo "ℹ️ No known-blocked admin/sensitive paths from earlier stages to test against - skipping"
             echo "✅ IP-spoof bypass findings: 0"
+          phase_statement "$RD" "ip_spoof" "IP-spoof bypass findings: 0"
+          phase_require_statement "$RD" "ip_spoof" ""
             exit 0
           fi
 
@@ -2982,7 +3010,7 @@ jobs:
           if [ -s "$RD/js/admin.txt" ]; then sed -i '1i # CANDIDATE paths only (status-code match) - verify manually, not confirmed findings' "$RD/js/admin.txt"; fi
           echo "✅ Swagger: $(wc -l < "$RD/js/swagger.txt" 2>/dev/null || echo 0) | GraphQL: $(wc -l < "$RD/js/graphql.txt" 2>/dev/null || echo 0) | Admin: $(wc -l < "$RD/js/admin.txt" 2>/dev/null || echo 0)"
 
-          phase_statement "$RD" "api_discovery" "swagger=$(wc -l < "$RD/js/swagger.txt" 2>/dev/null || echo 0) graphql=$(wc -l < "$RD/js/graphql.txt" 2>/dev/null || echo 0) admin=$(wc -l < "$RD/js/admin.txt" 2>/dev/null || echo 0)"
+          phase_statement "$RD" "api_discovery" "swagger=$(wc -l <"$RD/js/swagger.txt" 2>/dev/null || echo 0) graphql=$(wc -l < "$RD/js/graphql.txt" 2>/dev/null || echo 0) admin=$(wc -l < "$RD/js/admin.txt" 2>/dev/null || echo 0)"
           phase_require_statement "$RD" "api_discovery" "the step ended without stating its result"
       - name: "🔎 Content Discovery Fuzzing"
         id: s_content_discovery_fuzzing
@@ -3166,7 +3194,7 @@ jobs:
           echo "blocked_surface lines: $(wc -l < "$RD/live/blocked_surface.jsonl" 2>/dev/null || echo 0)"
           echo "fuel_403 lines: $(wc -l < "$RD/fuel/403.txt" 2>/dev/null || echo 0)"
 
-          phase_statement "$RD" "blocked_surface" "blocked_surface=$(wc -l < "$RD/live/blocked_surface.jsonl" 2>/dev/null || echo 0) fuel403=$(wc -l < "$RD/fuel/403.txt" 2>/dev/null || echo 0)"
+          phase_statement "$RD" "blocked_surface" "blocked_surface=$(wc -l <"$RD/live/blocked_surface.jsonl" 2>/dev/null || echo 0) fuel403=$(wc -l < "$RD/fuel/403.txt" 2>/dev/null || echo 0)"
           phase_require_statement "$RD" "blocked_surface" "the step ended without stating its result"
       - name: "🔐 Access-Control Intelligence (V1)"
         id: s_access_control_intelligence_v1
@@ -3304,7 +3332,7 @@ jobs:
             done < "$INPUT"
           done
           echo "✅ CORS: $(wc -l < "$RD/cors/vulnerable.txt" 2>/dev/null || echo 0) | Sensitive: $(wc -l < "$RD/files/sensitive.txt" 2>/dev/null || echo 0)"
-          phase_statement "$RD" "security_analysis" "cors=$(wc -l < "$RD/cors/vulnerable.txt" 2>/dev/null || echo 0) sensitive=$(wc -l < "$RD/files/sensitive.txt" 2>/dev/null || echo 0)"
+          phase_statement "$RD" "security_analysis" "cors=$(wc -l <"$RD/cors/vulnerable.txt" 2>/dev/null || echo 0) sensitive=$(wc -l < "$RD/files/sensitive.txt" 2>/dev/null || echo 0)"
           phase_require_statement "$RD" "security_analysis" "the step ended without stating its result"
       - name: "🔌 CMS Fingerprint (WordPress)"
         id: s_cms_fingerprint_wordpress
@@ -3385,7 +3413,7 @@ jobs:
           fi
           echo "✅ CMS findings: $(wc -l < "$RD/files/cms_findings.txt" 2>/dev/null || echo 0)"
 
-          phase_statement "$RD" "cms" "findings=$(wc -l < "$RD/files/cms_findings.txt" 2>/dev/null || echo 0)"
+          phase_statement "$RD" "cms" "findings=$(wc -l <"$RD/files/cms_findings.txt" 2>/dev/null || echo 0)"
           phase_require_statement "$RD" "cms" "the step ended without stating its result"
       - name: "📸 Screenshots"
         id: s_screenshots
@@ -3427,7 +3455,7 @@ jobs:
           fi
           echo "✅ Screenshots captured: $(find "$RD/screenshots" -iname '*.png' 2>/dev/null | wc -l)"
 
-          phase_statement "$RD" "screenshots" "png=$(find "$RD/screenshots" -iname '*.png' 2>/dev/null | wc -l)"
+          phase_statement "$RD" "screenshots" "png=$(find"$RD/screenshots" -iname '*.png' 2>/dev/null | wc -l)"
           phase_require_statement "$RD" "screenshots" "the step ended without stating its result"
       - name: "☢️ Nuclei Vulnerability Scan"
         id: s_nuclei_vulnerability_scan
@@ -3779,7 +3807,7 @@ jobs:
               with open(os.path.join(rd,"meta","ai_provider_used.txt"),"w") as f: f.write("NONE - all providers failed")
               print("❌ All providers failed")
           PYEOF
-          phase_statement "$RD" "ai_target_intel" "providers=$(grep -qE "No AI keys|All providers failed|no provider" "$RD/logs/ai_target_intel.log" 2>/dev/null && echo none || echo ok)"
+          phase_statement "$RD" "ai_target_intel" "providers=$(grep -qE"No AI keys|All providers failed|no provider" "$RD/logs/ai_target_intel.log" 2>/dev/null && echo none || echo ok)"
           phase_require_statement "$RD" "ai_target_intel" "the step ended without stating whether its provider answered"
       - name: "☢️ AI Agent Phase 2: Payload Injection"
         id: s_ai_agent_phase_2_payload_injection
@@ -4093,7 +4121,7 @@ jobs:
           print(f"✅ Injection findings: {len(fnd)} (from {succeeded}/{len(ts)} requests that got a real response)")
           for t,c in sorted(tp.items()): print(f"   {t}: {c}")
           PYEOF
-          phase_statement "$RD" "ai_injection" "providers=$(grep -qE "No AI keys|All providers failed|no provider" "$RD/logs/ai_injection.log" 2>/dev/null && echo none || echo ok)"
+          phase_statement "$RD" "ai_injection" "providers=$(grep -qE"No AI keys|All providers failed|no provider" "$RD/logs/ai_injection.log" 2>/dev/null && echo none || echo ok)"
           phase_require_statement "$RD" "ai_injection" "the step ended without stating whether its provider answered"
       - name: "🔍 AI Agent Phase 3: XXE Check"
         id: s_ai_agent_phase_3_xxe_check
@@ -4193,7 +4221,7 @@ jobs:
           with open(os.path.join(rd,"ai_agent","xxe_findings.txt"),"w") as f: f.write("\n".join(fnd) if fnd else "No XXE findings\n")
           print(f"✅ XXE: {len(fnd)} findings")
           PYEOF
-          phase_statement "$RD" "ai_xxe" "providers=$(grep -qE "No AI keys|All providers failed|no provider" "$RD/logs/ai_xxe.log" 2>/dev/null && echo none || echo ok)"
+          phase_statement "$RD" "ai_xxe" "providers=$(grep -qE"No AI keys|All providers failed|no provider" "$RD/logs/ai_xxe.log" 2>/dev/null && echo none || echo ok)"
           phase_require_statement "$RD" "ai_xxe" "the step ended without stating whether its provider answered"
       - name: "🕷️ AI Agent Phase 4: GraphQL Attacks"
         id: s_ai_agent_phase_4_graphql_attacks
@@ -4248,7 +4276,7 @@ jobs:
           with open(os.path.join(rd,"ai_agent","graphql_findings.txt"),"w") as f: f.write("\n".join(fnd) if fnd else "No GraphQL findings\n")
           print(f"✅ GraphQL: {len(fnd)} findings")
           PYEOF
-          phase_statement "$RD" "ai_graphql" "providers=$(grep -qE "No AI keys|All providers failed|no provider" "$RD/logs/ai_graphql.log" 2>/dev/null && echo none || echo ok)"
+          phase_statement "$RD" "ai_graphql" "providers=$(grep -qE"No AI keys|All providers failed|no provider" "$RD/logs/ai_graphql.log" 2>/dev/null && echo none || echo ok)"
           phase_require_statement "$RD" "ai_graphql" "the step ended without stating whether its provider answered"
       - name: "🔄 AI Agent Phase 5: IDOR Testing"
         id: s_ai_agent_phase_5_idor_testing
@@ -4365,7 +4393,7 @@ jobs:
           print(f"✅ IDOR: {len(fnd)} findings ({_fetch_stats['attempts']} fetch attempts, "
                 f"{_fetch_stats['failures']} failed)")
           PYEOF
-          phase_statement "$RD" "ai_idor" "providers=$(grep -qE "No AI keys|All providers failed|no provider" "$RD/logs/ai_idor.log" 2>/dev/null && echo none || echo ok)"
+          phase_statement "$RD" "ai_idor" "providers=$(grep -qE"No AI keys|All providers failed|no provider" "$RD/logs/ai_idor.log" 2>/dev/null && echo none || echo ok)"
           phase_require_statement "$RD" "ai_idor" "the step ended without stating whether its provider answered"
       - name: "🎯 SSRF Intelligence (V1)"
         id: s_ssrf_intelligence_v1
@@ -4661,7 +4689,7 @@ jobs:
                   continue
           if not ok: print("❌ All providers failed for chain")
           PYEOF
-          phase_statement "$RD" "ai_chain" "providers=$(grep -qE "No AI keys|All providers failed|no provider" "$RD/logs/ai_chain.log" 2>/dev/null && echo none || echo ok)"
+          phase_statement "$RD" "ai_chain" "providers=$(grep -qE"No AI keys|All providers failed|no provider" "$RD/logs/ai_chain.log" 2>/dev/null && echo none || echo ok)"
           phase_require_statement "$RD" "ai_chain" "the step ended without stating whether its provider answered"
       - name: "📋 AI Final Security Report"
         id: s_ai_final_security_report
@@ -5754,7 +5782,7 @@ jobs:
             echo "integration_quality:"; cat "$RD/meta/integration_quality.json"
           fi
 
-          phase_statement "$RD" "qbar" "qbar=$( [ -f "$RD/meta/integration_quality.json" ] && echo present || echo missing)"
+          phase_statement "$RD" "qbar" "qbar=$( [ -f"$RD/meta/integration_quality.json" ] && echo present || echo missing)"
           phase_require_statement "$RD" "qbar" "the step ended without stating its result"
       - name: "🔒 Redact secret-shaped values before artifact upload"
         id: s_redact_secret_shaped_values_before_artif
@@ -5789,7 +5817,7 @@ jobs:
           done
           du -sh "$RD" 2>/dev/null || true
 
-          phase_statement "$RD" "prune" "size_mb=$(du -sm "$RD" 2>/dev/null | cut -f1)"
+          phase_statement "$RD" "prune" "size_mb=$(du -sm"$RD" 2>/dev/null | cut -f1)"
           phase_require_statement "$RD" "prune" "the step ended without stating its result"
       # Toolchain artifact upload REMOVED — was consuming multi-GB artifact quota
       # and is not needed for operator triage (results artifact is sufficient).
@@ -5805,6 +5833,8 @@ jobs:
           if [ ! -d "$RD" ]; then
             echo "skip=true" >> "$GITHUB_OUTPUT"
             echo "No results directory — skipping artifact upload"
+          phase_statement "$RD" "artifact_preflight" "No results directory  skipping artifact upload"
+          phase_require_statement "$RD" "artifact_preflight" ""
             exit 0
           fi
           SIZE_KB=$(du -sk "$RD" 2>/dev/null | awk '{print $1}')

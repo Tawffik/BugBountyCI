@@ -70,6 +70,14 @@ write_phase_not_configured() {
 # witness and after editing one. It catches the next one somebody writes, which a count of
 # witnessed blocks never will.
 #
+# Two more clauses, both learned the same way. A step that sources the library is not
+# enough: a step that EXITS EARLY - the scope gate has ten refusal paths, the scanners
+# have skip paths - leaves through a door the closing requirement never covers. Every
+# exit after phase_begin must state its reason and require it before it leaves, so the
+# refusing path reports instead of vanishing. And a step that calls phase_* without
+# sourcing this file is `phase_begin: command not found`, exit 127 - a witness that
+# breaks a working step, which is worse than no witness.
+#
 # Then run the step and confirm the sentinel is gone or the statement is in
 # logs/statements.log. A witness that has never fired is a line of YAML.
 
