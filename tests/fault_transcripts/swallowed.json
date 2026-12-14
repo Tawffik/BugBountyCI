@@ -76,7 +76,7 @@
     }
   },
   "phase_failures": [
-    "phase access_control started at 2026-12-14T02:24:30Z and never reported (step ended without writing meta/phases/access_control.json)"
+    "phase access_control started at 2026-12-14T02:26:12Z and never reported (step ended without writing meta/phases/access_control.json)"
   ],
   "health_overall": "## Overall: \ud83d\udfe1 DEGRADED \u2014 see engine_health / flags",
   "expected_gate_exit": 1,
@@ -84,7 +84,7 @@
   "gate_stdout": [
     "::error::this run did not measure what it reports:",
     "::error::step s_access_control_intelligence_v1 outcome=failure - the step did not finish, so do not read its stage as clean",
-    "::error::phase failure: phase access_control started at 2026-12-14T02:24:30Z and never reported (step ended without writing meta/phases/access_control.json)",
+    "::error::phase failure: phase access_control started at 2026-12-14T02:26:12Z and never reported (step ended without writing meta/phases/access_control.json)",
     "::error::critical phase: \u26a0\ufe0f **access_control phase file absent** \u2014 this stage did not report, so do not read the stage as EMPTY_VALID. A missing file means the step either never ran or died before it could write one; check the step log for that name.",
     "phase failure gate: 3 reason(s) - see above"
   ],
