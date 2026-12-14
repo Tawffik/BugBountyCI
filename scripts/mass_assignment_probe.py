@@ -39,6 +39,39 @@ def http(url, method="GET", body=None, timeout=8):
     except Exception as e:
         return None, str(e)
 
+def login(url, user, password):
+    """Log in through the target's own route and keep the session in memory.
+
+    The credential is never printed, never written to disk and never put in the URL. What
+    comes back is either a cookie or a sentence naming which of the two things was missing:
+    no credential, or no login route that answers with a session.
+    """
+    import urllib.parse
+    body = urllib.parse.urlencode({"email": user, "username": user, "password": password}).encode()
+    req = urllib.request.Request(url, data=body, method="POST",
+                                 headers={"Content-Type": "application/x-www-form-urlencoded",
+                                          "User-Agent": "BugBountyCI-mass-assignment"})
+
+    class NoRedirect(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, *a, **k):
+            return None
+
+    opener = urllib.request.build_opener(NoRedirect)
+    try:
+        with opener.open(req, timeout=8) as r:
+            raw = r.headers.get_all("Set-Cookie") or []
+    except urllib.error.HTTPError as e:
+        raw = e.headers.get_all("Set-Cookie") or []
+        if not raw:
+            return "", "no login route: POST %s answered %d without a session cookie" % (url, e.code)
+    except Exception as e:
+        return "", "no login route: POST %s failed (%s)" % (url, type(e).__name__)
+    cookie = "; ".join(c.split(";")[0] for c in raw)
+    if not cookie:
+        return "", "no login route: POST %s answered without a session cookie" % url
+    return cookie, None
+
+
 def candidates(rd):
     out = []
     for rel in ("js/api_endpoints.txt", "js/swagger_paths.txt", "urls/all.txt"):
@@ -58,15 +91,33 @@ def main():
     ap.add_argument("--results-dir", required=True)
     ap.add_argument("--target", required=True)
     ap.add_argument("--scheme", default="https")
-    ap.add_argument("--cookie", default="", help="session cookie, if the pipeline holds one")
+    ap.add_argument("--cookie", default="", help="session cookie, if the pipeline already holds one")
+    ap.add_argument("--login-url", default="", help="the target's own login route, e.g. https://host/login")
+    ap.add_argument("--login-user", default="", help="username from a secret; never printed")
+    ap.add_argument("--login-pass", default="", help="password from a secret; never printed")
     a = ap.parse_args()
     global COOKIE
     COOKIE = a.cookie
+    user = a.login_user or os.environ.get("BBCI_LAB_USER", "")
+    password = a.login_pass or os.environ.get("BBCI_LAB_PASS", "")
+    if not COOKIE and a.login_url:
+        if not (user and password):
+            out_session = ("no credential: %s was reachable as a login route but no username and password "
+                           "were supplied for this run" % a.login_url)
+        else:
+            COOKIE, why = login(a.login_url, user, password)
+            out_session = why if not COOKIE else None
+    elif not COOKIE:
+        out_session = ("no login route: no session cookie was supplied and no --login-url was given for "
+                       "this target, so a body field cannot be tested as a user")
     rd = a.results_dir
     urls = candidates(rd)
     out = {"target": a.target, "candidates": len(urls), "tested": 0, "findings": [],
-           "unmeasured": None, "method": "send privileged field, then read the object back"}
-    if not urls:
+           "unmeasured": None, "method": "send privileged field, then read the object back",
+           "session": "cookie supplied" if COOKIE else (out_session or "none")}
+    if out_session and not COOKIE:
+        out["unmeasured"] = out_session
+    if not urls and not out["unmeasured"]:
         out["unmeasured"] = ("no candidate endpoints: js/api_endpoints.txt, js/swagger_paths.txt and "
                              "urls/all.txt are absent or name nothing that takes a body")
     else:
@@ -88,7 +139,7 @@ def main():
                 elif st != base_status and base_status and base_status >= 400:
                     out["findings"].append({"endpoint": full, "field": field, "stored": None,
                                             "status": st, "evidence": "refused before, accepted after"})
-        if out["tested"] == 0:
+        if out["tested"] == 0 and not out["unmeasured"]:
             out["unmeasured"] = ("%d candidate endpoint(s) answered, none accepted a PATCH body "
                                  "(no session, or the endpoint does not take one)" % len(urls))
     print(json.dumps(out, indent=2))

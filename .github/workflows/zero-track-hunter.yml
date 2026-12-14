@@ -314,6 +314,30 @@ jobs:
           set -euo pipefail
           target="$(echo "${TARGET_INPUT}" | xargs)"
           target="${target%/}"
+          # --- lab mode: an explicit fixture path for a local, known-vulnerable target -----------
+          # A positive control needs a target the estate already owns and knows is broken. Lab mode
+          # is the ONLY way loopback and plain http are accepted, and it accepts nothing else: any
+          # host that is not 127.0.0.1, localhost or ::1 is a hard stop even with the flag on. A
+          # gate that is easier to bypass for a real target is worse than the defect it fixes.
+          if [[ "${BBCI_LAB_MODE:-false}" == "true" ]]; then
+            lab_host="${target%%:*}"
+            case "$lab_host" in
+              127.0.0.1|localhost|::1|"[::1]")
+                echo "::warning::LAB MODE: target $target is loopback. The authority is not consulted, plain http is used, and no other host is accepted in this mode."
+                echo "SCHEME=http" >> "$GITHUB_ENV"
+                echo "LAB_MODE=true" >> "$GITHUB_ENV"
+                echo "TARGET=$target" >> "$GITHUB_ENV"
+                phase_statement "$RD" "scope_verify" "lab mode: $target (loopback only, http)"
+                phase_require_statement "$RD" "scope_verify" ""
+                exit 0 ;;
+              *)
+                echo "::error::LAB MODE refuses '$target': only 127.0.0.1, localhost or ::1 are accepted in lab mode, with or without a port."
+                phase_statement "$RD" "scope_verify" "lab mode refused a non-loopback target"
+                phase_require_statement "$RD" "scope_verify" ""
+                exit 1 ;;
+            esac
+          fi
+          
           if [[ "$target" == http://* || "$target" == https://* ]]; then
             echo "::error::Target must be a bare domain (e.g. example.com), not a URL: '$target'"
           phase_statement "$RD" "scope_verify" "Target must be a bare domain e.g. example.com"
@@ -1454,7 +1478,7 @@ jobs:
           # Cap: 76 hosts x many headers x Tor = 15min waste (superdrug 907s). Apex+www enough for header probe.
           INPUT="$RD/live/hostname_targets.txt"
           [ -s "$INPUT" ] || INPUT="$RD/live/live.txt"
-          [ -s "$INPUT" ] || { echo "https://${{ env.TARGET }}" > /tmp/fallback.txt; INPUT=/tmp/fallback.txt; }
+          [ -s "$INPUT" ] || { echo "${SCHEME:-https}://${{ env.TARGET }}" > /tmp/fallback.txt; INPUT=/tmp/fallback.txt; }
           head -8 "$INPUT" > /tmp/waf_hosts.txt
           INPUT=/tmp/waf_hosts.txt
           echo "ℹ️ WAF header rotation hosts (capped): $(wc -l < "$INPUT")"
@@ -2150,7 +2174,7 @@ jobs:
           # --- wafw00f (apex fingerprint — not a vulnerability)
           if command -v wafw00f >/dev/null 2>&1; then
             echo "🛡️ wafw00f fingerprint apex..."
-            wafw00f "https://${{ env.TARGET }}" -a -o "$RD/targeted/wafw00f_findings.json" 2>>"$RD/logs/wafw00f.log" || true
+            wafw00f "${SCHEME:-https}://${{ env.TARGET }}" -a -o "$RD/targeted/wafw00f_findings.json" 2>>"$RD/logs/wafw00f.log" || true
           else
             echo "[]" > "$RD/targeted/wafw00f_findings.json"
           fi
@@ -2233,7 +2257,7 @@ jobs:
           RAW="$RD/live/hostname_targets.txt"
           [ -s "$RAW" ] || RAW="$RD/live/expensive_targets.txt"
           [ -s "$RAW" ] || RAW="$RD/live/scan_order.txt"
-          [ -s "$RAW" ] || { echo "https://${{ env.TARGET }}" > /tmp/fallback.txt; RAW=/tmp/fallback.txt; }
+          [ -s "$RAW" ] || { echo "${SCHEME:-https}://${{ env.TARGET }}" > /tmp/fallback.txt; RAW=/tmp/fallback.txt; }
 
           INPUT=/tmp/info_disc_targets.txt
           python3 scripts/filter_arjun_targets.py --src "$RAW" --dst "$INPUT" --cap 25 --no-trailing-slash --target "$TARGET" \
@@ -2457,7 +2481,7 @@ jobs:
           INPUT="$RD/live/hostname_targets.txt"
           [ -s "$INPUT" ] || INPUT="$RD/live/scan_order.txt"
           [ -s "$INPUT" ] || INPUT="$RD/live/live.txt"
-          [ -s "$INPUT" ] || { echo "https://${{ env.TARGET }}" > /tmp/fallback.txt; INPUT=/tmp/fallback.txt; }
+          [ -s "$INPUT" ] || { echo "${SCHEME:-https}://${{ env.TARGET }}" > /tmp/fallback.txt; INPUT=/tmp/fallback.txt; }
 
           echo "🤖 Phase 1: AI Service Endpoint Discovery..."
           printf "%s\n" "/v1/models" "/v1/chat/completions" "/v1/embeddings" "/v1/completions" "/v1/audio/transcriptions" "/api/tags" "/api/generate" "/api/version" "/api/pull" "/api/ps" "/v1/engine/list" "/docs" "/openapi.json" "/swagger.json" "/playground" "/prompt" "/llm" "/ai/chat" "/ai/completions" "/chat" "/generate" "/embeddings" > /tmp/ai_paths.txt
@@ -2828,7 +2852,7 @@ jobs:
 
           # Baseline: what the normal, CDN-routed request looks like, so we
           # have something to diff the direct-origin response against.
-          base_status=$(proxychains4 -q curl -sk -o /tmp/origin_baseline.html --max-time 8 -H "User-Agent: $SCAN_USER_AGENT" "https://${{ env.TARGET }}/" -w "%{http_code}" 2>/dev/null || echo "000")
+          base_status=$(proxychains4 -q curl -sk -o /tmp/origin_baseline.html --max-time 8 -H "User-Agent: $SCAN_USER_AGENT" "${SCHEME:-https}://${{ env.TARGET }}/" -w "%{http_code}" 2>/dev/null || echo "000")
           base_len=$(wc -c < /tmp/origin_baseline.html 2>/dev/null || echo 0)
 
           while IFS= read -r ip; do
@@ -2966,7 +2990,7 @@ jobs:
           INPUT="$RD/live/hostname_targets.txt"
           [ -s "$INPUT" ] || INPUT="$RD/live/expensive_targets.txt"
           [ -s "$INPUT" ] || INPUT="$RD/live/scan_order.txt"
-          [ -s "$INPUT" ] || { echo "https://${{ env.TARGET }}" > /tmp/fallback.txt; INPUT=/tmp/fallback.txt; }
+          [ -s "$INPUT" ] || { echo "${SCHEME:-https}://${{ env.TARGET }}" > /tmp/fallback.txt; INPUT=/tmp/fallback.txt; }
           : > "$RD/js/swagger.txt"
           : > "$RD/js/swagger_paths.txt"
           for path in "/swagger.json" "/v2/api-docs" "/v3/api-docs" "/openapi.json" "/api/docs" "/swagger-ui.html"; do
@@ -3279,6 +3303,9 @@ jobs:
         id: s_mass_assignment
         continue-on-error: true
         timeout-minutes: 15
+        env:
+          BBCI_LAB_USER: ${{ secrets.BBCI_LAB_USER }}
+          BBCI_LAB_PASS: ${{ secrets.BBCI_LAB_PASS }}
         run: |
           RD="results/${{ env.TIMESTAMP }}"
           . scripts/pipeline_lib.sh 2>/dev/null || true
@@ -3287,8 +3314,12 @@ jobs:
           # The one class no other stage tests: a body field the client may not set. The
           # comparison is the finding - a 200 is not, because a handler that ignores the
           # field answers 200 as well.
+          # The login route is the target's own; the credential arrives through the
+          # environment from the run's secrets, so it is never in a command line, a file
+          # or a log.
           python3 scripts/mass_assignment_probe.py --results-dir "$RD" --target "${{ env.TARGET }}" \
-            --scheme "${SCHEME:-https}" > "$RD/detection/mass_assignment.json" \
+            --scheme "${SCHEME:-https}" --login-url "${SCHEME:-https}://${{ env.TARGET }}/login" \
+            > "$RD/detection/mass_assignment.json" \
             2>>"$RD/logs/mass_assignment.log" || true
           RES=$(python3 - "$RD" <<'PYEOF'
           import json, os, sys
@@ -3327,7 +3358,7 @@ jobs:
           INPUT="$RD/live/hostname_targets.txt"
           [ -s "$INPUT" ] || INPUT="$RD/live/expensive_targets.txt"
           [ -s "$INPUT" ] || INPUT="$RD/live/scan_order.txt"
-          [ -s "$INPUT" ] || { echo "https://${{ env.TARGET }}" > /tmp/fallback.txt; INPUT=/tmp/fallback.txt; }
+          [ -s "$INPUT" ] || { echo "${SCHEME:-https}://${{ env.TARGET }}" > /tmp/fallback.txt; INPUT=/tmp/fallback.txt; }
           : > "$RD/cors/vulnerable.txt"
           for origin in "https://evil.com" "null" "https://evil.${{ env.TARGET }}"; do
             while IFS= read -r host; do
@@ -5601,7 +5632,26 @@ jobs:
               if str(d.get("status", "")).lower() == "not_configured":
                   nc.append(d.get("phase") or os.path.basename(f)[:-5])
           print("")
-          print("**not_configured phases: %d**%s" % (len(nc), (" - " + ", ".join(nc)) if nc else ""))
+          tooling, config, other = [], [], []
+          for f in sorted(glob.glob(os.path.join(rd, "meta", "phases", "*.json"))):
+              try:
+                  d = json.load(open(f))
+              except Exception:
+                  continue
+              if str(d.get("status", "")).lower() != "not_configured":
+                  continue
+              detail = str(d.get("detail", "")).lower()
+              name = d.get("phase") or os.path.basename(f)[:-5]
+              if "tool(s)" in detail or "tools present" in detail:
+                  tooling.append(name)
+              elif "token" in detail or "key" in detail or "provider" in detail or "credential" in detail:
+                  config.append(name)
+              else:
+                  other.append(name)
+          print("**not_configured by cause: tooling %d**%s **configuration %d**%s **other %d**%s" % (
+              len(tooling), (" (" + ", ".join(tooling) + ")") if tooling else "",
+              len(config), (" (" + ", ".join(config) + ")") if config else "",
+              len(other), (" (" + ", ".join(other) + ")") if other else ""))
           PYEOF
           phase_require_file "$RD" pipeline_health meta/pipeline_health.md "step ended without producing it"
       - name: "📋 Triage & Prioritization"
