@@ -5358,7 +5358,9 @@ jobs:
               with open("/tmp/raw_subs.txt") as f:
                   counts["raw_candidates"] = sum(1 for l in f if l.strip())
           except Exception:
-              counts["raw_candidates"] = 0
+              # A missing enumeration file is not a zero. It used to print a green 0 for the
+              # first row of the funnel, on a run where subfinder was not installed at all.
+              counts["raw_candidates"] = None
 
           counts["asn_ips"] = count("subdomains/asn_ips.txt")
 
@@ -5422,6 +5424,58 @@ jobs:
           row("Path-encoding WAF bypass findings", counts["path_bypass"])
           row("Direct-origin WAF bypass findings", counts["origin_bypass"])
           row("IP-spoofing header bypass findings", counts["ip_spoof_bypass"])
+          # --- A stage whose tool is absent must not print a green zero ---
+          # The phases already say not_configured. The funnel table did not inherit it, so a
+          # run whose report listed "Missing tool(s): cariddi, trufflehog, mantra" still
+          # scored all three a green 0 in the same table. Two records of one fact, the
+          # flattering one winning - the exact defect this file exists to catch elsewhere.
+          ROW_TOOLS = {
+              "Amass raw candidates (passive)": ["amass"],
+              "Cariddi findings (endpoints/secrets/extensions)": ["cariddi"],
+              "TruffleHog findings (JS bodies)": ["trufflehog"],
+              "Mantra API-key findings (JS/HTML)": ["mantra"],
+              "Arjun hidden parameters": ["arjun"],
+              "Dalfox XSS findings": ["dalfox"],
+              "Corsy CORS findings": ["corsy"],
+              "Subzy takeover findings (2nd opinion)": ["subzy"],
+              "CRLFuzz findings": ["crlfuzz"],
+              "WAF fingerprint hits": ["wafw00f"],
+          }
+          # A stage that its own gate switched off is not a zero either. The two WAF-bypass
+          # rows wrote an empty file and nothing else, so "ran on 12 hosts and found nothing"
+          # and "never ran" read the same on the page. They say which one they are.
+          GATED_ROWS = {}
+          if os.environ.get("ENABLE_WAF_BYPASS", "false").lower() != "true":
+              GATED_ROWS["IP-spoofing header bypass findings"] = (
+                  "ENABLE_WAF_BYPASS is not 'true', so this stage never ran")
+              GATED_ROWS["Path-encoding WAF bypass findings"] = (
+                  "ENABLE_WAF_BYPASS is not 'true', so this stage never ran")
+          for _label, _why in GATED_ROWS.items():
+              try:
+                  _i = [i for i, r in enumerate(rows) if r[1] == _label][0]
+              except IndexError:
+                  continue
+              _st, _lb, _v = rows[_i]
+              if _st == "✅" and _v in (0, "0"):
+                  rows[_i] = ("⚪", _label, "ABSENT")
+                  flags.append("⚪ **%s: ABSENT** - %s. A zero here would be a clean result "
+                               "for a stage that was switched off." % (_label, _why))
+
+          absent_tools = [t for t in sorted({t for ts in ROW_TOOLS.values() for t in ts})
+                          if os.system("command -v %s >/dev/null 2>&1" % t) != 0]
+          inherited = []
+          for _status, _label, _val in rows:
+              _need = ROW_TOOLS.get(_label)
+              if _status == "✅" and _need and any(t in absent_tools for t in _need):
+                  _gone = ", ".join(t for t in _need if t in absent_tools)
+                  inherited.append(("⚪", _label, "ABSENT"))
+                  flags.append("⚪ **%s: ABSENT** - its tool is not installed in this run (%s), "
+                               "so a zero here would be a clean result for a stage that never ran."
+                               % (_label, _gone))
+              else:
+                  inherited.append((_status, _label, _val))
+          rows = inherited
+
           asn_source = text("meta/asn_source.txt").strip() or "none"
           row(f"ASN/CIDR-derived candidates (source: {asn_source})", counts["asn_ips"])
 
@@ -5429,6 +5483,16 @@ jobs:
           if asn_skip:
               flags.append(f"ℹ️ **ASN/CIDR discovery degraded**: {asn_skip}")
 
+          # Three numbers about one fact, and they disagreed on a real run: DNS-confirmed 0,
+          # total confirmed 6, live hosts 12, with resolved.txt empty. Say it, rather than
+          # letting the reader pick the one they prefer.
+          if counts["resolved"] == 0 and (counts["all_subs"] or 0) > 0:
+              flags.append("🔴 **Subdomain counts disagree**: `subdomains/resolved.txt` is empty "
+                           "while `subdomains/all_subs.txt` reports %d and `live/live.txt` %d. "
+                           "The resolved count comes from dnsx in this run; the other two come "
+                           "from files another stage wrote. Do not read any of the three as the "
+                           "surface of this target until they agree."
+                           % (counts["all_subs"], counts["live"] or 0))
           if s2 == "🔴":
               flags.append("🔴 **DNS resolution collapse**: candidates existed but none resolved. Historically caused by a dnsx `-l <file>` hang (fixed by switching to stdin piping) - if this fires again, check `logs/dnsx.log` for a NEW cause, don't assume it's the same one.")
           if s5 == "🔴":
