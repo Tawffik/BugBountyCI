@@ -256,6 +256,9 @@ jobs:
         id: toolchain_check
         continue-on-error: true
         run: |
+          RD="results/${{ env.TIMESTAMP }}"
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" "toolchain"
           echo "=== GitHub-Hosted Runner Toolchain Check ==="
           : > /tmp/tools_verified.txt
           missing=0
@@ -272,6 +275,8 @@ jobs:
           echo "MISSING_TOOLS=$missing" >> "$GITHUB_ENV"
           echo "Total missing: $missing"
 
+          phase_statement "$RD" "toolchain" "missing=${missing:-unknown}"
+          phase_require_statement "$RD" "toolchain" "the step ended without stating its result"
       - name: "⚡ Setup Go"
         id: s_setup_go
         uses: actions/setup-go@v7
@@ -303,6 +308,9 @@ jobs:
           TARGET_INPUT: ${{ inputs.target }}
           EVENT_NAME: ${{ github.event_name }}
         run: |
+          RD="results/${{ env.TIMESTAMP }}"
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" "scope_verify"
           set -euo pipefail
           target="$(echo "${TARGET_INPUT}" | xargs)"
           target="${target%/}"
@@ -361,6 +369,8 @@ jobs:
           echo "✅ Target authorized by authoritative scope file: $target_lower"
           echo "TARGET=$target_lower" >> "$GITHUB_ENV"
 
+          phase_statement "$RD" "scope_verify" "target=$target_lower"
+          phase_require_statement "$RD" "scope_verify" "the step ended without stating its result"
       - name: "✅ Environment Validation"
         id: s_environment_validation
         env:
@@ -369,6 +379,9 @@ jobs:
           # can never be executed as code on the runner - it's just an inert string.
           TARGET_INPUT: ${{ inputs.target }}
         run: |
+          RD="results/${{ env.TIMESTAMP }}"
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" "env_validation"
           FAILED=0
           target="$(echo "${TARGET_INPUT}" | xargs)"
           if [ -z "$target" ]; then
@@ -399,11 +412,16 @@ jobs:
             exit 1
           fi
 
+          phase_statement "$RD" "env_validation" "done"
+          phase_require_statement "$RD" "env_validation" "the step ended without stating its result"
       - name: "🧅 Setup Tor Proxy (optional fallback — DIRECT is primary on sengi)"
         id: s_setup_tor_proxy_optional_fallback_direct
         continue-on-error: true
         timeout-minutes: 20
         run: |
+          RD="results/${{ env.TIMESTAMP }}"
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" "tor_setup"
           set -uo pipefail
           echo "Installing Tor + proxychains4 + build deps..."
           sudo apt-get update -qq && sudo apt-get install -y -qq tor proxychains4 libffi-dev gcc python3-dev
@@ -550,19 +568,29 @@ jobs:
           # Python urllib also misinterprets socks5:// in HTTP_PROXY as an HTTP proxy.
           # Instead, we explicitly prefix commands with "proxychains4 -q" where needed.
 
+          phase_statement "$RD" "tor_setup" "proxychains=$(command -v proxychains4 >/dev/null 2>&1 && echo present || echo missing)"
+          phase_require_statement "$RD" "tor_setup" "the step ended without stating its result"
       - name: "📦 Install System Dependencies"
         id: s_install_system_dependencies
         continue-on-error: true
         run: |
+          RD="results/${{ env.TIMESTAMP }}"
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" "install_system"
           echo "Installing missing system dependencies..."
           sudo apt-get update -qq && sudo apt-get install -y -qq git curl wget unzip jq dnsutils libpcap-dev build-essential ripgrep nikto ruby-full nmap
           sudo gem install wpscan 2>/dev/null || echo "⚠️ wpscan gem install failed/skipped"
 
+          phase_statement "$RD" "install_system" "wpscan=$(command -v wpscan >/dev/null 2>&1 && echo present || echo missing) nikto=$(command -v nikto >/dev/null 2>&1 && echo present || echo missing) nmap=$(command -v nmap >/dev/null 2>&1 && echo present || echo missing)"
+          phase_require_statement "$RD" "install_system" "the step ended without stating its result"
       - name: "🩺 Target Health Check"
         id: s_target_health_check
         continue-on-error: true
         timeout-minutes: 2
         run: |
+          RD="results/${{ env.TIMESTAMP }}"
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" "target_health"
           target="${{ env.TARGET }}"
           if getent hosts "$target" >/dev/null 2>&1 || dig +short "$target" 2>/dev/null | grep -q .; then
             echo "✅ DNS resolves for $target"
@@ -580,6 +608,8 @@ jobs:
             echo "ℹ️ HTTPS probe via Tor https://${target}: $code"
           fi
 
+          phase_statement "$RD" "target_health" "done"
+          phase_require_statement "$RD" "target_health" "the step ended without stating its result"
       - name: "🗄️ Cache Go Toolchain"
         id: tool_cache
         uses: actions/cache@v6
@@ -591,6 +621,9 @@ jobs:
         id: s_install_go_tools
         continue-on-error: true
         run: |
+          RD="results/${{ env.TIMESTAMP }}"
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" "install_go"
           mkdir -p /tmp/toolbin
           export GOBIN=/tmp/toolbin
           export PATH="/tmp/toolbin:/usr/local/bin:$PATH"
@@ -683,10 +716,15 @@ jobs:
           cp -r /tmp/toolbin/.gf ~/.gf/ 2>/dev/null || true
           echo "✅ Go tools installation step finished"
 
+          phase_statement "$RD" "install_go" "subfinder=$(command -v subfinder >/dev/null 2>&1 && echo present || echo missing) httpx=$(command -v httpx >/dev/null 2>&1 && echo present || echo missing) katana=$(command -v katana >/dev/null 2>&1 && echo present || echo missing) nuclei=$(command -v nuclei >/dev/null 2>&1 && echo present || echo missing)"
+          phase_require_statement "$RD" "install_go" "the step ended without stating its result"
       - name: "📦 Install Python Packages"
         id: s_install_python_packages
         continue-on-error: true
         run: |
+          RD="results/${{ env.TIMESTAMP }}"
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" "install_python"
           # BUGFIX: ubuntu-latest is Ubuntu 24.04, which enforces PEP 668
           # "externally-managed-environment" by default - a plain `pip3 install`
           # with no venv and no override flag refuses to install ANYTHING and exits
@@ -728,10 +766,15 @@ jobs:
           fi
           pip3 install -q -r /tmp/Corsy/requirements.txt 2>/dev/null || true
 
+          phase_statement "$RD" "install_python" "corsy=$( [ -f /tmp/Corsy/corsy.py ] && echo present || echo missing)"
+          phase_require_statement "$RD" "install_python" "the step ended without stating its result"
       - name: "✅ Verify Tools"
         id: s_verify_tools
         continue-on-error: true
         run: |
+          RD="results/${{ env.TIMESTAMP }}"
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" "verify_tools"
           export PATH="/tmp/toolbin:/usr/local/bin:$PATH"
           : > /tmp/tools_verified.txt
           for tool in subfinder httpx katana dnsx assetfinder waybackurls gau gf uro alterx naabu ffuf gowitness asnmap nikto wpscan amass cariddi gitleaks trufflehog mantra dalfox subzy crlfuzz; do
@@ -742,6 +785,8 @@ jobs:
             fi
           done
 
+          phase_statement "$RD" "verify_tools" "checked=$(wc -l < /tmp/tools_verified.txt 2>/dev/null || echo 0)"
+          phase_require_statement "$RD" "verify_tools" "the step ended without stating its result"
       - name: "🔄 Check For Newer Tool Versions"
         id: s_check_for_newer_tool_versions
         continue-on-error: true
@@ -749,6 +794,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" "tool_versions"
           mkdir -p "$RD/meta"
           python3 << 'PYEOF'
           import json, os, time, urllib.request
@@ -829,6 +876,8 @@ jobs:
           print("\n".join(lines))
           PYEOF
 
+          phase_statement "$RD" "tool_versions" "done"
+          phase_require_statement "$RD" "tool_versions" "the step ended without stating its result"
       - name: "📂 Create Results Directory"
         id: s_create_results_directory
         continue-on-error: true
@@ -840,6 +889,8 @@ jobs:
           # source_maps/ write was silently landing outside the results tree
           # and never made it into the final artifact. Single brace group now.
           RD="results/${{ env.TIMESTAMP }}"
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" "results_dir"
           mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta,triage,report}
           mkdir -p .previous_snapshot
           # Skeleton files: later steps must never `wc -l < missing` under set -e.
@@ -857,6 +908,8 @@ jobs:
           echo "ℹ️ NETWORK_MODE=${{ env.NETWORK_MODE }} USE_TOR=${{ env.USE_TOR }} (DIRECT primary on this runner)"
           cp /tmp/tool_install.log "$RD/logs/tool_install.log" 2>/dev/null || true
 
+          phase_statement "$RD" "results_dir" "ready=$( [ -d "$RD" ] && echo yes || echo no)"
+          phase_require_statement "$RD" "results_dir" "the step ended without stating its result"
       - name: "🗄️ Restore Previous Scan Snapshot (Diff Mode)"
         id: snapshot_restore
         continue-on-error: true
@@ -871,6 +924,8 @@ jobs:
         timeout-minutes: 50
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" "subdomain_enum"
           TARGET="${{ env.TARGET }}"
           echo "🔍 Subfinder..."
           # BUGFIX: subfinder/assetfinder/amass(-passive) only ever query third-party
@@ -1114,12 +1169,16 @@ jobs:
             echo "DNS_FAILED=false" >> "$GITHUB_ENV"
           fi
 
+          phase_statement "$RD" "subdomain_enum" "subdomains=$(wc -l < "$RD/subdomains/all_subs.txt" 2>/dev/null || echo 0)"
+          phase_require_statement "$RD" "subdomain_enum" "the step ended without stating its result"
       - name: "🌐 ASN/CIDR Discovery"
         id: s_asn_cidr_discovery
         continue-on-error: true
         timeout-minutes: 25
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" "asn_discovery"
           : > "$RD/subdomains/asn_ips.txt"
           mkdir -p "$RD/meta"
           if [ -n "${{ env.PDCP_API_KEY }}" ] && command -v asnmap >/dev/null; then
@@ -1271,6 +1330,7 @@ jobs:
           echo "✅ ASN CIDRs: $(wc -l < "$RD/subdomains/asn_cidrs.txt" 2>/dev/null || echo 0) | live candidates: $(wc -l < "$RD/subdomains/asn_ips.txt" 2>/dev/null || echo 0) (source: $(cat "$RD/meta/asn_source.txt" 2>/dev/null || echo none))"
           python3 scripts/write_asn_discovery_phase.py --results-dir "$RD" || true
 
+          phase_require_file "$RD" "asn_discovery" "meta/phases/asn_discovery.json" "the step ended without writing meta/phases/asn_discovery.json"
       - name: "🏚️ Subdomain Takeover Check"
         id: s_subdomain_takeover_check
         continue-on-error: true
@@ -1282,10 +1342,13 @@ jobs:
           # nuclei/takeover.jsonl so downstream readers never hit a missing-file
           # path.
           RD="results/${{ env.TIMESTAMP }}"
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" takeover
           mkdir -p "$RD/nuclei" "$RD/logs"
           : > "$RD/nuclei/takeover.jsonl"
+          phase_statement "$RD" takeover "done"
           echo "ℹ️ nuclei takeover scan removed — subzy owns takeover detection; use VulnRadar for CVE-scoped nuclei"
-
+          phase_require_statement "$RD" takeover "the step ended without stating its result"
       - name: "🔒 Scope membership re-check (point of use)"
         id: s_scope_membership_re_check_point_of_use
         # POINT OF USE: the write is where the widening happened, the use is where it
@@ -1295,6 +1358,7 @@ jobs:
         continue-on-error: true
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          . scripts/pipeline_lib.sh 2>/dev/null || true
           mkdir -p "$RD/meta/phases" "$RD/logs"
           BEFORE=0
           for f in "$RD/subdomains/all_subs.txt" "$RD/subdomains/resolved.txt"; do
@@ -1316,11 +1380,18 @@ jobs:
             echo "::warning::$DROPPED candidate host(s) were outside the authority and were removed before probing"
           fi
 
+          phase_statement "$RD" "scope_use_recheck" "dropped=${DROPPED:-0}"
+          phase_require_statement "$RD" "scope_use_recheck" "the step ended without stating its result"
       - name: "🌍 Live Host Probing & Fingerprinting"
         id: s_live_host_probing_fingerprinting
         continue-on-error: true
         timeout-minutes: 30
-        run: USE_TOR="${{ env.USE_TOR }}" NETWORK_MODE="${{ env.NETWORK_MODE }}" bash scripts/live_host_probing.sh
+        run: |
+          RD="results/${{ env.TIMESTAMP }}"
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" "live_probe"
+          USE_TOR="${{ env.USE_TOR }}" NETWORK_MODE="${{ env.NETWORK_MODE }}" bash scripts/live_host_probing.sh
+          phase_require_file "$RD" "live_probe" "live/live.txt" "live_host_probing.sh exited without writing live/live.txt"
 
 
       - name: "🚦 Quality Gate — Live surface"
@@ -1328,6 +1399,7 @@ jobs:
         continue-on-error: true
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          . scripts/pipeline_lib.sh 2>/dev/null || true
           mkdir -p "$RD/meta/phases"
           LIVE_N=0
           [ -f "$RD/live/live.txt" ] && LIVE_N=$(wc -l < "$RD/live/live.txt" | tr -d ' ')
@@ -1346,6 +1418,8 @@ jobs:
           fi
 
 
+          phase_statement "$RD" "gate_live_statement" "live=${LIVE_N:-unknown} skip_heavy=${SKIP_HEAVY_SCAN:-unset}"
+          phase_require_statement "$RD" "gate_live_statement" "the step ended without stating its result"
       - name: "🛡️ WAF Bypass Recon & Header Rotation"
         id: s_waf_bypass_recon_header_rotation
         if: ${{ env.ENABLE_WAF_BYPASS == 'true' }}
@@ -1353,6 +1427,8 @@ jobs:
         timeout-minutes: 15
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" "waf_bypass"
           # Cap: 76 hosts x many headers x Tor = 15min waste (superdrug 907s). Apex+www enough for header probe.
           INPUT="$RD/live/hostname_targets.txt"
           [ -s "$INPUT" ] || INPUT="$RD/live/live.txt"
@@ -1431,6 +1507,8 @@ jobs:
           echo "✅ WAF fingerprint: $(wc -l < "$RD/waf_bypass/waf_fingerprint.txt" 2>/dev/null || echo 0)"
           echo "✅ Path bypass: $(wc -l < "$RD/waf_bypass/path_bypass.txt" 2>/dev/null || echo 0)"
 
+          phase_statement "$RD" "waf_bypass" "results=$(wc -l < "$RD/waf_bypass/bypass_results.txt" 2>/dev/null || echo 0) hosts=$(wc -l < /tmp/waf_hosts.txt 2>/dev/null || echo 0)"
+          phase_require_statement "$RD" "waf_bypass" "the step ended without stating its result"
       - name: "🔓 Port Scanning"
         id: s_port_scanning
         continue-on-error: true
@@ -1440,8 +1518,12 @@ jobs:
           TARGET: ${{ env.TARGET }}
           SCAN_USER_AGENT: ${{ env.SCAN_USER_AGENT }}
         run: |
+          RD="results/${{ env.TIMESTAMP }}"
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" port_scan
           chmod +x scripts/port_scan.sh
           bash scripts/port_scan.sh
+          phase_require "$RD" port_scan "port_scan.sh exited without writing meta/phases/port_scan.json"
 
       - name: "🔐 Absorb TLS SAN hosts (same-run)"
         id: s_absorb_tls_san_hosts_same_run
@@ -1452,20 +1534,31 @@ jobs:
           TARGET: ${{ env.TARGET }}
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" tls_absorb
           python3 scripts/absorb_tls_hosts.py --results-dir "$RD" --target "${{ env.TARGET }}" \
             2>>"$RD/logs/tls_absorb.log" || echo "⚠️ tls absorb soft-failed"
+          phase_require "$RD" tls_absorb "step ended without writing meta/phases/tls_absorb.json"
 
       - name: "📜 URL Collection"
         id: s_url_collection
         continue-on-error: true
         timeout-minutes: 120
-        run: bash scripts/url_collection.sh
+        run: |
+          RD="results/${{ env.TIMESTAMP }}"
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" url_collection
+          bash scripts/url_collection.sh
+          # the step states its own count once; every later reader takes it from here
+          phase_statement "$RD" url_collection "urls=$(wc -l < "$RD/urls/all.txt" 2>/dev/null || echo 0)"
+          phase_require "$RD" url_collection "url_collection.sh exited without writing its phase file - check logs for a kill"
 
       - name: "🚦 Quality Gate — URL surface"
         id: s_quality_gate_url_surface
         continue-on-error: true
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          . scripts/pipeline_lib.sh 2>/dev/null || true
           mkdir -p "$RD/meta/phases"
           # POINT OF USE (URL surface): historical sources (gau/wayback) return URLs for
           # hosts the authority never granted, so the same membership check is applied to
@@ -1483,9 +1576,23 @@ jobs:
           print(f"url surface scope filter: urls {len(urls)}->{len(kept)} hosts {len(hosts)}->{len(keep)}")
           FILTER
           fi
-          U=0
-          [ -f "$RD/urls/all.txt" ] && U=$(wc -l < "$RD/urls/all.txt" | tr -d ' ')
+          # Single source: the URL Collection step stated its own count. The gate reads
+          # that statement instead of counting the file a second time, because a number
+          # computed twice can disagree with itself and the disagreement is invisible.
+          # The file count survives only as a loud fallback when no statement exists.
+          # `|| true` is load-bearing: without it a missing statements.log makes the
+          # assignment fail under set -e and kills the gate before the fallback runs,
+          # which is a step that silently does nothing (found by running case B).
+          U=$(awk '$2=="url_collection" { for (i=3;i<=NF;i++) if ($i ~ /^urls=/) { split($i,a,"="); v=a[2] } } END { print v }' \
+                "$RD/logs/statements.log" 2>/dev/null || true)
+          if [ -z "${U:-}" ]; then
+            echo "phase gate_urls/no-statement: url_collection stated no count; falling back to the file count" \
+              >> "$RD/logs/phase_failures.txt"
+            U=0
+            [ -f "$RD/urls/all.txt" ] && U=$(wc -l < "$RD/urls/all.txt" | tr -d ' ')
+          fi
           U=${U:-0}
+          echo "ℹ️ URL count taken from the url_collection statement: $U"
           echo "URL_COUNT=$U" >> "$GITHUB_ENV"
           echo "ℹ️ Quality gate URLs=$U"
           if [ "$U" -eq 0 ] 2>/dev/null && [ "${LIVE_HOST_COUNT:-0}" -gt 0 ] 2>/dev/null; then
@@ -1496,11 +1603,15 @@ jobs:
           fi
 
 
+          phase_statement "$RD" "gate_urls_statement" "urls=${U:-unknown}"
+          phase_require_statement "$RD" "gate_urls_statement" "the step ended without stating its result"
       - name: "🗺️ URL surface lanes — present (Katana) vs historical (Waymore)"
         id: s_url_surface_lanes_present_katana_vs_hist
         continue-on-error: true
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" "url_surface_lanes"
           mkdir -p "$RD/meta/phases" "$RD/logs"
           if [ -f scripts/tag_url_surface_lanes.py ]; then
             python3 scripts/tag_url_surface_lanes.py --results-dir "$RD" \
@@ -1511,12 +1622,16 @@ jobs:
           fi
 
 
+          phase_statement "$RD" "url_surface_lanes" "done"
+          phase_require_statement "$RD" "url_surface_lanes" "the step ended without stating its result"
       - name: "📁 Wayback important extensions → live 200/404 extract"
         id: s_wayback_important_extensions_live_200_40
         continue-on-error: true
         timeout-minutes: 30
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" wayback_ext
           mkdir -p "$RD/info_disclosure" "$RD/meta/phases" "$RD/logs" "$RD/urls"
           BUDGET=80
           case "${HUNTING_MODE:-normal}" in
@@ -1531,6 +1646,8 @@ jobs:
           else
             echo "ℹ️ run_wayback_important_ext_probe.py missing — skip"
           fi
+          phase_statement "$RD" wayback_ext "done"
+          phase_require_statement "$RD" wayback_ext "the step ended without stating its result"
 
       - name: "📦 Archive sensitive probe (early — Tips mile after URLs)"
         id: s_archive_sensitive_probe_early_tips_mile
@@ -1540,6 +1657,8 @@ jobs:
           # Run once early so derived/info-disc/Easy-Wins consumers in mid-run
           # can see archive leads; export step may refresh with a higher budget.
           RD="results/${{ env.TIMESTAMP }}"
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" "archive_probe"
           mkdir -p "$RD/info_disclosure" "$RD/meta/phases" "$RD/logs"
           if [ -f scripts/run_archive_sensitive_probe.py ]; then
             python3 scripts/run_archive_sensitive_probe.py --results-dir "$RD" --target "$TARGET" --budget 40 \
@@ -1552,12 +1671,16 @@ jobs:
             echo "ℹ️ run_archive_sensitive_probe.py missing — skip early archive probe"
           fi
 
+          phase_statement "$RD" "archive_probe" "done"
+          phase_require_statement "$RD" "archive_probe" "the step ended without stating its result"
       - name: "📦 JavaScript Analysis"
         id: s_javascript_analysis
         continue-on-error: true
         timeout-minutes: 45
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" javascript_analysis
           INPUT="$RD/urls/all.txt"
           mode="${HUNTING_MODE:-normal}"
           cap=$({ [ "$mode" = "light" ] && echo 100; } || { [ "$mode" = "aggressive" ] && echo 500; } || echo 200)
@@ -1845,9 +1968,10 @@ jobs:
             python3 scripts/url_priority_filter.py "$RD" 2>>"$RD/logs/url_priority_filter.log" || true
           fi
           fi
+          phase_statement "$RD" javascript_analysis "files=$(wc -l < "$RD/js/files.txt" 2>/dev/null || echo 0)"
           grep -iEo '/[0-9]+([/?][^ ]*)?$|[?&](id|user_id|uid|account_id|profile_id|order_id)=[0-9]+' "$INPUT" 2>/dev/null | sort -u > "$RD/js/idor_candidates.txt" || true
           echo "✅ IDOR candidates: $(wc -l < "$RD/js/idor_candidates.txt" 2>/dev/null || echo 0)"
-
+          phase_require_statement "$RD" javascript_analysis "the step ended without stating its result"
       - name: "🧬 JS Deep Extraction (LinkFinder + Mantra + Cariddi + TruffleHog + Gitleaks)"
         id: s_js_deep_extraction_linkfinder_mantra_car
         continue-on-error: true
@@ -1859,6 +1983,8 @@ jobs:
           # engines entirely, so they catch things the regexes above miss -
           # this is additive, not a replacement for the step above.
           RD="results/${{ env.TIMESTAMP }}"
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" js_deep
           mkdir -p "$RD/js_deep"
           BODIES_DIR="$RD/js/bodies"
 
@@ -1970,6 +2096,11 @@ jobs:
           if [ -f "$RD/meta/secret_candidates.json" ]; then
             python3 scripts/si4_classify.py --input "$RD/meta/secret_candidates.json" --out "$RD/meta/secret_candidates_si4.json" || true
           fi
+          # statement and requirement belong at the true end of the step: inserted inside
+          # the if-block above, they never ran when the branch was skipped, and the step
+          # exited 0 with no statement - a silent no-op inside the fix for silent no-ops.
+          phase_statement "$RD" js_deep "si4=$([ -s "$RD/meta/secret_candidates_si4.json" ] && echo yes || echo no)"
+          phase_require_statement "$RD" js_deep "the step ended without stating its result"
 
 
       - name: "🎯 Early scanners (wafw00f + Subzy + Arjun) — feed surface only"
@@ -1984,6 +2115,12 @@ jobs:
           #   Arjun    → BEFORE Parameter Intelligence (feeds PI)
           # Dalfox/Corsy/CRLFuzz moved to "Late fed scanners" AFTER PI+API.
           RD="results/${{ env.TIMESTAMP }}"
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" "early_scanners"
+          if ! require_any_tool "$RD" "early_scanners" wafw00f subzy arjun; then
+            echo "⏭️ early_scanners not configured - no tool to run; the phase says so rather than reporting zero"
+            exit 0
+          fi
           mkdir -p "$RD/targeted" "$RD/logs" "$RD/meta/phases"
           AUTH_ARGS=()
           [ -n "${{ env.AUTH_COOKIE }}" ] && AUTH_ARGS+=(--headers "Cookie: ${{ env.AUTH_COOKIE }}")
@@ -2050,6 +2187,8 @@ jobs:
           : >> "$RD/targeted/corsy_findings.txt"
           : >> "$RD/targeted/crlfuzz_findings.txt"
 
+          phase_statement "$RD" "early_scanners" "wafw00f=$(command -v wafw00f >/dev/null 2>&1 && echo present || echo missing) subzy=$(command -v subzy >/dev/null 2>&1 && echo present || echo missing) arjun=$(command -v arjun >/dev/null 2>&1 && echo present || echo missing)"
+          phase_require_statement "$RD" "early_scanners" "the step ended without stating its result"
       - name: "🔓 Information Disclosure Scan (Git, Backups, Configs)"
         id: s_information_disclosure_scan_git_backups
         if: ${{ env.ENABLE_GIT_EXPOSURE == 'true' }}
@@ -2060,6 +2199,8 @@ jobs:
           # Case study #142/#143: step burned full 28m (1681s) on expensive_targets
           # cross-product (hosts×paths×proxychains). Budget died with little signal.
           RD="results/${{ env.TIMESTAMP }}"
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" information_disclosure
           mkdir -p "$RD/info_disclosure" "$RD/meta/phases" "$RD/logs"
           # Bounded probe evidence for body classifier (PR #14 contract)
           : > "$RD/info_disclosure/probe_results.jsonl"
@@ -2233,8 +2374,7 @@ jobs:
           fi
           python3 scripts/classify_disclosure_leads.py --results-dir "$RD" --target "$TARGET" \
             2>>"$RD/logs/disclosure_classify.log" || true
-
-
+          phase_require "$RD" information_disclosure "step ended without writing meta/phases/information_disclosure.json"
       - name: "🗺️ Source Map Analysis"
         id: s_source_map_analysis
         if: ${{ env.ENABLE_SOURCE_MAPS == 'true' }}
@@ -2242,6 +2382,8 @@ jobs:
         timeout-minutes: 35
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" "source_maps"
           # Stage-local outputs (do not wipe derived_disclosure prior map hits)
           mkdir -p "$RD/source_maps/analysis"
           : > "$RD/source_maps/analysis/found.txt"
@@ -2279,12 +2421,16 @@ jobs:
             sort -u -o "$RD/source_maps/secrets.txt" "$RD/source_maps/secrets.txt" 2>/dev/null || true
           fi
 
+          phase_statement "$RD" "source_maps" "found=$(wc -l < "$RD/source_maps/analysis/found.txt" 2>/dev/null || echo 0) endpoints=$(wc -l < "$RD/source_maps/analysis/endpoints.txt" 2>/dev/null || echo 0)"
+          phase_require_statement "$RD" "source_maps" "the step ended without stating its result"
       - name: "🤖 AI Infrastructure Reconnaissance (Strix Methodology)"
         id: s_ai_infrastructure_reconnaissance_strix_m
         continue-on-error: true
         timeout-minutes: 30
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" "ai_infra"
           mkdir -p "$RD/ai_infra"
           INPUT="$RD/live/hostname_targets.txt"
           [ -s "$INPUT" ] || INPUT="$RD/live/scan_order.txt"
@@ -2426,12 +2572,16 @@ jobs:
           } > "$RD/ai_infra/summary.md"
           echo "✅ AI recon complete -> ai_infra/summary.md"
 
+          phase_statement "$RD" "ai_infra" "summary_bytes=$(wc -c < "$RD/ai_infra/summary.md" 2>/dev/null || echo 0)"
+          phase_require_statement "$RD" "ai_infra" "the step ended without stating its result"
       - name: "🕵️ Extended Recon (GitHub / VHosts / Cloud Storage)"
         id: s_extended_recon_github_vhosts_cloud_stora
         continue-on-error: true
         timeout-minutes: 35
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" "extended_recon"
           TARGET="${{ env.TARGET }}"
           BASE_NAME="$(echo "$TARGET" | sed -E 's/\.(com|net|org|io|ch|co|dev|app)(\.[a-z]{2})?$//' | sed -E 's/.*\.//')"
 
@@ -2570,12 +2720,16 @@ jobs:
           bash scripts/run_cloud_exposure.sh "$RD" "$TARGET" || true
           echo "✅ Cloud exposure candidates/leads: $(wc -l < "$RD/live/cloud_buckets.txt" 2>/dev/null || echo 0) (see detection/cloud_exposure_summary.json)"
 
+          phase_statement "$RD" "extended_recon" "github=$(wc -l < "$RD/js/github_recon.txt" 2>/dev/null || echo 0) vhosts=$(wc -l < "$RD/live/vhosts.txt" 2>/dev/null || echo 0) cloud=$(wc -l < "$RD/live/cloud_buckets.txt" 2>/dev/null || echo 0)"
+          phase_require_statement "$RD" "extended_recon" "the step ended without stating its result"
       - name: "🌩️ Cloud Origin Discovery (CloudFail + CloakQuest3r)"
         id: s_cloud_origin_discovery_cloudfail_cloakqu
         continue-on-error: true
         timeout-minutes: 25
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" "cloud_origin"
           : > "$RD/cloud/cloudfail.txt"
           : > "$RD/cloud/cloakquest.txt"
           if [ -f /tmp/CloudFail/cloudfail/__main__.py ]; then
@@ -2611,6 +2765,8 @@ jobs:
           # Strip ASCII banners so operators see IPs/hints only (not tool art)
           python3 scripts/sanitize_cloud_origin_outputs.py "$RD" 2>>"$RD/logs/cloud.log" || true
 
+          phase_statement "$RD" "cloud_origin" "cloudfail=$(wc -l < "$RD/cloud/cloudfail.txt" 2>/dev/null || echo 0) cloakquest=$(wc -l < "$RD/cloud/cloakquest.txt" 2>/dev/null || echo 0)"
+          phase_require_statement "$RD" "cloud_origin" "the step ended without stating its result"
       - name: "🎯 Direct-to-Origin IP Probe (signals only — not confirmed bypass)"
         id: s_direct_to_origin_ip_probe_signals_only_n
         if: ${{ env.ENABLE_WAF_BYPASS == 'true' }}
@@ -2629,6 +2785,8 @@ jobs:
           # reportable WAF-bypass finding on its own, independent of anything
           # else in this pipeline.
           RD="results/${{ env.TIMESTAMP }}"
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" "origin_probe"
           : > "$RD/waf_bypass/origin_bypass.txt"
 
           # Extract plausible IPv4 candidates from both discovery tools' free-
@@ -2684,6 +2842,8 @@ jobs:
           confirmed=$(grep -c "ORIGIN-IP-2XX-SIGNAL" "$RD/waf_bypass/origin_bypass.txt" 2>/dev/null || echo 0)
           echo "✅ Direct-origin bypass findings: $(wc -l < "$RD/waf_bypass/origin_bypass.txt" 2>/dev/null || echo 0) ($confirmed signal rows — not vulns)"
 
+          phase_statement "$RD" "origin_probe" "rows=$(wc -l < "$RD/waf_bypass/origin_bypass.txt" 2>/dev/null || echo 0) signals=$confirmed"
+          phase_require_statement "$RD" "origin_probe" "the step ended without stating its result"
       - name: "🎭 IP-Spoofing Header Bypass (optional/legacy — prefer Smart 403)"
         id: s_ip_spoofing_header_bypass_optional_legac
         if: ${{ env.ENABLE_WAF_BYPASS == 'true' }}
@@ -2698,6 +2858,8 @@ jobs:
           # touching the pipeline itself. If the file isn't present, this
           # step just skips cleanly.
           RD="results/${{ env.TIMESTAMP }}"
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" "ip_spoof"
           WORDLIST=".github/wordlists/ip-spoof-headers.txt"
           : > "$RD/waf_bypass/ip_spoof_bypass.txt"
 
@@ -2763,12 +2925,16 @@ jobs:
           echo "ℹ️ IP-spoof summary: candidates=$(wc -l < /tmp/blocked_candidates.txt 2>/dev/null || echo 0) flips=$flips (empty flips on modern Cloudflare is expected — not a step failure)"
           echo "✅ IP-spoof bypass findings: $flips"
 
+          phase_statement "$RD" "ip_spoof" "flips=${flips:-0}"
+          phase_require_statement "$RD" "ip_spoof" "the step ended without stating its result"
       - name: "🔌 API Discovery"
         id: s_api_discovery
         continue-on-error: true
         timeout-minutes: 45
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" "api_discovery"
           INPUT="$RD/live/hostname_targets.txt"
           [ -s "$INPUT" ] || INPUT="$RD/live/expensive_targets.txt"
           [ -s "$INPUT" ] || INPUT="$RD/live/scan_order.txt"
@@ -2816,6 +2982,8 @@ jobs:
           if [ -s "$RD/js/admin.txt" ]; then sed -i '1i # CANDIDATE paths only (status-code match) - verify manually, not confirmed findings' "$RD/js/admin.txt"; fi
           echo "✅ Swagger: $(wc -l < "$RD/js/swagger.txt" 2>/dev/null || echo 0) | GraphQL: $(wc -l < "$RD/js/graphql.txt" 2>/dev/null || echo 0) | Admin: $(wc -l < "$RD/js/admin.txt" 2>/dev/null || echo 0)"
 
+          phase_statement "$RD" "api_discovery" "swagger=$(wc -l < "$RD/js/swagger.txt" 2>/dev/null || echo 0) graphql=$(wc -l < "$RD/js/graphql.txt" 2>/dev/null || echo 0) admin=$(wc -l < "$RD/js/admin.txt" 2>/dev/null || echo 0)"
+          phase_require_statement "$RD" "api_discovery" "the step ended without stating its result"
       - name: "🔎 Content Discovery Fuzzing"
         id: s_content_discovery_fuzzing
         continue-on-error: true
@@ -2823,6 +2991,10 @@ jobs:
         run: |
           RD="results/${{ env.TIMESTAMP }}"
           mkdir -p "$RD/fuzzing" "$RD/smart-fuzzing" "$RD/logs"
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          # witness by statement: discovered.txt may legitimately be empty, so the step
+          # states what it found and the gate requires that statement, not the file.
+          phase_begin "$RD" content_discovery
           : > "$RD/fuzzing/discovered.txt"
 
           # This step is continue-on-error: true, so GitHub paints it green no
@@ -2915,7 +3087,10 @@ jobs:
           fi
 
           sort -u -o "$RD/fuzzing/discovered.txt" "$RD/fuzzing/discovered.txt"
-          echo "✅ Content discovery hits: $(wc -l < "$RD/fuzzing/discovered.txt" 2>/dev/null || echo 0)"
+          hits=$(wc -l < "$RD/fuzzing/discovered.txt" 2>/dev/null || echo 0)
+          echo "✅ Content discovery hits: $hits"
+          phase_statement "$RD" content_discovery "hits=$hits"
+          phase_require_statement "$RD" content_discovery "the step ended without stating how many paths it found"
 
 
       - name: "🗺️ Parameter Intelligence"
@@ -2924,6 +3099,8 @@ jobs:
         timeout-minutes: 20
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" parameter_intelligence
           mkdir -p "$RD/detection"
           # Gap I: build endpoint→parameter map AFTER Content Discovery / Smart Fuzzing
           # and BEFORE Access-Control / Open-Redirect / SSRF so engines
@@ -2936,6 +3113,8 @@ jobs:
             echo "⚠️ parameter_intelligence.json missing — engines will fall back to prior candidate sources"
           fi
 
+          phase_require_file "$RD" parameter_intelligence detection/parameter_intelligence.json "step ended without producing it"
+
       - name: "🎯 Late fed scanners (Dalfox + Corsy + CRLFuzz + Arjun API) — after PI/API"
         id: s_late_fed_scanners_dalfox_corsy_crlfuzz_a
         continue-on-error: true
@@ -2945,6 +3124,12 @@ jobs:
           AUTH_COOKIE: ${{ env.AUTH_COOKIE }}
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" "late_scanners"
+          if ! require_any_tool "$RD" "late_scanners" dalfox corsy crlfuzz; then
+            echo "⏭️ late_scanners not configured - no tool to run; the phase says so rather than reporting zero"
+            exit 0
+          fi
           TARGET="${{ env.TARGET }}"
           mkdir -p "$RD/logs" "$RD/targeted" "$RD/feed"
           # Ensure Corsy present (same install path as toolchain)
@@ -2960,12 +3145,16 @@ jobs:
             python3 pipeline/detection/parameter_intelligence.py --results-dir "$RD" || true
           fi
 
+          phase_statement "$RD" "late_scanners" "dalfox=$(command -v dalfox >/dev/null 2>&1 && echo present || echo missing) corsy=$(command -v corsy >/dev/null 2>&1 && echo present || echo missing) crlfuzz=$(command -v crlfuzz >/dev/null 2>&1 && echo present || echo missing)"
+          phase_require_statement "$RD" "late_scanners" "the step ended without stating its result"
       - name: "🔐 Priority host status → blocked_surface"
         id: s_priority_host_status_blocked_surface
         continue-on-error: true
         timeout-minutes: 20
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" "blocked_surface"
           TARGET="${{ env.TARGET }}"
           if [ -f scripts/build_blocked_surface.py ]; then
             python3 scripts/build_blocked_surface.py --results-dir "$RD" 2>>"$RD/logs/blocked_surface.log" || true
@@ -2977,12 +3166,16 @@ jobs:
           echo "blocked_surface lines: $(wc -l < "$RD/live/blocked_surface.jsonl" 2>/dev/null || echo 0)"
           echo "fuel_403 lines: $(wc -l < "$RD/fuel/403.txt" 2>/dev/null || echo 0)"
 
+          phase_statement "$RD" "blocked_surface" "blocked_surface=$(wc -l < "$RD/live/blocked_surface.jsonl" 2>/dev/null || echo 0) fuel403=$(wc -l < "$RD/fuel/403.txt" 2>/dev/null || echo 0)"
+          phase_require_statement "$RD" "blocked_surface" "the step ended without stating its result"
       - name: "🔐 Access-Control Intelligence (V1)"
         id: s_access_control_intelligence_v1
         continue-on-error: true
         timeout-minutes: 30
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" access_control
           mkdir -p "$RD/detection"
           # First real engine on pipeline/detection/'s Detection Engine
           # Framework. Reads the 401/403 hits Content Discovery Fuzzing
@@ -2996,6 +3189,8 @@ jobs:
             ACCESS_CONTROL_USE_TOR=false \
             bash scripts/run_access_control.sh 2>>"$RD/logs/access_control.log" || true
 
+          phase_require "$RD" access_control "step ended without writing meta/phases/access_control.json"
+
 
       - name: "🛡️ Smart 403 Bypass (bounded, after Access-Control)"
         id: s_smart_403_bypass_bounded_after_access_co
@@ -3008,6 +3203,8 @@ jobs:
           SMART_403_MAX_ENDPOINTS: "12"
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" smart_403
           export RD TARGET
           mkdir -p "$RD/logs" "$RD/detection" "$RD/meta/phases"
           # Notion Smart 403 Framework — adaptive techniques on observed 401/403 only
@@ -3021,6 +3218,10 @@ jobs:
           else
             echo "ℹ️ smart_403 produced no summary (no blocked candidates or soft-fail)"
           fi
+          # both lines belong after the branch, not inside one: inside the else they only
+          # ran when no summary existed, which is the case that least needed a statement.
+          phase_statement "$RD" smart_403 "summary=$([ -s "$RD/detection/smart_403_summary.json" ] && echo yes || echo no)"
+          phase_require_statement "$RD" smart_403 "the step ended without stating its result"
 
       - name: "🌐 Open Redirect Intelligence (V1)"
         id: s_open_redirect_intelligence_v1
@@ -3028,6 +3229,8 @@ jobs:
         timeout-minutes: 25
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" open_redirect
           mkdir -p "$RD/detection"
           # Second real engine on the Detection Engine Framework.
           # Candidates only come from redirect-like parameters
@@ -3041,6 +3244,8 @@ jobs:
             OPEN_REDIRECT_USE_TOR=false \
             bash scripts/run_open_redirect.sh 2>>"$RD/logs/open_redirect.log" || true
 
+          phase_require "$RD" open_redirect "step ended without writing meta/phases/open_redirect.json"
+
 
       - name: "🛡️ Security Analysis"
         id: s_security_analysis
@@ -3048,6 +3253,8 @@ jobs:
         timeout-minutes: 40
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" "security_analysis"
           SECONDS=0
           SOFT_LIMIT=1080
           budget_ok() { [ "$SECONDS" -lt "$SOFT_LIMIT" ]; }
@@ -3097,12 +3304,20 @@ jobs:
             done < "$INPUT"
           done
           echo "✅ CORS: $(wc -l < "$RD/cors/vulnerable.txt" 2>/dev/null || echo 0) | Sensitive: $(wc -l < "$RD/files/sensitive.txt" 2>/dev/null || echo 0)"
+          phase_statement "$RD" "security_analysis" "cors=$(wc -l < "$RD/cors/vulnerable.txt" 2>/dev/null || echo 0) sensitive=$(wc -l < "$RD/files/sensitive.txt" 2>/dev/null || echo 0)"
+          phase_require_statement "$RD" "security_analysis" "the step ended without stating its result"
       - name: "🔌 CMS Fingerprint (WordPress)"
         id: s_cms_fingerprint_wordpress
         continue-on-error: true
         timeout-minutes: 20
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" "cms"
+          if ! require_tools "$RD" "cms" wpscan; then
+            echo "⏭️ cms not configured - no tool to run; the phase says so rather than reporting zero"
+            exit 0
+          fi
           : > "$RD/files/cms_findings.txt"
           if ! grep -qi 'wordpress' "$RD/live/tech.json" 2>/dev/null; then
             echo "ℹ️ No WordPress detected via tech-detect, skipping CMS checks"
@@ -3170,12 +3385,20 @@ jobs:
           fi
           echo "✅ CMS findings: $(wc -l < "$RD/files/cms_findings.txt" 2>/dev/null || echo 0)"
 
+          phase_statement "$RD" "cms" "findings=$(wc -l < "$RD/files/cms_findings.txt" 2>/dev/null || echo 0)"
+          phase_require_statement "$RD" "cms" "the step ended without stating its result"
       - name: "📸 Screenshots"
         id: s_screenshots
         continue-on-error: true
         timeout-minutes: 25
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" "screenshots"
+          if ! require_tools "$RD" "screenshots" gowitness; then
+            echo "⏭️ screenshots not configured - no tool to run; the phase says so rather than reporting zero"
+            exit 0
+          fi
           mkdir -p "$RD/screenshots"
           SCREEN_LIST="$RD/live/hostname_targets.txt"; [ -s "$SCREEN_LIST" ] || SCREEN_LIST="$RD/live/scan_order.txt"; [ -s "$SCREEN_LIST" ] || SCREEN_LIST="$RD/live/live.txt"
           if [ -s "$SCREEN_LIST" ] && command -v gowitness >/dev/null; then
@@ -3204,6 +3427,8 @@ jobs:
           fi
           echo "✅ Screenshots captured: $(find "$RD/screenshots" -iname '*.png' 2>/dev/null | wc -l)"
 
+          phase_statement "$RD" "screenshots" "png=$(find "$RD/screenshots" -iname '*.png' 2>/dev/null | wc -l)"
+          phase_require_statement "$RD" "screenshots" "the step ended without stating its result"
       - name: "☢️ Nuclei Vulnerability Scan"
         id: s_nuclei_vulnerability_scan
         continue-on-error: true
@@ -3214,6 +3439,8 @@ jobs:
           # Owner: Tawffik/VulnRadar — CVE-scoped `nuclei -id <CVE>` + scan_allowed opt-in.
           # Subdomain continuous monitor also migrates to VulnRadar.
           RD="results/${{ env.TIMESTAMP }}"
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" nuclei
           mkdir -p "$RD/nuclei" "$RD/meta/phases" "$RD/logs"
           : > "$RD/nuclei/findings.jsonl"
           echo "MOVED_TO_VULNRADAR" > "$RD/nuclei/skipped.txt"
@@ -3233,6 +3460,8 @@ jobs:
           PY
           echo "ℹ️ Nuclei bulk scan skipped — owned by VulnRadar"
 
+          phase_require "$RD" nuclei "step ended without writing meta/phases/nuclei.json"
+
       - name: "🩹 Nikto Scan"
         id: s_nikto_scan
         continue-on-error: true
@@ -3243,6 +3472,12 @@ jobs:
             exit 0
           fi
           RD="results/${{ env.TIMESTAMP }}"
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" "nikto"
+          if ! require_tools "$RD" "nikto" nikto; then
+            echo "⏭️ nikto not configured - no tool to run; the phase says so rather than reporting zero"
+            exit 0
+          fi
           : > "$RD/nuclei/nikto_findings.txt"
           NIKTO_LIST="$RD/live/hostname_targets.txt"; [ -s "$NIKTO_LIST" ] || NIKTO_LIST="$RD/live/expensive_targets.txt"; [ -s "$NIKTO_LIST" ] || NIKTO_LIST="$RD/live/scan_order.txt"
           if ! command -v nikto >/dev/null 2>&1; then
@@ -3295,11 +3530,16 @@ jobs:
           NIKTO_HITS=$(wc -l < "$RD/nuclei/nikto_findings.txt" 2>/dev/null || echo 0)
           echo "✅ Nikto findings: $NIKTO_HITS (from $i/$total host(s) - time-budget driven, not a fixed count; ${capped:-0} host(s) ended at their ${per_host:-90}s -maxtime cap)"
 
+          phase_statement "$RD" "nikto" "findings=${NIKTO_HITS:-0} hosts=$i/$total tool=$(command -v nikto >/dev/null 2>&1 && echo present || echo missing)"
+          phase_require_statement "$RD" "nikto" "the step ended without stating its result"
       - name: "🔭 OOB Setup (Interactsh)"
         id: s_oob_setup_interactsh
         continue-on-error: true
         timeout-minutes: 2
         run: |
+          RD="results/${{ env.TIMESTAMP }}"
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" "oob_setup"
           # Out-of-band confirmation for BLIND vulnerabilities (blind SSRF, blind
           # XXE, blind command injection) - the one class of proof our payload
           # list genuinely could not provide before: those bugs cause zero visible
@@ -3333,12 +3573,17 @@ jobs:
             echo "⚠️ Could not register an OOB session (public interactsh servers may be unreachable from this runner) - blind-vuln payloads will be skipped this run"
           fi
 
+          phase_statement "$RD" "oob_setup" "oob=${OOB_DOMAIN:-none}"
+          phase_require_statement "$RD" "oob_setup" "the step ended without stating its result"
       - name: "🧠 AI Agent Phase 1: Target Intelligence"
         id: s_ai_agent_phase_1_target_intelligence
         continue-on-error: true
         timeout-minutes: 25
         run: |
-          python3 << 'PYEOF'
+          RD="results/${{ env.TIMESTAMP }}"
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" "ai_target_intel"
+          python3 << 'PYEOF' 2>&1 | tee "$RD/logs/ai_target_intel.log"
           import json, os, sys, urllib.request, urllib.error, re, time
           # This step never sends a request to the target - it only reads
           # already-collected local files (live.txt, secrets.txt, etc, all
@@ -3534,13 +3779,17 @@ jobs:
               with open(os.path.join(rd,"meta","ai_provider_used.txt"),"w") as f: f.write("NONE - all providers failed")
               print("❌ All providers failed")
           PYEOF
-
+          phase_statement "$RD" "ai_target_intel" "providers=$(grep -qE "No AI keys|All providers failed|no provider" "$RD/logs/ai_target_intel.log" 2>/dev/null && echo none || echo ok)"
+          phase_require_statement "$RD" "ai_target_intel" "the step ended without stating whether its provider answered"
       - name: "☢️ AI Agent Phase 2: Payload Injection"
         id: s_ai_agent_phase_2_payload_injection
         continue-on-error: true
         timeout-minutes: 35
         run: |
-          python3 << 'PYEOF'
+          RD="results/${{ env.TIMESTAMP }}"
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" "ai_injection"
+          python3 << 'PYEOF' 2>&1 | tee "$RD/logs/ai_injection.log"
           # Route all urllib traffic through Tor SOCKS5 proxy
           import os, socket
           try:
@@ -3844,13 +4093,17 @@ jobs:
           print(f"✅ Injection findings: {len(fnd)} (from {succeeded}/{len(ts)} requests that got a real response)")
           for t,c in sorted(tp.items()): print(f"   {t}: {c}")
           PYEOF
-
+          phase_statement "$RD" "ai_injection" "providers=$(grep -qE "No AI keys|All providers failed|no provider" "$RD/logs/ai_injection.log" 2>/dev/null && echo none || echo ok)"
+          phase_require_statement "$RD" "ai_injection" "the step ended without stating whether its provider answered"
       - name: "🔍 AI Agent Phase 3: XXE Check"
         id: s_ai_agent_phase_3_xxe_check
         continue-on-error: true
         timeout-minutes: 20
         run: |
-          python3 << 'PYEOF'
+          RD="results/${{ env.TIMESTAMP }}"
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" "ai_xxe"
+          python3 << 'PYEOF' 2>&1 | tee "$RD/logs/ai_xxe.log"
           import json, os, re, urllib.request, urllib.error, concurrent.futures, hashlib
           # Route all urllib traffic through Tor SOCKS5 proxy
           import os, socket
@@ -3940,13 +4193,17 @@ jobs:
           with open(os.path.join(rd,"ai_agent","xxe_findings.txt"),"w") as f: f.write("\n".join(fnd) if fnd else "No XXE findings\n")
           print(f"✅ XXE: {len(fnd)} findings")
           PYEOF
-
+          phase_statement "$RD" "ai_xxe" "providers=$(grep -qE "No AI keys|All providers failed|no provider" "$RD/logs/ai_xxe.log" 2>/dev/null && echo none || echo ok)"
+          phase_require_statement "$RD" "ai_xxe" "the step ended without stating whether its provider answered"
       - name: "🕷️ AI Agent Phase 4: GraphQL Attacks"
         id: s_ai_agent_phase_4_graphql_attacks
         continue-on-error: true
         timeout-minutes: 20
         run: |
-          python3 << 'PYEOF'
+          RD="results/${{ env.TIMESTAMP }}"
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" "ai_graphql"
+          python3 << 'PYEOF' 2>&1 | tee "$RD/logs/ai_graphql.log"
           import json, os, urllib.request, urllib.error, concurrent.futures
           # Route all urllib traffic through Tor SOCKS5 proxy
           import os, socket
@@ -3991,13 +4248,17 @@ jobs:
           with open(os.path.join(rd,"ai_agent","graphql_findings.txt"),"w") as f: f.write("\n".join(fnd) if fnd else "No GraphQL findings\n")
           print(f"✅ GraphQL: {len(fnd)} findings")
           PYEOF
-
+          phase_statement "$RD" "ai_graphql" "providers=$(grep -qE "No AI keys|All providers failed|no provider" "$RD/logs/ai_graphql.log" 2>/dev/null && echo none || echo ok)"
+          phase_require_statement "$RD" "ai_graphql" "the step ended without stating whether its provider answered"
       - name: "🔄 AI Agent Phase 5: IDOR Testing"
         id: s_ai_agent_phase_5_idor_testing
         continue-on-error: true
         timeout-minutes: 25
         run: |
-          python3 << 'PYEOF'
+          RD="results/${{ env.TIMESTAMP }}"
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" "ai_idor"
+          python3 << 'PYEOF' 2>&1 | tee "$RD/logs/ai_idor.log"
           # Route all urllib traffic through Tor SOCKS5 proxy — ONLY if
           # explicitly requested via IDOR_TOR_ONLY=true. Default is now
           # DIRECT (no proxy patch at all), matching the DIRECT-first
@@ -4104,13 +4365,16 @@ jobs:
           print(f"✅ IDOR: {len(fnd)} findings ({_fetch_stats['attempts']} fetch attempts, "
                 f"{_fetch_stats['failures']} failed)")
           PYEOF
-
+          phase_statement "$RD" "ai_idor" "providers=$(grep -qE "No AI keys|All providers failed|no provider" "$RD/logs/ai_idor.log" 2>/dev/null && echo none || echo ok)"
+          phase_require_statement "$RD" "ai_idor" "the step ended without stating whether its provider answered"
       - name: "🎯 SSRF Intelligence (V1)"
         id: s_ssrf_intelligence_v1
         continue-on-error: true
         timeout-minutes: 30
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" "ssrf"
           mkdir -p "$RD/detection" "$RD/ai_agent"
           # parameter_intelligence.json is generated after Content Discovery /
           # Smart Fuzzing and before Access-Control + Open-Redirect (Gap I order fix).
@@ -4133,6 +4397,8 @@ jobs:
             SSRF_USE_TOR=false OOB_DOMAIN="${OOB_DOMAIN:-}" \
             bash scripts/run_ssrf.sh 2>>"$RD/logs/ssrf.log" || true
 
+          phase_statement "$RD" "ssrf" "done"
+          phase_require_statement "$RD" "ssrf" "the step ended without stating its result"
       # The Hunter Queue is built only where its inputs already exist: the
       # "🔗 Historical Pivot Bounded Validation → Hunter" step, the
       # "🔀 Representation Differential" step, and the final rebuild in the export step
@@ -4145,6 +4411,8 @@ jobs:
         timeout-minutes: 2
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" metrics
           # Priority 1 roadmap item (docs/V2_ROADMAP.md §6.1). Computes
           # per-engine and overall Signal Precision, plus automated
           # near-duplicate cluster detection - motivated directly by a
@@ -4159,13 +4427,15 @@ jobs:
           # (and this metrics run) both reflect the same run's data —
           # see that step's comment for why it moved.
           python3 pipeline/detection/metrics_builder.py --results-dir "$RD" || true
-
+          phase_require_file "$RD" metrics detection/metrics.json "step ended without producing it"
       - name: "🔭 OOB Check (Interactsh)"
         id: s_oob_check_interactsh
         continue-on-error: true
         timeout-minutes: 2
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" "oob_check"
           : > "$RD/ai_agent/oob_findings.txt"
           if [ -f /tmp/oob/pid ]; then
             kill "$(cat /tmp/oob/pid)" 2>/dev/null || true
@@ -4229,12 +4499,17 @@ jobs:
           PYEOF
           fi
 
+          phase_statement "$RD" "oob_check" "done"
+          phase_require_statement "$RD" "oob_check" "the step ended without stating its result"
       - name: "🧬 AI Agent Phase 6: Chain Analysis"
         id: s_ai_agent_phase_6_chain_analysis
         continue-on-error: true
         timeout-minutes: 15
         run: |
-          python3 << 'PYEOF'
+          RD="results/${{ env.TIMESTAMP }}"
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" "ai_chain"
+          python3 << 'PYEOF' 2>&1 | tee "$RD/logs/ai_chain.log"
           # This step only calls AI providers (Anthropic/OpenAI/Groq/Gemini/
           # etc) - it never touches the target itself, so routing through Tor
           # here only hurts reliability: LLM providers commonly block Tor
@@ -4386,13 +4661,27 @@ jobs:
                   continue
           if not ok: print("❌ All providers failed for chain")
           PYEOF
-
+          phase_statement "$RD" "ai_chain" "providers=$(grep -qE "No AI keys|All providers failed|no provider" "$RD/logs/ai_chain.log" 2>/dev/null && echo none || echo ok)"
+          phase_require_statement "$RD" "ai_chain" "the step ended without stating whether its provider answered"
       - name: "📋 AI Final Security Report"
         id: s_ai_final_security_report
         continue-on-error: true
         timeout-minutes: 15
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          # A run that cannot produce the section it exists to produce must not report
+          # success. Until 2026-12-13 this step exited 0 in 0.0s with no provider key and
+          # wrote nothing, so the report's findings section was empty and read as a clean
+          # negative to anyone who opened the file.
+          if [ -z "${ANTHROPIC_API_KEY}${OPENROUTER_API_KEY}${GROQ_API_KEY}${GEMINI_API_KEY}${OPENAI_API_KEY}${CEREBRAS_API_KEY}${TOKENROUTER_API_KEY}${EXPERIENTIAL_LABS_API_KEY}" ]; then
+            mkdir -p "$RD/meta/phases" "$RD/logs"
+            printf '{"phase":"ai_report","status":"not_configured","detail":"no AI provider key - the report has no findings section","ts":"%s"}\n' \
+              "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$RD/meta/phases/ai_report.json"
+            echo "phase ai-report/no-provider-key: report cannot carry a findings section" >> "$RD/logs/phase_failures.txt"
+            echo "::error::AI Final Security Report has no provider key. The report will not carry a findings section, so this run cannot report success."
+            exit 1
+          fi
           # Figure out how much of the scan traffic actually got through vs got
           # blocked/challenged by a WAF - a "0 findings" result is meaningless if
           # most requests never reached the real application in the first place.
@@ -4581,12 +4870,16 @@ jobs:
           if not ok: print("❌ All providers failed for report")
           PYEOF
 
+          phase_statement "$RD" "ai_report_statement" "done"
+          phase_require_statement "$RD" "ai_report_statement" "the step ended without stating its result"
       - name: "🔢 Count Total Findings"
         id: count_findings
         if: always()
         continue-on-error: true
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" "count_findings"
           # NOTE: "grep -c PATTERN file || echo 0" is broken when there are zero matches:
           # grep -c still prints "0" to stdout but exits with status 1 (its "no match"
           # convention), so the "|| echo 0" ALSO fires, producing two lines ("0\n0") and
@@ -4629,12 +4922,18 @@ jobs:
             echo "AI_SUPPLY=$AI_SUPPLY"
           } >> "$GITHUB_ENV"
 
+          phase_statement "$RD" "count_findings" "total=${TOTAL_FINDINGS:-0} critical=${CRITICAL_COUNT:-0} high=${HIGH_COUNT:-0}"
+          phase_require_statement "$RD" "count_findings" "the step ended without stating its result"
       - name: "🆚 Diff Against Previous Scan"
         id: s_diff_against_previous_scan
         continue-on-error: true
         timeout-minutes: 3
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          # witness by statement: diff.md is legitimately absent on a first run, so the
+          # step states what it compared and what it found, and the gate requires that.
+          phase_begin "$RD" diff
           mkdir -p "$RD/diff" .previous_snapshot
           diff_section() {
             label="$1"; old="$2"; new="$3"
@@ -4752,6 +5051,9 @@ jobs:
           with open(os.path.join(rd, "meta", "previous_run_counts.json"), "w") as f:
               json.dump(prev, f)
           PYEOF
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_statement "$RD" diff "present=$([ -s "$RD/diff/diff.md" ] && echo yes || echo no) lines=$(wc -l < "$RD/diff/diff.md" 2>/dev/null || echo 0)"
+          phase_require_statement "$RD" diff "the step ended without stating what it compared"
 
       - name: "💾 Save Current Scan Snapshot"
         id: s_save_current_scan_snapshot
@@ -4760,6 +5062,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" "snapshot"
           mkdir -p .previous_snapshot
           cp "$RD/subdomains/all_subs.txt" .previous_snapshot/subdomains.txt 2>/dev/null || touch .previous_snapshot/subdomains.txt
           cp "$RD/live/live.txt" .previous_snapshot/live.txt 2>/dev/null || touch .previous_snapshot/live.txt
@@ -4778,6 +5082,8 @@ jobs:
           # and future diffs would keep comparing against a stale, outdated baseline.
           gh cache delete "snapshot-${{ env.TARGET }}" 2>/dev/null || true
 
+          phase_statement "$RD" "snapshot" "done"
+          phase_require_statement "$RD" "snapshot" "the step ended without stating its result"
       - name: "💾 Save Snapshot Cache"
         id: s_save_snapshot_cache
         if: always()
@@ -4794,9 +5100,12 @@ jobs:
         timeout-minutes: 3
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" historical_pivot
           python3 scripts/historical_404_pivot.py --results-dir "$RD" --target "${{ env.TARGET }}" || true
+          phase_statement "$RD" historical_pivot "done"
           echo "historical_pivots=$(wc -l < "$RD/info_disclosure/historical_pivots.jsonl" 2>/dev/null || echo 0)"
-
+          phase_require_statement "$RD" historical_pivot "the step ended without stating its result"
       - name: "🔗 Historical Pivot Bounded Validation → Hunter"
         id: s_historical_pivot_bounded_validation_hunt
         if: always()
@@ -4804,6 +5113,8 @@ jobs:
         timeout-minutes: 20
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" hunter_queue
           # Close the loop: HISTORICAL_PATH_CURRENT_HOST → bounded GET → evidence
           # → re-run Hunter Queue so actionable validations appear in detection/hunter_queue.md
           # Budget keeps this from becoming a request amplifier.
@@ -4814,7 +5125,7 @@ jobs:
           fi
           python3 pipeline/detection/hunter_queue_builder.py --results-dir "$RD" --target "${{ env.TARGET }}" || true
           echo "hunter_queue_lines=$(wc -l < "$RD/detection/hunter_queue.md" 2>/dev/null || echo 0)"
-
+          phase_require_file "$RD" hunter_queue detection/hunter_queue.md "step ended without producing it"
       - name: "🔀 Representation Differential (Accept html vs json)"
         id: s_representation_differential_accept_html
         if: always()
@@ -4822,14 +5133,17 @@ jobs:
         timeout-minutes: 20
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" representation_differential
           # Intelligence-driven candidates only; bounded budget; not a second fuzz engine.
           python3 scripts/representation_differential.py --results-dir "$RD" --target "${{ env.TARGET }}" --budget 25 || true
           if [ -f "$RD/info_disclosure/representation_summary.json" ]; then
             cat "$RD/info_disclosure/representation_summary.json"
           fi
           # Rebuild hunter so meaningful representation diffs appear
+          phase_statement "$RD" representation_differential "done"
           python3 pipeline/detection/hunter_queue_builder.py --results-dir "$RD" --target "${{ env.TARGET }}" || true
-
+          phase_require_statement "$RD" representation_differential "the step ended without stating its result"
       - name: "🏥 Pipeline Health Report"
         id: s_pipeline_health_report
         if: always()
@@ -4838,6 +5152,8 @@ jobs:
         run: |
           # Phase status summary (quality gates / starvation — not tool blame)
           RD="results/${{ env.TIMESTAMP }}"
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" pipeline_health
           if [ -d "$RD/meta/phases" ]; then
             echo "### Phase status"
             cat "$RD/meta/phases"/*.json 2>/dev/null || true
@@ -5205,7 +5521,23 @@ jobs:
           # Authoritative health AFTER exports: fix MD Overall + append Step Summary note
           # (first health MD/summary is written before write_pipeline_exports — #167 drift)
           [ -f scripts/sync_pipeline_health_md.py ] && python3 scripts/sync_pipeline_health_md.py "results/${{ env.TIMESTAMP }}" || true
-
+          # The count of findings is only a measurement beside what ran: name the phases that
+          # never ran and put them in the artefact, so "0 findings" cannot be printed alone.
+          python3 - "$RD" <<'PYEOF' >> "$RD/meta/pipeline_health.md"
+          import glob, json, os, sys
+          rd = sys.argv[1]
+          nc = []
+          for f in sorted(glob.glob(os.path.join(rd, "meta", "phases", "*.json"))):
+              try:
+                  d = json.load(open(f))
+              except Exception:
+                  continue
+              if str(d.get("status", "")).lower() == "not_configured":
+                  nc.append(d.get("phase") or os.path.basename(f)[:-5])
+          print("")
+          print("**not_configured phases: %d**%s" % (len(nc), (" - " + ", ".join(nc)) if nc else ""))
+          PYEOF
+          phase_require_file "$RD" pipeline_health meta/pipeline_health.md "step ended without producing it"
       - name: "📋 Triage & Prioritization"
         id: triage
         if: always()
@@ -5213,6 +5545,8 @@ jobs:
         timeout-minutes: 10
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" triage
           mkdir -p "$RD/triage"
           # Honest triage: never auto-CONFIRMED from file presence (Notion P0)
           python3 scripts/run_triage_prioritization.py --results-dir "$RD" || true
@@ -5227,13 +5561,15 @@ jobs:
           if [ -f "$RD/triage/triage_summary.json" ]; then
             cat "$RD/triage/triage_summary.json"
           fi
-
+          phase_require_file "$RD" triage triage/triage_summary.json "step ended without producing it"
       - name: "🔑 Manual Follow-up Commands (credential/SQLi candidates)"
         id: s_manual_follow_up_commands_credential_sql
         continue-on-error: true
         timeout-minutes: 10
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" "manual_followup"
           mkdir -p "$RD/manual_followup"
           OUT="$RD/manual_followup/commands.md"
           {
@@ -5319,12 +5655,17 @@ jobs:
           } > "$OUT"
           echo "✅ Manual follow-up commands written to manual_followup/commands.md"
 
+          phase_require_file "$RD" "manual_followup" "manual_followup/commands.md" "step ended without writing manual_followup/commands.md"
       - name: "📄 Professional Report Export"
         id: s_professional_report_export
         if: always()
         continue-on-error: true
         timeout-minutes: 10
         run: |
+          RD="results/${{ env.TIMESTAMP }}"
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          # the report is the deliverable; a run that cannot write it must not look finished
+          phase_begin "$RD" report_export
           python3 << 'PYEOF'
           import os, datetime, html as html_mod
           try:
@@ -5398,25 +5739,35 @@ jobs:
               f.write(html)
           print(f"✅ Professional HTML report -> report/final_report.html ({len(html)} bytes)")
           PYEOF
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_require_file "$RD" report_export report/final_report.html "the report file was not written"
 
       - name: "📏 Integration quality check (Q-bar)"
         id: s_integration_quality_check_q_bar
         continue-on-error: true
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" "qbar"
           python3 scripts/integration_quality_check.py --results-dir "$RD" || true
           if [ -f "$RD/meta/integration_quality.json" ]; then
             echo "integration_quality:"; cat "$RD/meta/integration_quality.json"
           fi
 
+          phase_statement "$RD" "qbar" "qbar=$( [ -f "$RD/meta/integration_quality.json" ] && echo present || echo missing)"
+          phase_require_statement "$RD" "qbar" "the step ended without stating its result"
       - name: "🔒 Redact secret-shaped values before artifact upload"
         id: s_redact_secret_shaped_values_before_artif
         if: always()
         continue-on-error: true
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" "redact"
           python3 scripts/redact_secrets_artifacts.py --results-dir "$RD" || true
 
+          phase_statement "$RD" "redact" "done"
+          phase_require_statement "$RD" "redact" "the step ended without stating its result"
       - name: "🧹 Prune heavy paths before artifact upload"
         id: s_prune_heavy_paths_before_artifact_upload
         if: always()
@@ -5424,6 +5775,8 @@ jobs:
         run: |
           # Keep triage/meta/disclosure; drop bulk that blows GitHub artifact quota
           RD="results/${{ env.TIMESTAMP }}"
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" "prune"
           [ -d "$RD" ] || exit 0
           rm -rf "$RD/js/bodies" "$RD/screenshots" "$RD/gowitness" 2>/dev/null || true
           find "$RD" -type f -name "*.log" -size +5M -delete 2>/dev/null || true
@@ -5436,6 +5789,8 @@ jobs:
           done
           du -sh "$RD" 2>/dev/null || true
 
+          phase_statement "$RD" "prune" "size_mb=$(du -sm "$RD" 2>/dev/null | cut -f1)"
+          phase_require_statement "$RD" "prune" "the step ended without stating its result"
       # Toolchain artifact upload REMOVED — was consuming multi-GB artifact quota
       # and is not needed for operator triage (results artifact is sufficient).
 
@@ -5445,6 +5800,8 @@ jobs:
         continue-on-error: true
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" "artifact_preflight"
           if [ ! -d "$RD" ]; then
             echo "skip=true" >> "$GITHUB_OUTPUT"
             echo "No results directory — skipping artifact upload"
@@ -5463,6 +5820,8 @@ jobs:
             echo "skip=false" >> "$GITHUB_OUTPUT"
           fi
 
+          phase_statement "$RD" "artifact_preflight" "done"
+          phase_require_statement "$RD" "artifact_preflight" "the step ended without stating its result"
       - name: "🧬 Export Agent handoff"
         id: s_export_agent_handoff
         # Shared lifecycle contract (Agentic-Bug-Hunter schemas/lifecycle.schema.json).
@@ -5473,6 +5832,9 @@ jobs:
         env:
           RUN_URL: "https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}"
         run: |
+          RD="results/${{ env.TIMESTAMP }}"
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" "export_handoff"
           python3 scripts/export_agent_handoff.py             --results "results/${TIMESTAMP}"             --target "${TARGET}"             --out "agent-handoff/${TARGET}"             --scope-file scope.txt             --run-url "$RUN_URL"             || echo "⚠️ handoff export skipped/failed"
           # One row per run, counts only. The artifact carries the detail and expires in five days;
           # this row is what survives it. No host, no URL, no lead title, no evidence body.
@@ -5488,6 +5850,8 @@ jobs:
             fi
           fi
 
+          phase_statement "$RD" "export_handoff" "done"
+          phase_require_statement "$RD" "export_handoff" "the step ended without stating its result"
       - name: "📤 Upload Results Artifact"
         id: s_upload_results_artifact
         if: always() && steps.artifact_preflight.outputs.skip != 'true'
@@ -5509,6 +5873,7 @@ jobs:
         timeout-minutes: 3
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          . scripts/pipeline_lib.sh 2>/dev/null || true
           SUBS=$(wc -l < "$RD/subdomains/all_subs.txt" 2>/dev/null || true); SUBS=${SUBS:-0}
           LIVE=$(wc -l < "$RD/live/live.txt" 2>/dev/null || true); LIVE=${LIVE:-0}
           INJECT=$(grep -cE '\[(XSS|SSTI|SQLi|LFI|SSRF|Command|Redirect)\]' "$RD/ai_agent/injection_findings.txt" 2>/dev/null || true); INJECT=${INJECT:-0}
@@ -5573,6 +5938,8 @@ jobs:
           }' | curl -s -X POST "${{ env.DISCORD_WEBHOOK }}" -H "Content-Type: application/json" -d @- || true
 
 
+          phase_statement "$RD" "discord" "done"
+          phase_require_statement "$RD" "discord" "the step ended without stating its result"
       - name: "🚦 Phase Failure Gate"
         id: s_phase_failure_gate
         if: always()

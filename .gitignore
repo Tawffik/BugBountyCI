@@ -28,3 +28,11 @@ results/**/*.zip
 
 # Optional: uncomment to ignore all local results samples
 # results/
+
+# The scope records are the map of what this estate is pointed at. They live outside the
+# repository on purpose (BB_SCOPE_DATA); these lines are the second lock, so a local build
+# or a test fixture cannot stage them by accident.
+scope/authoritative_scope.yaml
+scope/published_scope.yaml
+scope/approvals.yaml
+targets-bb.txt
