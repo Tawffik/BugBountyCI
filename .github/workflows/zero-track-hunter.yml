@@ -5716,7 +5716,16 @@ jobs:
 
           sections = []
           health = rf("meta/pipeline_health.md")
-          if health: sections.append(health)
+          if health:
+              sections.append(health)
+          else:
+              # The verdict and the not_configured count live in this file. A report that
+              # silently omits it cannot say what ran, and it still looks complete.
+              sections.append(
+                  "## Pipeline health\n\n**NOT AVAILABLE.** This run produced no "
+                  "`meta/pipeline_health.md`, so this report cannot state which stages ran, "
+                  "which were not configured, or how many findings the funnel contained. "
+                  "Treat every count below as unverified.")
           triage = rf("triage/triage.md")
           if triage: sections.append(triage)
           report = rf("ai/security_report.md")
