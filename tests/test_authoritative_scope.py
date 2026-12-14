@@ -73,3 +73,67 @@ def test_lane_file_fails(tmp_path):
     f = tmp_path / "lane.txt"
     f.write_text("ably.com\nnot-listed.example\n")
     assert c.main(["--lane", f"txt:{f}"]) == 1
+
+
+# --- a refusal must say which refusal it is -------------------------------------------
+# "not in authoritative_scope.yaml" is true and useless: a wildcard that does not cover its
+# apex, a programme deny list, a programme present but not approved, and a host nobody names
+# each need a different next step. These pin the four kinds, and the two mistakes the first
+# draft of explain() made, because both were the estate's own failure in miniature.
+
+
+def _record_hosts():
+    d = yaml.safe_load(open(_os.environ["BB_SCOPE_DATA"] + "/authoritative_scope.yaml", encoding="utf-8"))
+    return sorted({h.lower() for p in d.get("programs") or [] for h in (p.get("record_hosts") or [])})
+
+
+def test_apex_allowed_by_the_wildcard_is_not_reported_as_refused():
+    """api.ably.com is covered by the enabled *.ably.com, so it is allowed, not apex-only."""
+    a, deny = c.load()
+    assert c.allowed("api.ably.com", a, deny) is True
+    x = c.explain("api.ably.com", a, deny)
+    assert x["kind"] == "allowed", x
+    assert x["would_pass"] == []
+
+
+def test_a_candidate_must_pass_through_this_programme_not_another_programmes_allow():
+    """bitwarden's record names github.com, but github.com passes through the github programme.
+
+    A host that would pass must match this programme's own pattern as well as the authority,
+    otherwise the refusal sends the next lane to a host it cannot use.
+    """
+    a, deny = c.load()
+    x = c.explain("api.bitwarden.com", a, deny)
+    assert x["kind"] == "not-approved", x
+    assert "github.com" not in x["would_pass"], x
+    for h in x["would_pass"]:
+        assert c.allowed(h, a, deny), (h, x)
+
+
+def test_wildcard_does_not_cover_its_own_apex():
+    a, deny = c.load()
+    x = c.explain("coinbase.com", a, deny)
+    assert x["kind"] == "wildcard-apex", x
+    assert x["pattern"] == "*.coinbase.com", x
+    assert "does not cover its own apex" in x["reason"]
+
+
+def test_programme_deny_list_beats_the_allow_list():
+    a, deny = c.load()
+    x = c.explain("cdn.shopify.com", a, deny)
+    assert x["kind"] == "excluded", x
+    assert x["pattern"] in deny, x
+
+
+def test_uncovered_host_says_so():
+    a, deny = c.load()
+    x = c.explain("not-listed.example", a, deny)
+    assert x["kind"] == "uncovered", x
+    assert x["would_pass"] == []
+
+
+def test_explain_agrees_with_allowed_over_every_host_the_authority_names():
+    """The refusal text must never contradict the verdict it explains."""
+    a, deny = c.load()
+    disagree = [h for h in _record_hosts() if (c.explain(h, a, deny)["kind"] == "allowed") != c.allowed(h, a, deny)]
+    assert disagree == [], disagree[:10]
