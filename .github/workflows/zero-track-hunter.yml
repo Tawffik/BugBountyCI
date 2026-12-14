@@ -3275,6 +3275,44 @@ jobs:
           phase_require "$RD" open_redirect "step ended without writing meta/phases/open_redirect.json"
 
 
+      - name: "🧬 Mass Assignment & Body Authorization"
+        id: s_mass_assignment
+        continue-on-error: true
+        timeout-minutes: 15
+        run: |
+          RD="results/${{ env.TIMESTAMP }}"
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" mass_assignment
+          mkdir -p "$RD/detection" "$RD/logs"
+          # The one class no other stage tests: a body field the client may not set. The
+          # comparison is the finding - a 200 is not, because a handler that ignores the
+          # field answers 200 as well.
+          python3 scripts/mass_assignment_probe.py --results-dir "$RD" --target "${{ env.TARGET }}" \
+            --scheme "${SCHEME:-https}" > "$RD/detection/mass_assignment.json" \
+            2>>"$RD/logs/mass_assignment.log" || true
+          RES=$(python3 - "$RD" <<'PYEOF'
+          import json, os, sys
+          rd = sys.argv[1]
+          p = os.path.join(rd, "detection", "mass_assignment.json")
+          try:
+              d = json.load(open(p))
+          except Exception:
+              d = None
+          if d is None:
+              print("tested=0 findings=0 unmeasured=no_output")
+          else:
+              u = (d.get("unmeasured") or "none").replace(" ", "_")[:70]
+              print("tested=%d findings=%d unmeasured=%s" % (d.get("tested", 0), len(d.get("findings") or []), u))
+          PYEOF
+          )
+          if echo "$RES" | grep -q 'unmeasured=none'; then
+            echo "✅ mass assignment: $RES"
+          else
+            echo "⚠️ mass assignment unmeasured: $RES - not a zero"
+          fi
+          phase_statement "$RD" "mass_assignment" "$RES"
+          phase_require_statement "$RD" "mass_assignment" "the step ended without stating whether it could test"
+
       - name: "🛡️ Security Analysis"
         id: s_security_analysis
         continue-on-error: true
