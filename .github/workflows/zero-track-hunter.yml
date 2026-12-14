@@ -2404,6 +2404,15 @@ jobs:
             done
           done < "$INPUT"
 
+          # A 200 on an SPA is not an exposure. Every hit recorded above is filtered against the
+          # server's own not-found page before a single count is printed, because a false
+          # exposure is worse than a zero: it is the first thing a triager rejects.
+          if [ -f scripts/filter_soft404.py ]; then
+            python3 scripts/filter_soft404.py --results-dir "$RD" 2>>"$RD/logs/soft404.log" \
+              || echo "⚠️ soft-404 filter soft-failed — the counts below may include the not-found page"
+          else
+            echo "⚠️ soft-404 filter missing — the counts below may include the not-found page"
+          fi
           git_n=$(wc -l < "$RD/info_disclosure/git_exposure.txt" 2>/dev/null | tr -d ' ' || echo 0)
           bak_n=$(wc -l < "$RD/info_disclosure/backup_files.txt" 2>/dev/null | tr -d ' ' || echo 0)
           cfg_n=$(wc -l < "$RD/info_disclosure/config_files.txt" 2>/dev/null | tr -d ' ' || echo 0)
