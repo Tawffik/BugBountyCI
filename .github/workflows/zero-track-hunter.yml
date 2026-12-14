@@ -1,264 +1,3 @@
-name: "🎯 Zero Track - AI Autonomous Hunter"
-
-on:
-  workflow_dispatch:
-    inputs:
-      target:
-        description: "Target domain (e.g., example.com)"
-        required: true
-        type: string
-      hunting_mode:
-        description: "AI hunting intensity (light=fast, normal=balanced, aggressive=deep)"
-        required: false
-        default: "normal"
-        type: choice
-        options:
-          - light
-          - normal
-          - aggressive
-      discord_notify:
-        description: "Send Discord notification"
-        type: boolean
-        default: true
-
-      enable_waf_bypass:
-        description: "Enable WAF bypass recon & header rotation (Tor proxy now handles IP rotation automatically)"
-        type: boolean
-        default: false
-      enable_git_exposure:
-        description: "Enable information disclosure scan (git, backups, configs)"
-        type: boolean
-        default: true
-      enable_source_maps:
-        description: "Enable source map analysis for JS files"
-        type: boolean
-        default: true
-      runner_label:
-        description: "Runner: ubuntu-latest (always works) or sengi-standard-2-ubuntu-2404 (needs Sengi GitHub App on this repo)"
-        required: false
-        default: "ubuntu-latest"
-        type: choice
-        options:
-          - ubuntu-latest
-          - sengi-standard-2-ubuntu-2404
-  workflow_call:
-    inputs:
-      target:
-        description: "Target domain (e.g., example.com)"
-        required: true
-        type: string
-      hunting_mode:
-        description: "AI hunting intensity (light / normal / aggressive)"
-        required: false
-        default: "normal"
-        type: string
-      discord_notify:
-        description: "Send Discord notification"
-        required: false
-        default: true
-        type: boolean
-      enable_waf_bypass:
-        description: "Enable WAF bypass recon & header rotation (Tor proxy now handles IP rotation automatically)"
-        required: false
-        default: false
-        type: boolean
-      enable_git_exposure:
-        description: "Enable information disclosure scan"
-        required: false
-        default: true
-        type: boolean
-      enable_source_maps:
-        description: "Enable source map analysis for JS files"
-        required: false
-        default: true
-        type: boolean
-
-    secrets:
-      DISCORD_WEBHOOK:
-        description: "Discord webhook URL"
-        required: false
-      ANTHROPIC_API_KEY:
-        description: "API key for Anthropic (Claude)"
-        required: false
-      OPENROUTER_API_KEY:
-        description: "API key for OpenRouter (fallback)"
-        required: false
-      GROQ_API_KEY:
-        description: "API key for Groq (fallback)"
-        required: false
-      GEMINI_API_KEY:
-        description: "API key for Google Gemini (fallback)"
-        required: false
-      OPENAI_API_KEY:
-        description: "API key for OpenAI (fallback)"
-        required: false
-      CEREBRAS_API_KEY:
-        description: "API key for Cerebras (fallback)"
-        required: false
-      TOKENROUTER_API_KEY:
-        description: "API key for TokenRouter (fallback)"
-        required: false
-      EXPERIENTIAL_LABS_API_KEY:
-        description: "API key for Experiential Labs (OpenAI-compatible AI gateway, fallback)"
-        required: false
-      TOR_BRIDGE_LINES:
-        description: >
-          Optional. One or more real obfs4 bridge lines (as issued by
-          https://bridges.torproject.org, one per line, format:
-          "obfs4 IP:PORT FINGERPRINT cert=... iat-mode=0"). If set, these are
-          used as an automatic fallback when a direct Tor connection is
-          blocked/throttled on the runner's network. Leave unset to skip this
-          fallback layer. Never invent or share bridge lines that were not
-          issued to you - they must come from the real BridgeDB/moat service.
-        required: false
-      PDCP_API_KEY:
-        description: "ProjectDiscovery Cloud Platform key (optional, enables ASN/CIDR discovery via asnmap)"
-        required: false
-      AUTH_COOKIE:
-        description: "Optional session cookie (e.g. 'session=abc123') to scan authenticated pages"
-        required: false
-      AUTH_HEADER:
-        description: "Optional auth header (e.g. 'Authorization: Bearer xyz') to scan authenticated pages"
-        required: false
-      URLSCAN_API_KEY:
-        description: "Optional urlscan.io API key (improves waymore passive yield)"
-        required: false
-      VIRUSTOTAL_API_KEY:
-        description: "Optional VirusTotal API key (passive URL intelligence)"
-        required: false
-      BBCI_GH_TOKEN:
-        description: "Optional fine-grained PAT for GitHub code search (higher quota than GITHUB_TOKEN)"
-        required: false
-      WORKFLOW_PAT:
-        description: "Optional PAT fallback for GitHub recon / cross-workflow automation"
-        required: false
-      BBCI_LAB_USER:
-        description: >
-          Login for the estate's own lab when the pipeline runs against it on loopback
-          (lab mode). The lab's published test accounts; nothing real, and never
-          hardcoded in the workflow.
-        required: false
-      BBCI_LAB_PASS:
-        description: >
-          Password for BBCI_LAB_USER. Same scope: the lab's own test account.
-        required: false
-    outputs:
-      run_url:
-        description: "Link to the GitHub Actions run"
-        value: ${{ jobs.full_scan.outputs.run_url }}
-      finding_count:
-        description: "Total findings count"
-        value: ${{ jobs.full_scan.outputs.finding_count }}
-      artifact_name:
-        description: "Name of the uploaded artifact"
-        value: ${{ jobs.full_scan.outputs.artifact_name }}
-
-permissions:
-  contents: read
-  actions: write
-
-concurrency:
-  # Serialize runs per target. Never cancel an in-flight scan (it may have spent
-  # 1-4 hours and is writing evidence). A second dispatch queues instead.
-  group: zero-track-${{ inputs.target || github.ref }}
-  cancel-in-progress: false
-
-env:
-  TARGET:             ${{ inputs.target }}
-  HUNTING_MODE:       ${{ inputs.hunting_mode || 'normal' }}
-  TIMESTAMP:          ${{ github.run_id }}-${{ github.run_number }}
-  DISCORD_WEBHOOK:    ${{ secrets.DISCORD_WEBHOOK || '' }}
-  ANTHROPIC_API_KEY:  ${{ secrets.ANTHROPIC_API_KEY || '' }}
-  OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY || '' }}
-  GROQ_API_KEY:       ${{ secrets.GROQ_API_KEY || '' }}
-  GEMINI_API_KEY:     ${{ secrets.GEMINI_API_KEY || '' }}
-  OPENAI_API_KEY:     ${{ secrets.OPENAI_API_KEY || '' }}
-  CEREBRAS_API_KEY:   ${{ secrets.CEREBRAS_API_KEY || '' }}
-  # tokenrouter.com - an OpenAI-compatible multi-provider gateway (same schema
-  # family as OpenRouter/TokenRouter.io/.me). Not independently verified against
-  # the live api.tokenrouter.com endpoint from this project's dev environment -
-  # the base URL and model ID below come directly from the account's own
-  # dashboard (Base URL field, and the model picker's autocomplete list), so
-  # confirm the first real run succeeds before relying on it.
-  TOKENROUTER_API_KEY: ${{ secrets.TOKENROUTER_API_KEY || '' }}
-  EXPERIENTIAL_LABS_API_KEY: ${{ secrets.EXPERIENTIAL_LABS_API_KEY || '' }}
-  TOR_BRIDGE_LINES:   ${{ secrets.TOR_BRIDGE_LINES || '' }}
-  PDCP_API_KEY:       ${{ secrets.PDCP_API_KEY || '' }}
-  AUTH_COOKIE:        ${{ secrets.AUTH_COOKIE || '' }}
-  AUTH_HEADER:         ${{ secrets.AUTH_HEADER || '' }}
-  # Optional — improves waymore passive yield when set (non-IP fix)
-  URLSCAN_API_KEY:     ${{ secrets.URLSCAN_API_KEY || '' }}
-  VIRUSTOTAL_API_KEY:  ${{ secrets.VIRUSTOTAL_API_KEY || '' }}
-  PYTHONUNBUFFERED:   "1"
-  # Centralized model names: change once here instead of in every AI Agent step.
-  ANTHROPIC_MODEL_NAME:  "claude-sonnet-5"
-  OPENROUTER_MODEL_NAME:      "anthropic/claude-sonnet-5"
-  # A specific hardcoded free-model ID has now broken twice in production
-  # (llama-3.3-70b-instruct:free, then deepseek/deepseek-r1:free - confirmed via
-  # a real HTTP 404 from OpenRouter itself: "This model is unavailable for
-  # free"). OpenRouter's free-tier roster rotates constantly per multiple
-  # independent sources, so pinning any specific :free ID is a losing game.
-  # openrouter/free is OpenRouter's own auto-routing slug - it always resolves
-  # to a currently-available free model, maintained by them, not us.
-  OPENROUTER_FREE_MODEL_NAME: "openrouter/free"
-  GROQ_MODEL_NAME:       "openai/gpt-oss-120b"
-  # BUGFIX: gemini-2.5-flash is officially scheduled to shut down on
-  # October 16, 2026 (confirmed via Google's own docs, checked live). Updated
-  # to gemini-3.6-flash - Google's own guidance explicitly recommends this one
-  # ("stable production model") over the newer 3.7/3.8 for reliability.
-  GEMINI_MODEL_NAME:     "gemini-3.6-flash"
-  OPENAI_MODEL_NAME:     "gpt-5.5"
-  # Cerebras' free-tier catalog is known to reshuffle its model list more often
-  # than the others - if this one starts failing, check console.cerebras.ai for
-  # the current lineup rather than assuming the workflow itself broke.
-  CEREBRAS_MODEL_NAME: "gpt-oss-120b"
-  # BUGFIX: "moonshotai/kimi-k3-free" was never a valid TokenRouter model ID
-  # (wrong prefix format, and "k3" isn't even a real generation there) -
-  # confirmed via TokenRouter's own docs, which explicitly say "use kimi-k2p6,
-  # not Kimi K2.6 or kimi-2.6". This is why it kept failing.
-  TOKENROUTER_MODEL_NAME: "kimi-k2p6"
-  # Experiential Labs (api.experientiallabs.ai) is an OpenAI-compatible gateway
-  # to 1000+ models with zero token markup - "deepseek-v4-flash" was one of
-  # their own launch-promo free models; override via secret/env if your
-  # account's catalog differs.
-  EXPERIENTIAL_MODEL_NAME: "deepseek-v4-flash"
-  # A realistic browser UA cuts down on trivial "this is obviously a scanner"
-  # WAF blocking - the default nuclei/httpx/katana UAs are an easy tell.
-  SCAN_USER_AGENT: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
-  # Tor proxy is handled by proxychains4 (explicit prefix) for Go tools/curl,
-  # and pysocks monkey-patch for Python urllib inside each AI Agent phase.
-
-  ENABLE_WAF_BYPASS:  ${{ inputs.enable_waf_bypass || 'false' }}
-  ENABLE_GIT_EXPOSURE: ${{ inputs.enable_git_exposure || 'true' }}
-  ENABLE_SOURCE_MAPS:  ${{ inputs.enable_source_maps || 'true' }}
-  # Network policy (sengi / self-hosted): DIRECT is primary. Tor is optional fallback
-  # only when a step sets USE_TOR and DIRECT failed — never Tor-first on this runner.
-  # Values: direct | direct_then_tor
-  NETWORK_MODE: "direct_then_tor"
-  # Allow Tor fallback in scripts that honor USE_TOR (live_host_probing already DIRECT-first).
-  USE_TOR: "true"
-defaults:
-  run:
-    shell: bash
-
-jobs:
-  full_scan:
-    name: "🛡️ Full Autonomous Scan - ${{ inputs.target }}"
-    # TEMP interim: Sengi free minutes exhausted — ubuntu-latest (public free).
-    # Sengi (3k free min/mo) when GitHub App connected; else pick ubuntu-latest in workflow_dispatch.
-    # Jobs with sengi label stay QUEUED forever if App is not installed on this repo.
-    runs-on: ${{ inputs.runner_label || 'ubuntu-latest' }}
-    timeout-minutes: 360  # job ceiling only; phase completion is budget/cap driven, not step clocks
-    # Step timeout-minutes are SAFETY CEILINGS only. Real stop conditions are:
-    #   budgets/caps (archive/derived/wayback), fuel queues, max endpoints, tool exit.
-    # Do not lower step clocks to "speed up" — that aborts mid-cycle and starves fuel/engines.
-    # YAML_TR_CR_FIX + BUDGET_REDIST_2026_09: screenshots/nikto/fuzz trimmed; direct-origin/cloud/info bumped
-    outputs:
-      run_url:       "https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}"
-      finding_count: ${{ steps.triage.outputs.finding_count }}
-      artifact_name: "results-${{ env.TIMESTAMP }}-${{ env.TARGET }}"
-
-    steps:
       - name: "📥 Checkout Repository"
         id: s_checkout_repository
         uses: actions/checkout@v7
@@ -267,18 +6,19 @@ jobs:
         continue-on-error: true
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD/.tmp"
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" "toolchain"
           echo "=== GitHub-Hosted Runner Toolchain Check ==="
-          : > /tmp/tools_verified.txt
+          : > $RD/.tmp/tools_verified.txt
           missing=0
           for tool in subfinder httpx katana dnsx assetfinder waybackurls gau gf uro alterx naabu ffuf gowitness asnmap nikto wpscan amass cariddi gitleaks trufflehog mantra dalfox subzy crlfuzz; do
             if command -v "$tool" >/dev/null 2>&1; then
               echo "✅ $tool"
-              echo "✅ $tool" >> /tmp/tools_verified.txt
+              echo "✅ $tool" >> $RD/.tmp/tools_verified.txt
             else
               echo "⚠️ $tool missing — will install"
-              echo "⚠️ $tool missing" >> /tmp/tools_verified.txt
+              echo "⚠️ $tool missing" >> $RD/.tmp/tools_verified.txt
               missing=$((missing+1))
             fi
           done
@@ -829,19 +569,20 @@ jobs:
         continue-on-error: true
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD/.tmp"
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" "verify_tools"
           export PATH="/tmp/toolbin:/usr/local/bin:$PATH"
-          : > /tmp/tools_verified.txt
+          : > $RD/.tmp/tools_verified.txt
           for tool in subfinder httpx katana dnsx assetfinder waybackurls gau gf uro alterx naabu ffuf gowitness asnmap nikto wpscan amass cariddi gitleaks trufflehog mantra dalfox subzy crlfuzz; do
             if command -v "$tool" >/dev/null 2>&1; then
-              echo "✅ $tool"; echo "✅ $tool" >> /tmp/tools_verified.txt
+              echo "✅ $tool"; echo "✅ $tool" >> $RD/.tmp/tools_verified.txt
             else
-              echo "⚠️ $tool missing"; echo "⚠️ $tool missing" >> /tmp/tools_verified.txt
+              echo "⚠️ $tool missing"; echo "⚠️ $tool missing" >> $RD/.tmp/tools_verified.txt
             fi
           done
 
-          phase_statement "$RD" "verify_tools" "checked=$(wc -l < /tmp/tools_verified.txt 2>/dev/null || echo 0)"
+          phase_statement "$RD" "verify_tools" "checked=$(wc -l < $RD/.tmp/tools_verified.txt 2>/dev/null || echo 0)"
           phase_require_statement "$RD" "verify_tools" "the step ended without stating its result"
       - name: "🔄 Check For Newer Tool Versions"
         id: s_check_for_newer_tool_versions
@@ -1061,9 +802,9 @@ jobs:
             # actually distinguishable, not just present" logic already used for
             # httpx-vs-baseline and IDOR-vs-baseline elsewhere in this file.
             echo "🔍 Content-based wildcard filtering (candidates that route somewhere DIFFERENT from the generic catch-all page, not just ones that resolve)..."
-            curl -sL --max-time 20 "https://raw.githubusercontent.com/danielmiessler/SecLists/master/Discovery/DNS/subdomains-top1million-5000.txt" -o /tmp/dns_list.txt 2>/dev/null || true
+            curl -sL --max-time 20 "https://raw.githubusercontent.com/danielmiessler/SecLists/master/Discovery/DNS/subdomains-top1million-5000.txt" -o $RD/.tmp/dns_list.txt 2>/dev/null || true
             : > "$RD/subdomains/wildcard_filtered.txt"
-            if [ -s /tmp/dns_list.txt ]; then
+            if [ -s $RD/.tmp/dns_list.txt ]; then
               BASELINE_LEN=$(curl -s -o /dev/null -w '%{size_download}' --max-time 10 -H "Host: ${WILD_TOKEN}.${TARGET}" "http://${WILDCARD_IP}/" 2>/dev/null || echo 0)
               check_wildcard_candidate() {
                 local word="$1" host="$2" wip="$3" baseline="$4" rd="$5"
@@ -1078,7 +819,7 @@ jobs:
                 fi
               }
               export -f check_wildcard_candidate
-              head -400 /tmp/dns_list.txt > /tmp/wildcard_word_sample.txt
+              head -400 $RD/.tmp/dns_list.txt > $RD/.tmp/wildcard_word_sample.txt
               running=0; start_sec=$SECONDS
               while IFS= read -r word; do
                 [ -z "$word" ] && continue
@@ -1092,7 +833,7 @@ jobs:
                   wait -n 2>/dev/null || wait
                   running=$((running - 1))
                 fi
-              done < /tmp/wildcard_word_sample.txt
+              done < $RD/.tmp/wildcard_word_sample.txt
               wait
             fi
             echo "✅ Content-based wildcard filtering found $(wc -l < "$RD/subdomains/wildcard_filtered.txt" 2>/dev/null || echo 0) candidate(s) with distinguishable content"
@@ -1100,7 +841,7 @@ jobs:
             echo "🔍 DNS Brute-force (capped at 4 minutes so it can never starve the merge/resolve steps below)..."
             # BUGFIX: this downloads a public wordlist from GitHub, not the target -
             # same unnecessary-Tor category as subfinder/waybackurls above.
-            curl -sL --max-time 20 "https://raw.githubusercontent.com/danielmiessler/SecLists/master/Discovery/DNS/subdomains-top1million-5000.txt" -o /tmp/dns_list.txt 2>/dev/null || true
+            curl -sL --max-time 20 "https://raw.githubusercontent.com/danielmiessler/SecLists/master/Discovery/DNS/subdomains-top1million-5000.txt" -o $RD/.tmp/dns_list.txt 2>/dev/null || true
             # BUGFIX 1: the wordlist has bare words ("www", "mail"...) - they must have
             # the target domain appended before being fed to dnsx, otherwise dnsx is
             # asked to resolve just "www" (not "www.target.com"), which can never
@@ -1110,7 +851,7 @@ jobs:
             # script before it ever reached the merge/resolve/alterx code below -
             # meaning all_subs.txt never got created at all. "timeout 240" guarantees
             # this can never happen again, no matter how slow DNS resolution is.
-            [ -s /tmp/dns_list.txt ] && timeout 240 bash -c "sed \"s/\\\$/.${TARGET}/\" /tmp/dns_list.txt | dnsx -silent -a -cname -resp -t 200 | awk '{print \$1}'" > "$RD/subdomains/dns_brute.txt" 2>>"$RD/logs/dnsx.log" || true
+            [ -s $RD/.tmp/dns_list.txt ] && timeout 240 bash -c "sed \"s/\\\$/.${TARGET}/\" $RD/.tmp/dns_list.txt | dnsx -silent -a -cname -resp -t 200 | awk '{print \$1}'" > "$RD/subdomains/dns_brute.txt" 2>>"$RD/logs/dnsx.log" || true
           fi
 
           echo "🔄 Merging passive sources..."
@@ -1163,29 +904,29 @@ jobs:
           # (capital.com run 93: 221 raw → 0 resolved; dnsx.log empty — tooling/resolver, not empty target)
           if [ "${RESOLVED_N:-0}" -eq 0 ] && [ -s "$RD/.tmp/raw_subs.txt" ]; then
             echo "⚠️ dnsx returned 0 — fallback dig/getent on up to 400 candidates..." | tee -a "$RD/logs/dnsx.log"
-            : > /tmp/dig_resolved.txt
+            : > $RD/.tmp/dig_resolved.txt
             resolve_one() {
               h="$1"
               [ -z "$h" ] && return
               if getent ahosts "$h" 2>/dev/null | head -1 | grep -q .; then
-                echo "$h" >> /tmp/dig_resolved.txt
+                echo "$h" >> $RD/.tmp/dig_resolved.txt
                 return
               fi
               if command -v dig >/dev/null 2>&1; then
                 if dig +short +time=3 +tries=1 "$h" A 2>/dev/null | grep -E '^[0-9.]+' | head -1 | grep -q .; then
-                  echo "$h" >> /tmp/dig_resolved.txt
+                  echo "$h" >> $RD/.tmp/dig_resolved.txt
                   return
                 fi
                 if dig +short +time=3 +tries=1 "$h" CNAME 2>/dev/null | grep -q .; then
-                  echo "$h" >> /tmp/dig_resolved.txt
+                  echo "$h" >> $RD/.tmp/dig_resolved.txt
                 fi
               fi
             }
             export -f resolve_one
             # Cap work so we never burn the whole step on dig
             head -400 "$RD/.tmp/raw_subs.txt" | xargs -P 15 -I{} bash -c 'resolve_one "$@"' _ {} 2>>"$RD/logs/dnsx.log" || true
-            if [ -s /tmp/dig_resolved.txt ]; then
-              sort -u /tmp/dig_resolved.txt > "$RD/subdomains/resolved.txt"
+            if [ -s $RD/.tmp/dig_resolved.txt ]; then
+              sort -u $RD/.tmp/dig_resolved.txt > "$RD/subdomains/resolved.txt"
               RESOLVED_N=$(wc -l < "$RD/subdomains/resolved.txt" | tr -d ' ')
               echo "✅ dig/getent fallback recovered $RESOLVED_N host(s)" | tee -a "$RD/logs/dnsx.log"
               echo "dig_fallback" > "$RD/meta/dns_resolve_path.txt"
@@ -1238,6 +979,7 @@ jobs:
         timeout-minutes: 25
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD/.tmp"
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" "asn_discovery"
           : > "$RD/subdomains/asn_ips.txt"
@@ -1247,35 +989,35 @@ jobs:
             # Find IP ranges owned by the org behind this domain - this can surface
             # servers/services that have NO subdomain or DNS record pointing to them
             # at all, which nothing else in this pipeline would ever find.
-            : > /tmp/asn_cidrs.txt
+            : > $RD/.tmp/asn_cidrs.txt
             echo "🌐 asnmap DIRECT by domain..."
-            timeout 90 asnmap -d "${{ env.TARGET }}" -silent -o /tmp/asn_cidrs.txt 2>>"$RD/logs/asnmap.log" || true
+            timeout 90 asnmap -d "${{ env.TARGET }}" -silent -o $RD/.tmp/asn_cidrs.txt 2>>"$RD/logs/asnmap.log" || true
             # Fallback: resolve apex/www and query by IP (often works when -d is empty)
-            if [ ! -s /tmp/asn_cidrs.txt ]; then
+            if [ ! -s $RD/.tmp/asn_cidrs.txt ]; then
               echo "⚠️ asnmap -d empty — trying IP-based lookup from DNS + resolved hosts..."
-              : > /tmp/asn_ips_seed.txt
+              : > $RD/.tmp/asn_ips_seed.txt
               for h in "${{ env.TARGET }}" "www.${{ env.TARGET }}" "onlinedoctor.${{ env.TARGET }}" "api.${{ env.TARGET }}"; do
-                getent ahostsv4 "$h" 2>/dev/null | awk '{print $1}' | head -3 >> /tmp/asn_ips_seed.txt || true
-                dig +short A "$h" 2>/dev/null | grep -E '^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$' | head -3 >> /tmp/asn_ips_seed.txt || true
+                getent ahostsv4 "$h" 2>/dev/null | awk '{print $1}' | head -3 >> $RD/.tmp/asn_ips_seed.txt || true
+                dig +short A "$h" 2>/dev/null | grep -E '^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$' | head -3 >> $RD/.tmp/asn_ips_seed.txt || true
               done
               if [ -s "$RD/subdomains/resolved.txt" ]; then
                 while IFS= read -r h; do
                   [ -z "$h" ] && continue
-                  dig +short A "$h" 2>/dev/null | grep -E '^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$' | head -1 >> /tmp/asn_ips_seed.txt || true
+                  dig +short A "$h" 2>/dev/null | grep -E '^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$' | head -1 >> $RD/.tmp/asn_ips_seed.txt || true
                 done < <(head -30 "$RD/subdomains/resolved.txt")
               fi
-              sort -u /tmp/asn_ips_seed.txt -o /tmp/asn_ips_seed.txt 2>/dev/null || true
-              echo "ℹ️ asnmap IP seeds: $(wc -l < /tmp/asn_ips_seed.txt 2>/dev/null || echo 0)" | tee -a "$RD/logs/asnmap.log"
-              if [ -s /tmp/asn_ips_seed.txt ]; then
-                timeout 90 asnmap -i /tmp/asn_ips_seed.txt -silent -o /tmp/asn_cidrs.txt 2>>"$RD/logs/asnmap.log" || true
+              sort -u $RD/.tmp/asn_ips_seed.txt -o $RD/.tmp/asn_ips_seed.txt 2>/dev/null || true
+              echo "ℹ️ asnmap IP seeds: $(wc -l < $RD/.tmp/asn_ips_seed.txt 2>/dev/null || echo 0)" | tee -a "$RD/logs/asnmap.log"
+              if [ -s $RD/.tmp/asn_ips_seed.txt ]; then
+                timeout 90 asnmap -i $RD/.tmp/asn_ips_seed.txt -silent -o $RD/.tmp/asn_cidrs.txt 2>>"$RD/logs/asnmap.log" || true
               fi
             fi
-            if [ ! -s /tmp/asn_cidrs.txt ]; then
+            if [ ! -s $RD/.tmp/asn_cidrs.txt ]; then
               echo "⚠️ asnmap DIRECT still empty — trying Tor..."
-              timeout 60 proxychains4 -q asnmap -d "${{ env.TARGET }}" -silent -o /tmp/asn_cidrs.txt 2>>"$RD/logs/asnmap.log" || true
+              timeout 60 proxychains4 -q asnmap -d "${{ env.TARGET }}" -silent -o $RD/.tmp/asn_cidrs.txt 2>>"$RD/logs/asnmap.log" || true
             fi
             attempt=1
-            while [ ! -s /tmp/asn_cidrs.txt ] && [ "$attempt" -le 2 ]; do
+            while [ ! -s $RD/.tmp/asn_cidrs.txt ] && [ "$attempt" -le 2 ]; do
               # Same flaky-circuit signature as the live-host retry above (0
               # output, 0 errors, despite Tor itself being up). A real run
               # showed even ONE retry isn't always enough, so this now tries
@@ -1289,18 +1031,18 @@ jobs:
               echo "⚠️ asnmap attempt $attempt returned nothing with no error logged - forcing a fresh Tor circuit and retrying (attempt $((attempt+1))/3)..."
               sudo pkill -HUP -x tor 2>/dev/null || true
               sleep 8
-              timeout 60 proxychains4 -q asnmap -d "${{ env.TARGET }}" -silent -o /tmp/asn_cidrs.txt 2>>"$RD/logs/asnmap.log" || true
+              timeout 60 proxychains4 -q asnmap -d "${{ env.TARGET }}" -silent -o $RD/.tmp/asn_cidrs.txt 2>>"$RD/logs/asnmap.log" || true
               attempt=$((attempt + 1))
             done
-            if [ -s /tmp/asn_cidrs.txt ]; then
-              sort -u /tmp/asn_cidrs.txt -o "$RD/subdomains/asn_cidrs.txt"
-              cp "$RD/subdomains/asn_cidrs.txt" /tmp/asn_cidrs.txt
+            if [ -s $RD/.tmp/asn_cidrs.txt ]; then
+              sort -u $RD/.tmp/asn_cidrs.txt -o "$RD/subdomains/asn_cidrs.txt"
+              cp "$RD/subdomains/asn_cidrs.txt" $RD/.tmp/asn_cidrs.txt
               echo "ℹ️ ASN CIDRs saved: $(wc -l < "$RD/subdomains/asn_cidrs.txt") ranges"
-              timeout 150 naabu -l /tmp/asn_cidrs.txt -top-ports 100 -exclude-cdn -silent -rate 800 -c 20 2>>"$RD/logs/naabu.log" \
+              timeout 150 naabu -l $RD/.tmp/asn_cidrs.txt -top-ports 100 -exclude-cdn -silent -rate 800 -c 20 2>>"$RD/logs/naabu.log" \
                 | awk -F: '{print "https://"$1":"$2}' > "$RD/subdomains/asn_ips.txt" || true
               if [ ! -s "$RD/subdomains/asn_ips.txt" ]; then
                 echo "⚠️ naabu DIRECT on CIDRs empty — one Tor retry (low rate)..."
-                timeout 90 proxychains4 -q naabu -l /tmp/asn_cidrs.txt -top-ports 50 -exclude-cdn -silent -rate 200 -c 5 2>>"$RD/logs/naabu.log" \
+                timeout 90 proxychains4 -q naabu -l $RD/.tmp/asn_cidrs.txt -top-ports 50 -exclude-cdn -silent -rate 200 -c 5 2>>"$RD/logs/naabu.log" \
                   | awk -F: '{print "https://"$1":"$2}' > "$RD/subdomains/asn_ips.txt" || true
               fi
               echo "asnmap" > "$RD/meta/asn_source.txt"
@@ -1326,11 +1068,11 @@ jobs:
           except Exception as e:
               os.makedirs(os.path.join(rd, "logs"), exist_ok=True)
               open(os.path.join(rd, "logs", "bgpview.log"), "w").write("BGPView lookup failed: %s" % e)
-          open("/tmp/bgpview_cidrs.txt", "w").write("\n".join(prefixes))
+          open("$RD/.tmp/bgpview_cidrs.txt", "w").write("\n".join(prefixes))
           print("BGPView: %d CIDR(s)" % len(prefixes) if prefixes else "BGPView: no usable data")
           PYEOF
-              if [ -s /tmp/bgpview_cidrs.txt ]; then
-                sort -u /tmp/bgpview_cidrs.txt -o "$RD/subdomains/asn_cidrs.txt"
+              if [ -s $RD/.tmp/bgpview_cidrs.txt ]; then
+                sort -u $RD/.tmp/bgpview_cidrs.txt -o "$RD/subdomains/asn_cidrs.txt"
                 timeout 150 naabu -l "$RD/subdomains/asn_cidrs.txt" -top-ports 100 -exclude-cdn -silent -rate 800 -c 20 2>>"$RD/logs/naabu.log" \
                   | awk -F: '{print "https://"$1":"$2}' > "$RD/subdomains/asn_ips.txt" || true
                 echo "bgpview (after asnmap empty)" > "$RD/meta/asn_source.txt"
@@ -1376,12 +1118,12 @@ jobs:
               with open(os.path.join(rd, "logs", "bgpview.log"), "w") as f:
                   f.write(f"BGPView lookup failed: {e}")
 
-          with open("/tmp/bgpview_cidrs.txt", "w") as f:
+          with open("$RD/.tmp/bgpview_cidrs.txt", "w") as f:
               f.write("\n".join(prefixes))
           print(f"BGPView: {len(prefixes)} CIDR range(s) found" if prefixes else "BGPView: no usable data")
           PYEOF
-            if [ -s /tmp/bgpview_cidrs.txt ]; then
-              sort -u /tmp/bgpview_cidrs.txt -o "$RD/subdomains/asn_cidrs.txt"
+            if [ -s $RD/.tmp/bgpview_cidrs.txt ]; then
+              sort -u $RD/.tmp/bgpview_cidrs.txt -o "$RD/subdomains/asn_cidrs.txt"
               timeout 150 naabu -l "$RD/subdomains/asn_cidrs.txt" -top-ports 100 -exclude-cdn -silent -rate 800 -c 20 2>>"$RD/logs/naabu.log" \
                 | awk -F: '{print "https://"$1":"$2}' > "$RD/subdomains/asn_ips.txt" || true
               echo "bgpview (free fallback - less complete than asnmap)" > "$RD/meta/asn_source.txt"
@@ -1488,14 +1230,15 @@ jobs:
         timeout-minutes: 15
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD/.tmp"
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" "waf_bypass"
           # Cap: 76 hosts x many headers x Tor = 15min waste (superdrug 907s). Apex+www enough for header probe.
           INPUT="$RD/live/hostname_targets.txt"
           [ -s "$INPUT" ] || INPUT="$RD/live/live.txt"
-          [ -s "$INPUT" ] || { echo "${SCHEME:-https}://${{ env.TARGET }}" > /tmp/fallback.txt; INPUT=/tmp/fallback.txt; }
-          head -8 "$INPUT" > /tmp/waf_hosts.txt
-          INPUT=/tmp/waf_hosts.txt
+          [ -s "$INPUT" ] || { echo "${SCHEME:-https}://${{ env.TARGET }}" > $RD/.tmp/fallback.txt; INPUT=$RD/.tmp/fallback.txt; }
+          head -8 "$INPUT" > $RD/.tmp/waf_hosts.txt
+          INPUT=$RD/.tmp/waf_hosts.txt
           echo "ℹ️ WAF header rotation hosts (capped): $(wc -l < "$INPUT")"
           : > "$RD/waf_bypass/bypass_results.txt"
           : > "$RD/waf_bypass/waf_fingerprint.txt"
@@ -1568,7 +1311,7 @@ jobs:
           echo "✅ WAF fingerprint: $(wc -l < "$RD/waf_bypass/waf_fingerprint.txt" 2>/dev/null || echo 0)"
           echo "✅ Path bypass: $(wc -l < "$RD/waf_bypass/path_bypass.txt" 2>/dev/null || echo 0)"
 
-          phase_statement "$RD" "waf_bypass" "results=$(wc -l <"$RD/waf_bypass/bypass_results.txt" 2>/dev/null || echo 0) hosts=$(wc -l < /tmp/waf_hosts.txt 2>/dev/null || echo 0)"
+          phase_statement "$RD" "waf_bypass" "results=$(wc -l <"$RD/waf_bypass/bypass_results.txt" 2>/dev/null || echo 0) hosts=$(wc -l < $RD/.tmp/waf_hosts.txt 2>/dev/null || echo 0)"
           phase_require_statement "$RD" "waf_bypass" "the step ended without stating its result"
       - name: "🔓 Port Scanning"
         id: s_port_scanning
@@ -1740,6 +1483,7 @@ jobs:
         timeout-minutes: 45
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD/.tmp"
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" javascript_analysis
           INPUT="$RD/urls/all.txt"
@@ -1749,17 +1493,17 @@ jobs:
             # Raise caps: more JS = more endpoints/secrets signal (recon depth)
             cap=$({ [ "$mode" = "light" ] && echo 150; } || { [ "$mode" = "aggressive" ] && echo 800; } || echo 400)
             # Collect .js from ALL URL sources (all + wayback_js + html_extract + katana)
-            : > /tmp/js_candidates_sorted.txt
+            : > $RD/.tmp/js_candidates_sorted.txt
             for src in "$RD/urls/all.txt" "$RD/urls/wayback_js.txt" "$RD/urls/html_extract.txt" "$RD/urls/katana.txt" "$RD/urls/wayback.txt"; do
               [ -s "$src" ] || continue
-              grep -iE '\.js(\?|#|$)|/static/|/assets/|/chunks/|_next/static' "$src" 2>/dev/null >> /tmp/js_raw.txt || true
+              grep -iE '\.js(\?|#|$)|/static/|/assets/|/chunks/|_next/static' "$src" 2>/dev/null >> $RD/.tmp/js_raw.txt || true
             done
             # Also any script-like paths from html_extract without requiring .js suffix noise filter later
             if [ -s "$RD/urls/html_extract.txt" ]; then
-              grep -iE '\.mjs(\?|#|$)|\.jsx(\?|#|$)|bundle|chunk|webpack|vendor' "$RD/urls/html_extract.txt" >> /tmp/js_raw.txt 2>/dev/null || true
+              grep -iE '\.mjs(\?|#|$)|\.jsx(\?|#|$)|bundle|chunk|webpack|vendor' "$RD/urls/html_extract.txt" >> $RD/.tmp/js_raw.txt 2>/dev/null || true
             fi
-            grep -iE '^https?://' /tmp/js_raw.txt 2>/dev/null | sort -u > /tmp/js_candidates_sorted.txt || true
-            head -n "$cap" /tmp/js_candidates_sorted.txt > "$RD/js/files.txt" || true
+            grep -iE '^https?://' $RD/.tmp/js_raw.txt 2>/dev/null | sort -u > $RD/.tmp/js_candidates_sorted.txt || true
+            head -n "$cap" $RD/.tmp/js_candidates_sorted.txt > "$RD/js/files.txt" || true
             echo "✅ JS files found (round 1, multi-source): $(wc -l < "$RD/js/files.txt" 2>/dev/null || echo 0) (cap=$cap)"
             # BUGFIX: api_endpoints.txt/secrets.txt only got created INSIDE the
             # "$RD/js/files.txt is non-empty" branch below. When it's empty (0 .js
@@ -2044,6 +1788,7 @@ jobs:
           # engines entirely, so they catch things the regexes above miss -
           # this is additive, not a replacement for the step above.
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD/.tmp"
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" js_deep
           mkdir -p "$RD/js_deep"
@@ -2101,15 +1846,15 @@ jobs:
           if command -v cariddi >/dev/null 2>&1 && [ -s "$CARIDDI_LIST" ]; then
             echo "🕷️ Running Cariddi against prioritized hosts ($(wc -l < "$CARIDDI_LIST"))..."
             # Valid flags: -e endpoints -s secrets -info -err -plain -ua -t timeout
-            timeout 180 proxychains4 -q bash -c "cat '$CARIDDI_LIST' | cariddi -e -s -info -err -ua '$SCAN_USER_AGENT' -t 10 -ot /tmp/cariddi_out" 2>>"$RD/logs/cariddi.log" || true
+            timeout 180 proxychains4 -q bash -c "cat '$CARIDDI_LIST' | cariddi -e -s -info -err -ua '$SCAN_USER_AGENT' -t 10 -ot $RD/.tmp/cariddi_out" 2>>"$RD/logs/cariddi.log" || true
             : > "$RD/js_deep/cariddi_findings.txt"
-            cat /tmp/cariddi_out.txt /tmp/cariddi_out.*.txt 2>/dev/null >> "$RD/js_deep/cariddi_findings.txt" || true
+            cat $RD/.tmp/cariddi_out.txt $RD/.tmp/cariddi_out.*.txt 2>/dev/null >> "$RD/js_deep/cariddi_findings.txt" || true
             if [ ! -s "$RD/js_deep/cariddi_findings.txt" ]; then
-              timeout 120 proxychains4 -q bash -c "cat '$CARIDDI_LIST' | cariddi -e -s -ua '$SCAN_USER_AGENT' -t 8"                 > /tmp/cariddi_stdout.txt 2>>"$RD/logs/cariddi.log" || true
-              grep -viE "plain mode|you should define|Examples:|cariddi -" /tmp/cariddi_stdout.txt >> "$RD/js_deep/cariddi_findings.txt" 2>/dev/null || true
+              timeout 120 proxychains4 -q bash -c "cat '$CARIDDI_LIST' | cariddi -e -s -ua '$SCAN_USER_AGENT' -t 8"                 > $RD/.tmp/cariddi_stdout.txt 2>>"$RD/logs/cariddi.log" || true
+              grep -viE "plain mode|you should define|Examples:|cariddi -" $RD/.tmp/cariddi_stdout.txt >> "$RD/js_deep/cariddi_findings.txt" 2>/dev/null || true
             fi
-            grep -viE "plain mode|you should define|Examples:" "$RD/js_deep/cariddi_findings.txt" | grep -v "^$" > /tmp/cariddi_clean.txt 2>/dev/null || true
-            if [ -s /tmp/cariddi_clean.txt ]; then cp /tmp/cariddi_clean.txt "$RD/js_deep/cariddi_findings.txt"; fi
+            grep -viE "plain mode|you should define|Examples:" "$RD/js_deep/cariddi_findings.txt" | grep -v "^$" > $RD/.tmp/cariddi_clean.txt 2>/dev/null || true
+            if [ -s $RD/.tmp/cariddi_clean.txt ]; then cp $RD/.tmp/cariddi_clean.txt "$RD/js_deep/cariddi_findings.txt"; fi
           else
             echo "⚠️ cariddi not installed or no live hosts - skipping"
             touch "$RD/js_deep/cariddi_findings.txt"
@@ -2145,8 +1890,8 @@ jobs:
           # pattern that keeps showing up in real disclosed reports.
           if command -v mantra >/dev/null 2>&1 && [ -s "$RD/js/files.txt" ]; then
             echo "🔑 Running Mantra against $(wc -l < "$RD/js/files.txt") JS URL(s)..."
-            head -n 40 "$RD/js/files.txt" > /tmp/mantra_urls.txt
-            timeout 120 proxychains4 -q bash -c "cat /tmp/mantra_urls.txt | mantra" 2>>"$RD/logs/mantra.log" | sed -E 's/\x1b\[[0-9;]*m//g' | grep -vE '^[[:space:]█║╗╝╚╔╣╠▓▒░═╦╩╬\\/_|─-]*$' > "$RD/js_deep/mantra_findings.txt" || true
+            head -n 40 "$RD/js/files.txt" > $RD/.tmp/mantra_urls.txt
+            timeout 120 proxychains4 -q bash -c "cat $RD/.tmp/mantra_urls.txt | mantra" 2>>"$RD/logs/mantra.log" | sed -E 's/\x1b\[[0-9;]*m//g' | grep -vE '^[[:space:]█║╗╝╚╔╣╠▓▒░═╦╩╬\\/_|─-]*$' > "$RD/js_deep/mantra_findings.txt" || true
           else
             echo "⚠️ mantra not installed or no JS URLs present - skipping"
             : > "$RD/js_deep/mantra_findings.txt"
@@ -2176,6 +1921,7 @@ jobs:
           #   Arjun    → BEFORE Parameter Intelligence (feeds PI)
           # Dalfox/Corsy/CRLFuzz moved to "Late fed scanners" AFTER PI+API.
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD/.tmp"
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" "early_scanners"
           if ! require_any_tool "$RD" "early_scanners" wafw00f subzy arjun; then
@@ -2199,8 +1945,8 @@ jobs:
           if command -v subzy >/dev/null 2>&1 && [ -s "$RD/subdomains/all_subs.txt" ]; then
             echo "🏚️ Subzy on all_subs (cycle = list complete)..."
             subzy run --targets "$RD/subdomains/all_subs.txt" --hide_fails --concurrency 20 \
-              2>>"$RD/logs/subzy.log" | tee /tmp/subzy_raw.txt >/dev/null || true
-            grep -i "VULNERABLE" /tmp/subzy_raw.txt >> "$RD/targeted/subzy_takeover.txt" 2>/dev/null || true
+              2>>"$RD/logs/subzy.log" | tee $RD/.tmp/subzy_raw.txt >/dev/null || true
+            grep -i "VULNERABLE" $RD/.tmp/subzy_raw.txt >> "$RD/targeted/subzy_takeover.txt" 2>/dev/null || true
           else
             echo "ℹ️ Subzy skip — no all_subs or binary"
           fi
@@ -2208,28 +1954,28 @@ jobs:
 
           # --- Arjun (hidden params → PI / late dalfox feed)
           : > "$RD/targeted/arjun_params.txt"
-          ARJUN_INPUT=/tmp/arjun_seed_hosts.txt
+          ARJUN_INPUT=$RD/.tmp/arjun_seed_hosts.txt
           python3 scripts/build_arjun_seed.py --results-dir "$RD" --out "$ARJUN_INPUT" --cap 40 \
             2>>"$RD/logs/arjun.log" || true
           [ -s "$ARJUN_INPUT" ] || ARJUN_INPUT="$RD/live/hostname_targets.txt"
           [ -s "$ARJUN_INPUT" ] || ARJUN_INPUT="$RD/live/expensive_targets.txt"
           if command -v arjun >/dev/null 2>&1 && [ -s "$ARJUN_INPUT" ]; then
-            ARJUN_LIST=/tmp/arjun_targets.txt
+            ARJUN_LIST=$RD/.tmp/arjun_targets.txt
             python3 scripts/filter_arjun_targets.py --src "$ARJUN_INPUT" --dst "$ARJUN_LIST" --cap 10 --target "${{ env.TARGET }}" \
               2>>"$RD/logs/arjun.log" || true
             ARJUN_CRASH=0
             while IFS= read -r host; do
               [ -z "$host" ] && continue
               [ "${ARJUN_CRASH:-0}" -ge 3 ] && echo "⚠️ Arjun: stop after repeated crashes" && break
-              : > /tmp/arjun_out.txt
-              ARJUN_ERR=/tmp/arjun_err.txt
+              : > $RD/.tmp/arjun_out.txt
+              ARJUN_ERR=$RD/.tmp/arjun_err.txt
               : > "$ARJUN_ERR"
-              arjun -u "$host" -t 10 --rate-limit 20 "${AUTH_ARGS[@]}" -oT /tmp/arjun_out.txt 2>>"$ARJUN_ERR" >/dev/null || true
+              arjun -u "$host" -t 10 --rate-limit 20 "${AUTH_ARGS[@]}" -oT $RD/.tmp/arjun_out.txt 2>>"$ARJUN_ERR" >/dev/null || true
               cat "$ARJUN_ERR" >> "$RD/logs/arjun.log" || true
               if grep -q "AttributeError\|Traceback" "$ARJUN_ERR" 2>/dev/null; then
                 ARJUN_CRASH=$((ARJUN_CRASH + 1))
               fi
-              [ -s /tmp/arjun_out.txt ] && sed "s#^#[$host] #" /tmp/arjun_out.txt >> "$RD/targeted/arjun_params.txt"
+              [ -s $RD/.tmp/arjun_out.txt ] && sed "s#^#[$host] #" $RD/.tmp/arjun_out.txt >> "$RD/targeted/arjun_params.txt"
             done < "$ARJUN_LIST"
           else
             echo "⚠️ arjun skip — no binary/input"
@@ -2260,6 +2006,7 @@ jobs:
           # Case study #142/#143: step burned full 28m (1681s) on expensive_targets
           # cross-product (hosts×paths×proxychains). Budget died with little signal.
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD/.tmp"
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" information_disclosure
           mkdir -p "$RD/info_disclosure" "$RD/meta/phases" "$RD/logs"
@@ -2272,9 +2019,9 @@ jobs:
           RAW="$RD/live/hostname_targets.txt"
           [ -s "$RAW" ] || RAW="$RD/live/expensive_targets.txt"
           [ -s "$RAW" ] || RAW="$RD/live/scan_order.txt"
-          [ -s "$RAW" ] || { echo "${SCHEME:-https}://${{ env.TARGET }}" > /tmp/fallback.txt; RAW=/tmp/fallback.txt; }
+          [ -s "$RAW" ] || { echo "${SCHEME:-https}://${{ env.TARGET }}" > $RD/.tmp/fallback.txt; RAW=$RD/.tmp/fallback.txt; }
 
-          INPUT=/tmp/info_disc_targets.txt
+          INPUT=$RD/.tmp/info_disc_targets.txt
           python3 scripts/filter_arjun_targets.py --src "$RAW" --dst "$INPUT" --cap 25 --no-trailing-slash --target "$TARGET" \
             2>>"$RD/logs/info_disclosure.log" || true
           echo "info-disclosure targets=$(wc -l < "$INPUT" 2>/dev/null || echo 0) (unique https hostnames, cap 25)"
@@ -2300,8 +2047,8 @@ jobs:
 
           # Always-record for body classifier E2E (SPA/AUTH/WAF/path-only). Cap keeps artifact bounded.
           # Tech-aware extra paths from live/tech.json (bounded; same probe loop)
-          : > /tmp/info_disc_extra_paths.txt
-          python3 scripts/info_disclosure_extra_paths.py "$RD/live/tech.json" /tmp/info_disc_extra_paths.txt 2>/dev/null || true
+          : > $RD/.tmp/info_disc_extra_paths.txt
+          python3 scripts/info_disclosure_extra_paths.py "$RD/live/tech.json" $RD/.tmp/info_disc_extra_paths.txt 2>/dev/null || true
 
           PROBE_CAP=80
           probe_count=0
@@ -2353,7 +2100,7 @@ jobs:
           done
 
           : > "$RD/info_disclosure/config_files.txt"
-          for path in "/.env" "/.env.local" "/.env.production" "/.env.staging" "/.env.development" "/.env.backup" "/config.json" "/secrets.json" "/config/secrets.yml" "/web.config" "/phpinfo.php" "/server-status" "/.aws/credentials" "/metrics" "/-/healthy" "/-/ready" "/debug/pprof/" "/humans.txt" "/actuator/env" "/.git/HEAD" $(tr "\n" " " < /tmp/info_disc_extra_paths.txt 2>/dev/null); do
+          for path in "/.env" "/.env.local" "/.env.production" "/.env.staging" "/.env.development" "/.env.backup" "/config.json" "/secrets.json" "/config/secrets.yml" "/web.config" "/phpinfo.php" "/server-status" "/.aws/credentials" "/metrics" "/-/healthy" "/-/ready" "/debug/pprof/" "/humans.txt" "/actuator/env" "/.git/HEAD" $(tr "\n" " " < $RD/.tmp/info_disc_extra_paths.txt 2>/dev/null); do
             budget_ok || break
             while IFS= read -r host; do
               [ -z "$host" ] && continue
@@ -2490,16 +2237,17 @@ jobs:
         timeout-minutes: 30
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD/.tmp"
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" "ai_infra"
           mkdir -p "$RD/ai_infra"
           INPUT="$RD/live/hostname_targets.txt"
           [ -s "$INPUT" ] || INPUT="$RD/live/scan_order.txt"
           [ -s "$INPUT" ] || INPUT="$RD/live/live.txt"
-          [ -s "$INPUT" ] || { echo "${SCHEME:-https}://${{ env.TARGET }}" > /tmp/fallback.txt; INPUT=/tmp/fallback.txt; }
+          [ -s "$INPUT" ] || { echo "${SCHEME:-https}://${{ env.TARGET }}" > $RD/.tmp/fallback.txt; INPUT=$RD/.tmp/fallback.txt; }
 
           echo "🤖 Phase 1: AI Service Endpoint Discovery..."
-          printf "%s\n" "/v1/models" "/v1/chat/completions" "/v1/embeddings" "/v1/completions" "/v1/audio/transcriptions" "/api/tags" "/api/generate" "/api/version" "/api/pull" "/api/ps" "/v1/engine/list" "/docs" "/openapi.json" "/swagger.json" "/playground" "/prompt" "/llm" "/ai/chat" "/ai/completions" "/chat" "/generate" "/embeddings" > /tmp/ai_paths.txt
+          printf "%s\n" "/v1/models" "/v1/chat/completions" "/v1/embeddings" "/v1/completions" "/v1/audio/transcriptions" "/api/tags" "/api/generate" "/api/version" "/api/pull" "/api/ps" "/v1/engine/list" "/docs" "/openapi.json" "/swagger.json" "/playground" "/prompt" "/llm" "/ai/chat" "/ai/completions" "/chat" "/generate" "/embeddings" > $RD/.tmp/ai_paths.txt
 
           # BUGFIX: same broken "-l" bulk-mode pattern proven unreliable elsewhere
           # (confirmed on 3 real targets: httpx -l deterministically wrote 0 bytes
@@ -2526,7 +2274,7 @@ jobs:
               ) &
               running=$((running + 1))
               if [ "$running" -ge 5 ]; then wait -n 2>/dev/null || wait; running=$((running - 1)); fi
-            done < /tmp/ai_paths.txt
+            done < $RD/.tmp/ai_paths.txt
           done < "$INPUT"
           wait
           cat "$tmp_ai"/*.json 2>/dev/null | grep -v '^\s*$' > "$RD/ai_infra/endpoints.json" || : > "$RD/ai_infra/endpoints.json"
@@ -2641,6 +2389,7 @@ jobs:
         timeout-minutes: 35
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD/.tmp"
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" "extended_recon"
           TARGET="${{ env.TARGET }}"
@@ -2725,8 +2474,8 @@ jobs:
             # BUGFIX: same SIGPIPE-class fix as elsewhere - sort to a real file
             # first (live.txt can legitimately be much larger now that probe_hosts
             # actually finds real hosts), then head that file.
-            cat "$RD/live/live.txt" | dnsx -silent -resp-only -a 2>/dev/null | awk '{print $1}' | sort -u > /tmp/live_ips_sorted.txt || true
-            IPS=$(head -n 5 /tmp/live_ips_sorted.txt)
+            cat "$RD/live/live.txt" | dnsx -silent -resp-only -a 2>/dev/null | awk '{print $1}' | sort -u > $RD/.tmp/live_ips_sorted.txt || true
+            IPS=$(head -n 5 $RD/.tmp/live_ips_sorted.txt)
             # Pre-create these so a curl that fails to connect at all (common when
             # proxying raw IPs through Tor - curl often never opens -o's target file
             # if the connection itself is refused/timed out) doesn't leave a dangling
@@ -2846,6 +2595,7 @@ jobs:
           # reportable WAF-bypass finding on its own, independent of anything
           # else in this pipeline.
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD/.tmp"
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" "origin_probe"
           : > "$RD/waf_bypass/origin_bypass.txt"
@@ -2855,9 +2605,9 @@ jobs:
           # to pull addresses out of prose/table output.
           grep -ohE '([0-9]{1,3}\.){3}[0-9]{1,3}' "$RD/cloud/cloudfail.txt" "$RD/cloud/cloakquest.txt" 2>/dev/null \
             | grep -vE '^(0\.|127\.|10\.|172\.(1[6-9]|2[0-9]|3[01])\.|192\.168\.|255\.)' \
-            | sort -u > /tmp/origin_candidates.txt
+            | sort -u > $RD/.tmp/origin_candidates.txt
 
-          if [ ! -s /tmp/origin_candidates.txt ]; then
+          if [ ! -s $RD/.tmp/origin_candidates.txt ]; then
             echo "ℹ️ No candidate origin IPs discovered this run - nothing to verify"
             echo "✅ Direct-origin bypass findings: 0"
           phase_statement "$RD" "origin_probe" "Direct-origin bypass findings: 0"
@@ -2900,7 +2650,7 @@ jobs:
                 echo "[origin-ip-responds-redirect-only] ${scheme}://${ip}/ (Host: ${{ env.TARGET }}) | status=${status} | body_len=${test_len} (not a confirmed bypass)" >> "$RD/waf_bypass/origin_bypass.txt"
               fi
             done
-          done < /tmp/origin_candidates.txt
+          done < $RD/.tmp/origin_candidates.txt
 
           confirmed=$(grep -c "ORIGIN-IP-2XX-SIGNAL" "$RD/waf_bypass/origin_bypass.txt" 2>/dev/null || echo 0)
           echo "✅ Direct-origin bypass findings: $(wc -l < "$RD/waf_bypass/origin_bypass.txt" 2>/dev/null || echo 0) ($confirmed signal rows — not vulns)"
@@ -2921,6 +2671,7 @@ jobs:
           # touching the pipeline itself. If the file isn't present, this
           # step just skips cleanly.
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD/.tmp"
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" "ip_spoof"
           WORDLIST=".github/wordlists/ip-spoof-headers.txt"
@@ -2942,16 +2693,16 @@ jobs:
           # earlier stages already found returning 401/403, cap it hard, and
           # only flag a genuine status-code flip (blocked -> 200), not just
           # "the header was accepted" with no observable behavior change.
-          : > /tmp/blocked_candidates.txt
+          : > $RD/.tmp/blocked_candidates.txt
           for f in "$RD/js/admin.txt" "$RD/ai_infra/admin_panels.txt"; do
             # BUGFIX: same SIGPIPE-class fix as elsewhere - no `|| true` here at
             # all previously, so if either source file were ever large enough to
             # trip this, it would have silently killed the rest of this step.
-            [ -f "$f" ] && { grep -oE '^\S+' "$f" 2>/dev/null > /tmp/blocked_candidates_f.txt || true; head -n 20 /tmp/blocked_candidates_f.txt >> /tmp/blocked_candidates.txt || true; }
+            [ -f "$f" ] && { grep -oE '^\S+' "$f" 2>/dev/null > $RD/.tmp/blocked_candidates_f.txt || true; head -n 20 $RD/.tmp/blocked_candidates_f.txt >> $RD/.tmp/blocked_candidates.txt || true; }
           done
-          sort -u -o /tmp/blocked_candidates.txt /tmp/blocked_candidates.txt
+          sort -u -o $RD/.tmp/blocked_candidates.txt $RD/.tmp/blocked_candidates.txt
 
-          if [ ! -s /tmp/blocked_candidates.txt ]; then
+          if [ ! -s $RD/.tmp/blocked_candidates.txt ]; then
             echo "ℹ️ No known-blocked admin/sensitive paths from earlier stages to test against - skipping"
             echo "✅ IP-spoof bypass findings: 0"
           phase_statement "$RD" "ip_spoof" "IP-spoof bypass findings: 0"
@@ -2963,11 +2714,11 @@ jobs:
           # a small number of interesting endpoints, not an exhaustive sweep.
           # BUGFIX: same SIGPIPE-class fix as elsewhere, applied defensively here
           # too in case a larger custom wordlist is ever dropped in.
-          sort -u "$WORDLIST" > /tmp/spoof_headers_sorted.txt || true
-          head -n 400 /tmp/spoof_headers_sorted.txt > /tmp/spoof_headers.txt || true
+          sort -u "$WORDLIST" > $RD/.tmp/spoof_headers_sorted.txt || true
+          head -n 400 $RD/.tmp/spoof_headers_sorted.txt > $RD/.tmp/spoof_headers.txt || true
 
           tested=0
-          head -n 3 /tmp/blocked_candidates.txt | while IFS= read -r target_url; do
+          head -n 3 $RD/.tmp/blocked_candidates.txt | while IFS= read -r target_url; do
             [ -z "$target_url" ] && continue
             base_status=$(proxychains4 -q curl -sk -o /dev/null --max-time 6 -H "User-Agent: $SCAN_USER_AGENT" "$target_url" -w "%{http_code}" 2>/dev/null || echo "000")
             base_status="${base_status: -3}"
@@ -2985,11 +2736,11 @@ jobs:
               if [ "$spoof_status" = "200" ]; then
                 echo "[IP-SPOOF-BYPASS] $target_url | baseline=$base_status -> spoofed=$spoof_status | header: $hline" >> "$RD/waf_bypass/ip_spoof_bypass.txt"
               fi
-            done < /tmp/spoof_headers.txt
+            done < $RD/.tmp/spoof_headers.txt
           done
 
           flips=$(wc -l < "$RD/waf_bypass/ip_spoof_bypass.txt" 2>/dev/null || echo 0)
-          echo "ℹ️ IP-spoof summary: candidates=$(wc -l < /tmp/blocked_candidates.txt 2>/dev/null || echo 0) flips=$flips (empty flips on modern Cloudflare is expected — not a step failure)"
+          echo "ℹ️ IP-spoof summary: candidates=$(wc -l < $RD/.tmp/blocked_candidates.txt 2>/dev/null || echo 0) flips=$flips (empty flips on modern Cloudflare is expected — not a step failure)"
           echo "✅ IP-spoof bypass findings: $flips"
 
           phase_statement "$RD" "ip_spoof" "flips=${flips:-0}"
@@ -3000,12 +2751,13 @@ jobs:
         timeout-minutes: 45
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD/.tmp"
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" "api_discovery"
           INPUT="$RD/live/hostname_targets.txt"
           [ -s "$INPUT" ] || INPUT="$RD/live/expensive_targets.txt"
           [ -s "$INPUT" ] || INPUT="$RD/live/scan_order.txt"
-          [ -s "$INPUT" ] || { echo "${SCHEME:-https}://${{ env.TARGET }}" > /tmp/fallback.txt; INPUT=/tmp/fallback.txt; }
+          [ -s "$INPUT" ] || { echo "${SCHEME:-https}://${{ env.TARGET }}" > $RD/.tmp/fallback.txt; INPUT=$RD/.tmp/fallback.txt; }
           : > "$RD/js/swagger.txt"
           : > "$RD/js/swagger_paths.txt"
           for path in "/swagger.json" "/v2/api-docs" "/v3/api-docs" "/openapi.json" "/api/docs" "/swagger-ui.html"; do
@@ -3023,12 +2775,12 @@ jobs:
           for path in "/graphql" "/graphiql" "/v1/graphql" "/api/graphql" "/playground"; do
             while IFS= read -r host; do
               host="$(echo "$host" | tr -d '\r' | xargs)"; [ -z "$host" ] && continue
-              s=$(proxychains4 -q curl -sk -o /tmp/gql.txt -w "%{http_code}" --max-time 5 -X POST -H "Content-Type: application/json" -d '{"query":"{__typename}"}' "${host}${path}" 2>/dev/null || echo "000")
+              s=$(proxychains4 -q curl -sk -o $RD/.tmp/gql.txt -w "%{http_code}" --max-time 5 -X POST -H "Content-Type: application/json" -d '{"query":"{__typename}"}' "${host}${path}" 2>/dev/null || echo "000")
               s="${s: -3}"  # curl -w already prints 000 on failure AND exits non-zero, so the || echo "000" fallback doubles it to 000000 - truncate to be safe either way
-              [ "$s" = "200" ] && grep -qiE '("data"|"errors")' /tmp/gql.txt 2>/dev/null && echo "[$s] ${host}${path}" >> "$RD/js/graphql.txt"
+              [ "$s" = "200" ] && grep -qiE '("data"|"errors")' $RD/.tmp/gql.txt 2>/dev/null && echo "[$s] ${host}${path}" >> "$RD/js/graphql.txt"
             done < "$INPUT"
           done
-          echo "/admin /administrator /panel /cpanel /login /wp-admin /dashboard /backend /portal" | tr ' ' '\n' > /tmp/admin_paths.txt
+          echo "/admin /administrator /panel /cpanel /login /wp-admin /dashboard /backend /portal" | tr ' ' '\n' > $RD/.tmp/admin_paths.txt
           # BUGFIX: same broken "-l" bulk-mode pattern proven unreliable elsewhere -
           # same nested per-(host,path) replacement as the AI infra path check above.
           : > "$RD/js/admin.txt"
@@ -3041,7 +2793,7 @@ jobs:
               ( proxychains4 -q httpx -u "${host}${path}" -mc 200,301,302,401,403 -H "User-Agent: $SCAN_USER_AGENT" -retries 2 -timeout 12 -silent 2>>"$RD/logs/admin.log" ) >> "$RD/js/admin.txt" &
               running=$((running + 1))
               if [ "$running" -ge 15 ]; then wait -n 2>/dev/null || wait; running=$((running - 1)); fi
-            done < /tmp/admin_paths.txt
+            done < $RD/.tmp/admin_paths.txt
           done < "$INPUT"
           wait
           # NOTE: entries below only matched an expected status code (200/301/302/401/403) -
@@ -3057,6 +2809,7 @@ jobs:
         timeout-minutes: 50
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD/.tmp"
           mkdir -p "$RD/fuzzing" "$RD/smart-fuzzing" "$RD/logs"
           . scripts/pipeline_lib.sh 2>/dev/null || true
           # witness by statement: discovered.txt may legitimately be empty, so the step
@@ -3114,9 +2867,9 @@ jobs:
               echo "ℹ️ Smart fuzzing produced no results (gate=${_gate_reason:-missing_phase_status}) - falling back to common.txt"
               mkdir -p "$RD/smart-fuzzing" "$RD/meta/phases"
               echo '{"schema":"bugbountyci.smart_fuzzing_fallback.v1","used":true,"wordlist":"SecLists/common.txt","gate":"'"${_gate_reason:-missing_phase_status}"'","note":"Generic fallback — Intigriti: generic is start not end"}' > "$RD/smart-fuzzing/fallback_status.json"
-              curl -sL --max-time 15 "https://raw.githubusercontent.com/danielmiessler/SecLists/master/Discovery/Web-Content/common.txt" -o /tmp/content_wordlist.txt 2>/dev/null || true
+              curl -sL --max-time 15 "https://raw.githubusercontent.com/danielmiessler/SecLists/master/Discovery/Web-Content/common.txt" -o $RD/.tmp/content_wordlist.txt 2>/dev/null || true
               # P0: only in-scope hosts for generic ffuf fallback
-              FUZZ_INPUT=/tmp/content_disc_hosts.txt
+              FUZZ_INPUT=$RD/.tmp/content_disc_hosts.txt
               : > "$FUZZ_INPUT"
               for _src in \
                 "$RD/live/hostname_targets.txt" \
@@ -3129,7 +2882,7 @@ jobs:
                   2>>"$RD/logs/content_discovery.log" || true
                 [ -s "$FUZZ_INPUT" ] && break
               done
-              if [ -s /tmp/content_wordlist.txt ] && [ -s "$FUZZ_INPUT" ] && command -v ffuf >/dev/null; then
+              if [ -s $RD/.tmp/content_wordlist.txt ] && [ -s "$FUZZ_INPUT" ] && command -v ffuf >/dev/null; then
                 mode="${HUNTING_MODE:-normal}"
                 budget=$({ [ "$mode" = "light" ] && echo 240; } || { [ "$mode" = "aggressive" ] && echo 900; } || echo 500)
                 total=$(wc -l < "$FUZZ_INPUT")
@@ -3144,10 +2897,10 @@ jobs:
                     break
                   fi
                   i=$((i+1))
-                  timeout "$per_host" proxychains4 -q ffuf -w /tmp/content_wordlist.txt -u "${host}/FUZZ" -H "User-Agent: $SCAN_USER_AGENT" \
-                    -mc 200,204,301,302,307,401,403 -fs 0 -ac -t 8 -rate 20 -timeout 8 -of json -o /tmp/ffuf_out.json -s 2>>"$RD/logs/ffuf.log" || { rc=$?; echo "phase content-discovery/ffuf exit $rc on $host" >> "$RD/logs/phase_failures.txt"; }
-                  jq -r '.results[]? | select((.length // 0) > 0) | "\(.url) [\(.status)] \(.length) bytes"' /tmp/ffuf_out.json 2>/dev/null >> "$RD/fuzzing/discovered.txt" || { rc=$?; echo "phase content-discovery/jq exit $rc" >> "$RD/logs/phase_failures.txt"; }
-                  rm -f /tmp/ffuf_out.json
+                  timeout "$per_host" proxychains4 -q ffuf -w $RD/.tmp/content_wordlist.txt -u "${host}/FUZZ" -H "User-Agent: $SCAN_USER_AGENT" \
+                    -mc 200,204,301,302,307,401,403 -fs 0 -ac -t 8 -rate 20 -timeout 8 -of json -o $RD/.tmp/ffuf_out.json -s 2>>"$RD/logs/ffuf.log" || { rc=$?; echo "phase content-discovery/ffuf exit $rc on $host" >> "$RD/logs/phase_failures.txt"; }
+                  jq -r '.results[]? | select((.length // 0) > 0) | "\(.url) [\(.status)] \(.length) bytes"' $RD/.tmp/ffuf_out.json 2>/dev/null >> "$RD/fuzzing/discovered.txt" || { rc=$?; echo "phase content-discovery/jq exit $rc" >> "$RD/logs/phase_failures.txt"; }
+                  rm -f $RD/.tmp/ffuf_out.json
                 done < "$FUZZ_INPUT"
               fi
             fi
@@ -3365,6 +3118,7 @@ jobs:
         timeout-minutes: 40
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD/.tmp"
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" "security_analysis"
           SECONDS=0
@@ -3373,7 +3127,7 @@ jobs:
           INPUT="$RD/live/hostname_targets.txt"
           [ -s "$INPUT" ] || INPUT="$RD/live/expensive_targets.txt"
           [ -s "$INPUT" ] || INPUT="$RD/live/scan_order.txt"
-          [ -s "$INPUT" ] || { echo "${SCHEME:-https}://${{ env.TARGET }}" > /tmp/fallback.txt; INPUT=/tmp/fallback.txt; }
+          [ -s "$INPUT" ] || { echo "${SCHEME:-https}://${{ env.TARGET }}" > $RD/.tmp/fallback.txt; INPUT=$RD/.tmp/fallback.txt; }
           : > "$RD/cors/vulnerable.txt"
           for origin in "https://evil.com" "null" "https://evil.${{ env.TARGET }}"; do
             while IFS= read -r host; do
@@ -3424,6 +3178,7 @@ jobs:
         timeout-minutes: 20
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD/.tmp"
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" "cms"
           if ! require_tools "$RD" "cms" wpscan; then
@@ -3434,7 +3189,7 @@ jobs:
           if ! grep -qi 'wordpress' "$RD/live/tech.json" 2>/dev/null; then
             echo "ℹ️ No WordPress detected via tech-detect, skipping CMS checks"
           else
-            jq -r 'select((.tech!=null) or (.technologies!=null)) | . as $r | (($r.tech // $r.technologies) // []) | .[] | select(test("(?i)wordpress")) | $r.url' "$RD/live/tech.json" 2>/dev/null | sort -u > /tmp/wp_hosts.txt
+            jq -r 'select((.tech!=null) or (.technologies!=null)) | . as $r | (($r.tech // $r.technologies) // []) | .[] | select(test("(?i)wordpress")) | $r.url' "$RD/live/tech.json" 2>/dev/null | sort -u > $RD/.tmp/wp_hosts.txt
             while IFS= read -r host; do
               host="$(echo "$host" | tr -d '\r' | xargs)"; [ -z "$host" ] && continue
 
@@ -3456,7 +3211,7 @@ jobs:
 
               xr=$(proxychains4 -q curl -sk --max-time 6 "$host/xmlrpc.php" 2>/dev/null || echo "")
               echo "$xr" | grep -qi "XML-RPC server accepts POST" && echo "[WP-XMLRPC] ${host}/xmlrpc.php -> enabled (pingback SSRF/brute-force amplification risk)" >> "$RD/files/cms_findings.txt"
-            done < /tmp/wp_hosts.txt
+            done < $RD/.tmp/wp_hosts.txt
 
             # Best-effort WPScan pass for deeper plugin/theme/CVE enumeration, IF it's
             # installed. NOTE: this specific invocation could not be installed or
@@ -3469,17 +3224,17 @@ jobs:
             # exactly the kind of assumption that turned out wrong for Nikto's
             # -Format json/xml/csv earlier.
             if command -v wpscan >/dev/null 2>&1; then
-              first_wp_host="$(head -1 /tmp/wp_hosts.txt 2>/dev/null)"
+              first_wp_host="$(head -1 $RD/.tmp/wp_hosts.txt 2>/dev/null)"
               if [ -n "$first_wp_host" ]; then
                 token_args=()
                 [ -n "${WPSCAN_API_TOKEN:-}" ] && token_args=(--api-token "$WPSCAN_API_TOKEN")
                 timeout 180 proxychains4 -q wpscan --url "$first_wp_host" --enumerate vp,vt,u --random-user-agent \
-                  --format json --output /tmp/wpscan_out.json "${token_args[@]}" >/dev/null 2>>"$RD/logs/wpscan.log" || true
-                if [ -s /tmp/wpscan_out.json ]; then
+                  --format json --output $RD/.tmp/wpscan_out.json "${token_args[@]}" >/dev/null 2>>"$RD/logs/wpscan.log" || true
+                if [ -s $RD/.tmp/wpscan_out.json ]; then
                   python3 -c "
           import json
           try:
-              d = json.load(open('/tmp/wpscan_out.json'))
+              d = json.load(open(os.path.join(rd, ".tmp", "wpscan_out.json")))
               ver = (d.get('version') or {}).get('number')
               if ver: print(f'[WP-Version-Confirmed] {ver}')
               for name, p in (d.get('plugins') or {}).items():
@@ -3505,6 +3260,7 @@ jobs:
         timeout-minutes: 25
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD/.tmp"
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" "screenshots"
           if ! require_tools "$RD" "screenshots" gowitness; then
@@ -3518,7 +3274,7 @@ jobs:
             budget=$({ [ "$mode" = "light" ] && echo 240; } || { [ "$mode" = "aggressive" ] && echo 900; } || echo 500)
             total=$(wc -l < "$SCREEN_LIST")
             # Interesting hosts first so high-value panels appear early if budget cuts off
-            cp "$SCREEN_LIST" /tmp/screenshot_targets.txt
+            cp "$SCREEN_LIST" $RD/.tmp/screenshot_targets.txt
             # BUGFIX: this used to wrap gowitness in `proxychains4` (LD_PRELOAD-based
             # socket interception) - confirmed on a real run: 0 screenshots AND 0
             # bytes in logs/gowitness.log, the exact same "silent complete failure"
@@ -3531,7 +3287,7 @@ jobs:
             # exactly this (`--chrome-proxy`) that configures Chrome's own native
             # `--proxy-server` flag - the correct, Chromium-documented way to proxy
             # a browser - so use that instead of LD_PRELOAD interception.
-            timeout "$budget" gowitness scan file -f /tmp/screenshot_targets.txt \
+            timeout "$budget" gowitness scan file -f $RD/.tmp/screenshot_targets.txt \
               --chrome-proxy socks5://127.0.0.1:9050 \
               -s "$RD/screenshots" --write-csv --write-csv-file "$RD/screenshots/index.csv" \
               -t 15 --timeout 15 2>>"$RD/logs/gowitness.log" || true
@@ -3584,6 +3340,7 @@ jobs:
             exit 0
           fi
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD/.tmp"
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" "nikto"
           if ! require_tools "$RD" "nikto" nikto; then
@@ -3625,18 +3382,18 @@ jobs:
               # 20s above it as a ceiling: if nikto ignores -maxtime and has to be
               # killed, that is still a phase failure and still reds the run.
               rc=0
-              timeout "$((per_host + 20))" proxychains4 -q nikto -h "$host" -maxtime "${per_host}s" -Format txt -output /tmp/nikto_one.txt -ask no -nointeractive >/dev/null 2>>"$RD/logs/nikto.log" || rc=$?
-              if [ "$rc" -eq 124 ] || { [ "$rc" -ne 0 ] && [ ! -s /tmp/nikto_one.txt ]; }; then
+              timeout "$((per_host + 20))" proxychains4 -q nikto -h "$host" -maxtime "${per_host}s" -Format txt -output $RD/.tmp/nikto_one.txt -ask no -nointeractive >/dev/null 2>>"$RD/logs/nikto.log" || rc=$?
+              if [ "$rc" -eq 124 ] || { [ "$rc" -ne 0 ] && [ ! -s $RD/.tmp/nikto_one.txt ]; }; then
                 echo "phase nikto/nikto exit $rc on $host" >> "$RD/logs/phase_failures.txt"
               elif [ "$rc" -ne 0 ]; then
                 capped=$((capped+1))
                 echo "⏱️ nikto exit $rc on $host after writing its report (per-host -maxtime cap) - not a phase failure"
               fi
-              if [ -s /tmp/nikto_one.txt ]; then
-                grep -E '^\+ (GET|POST|HEAD) ' /tmp/nikto_one.txt > /tmp/nikto_lines.txt 2>>"$RD/logs/nikto.log" || { rc=$?; [ "$rc" -eq 1 ] || echo "phase nikto/grep exit $rc on $host" >> "$RD/logs/phase_failures.txt"; }
-                sed "s#^#[$host] #" /tmp/nikto_lines.txt >> "$RD/nuclei/nikto_findings.txt" 2>>"$RD/logs/nikto.log" || { rc=$?; echo "phase nikto/sed exit $rc on $host" >> "$RD/logs/phase_failures.txt"; }
+              if [ -s $RD/.tmp/nikto_one.txt ]; then
+                grep -E '^\+ (GET|POST|HEAD) ' $RD/.tmp/nikto_one.txt > $RD/.tmp/nikto_lines.txt 2>>"$RD/logs/nikto.log" || { rc=$?; [ "$rc" -eq 1 ] || echo "phase nikto/grep exit $rc on $host" >> "$RD/logs/phase_failures.txt"; }
+                sed "s#^#[$host] #" $RD/.tmp/nikto_lines.txt >> "$RD/nuclei/nikto_findings.txt" 2>>"$RD/logs/nikto.log" || { rc=$?; echo "phase nikto/sed exit $rc on $host" >> "$RD/logs/phase_failures.txt"; }
               fi
-              rm -f /tmp/nikto_one.txt
+              rm -f $RD/.tmp/nikto_one.txt
             done < "$NIKTO_LIST"
           fi
           NIKTO_HITS=$(wc -l < "$RD/nuclei/nikto_findings.txt" 2>/dev/null || echo 0)
@@ -3650,6 +3407,7 @@ jobs:
         timeout-minutes: 2
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD/.tmp"
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" "oob_setup"
           # Out-of-band confirmation for BLIND vulnerabilities (blind SSRF, blind
@@ -3669,16 +3427,16 @@ jobs:
             unzip -oq /tmp/oob/client.zip -d /tmp/oob 2>/dev/null || true
           fi
           if [ -x /tmp/oob/interactsh-client ]; then
-            nohup /tmp/oob/interactsh-client -ps -psf /tmp/oob/payload.txt -sf /tmp/oob/session.json \
-              -json -o /tmp/oob/interactions.jsonl -duc > /tmp/oob/client.log 2>&1 &
-            echo $! > /tmp/oob/pid
+            nohup /tmp/oob/interactsh-client -ps -psf $RD/.tmp/oob/payload.txt -sf $RD/.tmp/oob/session.json \
+              -json -o $RD/.tmp/oob/interactions.jsonl -duc > $RD/.tmp/oob/client.log 2>&1 &
+            echo $! > $RD/.tmp/oob/pid
             for _ in $(seq 1 10); do
-              [ -s /tmp/oob/payload.txt ] && break
+              [ -s $RD/.tmp/oob/payload.txt ] && break
               sleep 1
             done
           fi
-          if [ -s /tmp/oob/payload.txt ]; then
-            OOB_DOMAIN="$(head -1 /tmp/oob/payload.txt | tr -d '\r\n')"
+          if [ -s $RD/.tmp/oob/payload.txt ]; then
+            OOB_DOMAIN="$(head -1 $RD/.tmp/oob/payload.txt | tr -d '\r\n')"
             echo "OOB_DOMAIN=$OOB_DOMAIN" >> "$GITHUB_ENV"
             echo "✅ OOB listener ready: $OOB_DOMAIN"
           else
@@ -4546,14 +4304,15 @@ jobs:
         timeout-minutes: 2
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD/.tmp"
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" "oob_check"
           : > "$RD/ai_agent/oob_findings.txt"
-          if [ -f /tmp/oob/pid ]; then
-            kill "$(cat /tmp/oob/pid)" 2>/dev/null || true
+          if [ -f $RD/.tmp/oob/pid ]; then
+            kill "$(cat $RD/.tmp/oob/pid)" 2>/dev/null || true
             sleep 2  # let the client flush its last poll to the jsonl file
           fi
-          if [ -s /tmp/oob/interactions.jsonl ]; then
+          if [ -s $RD/.tmp/oob/interactions.jsonl ]; then
             python3 << 'PYEOF'
           import json, os, re
           rd = "results/" + os.environ.get("TIMESTAMP", "")
@@ -4579,7 +4338,7 @@ jobs:
               pass
           lines = []
           try:
-              with open("/tmp/oob/interactions.jsonl") as f:
+              with open("$RD/.tmp/oob/interactions.jsonl") as f:
                   for line in f:
                       line = line.strip()
                       if not line: continue
@@ -6159,9 +5918,10 @@ jobs:
           # the failure log actually existing, every critical phase reporting,
           # and the health verdict not being BROKEN.
           RD="results/${{ env.TIMESTAMP }}"
-          printf '%s' "${STEPS_JSON:-}" > /tmp/phase_gate_steps.json
+          mkdir -p "$RD/.tmp"
+          printf '%s' "${STEPS_JSON:-}" > $RD/.tmp/phase_gate_steps.json
           python3 scripts/phase_gate.py \
             --results-dir "$RD" \
-            --steps /tmp/phase_gate_steps.json \
+            --steps $RD/.tmp/phase_gate_steps.json \
             --allowlist .github/phase_gate_allowlist.txt
 
