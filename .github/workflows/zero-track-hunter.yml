@@ -132,6 +132,16 @@ on:
       WORKFLOW_PAT:
         description: "Optional PAT fallback for GitHub recon / cross-workflow automation"
         required: false
+      BBCI_LAB_USER:
+        description: >
+          Login for the estate's own lab when the pipeline runs against it on loopback
+          (lab mode). The lab's published test accounts; nothing real, and never
+          hardcoded in the workflow.
+        required: false
+      BBCI_LAB_PASS:
+        description: >
+          Password for BBCI_LAB_USER. Same scope: the lab's own test account.
+        required: false
     outputs:
       run_url:
         description: "Link to the GitHub Actions run"

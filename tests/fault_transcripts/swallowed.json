@@ -5,15 +5,15 @@
     "step_id": "s_access_control_intelligence_v1",
     "description": "swallowed: run_access_control.sh exits 1 behind `|| true`"
   },
-  "swallowed_by": "the step exits 0 - it reports the problem and returns success",
+  "swallowed_by": "continue-on-error: true",
   "input": {
     "fault": "swallowed: run_access_control.sh exits 1 behind `|| true`",
-    "step_exit": 0,
+    "step_exit": 1,
     "step_said": []
   },
   "steps_context": {
     "s_access_control_intelligence_v1": {
-      "outcome": "success",
+      "outcome": "failure",
       "conclusion": "success"
     }
   },
@@ -25,6 +25,10 @@
     "dns_resolve": {
       "status": "ok",
       "detail": "harness seed"
+    },
+    "exposure_signature_desk": {
+      "status": "ok",
+      "detail": ""
     },
     "gate_live": {
       "status": "ok",
@@ -54,6 +58,10 @@
       "status": "ok",
       "detail": "harness seed"
     },
+    "smart_dork_board": {
+      "status": "ok",
+      "detail": "urls=31 api_cands=0"
+    },
     "smart_fuzzing": {
       "status": "ok",
       "detail": "harness seed"
@@ -67,19 +75,23 @@
       "detail": "harness seed"
     }
   },
-  "phase_failures": [],
+  "phase_failures": [
+    "phase access_control started at 2026-12-14T02:24:30Z and never reported (step ended without writing meta/phases/access_control.json)"
+  ],
   "health_overall": "## Overall: \ud83d\udfe1 DEGRADED \u2014 see engine_health / flags",
   "expected_gate_exit": 1,
-  "expected_gate_line": "critical phase: \u26a0\ufe0f **access_control phase file absent** \u2014 this stage did not report, so do not read the stage as EMPTY_VALID. A missing file means the step either never ran or died before it could write one; check the step log for that name.",
+  "expected_gate_line": "step s_access_control_intelligence_v1 outcome=failure - the step did not finish, so do not read its stage as clean",
   "gate_stdout": [
     "::error::this run did not measure what it reports:",
+    "::error::step s_access_control_intelligence_v1 outcome=failure - the step did not finish, so do not read its stage as clean",
+    "::error::phase failure: phase access_control started at 2026-12-14T02:24:30Z and never reported (step ended without writing meta/phases/access_control.json)",
     "::error::critical phase: \u26a0\ufe0f **access_control phase file absent** \u2014 this stage did not report, so do not read the stage as EMPTY_VALID. A missing file means the step either never ran or died before it could write one; check the step log for that name.",
-    "phase failure gate: 1 reason(s) - see above"
+    "phase failure gate: 3 reason(s) - see above"
   ],
   "recorded_on": "offline harness (no runner); steps context synthesized from the step's real exit code: failure if non-zero, cancelled if killed",
-  "workflow_sha256": "9ab4cdb3fb26d7d0f8bce026c9299298213b18ef940860ed6c2818f641e2812f",
+  "workflow_sha256": "cf9018b734301fdefebcaad667c6077d745de993fb77cd054f512e297dd91c92",
   "workflow_pin": {
     "gate_step_sha256": "dadaff39e9f7a69e42088b7a3b9a22e867fe75dba1faaae1b96039b5771579be",
-    "step_ids_sha256": "e5ff008c5b74577d7f519615a2ff8f5b6fc15516937ed7d5b42e3e5fe9b50b3a"
+    "step_ids_sha256": "e908b84653ed743643b80df3a18928cf285bd10dd0e0c2cfcb58a8180cd071c8"
   }
 }
