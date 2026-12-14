@@ -1,0 +1,82 @@
+# The positive control: does the harness still find a bug it is supposed to find?
+#
+# Everything else in this repository proves the harness reports honestly when a stage cannot
+# run. None of it proves it finds a vulnerability when one is there. This job runs the
+# pipeline's own mass-assignment step against the estate's lab, which has that defect by
+# construction, and fails if the step stops reporting two stored fields.
+#
+# The count it asserts is the honest one: one of three known defects found, and the other
+# two asserted by cause rather than by absence - a tooling gap (Dalfox not installed) and a
+# configuration gap (no provider key for the IDOR step) - so a run that loses a tool reports
+# a tooling gap instead of quietly scoring better.
+name: Lab positive control
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  positive-control:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch the lab
+        run: git clone --depth 1 https://github.com/Tawffik/web-security-lab.git "$RUNNER_TEMP/lab"
+
+      - name: Start the lab on loopback with a fresh database
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/labdata"
+          cd "$RUNNER_TEMP/lab"
+          PORT=3000 DATA_DIR="$RUNNER_TEMP/labdata" node server.js > "$RUNNER_TEMP/lab.log" 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -fsS -o /dev/null --max-time 2 http://127.0.0.1:3000/; then echo "lab up after ${i}s"; exit 0; fi
+            sleep 1
+          done
+          echo "::error::the lab did not answer on 127.0.0.1:3000 within 30s"; tail -20 "$RUNNER_TEMP/lab.log"; exit 1
+
+      - name: Lab mode is still an explicit loopback-only path
+        run: |
+          set -euo pipefail
+          # Lab mode is a fixture path, not a widening. If someone edits it so it accepts a
+          # host that is not loopback, this fails before the gate can be used on a real target.
+          grep -q 'BBCI_LAB_MODE:-false' .github/workflows/zero-track-hunter.yml \
+            || { echo "::error::lab mode is gone from the scope gate"; exit 1; }
+          grep -q '127.0.0.1|localhost|::1' .github/workflows/zero-track-hunter.yml \
+            || { echo "::error::lab mode no longer restricts itself to loopback"; exit 1; }
+          grep -q 'echo "SCHEME=http"' .github/workflows/zero-track-hunter.yml \
+            || { echo "::error::lab mode no longer selects plain http, so a local lab is unreachable"; exit 1; }
+          echo "lab mode: loopback only, plain http, still an explicit flag"
+
+      - name: Mass assignment is found, and the session came from the target's own login
+        env:
+          BBCI_LAB_USER: ${{ secrets.BBCI_LAB_USER }}
+          BBCI_LAB_PASS: ${{ secrets.BBCI_LAB_PASS }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/rd/js" "$RUNNER_TEMP/rd/logs"
+          printf '/api/me\n' > "$RUNNER_TEMP/rd/js/api_endpoints.txt"
+          python3 scripts/mass_assignment_probe.py \
+            --results-dir "$RUNNER_TEMP/rd" --target 127.0.0.1:3000 --scheme http \
+            --login-url http://127.0.0.1:3000/login \
+            > "$RUNNER_TEMP/rd/mass_assignment.json" || true
+          cat "$RUNNER_TEMP/rd/mass_assignment.json"
+          python3 scripts/assert_positive_control.py "$RUNNER_TEMP/rd/mass_assignment.json"
+
+      - name: The two misses are still expressed as causes, not as zeros
+        run: |
+          set -euo pipefail
+          # Tooling gap: the late scanners must still say so when the tool is absent.
+          grep -q 'require_any_tool "$RD" "late_scanners" dalfox corsy crlfuzz' .github/workflows/zero-track-hunter.yml \
+            || { echo "::error::the late scanners no longer declare a tooling gap - a missing Dalfox would read as a clean scan"; exit 1; }
+          # Configuration gap: the IDOR step must still exist and say when it had no provider.
+          grep -q 'AI Agent Phase 5: IDOR Testing' .github/workflows/zero-track-hunter.yml \
+            || { echo "::error::the IDOR step is gone; the BOLA miss is now a missing build, not a configuration gap"; exit 1; }
+          # And the health artefact must still split not_configured by cause.
+          grep -q 'not_configured by cause: tooling' .github/workflows/zero-track-hunter.yml \
+            || { echo "::error::the health artefact no longer names the cause of a not_configured phase"; exit 1; }
+          echo "misses by cause: tooling (Dalfox) and configuration (IDOR provider key) both still expressed"
