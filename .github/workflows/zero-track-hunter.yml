@@ -1114,7 +1114,12 @@ jobs:
           fi
 
           echo "🔄 Merging passive sources..."
-          cat "$RD"/subdomains/*.txt 2>/dev/null | tr -d '\r' | sed 's/^\*\.//' | grep -iE "\.${TARGET}\$|^${TARGET}\$" | tr '[:upper:]' '[:lower:]' | sort -u > /tmp/raw_subs.txt
+          # This file used to be /tmp/raw_subs.txt, a path every run on the box shares, so a
+          # run with no subfinder opened its own funnel with the previous run's count - and
+          # when the file was absent the count fell back to a green 0. A run's data lives
+          # under the run's own directory; nothing reads a path another run could have written.
+          mkdir -p "$RD/.tmp"
+          cat "$RD"/subdomains/*.txt 2>/dev/null | tr -d '\r' | sed 's/^\*\.//' | grep -iE "\.${TARGET}\$|^${TARGET}\$" | tr '[:upper:]' '[:lower:]' | sort -u > "$RD/.tmp/raw_subs.txt"
 
           # --- Adaptive DNS-resolution timeout (2026-09-15) ---
           # Confirmed on a real run against binance.com: chaos.txt alone
@@ -1127,7 +1132,7 @@ jobs:
           # in the DNS-resolution step instead. Scale the resolve timeout
           # with candidate volume so a large candidate list gets a
           # proportionally longer window instead of being silently starved.
-          RAW_SUBS_COUNT=$(wc -l < /tmp/raw_subs.txt 2>/dev/null || echo 0)
+          RAW_SUBS_COUNT=$(wc -l < "$RD/.tmp/raw_subs.txt" 2>/dev/null || echo 0)
           RESOLVE_TIMEOUT=240
           if [ "${RAW_SUBS_COUNT:-0}" -gt 10000 ]; then
             RESOLVE_TIMEOUT=900
@@ -1140,8 +1145,8 @@ jobs:
           : > "$RD/subdomains/resolved.txt"
           mkdir -p "$RD/meta/phases" "$RD/logs"
           # Pass 1: dnsx via stdin (avoid -l hang history). Lower threads on flaky resolvers.
-          if [ -s /tmp/raw_subs.txt ] && command -v dnsx >/dev/null; then
-            timeout "$RESOLVE_TIMEOUT" bash -c 'cat /tmp/raw_subs.txt | dnsx -silent -resp -a -t 50 -retry 2 | awk "{print \$1}" | sort -u' \
+          if [ -s "$RD/.tmp/raw_subs.txt" ] && command -v dnsx >/dev/null; then
+            timeout "$RESOLVE_TIMEOUT" bash -c 'cat "$1" | dnsx -silent -resp -a -t 50 -retry 2 | awk "{print \$1}" | sort -u' _ "$RD/.tmp/raw_subs.txt" \
               > "$RD/subdomains/resolved.txt" 2>>"$RD/logs/dnsx.log" || true
           fi
           # Normalize: first token only (hostname), drop empties
@@ -1156,7 +1161,7 @@ jobs:
 
           # Pass 2: dig/getent fallback when dnsx returns nothing but candidates exist
           # (capital.com run 93: 221 raw → 0 resolved; dnsx.log empty — tooling/resolver, not empty target)
-          if [ "${RESOLVED_N:-0}" -eq 0 ] && [ -s /tmp/raw_subs.txt ]; then
+          if [ "${RESOLVED_N:-0}" -eq 0 ] && [ -s "$RD/.tmp/raw_subs.txt" ]; then
             echo "⚠️ dnsx returned 0 — fallback dig/getent on up to 400 candidates..." | tee -a "$RD/logs/dnsx.log"
             : > /tmp/dig_resolved.txt
             resolve_one() {
@@ -1178,7 +1183,7 @@ jobs:
             }
             export -f resolve_one
             # Cap work so we never burn the whole step on dig
-            head -400 /tmp/raw_subs.txt | xargs -P 15 -I{} bash -c 'resolve_one "$@"' _ {} 2>>"$RD/logs/dnsx.log" || true
+            head -400 "$RD/.tmp/raw_subs.txt" | xargs -P 15 -I{} bash -c 'resolve_one "$@"' _ {} 2>>"$RD/logs/dnsx.log" || true
             if [ -s /tmp/dig_resolved.txt ]; then
               sort -u /tmp/dig_resolved.txt > "$RD/subdomains/resolved.txt"
               RESOLVED_N=$(wc -l < "$RD/subdomains/resolved.txt" | tr -d ' ')
@@ -5355,7 +5360,7 @@ jobs:
               "waf_fingerprint": count("waf_bypass/waf_fingerprint.txt"),
           }
           try:
-              with open("/tmp/raw_subs.txt") as f:
+              with open(os.path.join(rd, ".tmp", "raw_subs.txt")) as f:
                   counts["raw_candidates"] = sum(1 for l in f if l.strip())
           except Exception:
               # A missing enumeration file is not a zero. It used to print a green 0 for the
