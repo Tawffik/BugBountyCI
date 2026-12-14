@@ -1,3 +1,264 @@
+name: "🎯 Zero Track - AI Autonomous Hunter"
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Target domain (e.g., example.com)"
+        required: true
+        type: string
+      hunting_mode:
+        description: "AI hunting intensity (light=fast, normal=balanced, aggressive=deep)"
+        required: false
+        default: "normal"
+        type: choice
+        options:
+          - light
+          - normal
+          - aggressive
+      discord_notify:
+        description: "Send Discord notification"
+        type: boolean
+        default: true
+
+      enable_waf_bypass:
+        description: "Enable WAF bypass recon & header rotation (Tor proxy now handles IP rotation automatically)"
+        type: boolean
+        default: false
+      enable_git_exposure:
+        description: "Enable information disclosure scan (git, backups, configs)"
+        type: boolean
+        default: true
+      enable_source_maps:
+        description: "Enable source map analysis for JS files"
+        type: boolean
+        default: true
+      runner_label:
+        description: "Runner: ubuntu-latest (always works) or sengi-standard-2-ubuntu-2404 (needs Sengi GitHub App on this repo)"
+        required: false
+        default: "ubuntu-latest"
+        type: choice
+        options:
+          - ubuntu-latest
+          - sengi-standard-2-ubuntu-2404
+  workflow_call:
+    inputs:
+      target:
+        description: "Target domain (e.g., example.com)"
+        required: true
+        type: string
+      hunting_mode:
+        description: "AI hunting intensity (light / normal / aggressive)"
+        required: false
+        default: "normal"
+        type: string
+      discord_notify:
+        description: "Send Discord notification"
+        required: false
+        default: true
+        type: boolean
+      enable_waf_bypass:
+        description: "Enable WAF bypass recon & header rotation (Tor proxy now handles IP rotation automatically)"
+        required: false
+        default: false
+        type: boolean
+      enable_git_exposure:
+        description: "Enable information disclosure scan"
+        required: false
+        default: true
+        type: boolean
+      enable_source_maps:
+        description: "Enable source map analysis for JS files"
+        required: false
+        default: true
+        type: boolean
+
+    secrets:
+      DISCORD_WEBHOOK:
+        description: "Discord webhook URL"
+        required: false
+      ANTHROPIC_API_KEY:
+        description: "API key for Anthropic (Claude)"
+        required: false
+      OPENROUTER_API_KEY:
+        description: "API key for OpenRouter (fallback)"
+        required: false
+      GROQ_API_KEY:
+        description: "API key for Groq (fallback)"
+        required: false
+      GEMINI_API_KEY:
+        description: "API key for Google Gemini (fallback)"
+        required: false
+      OPENAI_API_KEY:
+        description: "API key for OpenAI (fallback)"
+        required: false
+      CEREBRAS_API_KEY:
+        description: "API key for Cerebras (fallback)"
+        required: false
+      TOKENROUTER_API_KEY:
+        description: "API key for TokenRouter (fallback)"
+        required: false
+      EXPERIENTIAL_LABS_API_KEY:
+        description: "API key for Experiential Labs (OpenAI-compatible AI gateway, fallback)"
+        required: false
+      TOR_BRIDGE_LINES:
+        description: >
+          Optional. One or more real obfs4 bridge lines (as issued by
+          https://bridges.torproject.org, one per line, format:
+          "obfs4 IP:PORT FINGERPRINT cert=... iat-mode=0"). If set, these are
+          used as an automatic fallback when a direct Tor connection is
+          blocked/throttled on the runner's network. Leave unset to skip this
+          fallback layer. Never invent or share bridge lines that were not
+          issued to you - they must come from the real BridgeDB/moat service.
+        required: false
+      PDCP_API_KEY:
+        description: "ProjectDiscovery Cloud Platform key (optional, enables ASN/CIDR discovery via asnmap)"
+        required: false
+      AUTH_COOKIE:
+        description: "Optional session cookie (e.g. 'session=abc123') to scan authenticated pages"
+        required: false
+      AUTH_HEADER:
+        description: "Optional auth header (e.g. 'Authorization: Bearer xyz') to scan authenticated pages"
+        required: false
+      URLSCAN_API_KEY:
+        description: "Optional urlscan.io API key (improves waymore passive yield)"
+        required: false
+      VIRUSTOTAL_API_KEY:
+        description: "Optional VirusTotal API key (passive URL intelligence)"
+        required: false
+      BBCI_GH_TOKEN:
+        description: "Optional fine-grained PAT for GitHub code search (higher quota than GITHUB_TOKEN)"
+        required: false
+      WORKFLOW_PAT:
+        description: "Optional PAT fallback for GitHub recon / cross-workflow automation"
+        required: false
+      BBCI_LAB_USER:
+        description: >
+          Login for the estate's own lab when the pipeline runs against it on loopback
+          (lab mode). The lab's published test accounts; nothing real, and never
+          hardcoded in the workflow.
+        required: false
+      BBCI_LAB_PASS:
+        description: >
+          Password for BBCI_LAB_USER. Same scope: the lab's own test account.
+        required: false
+    outputs:
+      run_url:
+        description: "Link to the GitHub Actions run"
+        value: ${{ jobs.full_scan.outputs.run_url }}
+      finding_count:
+        description: "Total findings count"
+        value: ${{ jobs.full_scan.outputs.finding_count }}
+      artifact_name:
+        description: "Name of the uploaded artifact"
+        value: ${{ jobs.full_scan.outputs.artifact_name }}
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  # Serialize runs per target. Never cancel an in-flight scan (it may have spent
+  # 1-4 hours and is writing evidence). A second dispatch queues instead.
+  group: zero-track-${{ inputs.target || github.ref }}
+  cancel-in-progress: false
+
+env:
+  TARGET:             ${{ inputs.target }}
+  HUNTING_MODE:       ${{ inputs.hunting_mode || 'normal' }}
+  TIMESTAMP:          ${{ github.run_id }}-${{ github.run_number }}
+  DISCORD_WEBHOOK:    ${{ secrets.DISCORD_WEBHOOK || '' }}
+  ANTHROPIC_API_KEY:  ${{ secrets.ANTHROPIC_API_KEY || '' }}
+  OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY || '' }}
+  GROQ_API_KEY:       ${{ secrets.GROQ_API_KEY || '' }}
+  GEMINI_API_KEY:     ${{ secrets.GEMINI_API_KEY || '' }}
+  OPENAI_API_KEY:     ${{ secrets.OPENAI_API_KEY || '' }}
+  CEREBRAS_API_KEY:   ${{ secrets.CEREBRAS_API_KEY || '' }}
+  # tokenrouter.com - an OpenAI-compatible multi-provider gateway (same schema
+  # family as OpenRouter/TokenRouter.io/.me). Not independently verified against
+  # the live api.tokenrouter.com endpoint from this project's dev environment -
+  # the base URL and model ID below come directly from the account's own
+  # dashboard (Base URL field, and the model picker's autocomplete list), so
+  # confirm the first real run succeeds before relying on it.
+  TOKENROUTER_API_KEY: ${{ secrets.TOKENROUTER_API_KEY || '' }}
+  EXPERIENTIAL_LABS_API_KEY: ${{ secrets.EXPERIENTIAL_LABS_API_KEY || '' }}
+  TOR_BRIDGE_LINES:   ${{ secrets.TOR_BRIDGE_LINES || '' }}
+  PDCP_API_KEY:       ${{ secrets.PDCP_API_KEY || '' }}
+  AUTH_COOKIE:        ${{ secrets.AUTH_COOKIE || '' }}
+  AUTH_HEADER:         ${{ secrets.AUTH_HEADER || '' }}
+  # Optional — improves waymore passive yield when set (non-IP fix)
+  URLSCAN_API_KEY:     ${{ secrets.URLSCAN_API_KEY || '' }}
+  VIRUSTOTAL_API_KEY:  ${{ secrets.VIRUSTOTAL_API_KEY || '' }}
+  PYTHONUNBUFFERED:   "1"
+  # Centralized model names: change once here instead of in every AI Agent step.
+  ANTHROPIC_MODEL_NAME:  "claude-sonnet-5"
+  OPENROUTER_MODEL_NAME:      "anthropic/claude-sonnet-5"
+  # A specific hardcoded free-model ID has now broken twice in production
+  # (llama-3.3-70b-instruct:free, then deepseek/deepseek-r1:free - confirmed via
+  # a real HTTP 404 from OpenRouter itself: "This model is unavailable for
+  # free"). OpenRouter's free-tier roster rotates constantly per multiple
+  # independent sources, so pinning any specific :free ID is a losing game.
+  # openrouter/free is OpenRouter's own auto-routing slug - it always resolves
+  # to a currently-available free model, maintained by them, not us.
+  OPENROUTER_FREE_MODEL_NAME: "openrouter/free"
+  GROQ_MODEL_NAME:       "openai/gpt-oss-120b"
+  # BUGFIX: gemini-2.5-flash is officially scheduled to shut down on
+  # October 16, 2026 (confirmed via Google's own docs, checked live). Updated
+  # to gemini-3.6-flash - Google's own guidance explicitly recommends this one
+  # ("stable production model") over the newer 3.7/3.8 for reliability.
+  GEMINI_MODEL_NAME:     "gemini-3.6-flash"
+  OPENAI_MODEL_NAME:     "gpt-5.5"
+  # Cerebras' free-tier catalog is known to reshuffle its model list more often
+  # than the others - if this one starts failing, check console.cerebras.ai for
+  # the current lineup rather than assuming the workflow itself broke.
+  CEREBRAS_MODEL_NAME: "gpt-oss-120b"
+  # BUGFIX: "moonshotai/kimi-k3-free" was never a valid TokenRouter model ID
+  # (wrong prefix format, and "k3" isn't even a real generation there) -
+  # confirmed via TokenRouter's own docs, which explicitly say "use kimi-k2p6,
+  # not Kimi K2.6 or kimi-2.6". This is why it kept failing.
+  TOKENROUTER_MODEL_NAME: "kimi-k2p6"
+  # Experiential Labs (api.experientiallabs.ai) is an OpenAI-compatible gateway
+  # to 1000+ models with zero token markup - "deepseek-v4-flash" was one of
+  # their own launch-promo free models; override via secret/env if your
+  # account's catalog differs.
+  EXPERIENTIAL_MODEL_NAME: "deepseek-v4-flash"
+  # A realistic browser UA cuts down on trivial "this is obviously a scanner"
+  # WAF blocking - the default nuclei/httpx/katana UAs are an easy tell.
+  SCAN_USER_AGENT: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
+  # Tor proxy is handled by proxychains4 (explicit prefix) for Go tools/curl,
+  # and pysocks monkey-patch for Python urllib inside each AI Agent phase.
+
+  ENABLE_WAF_BYPASS:  ${{ inputs.enable_waf_bypass || 'false' }}
+  ENABLE_GIT_EXPOSURE: ${{ inputs.enable_git_exposure || 'true' }}
+  ENABLE_SOURCE_MAPS:  ${{ inputs.enable_source_maps || 'true' }}
+  # Network policy (sengi / self-hosted): DIRECT is primary. Tor is optional fallback
+  # only when a step sets USE_TOR and DIRECT failed — never Tor-first on this runner.
+  # Values: direct | direct_then_tor
+  NETWORK_MODE: "direct_then_tor"
+  # Allow Tor fallback in scripts that honor USE_TOR (live_host_probing already DIRECT-first).
+  USE_TOR: "true"
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  full_scan:
+    name: "🛡️ Full Autonomous Scan - ${{ inputs.target }}"
+    # TEMP interim: Sengi free minutes exhausted — ubuntu-latest (public free).
+    # Sengi (3k free min/mo) when GitHub App connected; else pick ubuntu-latest in workflow_dispatch.
+    # Jobs with sengi label stay QUEUED forever if App is not installed on this repo.
+    runs-on: ${{ inputs.runner_label || 'ubuntu-latest' }}
+    timeout-minutes: 360  # job ceiling only; phase completion is budget/cap driven, not step clocks
+    # Step timeout-minutes are SAFETY CEILINGS only. Real stop conditions are:
+    #   budgets/caps (archive/derived/wayback), fuel queues, max endpoints, tool exit.
+    # Do not lower step clocks to "speed up" — that aborts mid-cycle and starves fuel/engines.
+    # YAML_TR_CR_FIX + BUDGET_REDIST_2026_09: screenshots/nikto/fuzz trimmed; direct-origin/cloud/info bumped
+    outputs:
+      run_url:       "https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+      finding_count: ${{ steps.triage.outputs.finding_count }}
+      artifact_name: "results-${{ env.TIMESTAMP }}-${{ env.TARGET }}"
+
+    steps:
       - name: "📥 Checkout Repository"
         id: s_checkout_repository
         uses: actions/checkout@v7
