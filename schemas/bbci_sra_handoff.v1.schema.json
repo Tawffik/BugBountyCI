@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "bugbountyci.sra_handoff.v1",
+  "title": "BugBountyCI producer handoff (meta/sra_handoff.json)",
+  "description": "The envelope scripts/export_sra_handoff.py writes. It carries surface, never a verdict: no field here may assert a vulnerability. The consumer is external and names this contract from its side; this repository does not name the consumer.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "recon_id",
+    "source",
+    "primary_host",
+    "hosts",
+    "technologies",
+    "endpoints",
+    "urls",
+    "actors",
+    "resources",
+    "engine_health_overall",
+    "limitations",
+    "boundary",
+    "bbci_artifacts",
+    "bbci_intelligence_summary"
+  ],
+  "properties": {
+    "schema": { "const": "bugbountyci.sra_handoff.v1" },
+    "recon_id": { "type": "string", "minLength": 1 },
+    "source": { "const": "bugbountyci.recon_export.v1" },
+    "primary_host": { "type": "string", "minLength": 1 },
+    "hosts": { "type": "array", "maxItems": 500, "items": { "type": "string" } },
+    "technologies": { "type": "array", "maxItems": 100, "items": { "type": "string" } },
+    "endpoints": { "type": "array", "maxItems": 400, "items": { "$ref": "#/$defs/endpoint" } },
+    "urls": { "type": "array", "maxItems": 200, "items": { "type": "string" } },
+    "actors": { "type": "array" },
+    "resources": { "type": "array" },
+    "engine_health_overall": { "type": ["string", "null"] },
+    "limitations": { "type": "array", "maxItems": 20, "items": { "type": "string" } },
+    "boundary": { "const": "BugBountyCI producer projection only; not SRA reasoning" },
+    "bbci_artifacts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "recon_export",
+        "target_profile",
+        "hunter_queue",
+        "relationships",
+        "secret_candidates_si4",
+        "secret_suppressed"
+      ],
+      "properties": {
+        "recon_export": { "type": "string" },
+        "target_profile": { "type": "string" },
+        "hunter_queue": { "type": "string" },
+        "relationships": { "type": "string" },
+        "secret_candidates_si4": { "type": "string" },
+        "secret_suppressed": { "type": "string" }
+      }
+    },
+    "bbci_intelligence_summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["relationship_type_counts", "secret_candidates", "note"],
+      "properties": {
+        "relationship_type_counts": { "type": "object", "additionalProperties": { "type": "integer" } },
+        "secret_candidates": { "type": "integer" },
+        "note": { "type": "string" }
+      }
+    }
+  },
+  "$defs": {
+    "endpoint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["method", "path", "host", "auth_required", "parameters"],
+      "properties": {
+        "method": { "type": "string", "pattern": "^[A-Z]+$" },
+        "path": { "type": "string", "maxLength": 300 },
+        "host": { "type": "string" },
+        "auth_required": { "type": ["boolean", "null"] },
+        "parameters": { "type": "array", "items": { "type": "string" } },
+        "provenance": { "type": "string", "maxLength": 200 }
+      }
+    }
+  }
+}

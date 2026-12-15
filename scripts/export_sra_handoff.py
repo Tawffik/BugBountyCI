@@ -9,6 +9,11 @@ bbci_contract.normalize_bbci_artifact:
 
 Does NOT import SRA code. Does NOT claim vulnerabilities. Boundary:
   BugBountyCI → this projection → (external) ReconResultAdapter → SRA
+
+The shape it writes is a named contract: schemas/bbci_sra_handoff.v1.schema.json. This file names the
+contract, never the consumer: tests/test_sra_handoff_schema.py builds this output and validates it against
+that file, so the envelope and its schema cannot drift apart without a test failing.
+
 """
 from __future__ import annotations
 
