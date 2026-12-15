@@ -1633,6 +1633,14 @@ jobs:
           mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" url_collection
+          # No collector installed means no URL surface, and an empty urls/all.txt is then not a
+          # measurement of the target - it is the absence of a crawl. On the aiven run of 03:41
+          # the log said "waybackurls: command not found", urls/all.txt was 0 lines while 12
+          # live hosts answered, and six downstream zeros were downstream of that emptiness.
+          if ! require_any_tool "$RD" url_collection katana gau waybackurls hakrawler gospider; then
+            phase_require "$RD" url_collection "no URL collector installed"
+            exit 0
+          fi
           bash scripts/url_collection.sh
           # the step states its own count once; every later reader takes it from here
           phase_statement "$RD" url_collection "urls=$(wc -l < "$RD/urls/all.txt" 2>/dev/null || echo 0)"
