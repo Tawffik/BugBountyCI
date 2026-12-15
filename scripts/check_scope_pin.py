@@ -62,10 +62,18 @@ def main(argv=None) -> int:
               "is the one the producer built" % pin_path)
         return 0
     try:
-        pin = json.loads(pin_path.read_text(encoding="utf-8"))
+        doc = json.loads(pin_path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as ex:
         print("scope pin: WARN the published pin could not be read (%s)" % ex)
         return 0
+    # v2 is a history keyed by the BugBountyCI commit each pin was generated at, with `current`
+    # naming the newest; v1 was a single object. Resolve to one entry either way.
+    pin = doc
+    if isinstance(doc.get("pins"), dict):
+        pin = doc["pins"].get(str(doc.get("current") or "")) or {}
+        if not pin:
+            print("scope pin: WARN the published pin names no current entry; cannot compare")
+            return 0
     if mine["sha256"] == str(pin.get("sha256") or ""):
         print("scope pin: OK this run's authority is the published one (records_ref=%s built_on=%s)"
               % (mine["records_ref"] or "?", mine["built_on"] or "?"))

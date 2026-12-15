@@ -1,9 +1,18 @@
 {
-  "schema": "bugbountyci.scope_authority_pin.v1",
-  "sha256": "fe7bf7d552edc28b8edaf77dcbd3da7b1e48a5e0a188d7786231f4478eaa7953",
-  "records_ref": "6d40de020",
-  "built_on": "2026-12-15",
-  "scope_data_commit": "f8f8df75d9ebd62e3773fe926f923ef4909bbaa8",
-  "published_at": "2026-12-15T17:56:30+00:00",
-  "producer": "BugBountyCI"
+  "schema": "bugbountyci.scope_authority_pin.v2",
+  "read_me": "A history of the scope authority this repository has produced, keyed by the BugBountyCI commit each pin was generated at. Look up `pins[<the bbci commit you recorded>]`, or `pins[by_sha256[<the sha256 of the copy you hold>]]`, or `pins[current]` for the newest. A commit that is not a key has no attestation - say you could not measure rather than comparing against your own copy. Fields per entry: bbci_commit, sha256, records_ref, built_on, scope_data_commit, published_at.",
+  "current": "dcc2e2822c92401706ae2fba07e12c023736e758",
+  "pins": {
+    "dcc2e2822c92401706ae2fba07e12c023736e758": {
+      "bbci_commit": "dcc2e2822c92401706ae2fba07e12c023736e758",
+      "sha256": "fe7bf7d552edc28b8edaf77dcbd3da7b1e48a5e0a188d7786231f4478eaa7953",
+      "records_ref": "6d40de020",
+      "built_on": "2026-12-15",
+      "scope_data_commit": "f8f8df75d9ebd62e3773fe926f923ef4909bbaa8",
+      "published_at": "2026-12-15T18:00:43+00:00"
+    }
+  },
+  "by_sha256": {
+    "fe7bf7d552edc28b8edaf77dcbd3da7b1e48a5e0a188d7786231f4478eaa7953": "dcc2e2822c92401706ae2fba07e12c023736e758"
+  }
 }
