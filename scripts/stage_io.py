@@ -746,8 +746,9 @@ HAND_OUTPUTS = {
         "info_disclosure/soft_404.txt",  # filter_soft404.py:86
     ],
     "s_screenshots": ["screenshots/index.csv"],  # the screenshot tool's --write-csv-file
-    "s_priority_host_status_blocked_surface": ["live/blocked_surface.jsonl"],  # build_blocked_surface.py:66
     "toolchain_check": ["meta/toolchain.json"],  # write_toolchain_state.py:47, called at workflow:309
+    "s_live_host_probing_fingerprinting": ["live/live_asn.json"],  # probe_hosts writes its $2 (live_host_probing.sh:73)
+    "s_priority_host_status_blocked_surface": ["live/blocked_surface.jsonl", "meta/scope_rejections.jsonl"],
     "s_port_scanning": ["subdomains/asn_ips_priority.txt"],  # asn_priority_select.py:94, called from port_scan.sh:70
 }
 

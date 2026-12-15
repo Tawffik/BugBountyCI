@@ -38,7 +38,7 @@ Four facts per stage, read from that run rather than from the YAML's intentions:
 | 17 | 🌐 ASN/CIDR Discovery | 4 | ABSENT ×2 | s_live_host_probing_fingerprinting | `asn_discovery`: no record | n/a |
 | 18 | 🏚️ Subdomain Takeover Check | 1 | ok | — | — | n/a |
 | 19 | 🔒 Scope membership re-check (point of use) | 2 | ok | s_live_host_probing_fingerprinting | `scope_use_recheck`: no record | n/a |
-| 20 | 🌍 Live Host Probing & Fingerprinting | 9 | ABSENT ×1 | s_port_scanning, s_quality_gate_live_su… | `live_probe`: ok — low live count=4 hostnames=2 (possible WAF/IP block — Tor f… | n/a |
+| 20 | 🌍 Live Host Probing & Fingerprinting | 10 | ABSENT ×2 | s_port_scanning, s_quality_gate_live_su… | `live_probe`: ok — low live count=4 hostnames=2 (possible WAF/IP block — Tor f… | n/a |
 | 21 | 🚦 Quality Gate — Live surface | — | no declared IO | — | `gate_live_statement`: no record | n/a |
 | 22 | 🛡️ WAF Bypass Recon & Header Rotation | 3 | ok | s_discord_notification | `waf_bypass`: no record | n/a |
 | 23 | 🔓 Port Scanning | 17 (1 nonempty) | ABSENT ×1 | s_diff_against_previous_scan, s_pipelin… | `port_scan`: OK — ports=1 | n/a |
@@ -63,7 +63,7 @@ Four facts per stage, read from that run rather than from the YAML's intentions:
 | 42 | 🔎 Content Discovery Fuzzing | 2 | ABSENT ×1 | count_findings | `smart_fuzzing`: empty — state=REQUESTS_EXECUTED_NO_MATCH findings=0 raw_matches=0 —… | n/a |
 | 43 | 🗺️ Parameter Intelligence | 2 | ok | s_late_fed_scanners_dalfox_corsy_crlfuz… | — | n/a |
 | 44 | 🎯 Late fed scanners (Dalfox + Corsy + CRLFuzz… | 4 | ok | — | `late_scanners`: no record | n/a |
-| 45 | 🔐 Priority host status → blocked_surface | 4 | ABSENT ×1 | — | `blocked_surface`: no record | n/a |
+| 45 | 🔐 Priority host status → blocked_surface | 5 | ABSENT ×2 | — | `blocked_surface`: no record | n/a |
 | 46 | 🔐 Access-Control Intelligence (V1) | — | no declared IO | — | — | n/a |
 | 47 | 🛡️ Smart 403 Bypass (bounded, after Access-Co… | 2 | ok | s_historical_pivot_bounded_validation_h… | — | n/a |
 | 48 | 🌐 Open Redirect Intelligence (V1) | — | no declared IO | — | — | n/a |
@@ -104,7 +104,7 @@ Four facts per stage, read from that run rather than from the YAML's intentions:
 | 83 | 📣 Discord Notification | — | no declared IO | — | `discord`: no record | n/a |
 | 84 | 🚦 Phase Failure Gate | — | no declared IO | — | — | n/a |
 
-39 declared outputs are unconfirmed: the reference run never produced them, so the gate warns rather than fails, and `docs/DATAFLOW_STAGES.md` lists each one as a work item with the run that would settle it.
+41 declared outputs are unconfirmed: the reference run never produced them, so the gate warns rather than fails, and `docs/DATAFLOW_STAGES.md` lists each one as a work item with the run that would settle it.
 
 
 ## How to read the On disk column

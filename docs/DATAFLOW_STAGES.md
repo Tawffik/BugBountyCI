@@ -21,9 +21,9 @@ output when a loop reads it on every run. Every row below is a candidate: open t
 writer and the reader before calling it a defect. The one class that is not a
 candidate is a `[HAND]` output, which was checked against the artifact by hand.
 
-- **Dead outputs: 147** — a stage writes a file no later stage reads. The quiet
+- **Dead outputs: 149** — a stage writes a file no later stage reads. The quiet
   defect: nothing fails, the file looks like work, and no finding can come from it.
-- **Phantom inputs: 6** — a stage reads a file no stage writes and the file
+- **Phantom inputs: 4** — a stage reads a file no stage writes and the file
   was absent at the end of the run. The stage either invented its input or failed silently.
 - **Order violations: 4** — a stage reads a file a later stage writes.
 - **Writer unresolved: 66** — read, present in the artifact, no producing
@@ -56,6 +56,7 @@ candidate is a `[HAND]` output, which was checked against the artifact by hand.
 | s_live_host_probing_fingerprinting | `live/waf.txt` |
 | s_live_host_probing_fingerprinting | `meta/httpx_verbose_diag.txt` |
 | s_live_host_probing_fingerprinting | `meta/scan_health_warning.txt` |
+| s_live_host_probing_fingerprinting | `live/live_asn.json` |
 | s_waf_bypass_recon_header_rotation | `waf_bypass/path_bypass.txt` |
 | s_waf_bypass_recon_header_rotation | `waf_bypass/waf_fingerprint.txt` |
 | s_port_scanning | `live/interesting_ranked.txt` |
@@ -152,6 +153,7 @@ candidate is a `[HAND]` output, which was checked against the artifact by hand.
 | s_priority_host_status_blocked_surface | `live/blocked_surface_summary.json` |
 | s_priority_host_status_blocked_surface | `live/priority_host_status_summary.json` |
 | s_priority_host_status_blocked_surface | `live/blocked_surface.jsonl` |
+| s_priority_host_status_blocked_surface | `meta/scope_rejections.jsonl` |
 | s_smart_403_bypass_bounded_after_access_co | `detection/smart_403_summary.json` |
 | s_mass_assignment | `detection/mass_assignment.json` |
 | s_cms_fingerprint_wordpress | `files/cms_findings.txt` |
@@ -185,9 +187,7 @@ candidate is a `[HAND]` output, which was checked against the artifact by hand.
 
 | Stage | File |
 |---|---|
-| s_live_host_probing_fingerprinting | `live/live_asn.json` |
 | s_information_disclosure_scan_git_backups | `js_deep/linkfinder_urls.txt` |
-| s_priority_host_status_blocked_surface | `meta/scope_rejections.jsonl` |
 | s_ai_agent_phase_2_payload_injection | `ai_agent/oob_correlation.jsonl` |
 | s_ai_agent_phase_3_xxe_check | `ai_agent/oob_correlation.jsonl` |
 | s_oob_check_interactsh | `ai_agent/oob_correlation.jsonl` |
@@ -214,7 +214,7 @@ Recorded 2026-12-15 from run `49539146847`. Each line below is a file a stage sa
 | s_asn_cidr_discovery | declares | `meta/asn_source.txt` | a run in which s_asn_cidr_discovery reaches it |
 | s_asn_cidr_discovery | declares | `subdomains/asn_cidrs.txt` | a run in which s_asn_cidr_discovery reaches it |
 | s_live_host_probing_fingerprinting | declares | `meta/httpx_verbose_diag.txt` | a run in which s_live_host_probing_fingerprinting reaches it |
-| s_live_host_probing_fingerprinting | reads | `live/live_asn.json` | a run in which s_live_host_probing_fingerprinting reaches it |
+| s_live_host_probing_fingerprinting | declares | `live/live_asn.json` | a run in which s_live_host_probing_fingerprinting reaches it |
 | s_waf_bypass_recon_header_rotation | reads | `live/hostname_targets.txt` | a run in which s_waf_bypass_recon_header_rotation reaches it |
 | s_port_scanning | declares | `subdomains/asn_ips_priority.txt` | a run in which s_port_scanning reaches it |
 | s_url_collection | declares | `meta/archive_cdx_diag.txt` | a run in which s_url_collection reaches it |
@@ -250,7 +250,7 @@ Recorded 2026-12-15 from run `49539146847`. Each line below is a file a stage sa
 | s_source_map_analysis | declares | `source_maps/secrets.txt` | a run in which s_source_map_analysis reaches it |
 | s_content_discovery_fuzzing | declares | `smart-fuzzing/fallback_status.json` | a run in which s_content_discovery_fuzzing reaches it |
 | s_priority_host_status_blocked_surface | declares | `live/priority_host_status_summary.json` | a run in which s_priority_host_status_blocked_surface reaches it |
-| s_priority_host_status_blocked_surface | reads | `meta/scope_rejections.jsonl` | a run in which s_priority_host_status_blocked_surface reaches it |
+| s_priority_host_status_blocked_surface | declares | `meta/scope_rejections.jsonl` | a run in which s_priority_host_status_blocked_surface reaches it |
 | s_screenshots | declares | `screenshots/index.csv` | a run in which s_screenshots reaches it |
 | s_ai_agent_phase_2_payload_injection | reads | `ai_agent/oob_correlation.jsonl` | a run in which s_ai_agent_phase_2_payload_injection reaches it |
 | s_ai_agent_phase_3_xxe_check | reads | `ai_agent/oob_correlation.jsonl` | a run in which s_ai_agent_phase_3_xxe_check reaches it |
@@ -464,7 +464,7 @@ id `s_live_host_probing_fingerprinting` · phase `live_probe` · continue-on-err
 Reads:
 - `live/live.json` ← s_live_host_probing_fingerprinting
 - `live/live.txt` ← s_live_host_probing_fingerprinting
-- `live/live_asn.json` ← NOBODY WRITES IT
+- `live/live_asn.json` ← s_live_host_probing_fingerprinting
 - `live/live_direct.json` ← s_live_host_probing_fingerprinting
 - `live/tech.json` ← s_create_results_directory
 - `live/unverified.txt` ← s_live_host_probing_fingerprinting
@@ -485,6 +485,7 @@ Writes:
 - `meta/httpx_verbose_diag.txt` → NOBODY READS IT (absent; expect present; not seen in run 49539146847)
 - `meta/live_probe_path.txt` → s_port_scanning (2 bytes; expect present; present in run 49539146847 (2 bytes))
 - `meta/scan_health_warning.txt` → NOBODY READS IT (2 bytes; expect present; present in run 49539146847 (2 bytes))
+- [HAND] `live/live_asn.json` → NOBODY READS IT (absent; expect present; hand: not seen in run 49539146847)
 
 ### 21. 🚦 Quality Gate — Live surface
 
@@ -1023,13 +1024,14 @@ id `s_priority_host_status_blocked_surface` · phase `blocked_surface` · contin
 Reads:
 - `fuel/403.txt` ← no writer visible [HAND: extractor blind spot]
 - `live/blocked_surface.jsonl` ← s_priority_host_status_blocked_surface
-- `meta/scope_rejections.jsonl` ← NOBODY WRITES IT
+- `meta/scope_rejections.jsonl` ← s_priority_host_status_blocked_surface
 
 Writes:
 - `live/blocked_surface.txt` → NOBODY READS IT (2 bytes; expect present; present in run 49539146847 (2 bytes))
 - `live/blocked_surface_summary.json` → NOBODY READS IT (8 bytes; expect present; present in run 49539146847 (8 bytes))
 - `live/priority_host_status_summary.json` → NOBODY READS IT (absent; expect present; not seen in run 49539146847)
 - [HAND] `live/blocked_surface.jsonl` → NOBODY READS IT (2 bytes; expect present; hand: present in run 49539146847 (2 bytes))
+- [HAND] `meta/scope_rejections.jsonl` → NOBODY READS IT (absent; expect present; hand: not seen in run 49539146847)
 
 ### 46. 🔐 Access-Control Intelligence (V1)
 

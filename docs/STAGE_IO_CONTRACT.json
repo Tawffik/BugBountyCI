@@ -1265,6 +1265,20 @@
       "lines": 1
      },
      "consumer": null
+    },
+    {
+     "path": "live/live_asn.json",
+     "expect": "present",
+     "enforce": "warn",
+     "verified": false,
+     "source": "hand",
+     "evidence": "hand: not seen in run 49539146847",
+     "last_run": {
+      "bytes": 0,
+      "lines": 0,
+      "absent": true
+     },
+     "consumer": null
     }
    ],
    "inputs": [
@@ -1294,8 +1308,8 @@
     },
     {
      "path": "live/live_asn.json",
-     "producer": null,
-     "kind": "phantom",
+     "producer": "s_live_host_probing_fingerprinting",
+     "kind": "intra_stage",
      "enforce": "warn",
      "evidence": "",
      "counted": null,
@@ -6260,6 +6274,20 @@
       "lines": 1
      },
      "consumer": null
+    },
+    {
+     "path": "meta/scope_rejections.jsonl",
+     "expect": "present",
+     "enforce": "warn",
+     "verified": false,
+     "source": "hand",
+     "evidence": "hand: not seen in run 49539146847",
+     "last_run": {
+      "bytes": 0,
+      "lines": 0,
+      "absent": true
+     },
+     "consumer": null
     }
    ],
    "inputs": [
@@ -6289,8 +6317,8 @@
     },
     {
      "path": "meta/scope_rejections.jsonl",
-     "producer": null,
-     "kind": "phantom",
+     "producer": "s_priority_host_status_blocked_surface",
+     "kind": "intra_stage",
      "enforce": "warn",
      "evidence": "",
      "counted": null,
