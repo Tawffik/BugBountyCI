@@ -1,0 +1,88 @@
+{
+  "run": {
+    "id": "49645843257",
+    "status": "completed",
+    "conclusion": "failure",
+    "head_sha": "3112156f7",
+    "created_at": "2026-12-15T20:58:37Z",
+    "updated_at": "2026-12-15T21:13:18Z"
+  },
+  "steps": {
+    "total": 93,
+    "failed": [
+      "\ud83e\udded Recon stage (S2+S3): the tools, the scope refusal, the artefacts, the coverage",
+      "\ud83d\udea6 Phase Failure Gate"
+    ],
+    "skipped": 61
+  },
+  "stages": {
+    "triage": {
+      "value": [
+        "0",
+        "0",
+        "0",
+        "0"
+      ],
+      "step": "0_\ud83d\udee1\ufe0f Full Autonomous Scan - doctolib.fr.txt"
+    },
+    "recon_coverage": {
+      "value": "{\"phase\": \"recon_stage\", \"status\": \"error\", \"detail\": \"hosts=107 live=64 refused=7 not_searched=1 failed_sources=0 aborted_at_cap=1 empty_sources=2\"}",
+      "step": "0_\ud83d\udee1\ufe0f Full Autonomous Scan - doctolib.fr.txt"
+    }
+  },
+  "collectors": {
+    "Initialized": {
+      "status": "empty",
+      "count": "0"
+    }
+  },
+  "artifact": {
+    "id": 16930592315,
+    "name": "results-49645843257-51-doctolib.fr",
+    "bytes": 60726,
+    "results": "/tmp/funnel-49645843257-_pwljmub/art/results/49645843257-51"
+  },
+  "gate": [],
+  "leads": {
+    "rows": 0,
+    "with_host": 0,
+    "with_evidence_ref": 0,
+    "by_type": {}
+  },
+  "triage": {
+    "final_report.json": {
+      "total_candidates": null,
+      "total_evidence": null,
+      "raw_signal_count": null,
+      "effective_signal_count_after_clustering": null,
+      "duplicate_clusters": 0,
+      "classification_counts": null,
+      "signal_precision": null
+    },
+    "triage_summary.json": {
+      "schema": "bugbountyci.triage_summary.v1",
+      "auto_confirmed": 0,
+      "validation_required": 0,
+      "leads": 0,
+      "observed": 0,
+      "note": "CONFIRMED is reserved for human verification \u2014 not emitted by this script"
+    }
+  },
+  "recon": {
+    "refusals": 7,
+    "refusal_kinds": {
+      "excluded": 7
+    },
+    "not_searched": [
+      "chaos"
+    ],
+    "notes": [
+      "no programme-supplied domain-ownership oracle is consulted: the published scope rows and each host's own answer are the only authorities this stage uses"
+    ]
+  },
+  "exporter": {
+    "exit": 0,
+    "last_line": "[+] handoff: /tmp/funnel-49645843257-_pwljmub/handoff (assets=0, leads=0, refused=0)"
+  },
+  "work_dir": "/tmp/funnel-49645843257-_pwljmub"
+}

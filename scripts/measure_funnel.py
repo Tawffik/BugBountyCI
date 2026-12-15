@@ -53,18 +53,46 @@ def api(path, token, raw=False):
     return data if raw else json.loads(data.decode())
 
 
+class _DropAuthOnRedirect(urllib.request.HTTPRedirectHandler):
+    """Artifact zips redirect to signed object storage, which rejects a forwarded Authorization header.
+
+    Without this the download fails with `403 Server failed to authenticate the request`, which reads like a
+    token problem and is not one: the token is fine, the header is being carried somewhere it must not go.
+    """
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        new = super().redirect_request(req, fp, code, msg, headers, newurl)
+        if new is not None and "api.github.com" not in newurl:
+            for store in (new.headers, new.unredirected_hdrs):
+                for key in [k for k in store if k.lower() == "authorization"]:
+                    store.pop(key, None)
+        return new
+
+
 def download(url, token, dest):
+    opener = urllib.request.build_opener(_DropAuthOnRedirect)
     req = urllib.request.Request(url, headers={"Authorization": "token " + token})
-    with urllib.request.urlopen(req, timeout=300) as r, open(dest, "wb") as fh:
+    with opener.open(req, timeout=300) as r, open(dest, "wb") as fh:
         fh.write(r.read())
+
+
+def _texts(logdir):
+    """Every .txt under the log directory, in order.
+
+    A completed run is archived as one file per step; a failed run is archived as one combined log plus
+    system.txt. Walking instead of listing means the same code reads both, which matters because the runs worth
+    measuring are usually the failed ones.
+    """
+    for root, dirs, files in os.walk(logdir):
+        dirs.sort()
+        for name in sorted(files):
+            if name.endswith(".txt"):
+                yield name, os.path.join(root, name)
 
 
 def grep_steps(logdir, patterns):
     out = {}
-    for name in sorted(os.listdir(logdir)):
-        path = os.path.join(logdir, name)
-        if not os.path.isfile(path):
-            continue
+    for name, path in _texts(logdir):
         try:
             text = open(path, encoding="utf-8", errors="replace").read()
         except OSError:
@@ -81,10 +109,8 @@ def grep_steps(logdir, patterns):
 def collectors(logdir):
     """Per-collector URL counts, from the URL Collection step's own summary lines."""
     found = {}
-    for name in os.listdir(logdir):
-        if "URL Collection" not in name:
-            continue
-        text = open(os.path.join(logdir, name), encoding="utf-8", errors="replace").read()
+    for name, path in _texts(logdir):
+        text = open(path, encoding="utf-8", errors="replace").read()
         for m in re.finditer(r"^\S+\s+(\w+)\s+(ok|broken|absent|not_configured|empty)\s*\(?(\d+)?\)?", text, re.M):
             found.setdefault(m.group(1), {"status": m.group(2), "count": m.group(3) or "0"})
     return found
@@ -110,13 +136,13 @@ def measure(run_id, token, repo_dir=None):
         logdir = os.path.join(work, "logs")
         with zipfile.ZipFile(logs_zip) as z:
             z.extractall(logdir)
-        entries = [e for e in os.listdir(logdir) if os.path.isdir(os.path.join(logdir, e))]
-        top = os.path.join(logdir, entries[0]) if entries else logdir
-        out["stages"] = grep_steps(top, PATTERNS)
-        out["collectors"] = collectors(top)
-        for name in os.listdir(top):
-            if "Phase Failure Gate" in name:
-                text = open(os.path.join(top, name), encoding="utf-8", errors="replace").read()
+        out["stages"] = grep_steps(logdir, PATTERNS)
+        out["collectors"] = collectors(logdir)
+        for name, path in _texts(logdir):
+            if "Phase Failure Gate" not in name and "system" not in name:
+                continue
+            text = open(path, encoding="utf-8", errors="replace").read()
+            if "did not measure what it reports" in text or "phase failure gate" in text:
                 out["gate"] = [l.split("##[error]", 1)[1].strip() for l in text.splitlines() if "##[error]" in l]
         arts = api(f"/repos/{REPO}/actions/runs/{run_id}/artifacts", token).get("artifacts", [])
         if arts:
