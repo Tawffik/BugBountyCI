@@ -23,15 +23,15 @@ Four facts per stage, read from that run rather than from the YAML's intentions:
 | 2 | ⚡ Setup Go | — | no declared IO | — | — | n/a |
 | 3 | 🐍 Setup Python | — | no declared IO | — | — | n/a |
 | 4 | 🔒 Verify Target Is In Authorized Scope | — | no declared IO | — | `scope_verify`: no record | n/a |
-| 5 | 🧭 Recon stage (S2+S3): the tools, the scope r… | — | no declared IO | — | `recon_stage`: no record | n/a |
-| 6 | ✅ Environment Validation | — | no declared IO | — | `env_validation`: no record | n/a |
-| 7 | 🧅 Setup Tor Proxy (optional fallback — DIRECT… | — | no declared IO | — | `tor_setup`: no record | n/a |
-| 8 | 📦 Install System Dependencies | — | no declared IO | — | `install_system`: no record | n/a |
-| 9 | 🩺 Target Health Check | — | no declared IO | — | `target_health`: no record | n/a |
-| 10 | 🗄️ Cache Go Toolchain | — | no declared IO | — | — | n/a |
-| 11 | 📦 Install Go Tools | — | no declared IO | — | `install_go`: no record | n/a |
-| 12 | 📦 Install Python Packages | — | no declared IO | — | `install_python`: no record | n/a |
-| 13 | ✅ Verify Tools | — | no declared IO | — | `verify_tools`: no record | n/a |
+| 5 | ✅ Environment Validation | — | no declared IO | — | `env_validation`: no record | n/a |
+| 6 | 🧅 Setup Tor Proxy (optional fallback — DIRECT… | — | no declared IO | — | `tor_setup`: no record | n/a |
+| 7 | 📦 Install System Dependencies | — | no declared IO | — | `install_system`: no record | n/a |
+| 8 | 🩺 Target Health Check | — | no declared IO | — | `target_health`: no record | n/a |
+| 9 | 🗄️ Cache Go Toolchain | — | no declared IO | — | — | n/a |
+| 10 | 📦 Install Go Tools | — | no declared IO | — | `install_go`: no record | n/a |
+| 11 | 📦 Install Python Packages | — | no declared IO | — | `install_python`: no record | n/a |
+| 12 | ✅ Verify Tools | — | no declared IO | — | `verify_tools`: no record | n/a |
+| 13 | 🧭 Recon stage (S2+S3): the tools, the scope r… | — | no declared IO | — | `recon_stage`: no record | n/a |
 | 14 | 🔄 Check For Newer Tool Versions | 1 | ABSENT ×1 | — | `tool_versions`: no record | n/a |
 | 15 | 📂 Create Results Directory | 21 | ABSENT ×21 | count_findings, s_asn_cidr_discovery, s… | `results_dir`: no record | n/a |
 | 16 | 🗄️ Restore Previous Scan Snapshot (Diff Mode) | — | no declared IO | — | — | n/a |

@@ -50,7 +50,14 @@ import subprocess
 import sys
 import tempfile
 
-TOOLS = ("subfinder", "amass", "chaos", "gau", "katana", "waybackurls", "httpx", "dnsx")
+# Two sets, because they answer different questions. A required tool's absence is a hard stop: without it the
+# stage cannot produce what it promises. An optional tool's absence does not stop the run, but it is written into
+# the coverage file with the reason, in the same place and the same shape as the sources that were searched - a
+# coverage file that lists four sources and silently omits the three tools it could not run is the same defect as
+# a green run that never ran a scanner.
+REQUIRED_TOOLS = ("subfinder", "httpx", "dnsx", "katana", "gau")
+OPTIONAL_TOOLS = ("chaos", "amass", "waybackurls")
+TOOLS = REQUIRED_TOOLS + OPTIONAL_TOOLS
 
 # Passive discovery: these query third-party indexes, not the target, so they take no pacing flag.
 DISCOVERY = (
@@ -87,8 +94,12 @@ def tool_report():
     return out
 
 
-def missing_tools():
-    return [n for n, p, _ in tool_report() if not p]
+def missing_required():
+    return [n for n, p, _ in tool_report() if not p and n in REQUIRED_TOOLS]
+
+
+def unavailable_optional():
+    return [n for n, p, _ in tool_report() if not p and n in OPTIONAL_TOOLS]
 
 
 # ---------------------------------------------------------------- scope, before any request
@@ -129,7 +140,7 @@ def _pattern_matches(host: str, pattern: str) -> bool:
     return re.fullmatch(re.escape(p).replace(r"\*", ".*"), h) is not None
 
 
-def scope_verdict(host: str, rows) -> tuple[bool, str, dict, str]:
+def scope_verdict(host: str, rows, path: str | None = None) -> tuple[bool, str, dict, str]:
     """(allowed, reason, row, kind). An exclusion is checked before an inclusion: the programme's own list wins.
 
     kind is "excluded", "in-scope" or "unnamed". A host is allowed only by its own in-scope row, and only
@@ -144,8 +155,13 @@ def scope_verdict(host: str, rows) -> tuple[bool, str, dict, str]:
             continue
         source, as_of = row.get("source"), row.get("as_of")
         if row.get("in_scope") is False:
+            # A row that names a path excludes that path, not the host: the programme's CSV carries one of these
+            # (an out-of-scope URL on an in-scope host), and refusing the whole host would refuse in-scope surface.
+            prefix = str(row.get("path_prefix") or "")
+            if prefix and (path is None or not path.startswith(prefix)):
+                continue
             if excluded is None:
-                excluded = (name, source or "no source", as_of or "no date")
+                excluded = (name + (f" path {prefix}" if prefix else ""), source or "no source", as_of or "no date")
             continue
         if row.get("in_scope") is not True:
             continue
@@ -201,23 +217,28 @@ def main(argv=None) -> int:
     if args.check_tools:
         missing = []
         for name, path, version in tool_report():
-            print(f"{name:12s} {'MISSING' if not path else path}  {version}")
-            if not path:
+            kind = "required" if name in REQUIRED_TOOLS else "optional"
+            print(f"{name:12s} {kind:8s} {'MISSING' if not path else path}  {version}")
+            if not path and kind == "required":
                 missing.append(name)
         if missing:
             print(json.dumps({"phase": "recon_stage", "status": "error",
-                              "detail": "missing tools: " + ", ".join(missing)}))
+                              "detail": "missing required tools: " + ", ".join(missing)}))
             return 2
+        gone = unavailable_optional()
+        if gone:
+            print(json.dumps({"phase": "recon_stage", "status": "ok",
+                              "detail": "optional tools not installed, recorded in coverage: " + ", ".join(gone)}))
         return 0
 
     if not args.domain or not args.out:
         ap.error("--domain and --out are required unless --check-tools or --self-test")
 
-    missing = missing_tools()
+    missing = missing_required()
     if missing:
-        # A smaller answer that looks complete is worse than no answer.
+        # A smaller answer that looks complete is worse than no answer. No flag turns this off.
         print(json.dumps({"phase": "recon_stage", "status": "error",
-                          "detail": "missing tools: " + ", ".join(missing)}))
+                          "detail": "missing required tools: " + ", ".join(missing)}))
         return 2
 
     date = args.date or today()
@@ -233,11 +254,16 @@ def main(argv=None) -> int:
                 "max_bundles": args.max_bundles}
 
     for name, path, version in tool_report():
-        coverage["tools"].append({"tool": name, "path": path, "version": version})
+        coverage["tools"].append({"tool": name, "set": "required" if name in REQUIRED_TOOLS else "optional",
+                                  "path": path or "", "version": version})
 
     # 1. discovery
     found: dict[str, set[str]] = {}
     for name, template in DISCOVERY:
+        if not shutil.which(name):
+            coverage["not_searched"].append(
+                {"source": name, "reason": f"not searched: {name} is an optional tool and is not installed"})
+            continue
         if name == "chaos" and not os.environ.get("CHAOS_KEY"):
             coverage["not_searched"].append(
                 {"source": name, "reason": "CHAOS_KEY is not set, so chaos was not searched"})
@@ -337,6 +363,10 @@ def main(argv=None) -> int:
         fh.write("endpoint\ttakes\treturns\tsource\tbundle_sha256\tbundle_date\n")
         urls: dict[str, set[str]] = {}
         for name, template in URL_SOURCES:
+            if not shutil.which(name):
+                coverage["not_searched"].append(
+                    {"source": name, "reason": f"not searched: {name} is an optional tool and is not installed"})
+                continue
             if name == "katana" and not live_hosts:
                 coverage["not_searched"].append(
                     {"source": name, "reason": "katana needs a live host and none answered"})
@@ -355,7 +385,7 @@ def main(argv=None) -> int:
                                         "status": "ok" if ok else "failed", "exit": code,
                                         "count": len(got), "stderr": (stderr or "").strip()[:400]})
         for u in sorted(urls):
-            ok, reason, _row, kind = scope_verdict(_host_of(u), rows)
+            ok, reason, _row, kind = scope_verdict(_host_of(u), rows, _path_of(u))
             if not ok:
                 coverage["refusals"].append({"host": _host_of(u), "url": u, "reason": reason,
                                              "kind": kind, "sources": sorted(urls[u]), "sent": 0})
@@ -428,6 +458,14 @@ def _merge_refusals(items):
         out.append(cur)
     out.sort(key=lambda r: r["host"])
     return out
+
+
+def _path_of(url: str) -> str:
+    try:
+        from urllib.parse import urlparse
+        return urlparse(url).path or "/"
+    except Exception:  # noqa: BLE001
+        return "/"
 
 
 def _host_of(url: str) -> str:

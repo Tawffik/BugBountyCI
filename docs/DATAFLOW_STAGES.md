@@ -644,37 +644,31 @@ id `s_verify_target_is_in_authorized_scope` · phase `scope_verify`
 
 No declared IO.
 
-### 5. 🧭 Recon stage (S2+S3): the tools, the scope refusal, the artefacts, the coverage
-
-id `s_recon_stage` · phase `recon_stage`
-
-No declared IO.
-
-### 6. ✅ Environment Validation
+### 5. ✅ Environment Validation
 
 id `s_environment_validation` · phase `env_validation`
 
 No declared IO.
 
-### 7. 🧅 Setup Tor Proxy (optional fallback — DIRECT is primary on sengi)
+### 6. 🧅 Setup Tor Proxy (optional fallback — DIRECT is primary on sengi)
 
 id `s_setup_tor_proxy_optional_fallback_direct` · phase `tor_setup` · continue-on-error
 
 No declared IO.
 
-### 8. 📦 Install System Dependencies
+### 7. 📦 Install System Dependencies
 
 id `s_install_system_dependencies` · phase `install_system` · continue-on-error
 
 No declared IO.
 
-### 9. 🩺 Target Health Check
+### 8. 🩺 Target Health Check
 
 id `s_target_health_check` · phase `target_health` · continue-on-error
 
 No declared IO.
 
-### 10. 🗄️ Cache Go Toolchain
+### 9. 🗄️ Cache Go Toolchain
 
 id `tool_cache`
 
@@ -682,24 +676,30 @@ id `tool_cache`
 
 No declared IO.
 
-### 11. 📦 Install Go Tools
+### 10. 📦 Install Go Tools
 
 id `s_install_go_tools` · phase `install_go` · continue-on-error
 
 No declared IO.
 
-### 12. 📦 Install Python Packages
+### 11. 📦 Install Python Packages
 
 id `s_install_python_packages` · phase `install_python` · continue-on-error
 
 No declared IO.
 
-### 13. ✅ Verify Tools
+### 12. ✅ Verify Tools
 
 id `s_verify_tools` · phase `verify_tools` · continue-on-error
 
 Reads:
 - `meta/toolchain.json` ← toolchain_check
+
+### 13. 🧭 Recon stage (S2+S3): the tools, the scope refusal, the artefacts, the coverage
+
+id `s_recon_stage` · phase `recon_stage`
+
+No declared IO.
 
 ### 14. 🔄 Check For Newer Tool Versions
 

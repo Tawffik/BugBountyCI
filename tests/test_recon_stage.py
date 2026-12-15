@@ -225,3 +225,46 @@ def test_the_recon_step_provisions_the_scope_secret_and_stops_if_it_cannot():
         assert body.index(guard) < stage_at, guard
     # and the step is off unless a dispatch asks for it
     assert step.get("if") == "${{ env.BB_RECON_STAGE == 'true' }}"
+
+
+def test_an_optional_tool_missing_does_not_stop_the_run_but_is_recorded(tmp_path):
+    """chaos, amass and waybackurls are not installed. Their absence is a coverage line, not a dead run."""
+    bindir, scopedir = build(tmp_path, overrides={"curl": "printf ''"}, omit=("amass",))
+    r = run(tmp_path, bindir, scopedir, stub_path_only=True)
+    assert r.returncode == 0, r.stdout + r.stderr
+    cov = json.loads((tmp_path / "out" / "COVERAGE-2026-12-15.json").read_text())
+    skipped = {x["source"]: x["reason"] for x in cov["not_searched"]}
+    assert "amass" in skipped and "optional tool" in skipped["amass"]
+    sets = {t["tool"]: t["set"] for t in cov["tools"]}
+    assert sets["amass"] == "optional" and sets["subfinder"] == "required"
+    # and the sources it could search are still counted
+    assert any(s["source"] == "subfinder" and s["count"] for s in cov["sources"])
+
+
+def test_a_required_tool_missing_is_a_hard_stop_naming_the_set(tmp_path):
+    bindir, scopedir = build(tmp_path, omit=("gau",))
+    r = run(tmp_path, bindir, scopedir, stub_path_only=True)
+    assert r.returncode == 2
+    assert "missing required tools" in r.stdout and "gau" in r.stdout
+
+
+def test_a_path_scoped_exclusion_refuses_the_path_not_the_host(tmp_path):
+    """TikTok's CSV excludes one URL (developers.tiktok.com/minis/) on an otherwise in-scope host."""
+    bindir, scopedir = build(tmp_path, overrides={
+        "gau": "printf 'https://good.example/private/x\\nhttps://good.example/open\\n'",
+    })
+    (scopedir / "published_scope.yaml").write_text(
+        "hosts:\n"
+        "  - host: good.example\n    program: demo\n    in_scope: true\n    rules_read: true\n"
+        "    source: https://example/programme\n    as_of: 2026-12-15\n"
+        "  - host: good.example\n    path_prefix: /private/\n    program: demo\n    in_scope: false\n"
+        "    rules_read: true\n    source: https://example/programme\n    as_of: 2026-12-15\n")
+    r = run(tmp_path, bindir, scopedir)
+    assert r.returncode == 0, r.stdout + r.stderr
+    live = (tmp_path / "out" / "S2-live-2026-12-15.tsv").read_text()
+    assert "good.example\tlive" in live, "the host must stay in scope"
+    eps = (tmp_path / "out" / "S3-endpoints-2026-12-15.tsv").read_text()
+    assert "/open" in eps
+    assert "/private/x" not in eps, "the excluded path reached the inventory"
+    cov = json.loads((tmp_path / "out" / "COVERAGE-2026-12-15.json").read_text())
+    assert any("path /private/" in x["reason"] for x in cov["refusals"])

@@ -129,24 +129,6 @@
     },
     {
       "order": 5,
-      "id": "s_recon_stage",
-      "name": "\ud83e\udded Recon stage (S2+S3): the tools, the scope refusal, the artefacts, the coverage",
-      "phase": "recon_stage",
-      "phase_source": "workflow",
-      "continue_on_error": false,
-      "has_shell": true,
-      "uses": null,
-      "run": {
-        "status": null,
-        "detail": null,
-        "statement": null,
-        "conclusion": null
-      },
-      "outputs": [],
-      "inputs": []
-    },
-    {
-      "order": 6,
       "id": "s_environment_validation",
       "name": "\u2705 Environment Validation",
       "phase": "env_validation",
@@ -164,7 +146,7 @@
       "inputs": []
     },
     {
-      "order": 7,
+      "order": 6,
       "id": "s_setup_tor_proxy_optional_fallback_direct",
       "name": "\ud83e\uddc5 Setup Tor Proxy (optional fallback \u2014 DIRECT is primary on sengi)",
       "phase": "tor_setup",
@@ -182,7 +164,7 @@
       "inputs": []
     },
     {
-      "order": 8,
+      "order": 7,
       "id": "s_install_system_dependencies",
       "name": "\ud83d\udce6 Install System Dependencies",
       "phase": "install_system",
@@ -200,7 +182,7 @@
       "inputs": []
     },
     {
-      "order": 9,
+      "order": 8,
       "id": "s_target_health_check",
       "name": "\ud83e\ude7a Target Health Check",
       "phase": "target_health",
@@ -218,7 +200,7 @@
       "inputs": []
     },
     {
-      "order": 10,
+      "order": 9,
       "id": "tool_cache",
       "name": "\ud83d\uddc4\ufe0f Cache Go Toolchain",
       "phase": null,
@@ -236,7 +218,7 @@
       "inputs": []
     },
     {
-      "order": 11,
+      "order": 10,
       "id": "s_install_go_tools",
       "name": "\ud83d\udce6 Install Go Tools",
       "phase": "install_go",
@@ -254,7 +236,7 @@
       "inputs": []
     },
     {
-      "order": 12,
+      "order": 11,
       "id": "s_install_python_packages",
       "name": "\ud83d\udce6 Install Python Packages",
       "phase": "install_python",
@@ -272,7 +254,7 @@
       "inputs": []
     },
     {
-      "order": 13,
+      "order": 12,
       "id": "s_verify_tools",
       "name": "\u2705 Verify Tools",
       "phase": "verify_tools",
@@ -302,6 +284,24 @@
           }
         }
       ]
+    },
+    {
+      "order": 13,
+      "id": "s_recon_stage",
+      "name": "\ud83e\udded Recon stage (S2+S3): the tools, the scope refusal, the artefacts, the coverage",
+      "phase": "recon_stage",
+      "phase_source": "workflow",
+      "continue_on_error": false,
+      "has_shell": true,
+      "uses": null,
+      "run": {
+        "status": null,
+        "detail": null,
+        "statement": null,
+        "conclusion": null
+      },
+      "outputs": [],
+      "inputs": []
     },
     {
       "order": 14,
