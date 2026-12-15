@@ -87,6 +87,11 @@ phase_begin() {
   mkdir -p "$rd/logs" "$rd/meta/phases"
   rm -f "$rd/meta/phases/${phase}.json"
   date -u +%Y-%m-%dT%H:%M:%SZ > "$rd/logs/.started-${phase}"
+  # bb_timeout labels its record with these. Set here rather than at each call
+  # site, because a call site that forgets the label is a call whose abort is
+  # recorded against nobody.
+  BB_RD="$rd"
+  BB_PHASE="$phase"
 }
 
 phase_require() {
@@ -181,4 +186,45 @@ phase_require_statement() {
   fi
   rm -f "$rd/logs/.started-${phase}"
   return 0
+}
+
+
+# A tool killed at its own timeout and a tool that ran and found nothing print the same
+# green. `timeout` exits 124 when it kills, and `|| true` deletes that difference before
+# anyone can read it: on run 49539146847 the cloud-origin stage ran exactly 300 seconds -
+# CloudFail's own cap, nothing else - was killed at the wall, and GitHub recorded SUCCESS.
+# A reader concludes it found nothing, when it never completed one query.
+#
+# So every bounded tool call in the workflow goes through bb_timeout. It records the
+# outcome first, then behaves exactly like timeout: same stdout, same stderr, same exit
+# code, so no call site changes meaning. Three outcomes, and the record says which:
+#
+#   OK       exited 0
+#   FAILED   exited non-zero, and not by being killed
+#   ABORTED  killed at the cap - timeout's own exit 124
+#
+# The record is logs/timeouts.tsv and the Phase Failure Gate counts it and prints the
+# ABORTED number, so a green run with four killed tools cannot read as a clean sweep.
+# Tolerating a failure still means `|| true`; what changes is that the tolerance no
+# longer erases the difference between empty and aborted.
+bb_timeout() {
+  # bb_timeout <seconds> <command>...
+  local secs="$1"; shift
+  local rd="${BB_RD:-}" label="${BB_PHASE:-unknown}"
+  local start rc dur outcome
+  start=$(date +%s)
+  timeout "$secs" "$@"
+  rc=$?
+  dur=$(( $(date +%s) - start ))
+  if [ "$rc" -eq 124 ]; then outcome=ABORTED
+  elif [ "$rc" -eq 0 ]; then outcome=OK
+  else outcome=FAILED
+  fi
+  if [ -n "$rd" ]; then
+    mkdir -p "$rd/logs"
+    printf '%s\t%s\t%s\t%s\t%s\t%s\n' \
+      "$label" "$secs" "$dur" "$rc" "$outcome" "$(printf '%s ' "$@" | cut -c1-120)" \
+      >> "$rd/logs/timeouts.tsv"
+  fi
+  return "$rc"
 }

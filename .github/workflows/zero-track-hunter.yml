@@ -1033,15 +1033,15 @@ jobs:
           # depends on getting real time per the adaptive-timeout fix above).
           # subfinder -all in particular is documented as much slower than
           # its default source set.
-          timeout 180 subfinder -d "$TARGET" -silent -all -o "$RD/subdomains/subfinder.txt" 2>>"$RD/logs/subfinder.log" || { rc=$?; echo "phase subdomain-enum/subfinder exit $rc" >> "$RD/logs/phase_failures.txt"; }
+          bb_timeout 180 subfinder -d "$TARGET" -silent -all -o "$RD/subdomains/subfinder.txt" 2>>"$RD/logs/subfinder.log" || { rc=$?; echo "phase subdomain-enum/subfinder exit $rc" >> "$RD/logs/phase_failures.txt"; }
           echo "🔍 Assetfinder..."
-          timeout 90 assetfinder --subs-only "$TARGET" > "$RD/subdomains/assetfinder.txt" 2>>"$RD/logs/assetfinder.log" || true
+          bb_timeout 90 assetfinder --subs-only "$TARGET" > "$RD/subdomains/assetfinder.txt" 2>>"$RD/logs/assetfinder.log" || true
           echo "🔍 crt.sh..."
           curl -s --max-time 30 "https://crt.sh/?q=%25.${TARGET}&output=json" | jq -r '.[].name_value' 2>/dev/null | tr ',' '\n' | sed 's/^\*\.//' | sort -u > "$RD/subdomains/crtsh.txt" 2>/dev/null || true
           echo "🔍 Findomain (passive)..."
           : > "$RD/subdomains/findomain.txt"
           if command -v findomain >/dev/null 2>&1; then
-            timeout 120 findomain -t "$TARGET" -q -u "$RD/subdomains/findomain.txt" 2>>"$RD/logs/findomain.log" || true
+            bb_timeout 120 findomain -t "$TARGET" -q -u "$RD/subdomains/findomain.txt" 2>>"$RD/logs/findomain.log" || true
           else
             echo "⚠️ findomain not installed - skipping"
           fi
@@ -1050,7 +1050,7 @@ jobs:
           : > "$RD/subdomains/chaos.txt"
           if [ -n "${{ env.PDCP_API_KEY }}" ] && command -v chaos >/dev/null 2>&1; then
             export PDCP_API_KEY="${{ env.PDCP_API_KEY }}"
-            timeout 120 chaos -d "$TARGET" -silent -o "$RD/subdomains/chaos.txt" 2>>"$RD/logs/chaos.log" || true
+            bb_timeout 120 chaos -d "$TARGET" -silent -o "$RD/subdomains/chaos.txt" 2>>"$RD/logs/chaos.log" || true
           else
             echo "⚠️ chaos skipped (missing PDCP_API_KEY or binary)"
           fi
@@ -1062,7 +1062,7 @@ jobs:
           # can never blow this step's budget the way the old DNS brute-force
           # bug once did (see BUGFIX 2 below).
           if command -v amass >/dev/null 2>&1; then
-            timeout 300 amass enum -passive -d "$TARGET" -o "$RD/subdomains/amass.txt" 2>>"$RD/logs/amass.log" || { rc=$?; echo "phase subdomain-enum/amass exit $rc" >> "$RD/logs/phase_failures.txt"; }
+            bb_timeout 300 amass enum -passive -d "$TARGET" -o "$RD/subdomains/amass.txt" 2>>"$RD/logs/amass.log" || { rc=$?; echo "phase subdomain-enum/amass exit $rc" >> "$RD/logs/phase_failures.txt"; }
           else
             echo "⚠️ amass not installed - skipping (see logs/tool_install.log)"
             touch "$RD/subdomains/amass.txt"
@@ -1138,7 +1138,7 @@ jobs:
             # script before it ever reached the merge/resolve/alterx code below -
             # meaning all_subs.txt never got created at all. "timeout 240" guarantees
             # this can never happen again, no matter how slow DNS resolution is.
-            [ -s $RD/.tmp/dns_list.txt ] && timeout 240 bash -c "sed \"s/\\\$/.${TARGET}/\" $RD/.tmp/dns_list.txt | dnsx -silent -a -cname -resp -t 200 | awk '{print \$1}'" > "$RD/subdomains/dns_brute.txt" 2>>"$RD/logs/dnsx.log" || true
+            [ -s $RD/.tmp/dns_list.txt ] && bb_timeout 240 bash -c "sed \"s/\\\$/.${TARGET}/\" $RD/.tmp/dns_list.txt | dnsx -silent -a -cname -resp -t 200 | awk '{print \$1}'" > "$RD/subdomains/dns_brute.txt" 2>>"$RD/logs/dnsx.log" || true
           fi
 
           echo "🔄 Merging passive sources..."
@@ -1227,7 +1227,7 @@ jobs:
 
           echo "🧬 Generating smart permutations (alterx) from confirmed hosts..."
           if [ -s "$RD/subdomains/resolved.txt" ] && command -v alterx >/dev/null; then
-            timeout 180 bash -c "alterx -l \"$RD/subdomains/resolved.txt\" -silent | dnsx -silent -resp -a -t 50 | awk '{print \$1}' | sort -u" > "$RD/subdomains/permutations_resolved.txt" 2>>"$RD/logs/alterx.log" || touch "$RD/subdomains/permutations_resolved.txt"
+            bb_timeout 180 bash -c "alterx -l \"$RD/subdomains/resolved.txt\" -silent | dnsx -silent -resp -a -t 50 | awk '{print \$1}' | sort -u" > "$RD/subdomains/permutations_resolved.txt" 2>>"$RD/logs/alterx.log" || touch "$RD/subdomains/permutations_resolved.txt"
             echo "   +$(wc -l < "$RD/subdomains/permutations_resolved.txt" 2>/dev/null || echo 0) new hosts from permutation"
           else
             touch "$RD/subdomains/permutations_resolved.txt"
@@ -1279,7 +1279,7 @@ jobs:
             # at all, which nothing else in this pipeline would ever find.
             : > $RD/.tmp/asn_cidrs.txt
             echo "🌐 asnmap DIRECT by domain..."
-            timeout 90 asnmap -d "${{ env.TARGET }}" -silent -o $RD/.tmp/asn_cidrs.txt 2>>"$RD/logs/asnmap.log" || true
+            bb_timeout 90 asnmap -d "${{ env.TARGET }}" -silent -o $RD/.tmp/asn_cidrs.txt 2>>"$RD/logs/asnmap.log" || true
             # Fallback: resolve apex/www and query by IP (often works when -d is empty)
             if [ ! -s $RD/.tmp/asn_cidrs.txt ]; then
               echo "⚠️ asnmap -d empty — trying IP-based lookup from DNS + resolved hosts..."
@@ -1297,12 +1297,12 @@ jobs:
               sort -u $RD/.tmp/asn_ips_seed.txt -o $RD/.tmp/asn_ips_seed.txt 2>/dev/null || true
               echo "ℹ️ asnmap IP seeds: $(wc -l < $RD/.tmp/asn_ips_seed.txt 2>/dev/null || echo 0)" | tee -a "$RD/logs/asnmap.log"
               if [ -s $RD/.tmp/asn_ips_seed.txt ]; then
-                timeout 90 asnmap -i $RD/.tmp/asn_ips_seed.txt -silent -o $RD/.tmp/asn_cidrs.txt 2>>"$RD/logs/asnmap.log" || true
+                bb_timeout 90 asnmap -i $RD/.tmp/asn_ips_seed.txt -silent -o $RD/.tmp/asn_cidrs.txt 2>>"$RD/logs/asnmap.log" || true
               fi
             fi
             if [ ! -s $RD/.tmp/asn_cidrs.txt ]; then
               echo "⚠️ asnmap DIRECT still empty — trying Tor..."
-              timeout 60 proxychains4 -q asnmap -d "${{ env.TARGET }}" -silent -o $RD/.tmp/asn_cidrs.txt 2>>"$RD/logs/asnmap.log" || true
+              bb_timeout 60 proxychains4 -q asnmap -d "${{ env.TARGET }}" -silent -o $RD/.tmp/asn_cidrs.txt 2>>"$RD/logs/asnmap.log" || true
             fi
             attempt=1
             while [ ! -s $RD/.tmp/asn_cidrs.txt ] && [ "$attempt" -le 2 ]; do
@@ -1319,18 +1319,18 @@ jobs:
               echo "⚠️ asnmap attempt $attempt returned nothing with no error logged - forcing a fresh Tor circuit and retrying (attempt $((attempt+1))/3)..."
               sudo pkill -HUP -x tor 2>/dev/null || true
               sleep 8
-              timeout 60 proxychains4 -q asnmap -d "${{ env.TARGET }}" -silent -o $RD/.tmp/asn_cidrs.txt 2>>"$RD/logs/asnmap.log" || true
+              bb_timeout 60 proxychains4 -q asnmap -d "${{ env.TARGET }}" -silent -o $RD/.tmp/asn_cidrs.txt 2>>"$RD/logs/asnmap.log" || true
               attempt=$((attempt + 1))
             done
             if [ -s $RD/.tmp/asn_cidrs.txt ]; then
               sort -u $RD/.tmp/asn_cidrs.txt -o "$RD/subdomains/asn_cidrs.txt"
               cp "$RD/subdomains/asn_cidrs.txt" $RD/.tmp/asn_cidrs.txt
               echo "ℹ️ ASN CIDRs saved: $(wc -l < "$RD/subdomains/asn_cidrs.txt") ranges"
-              timeout 150 naabu -l $RD/.tmp/asn_cidrs.txt -top-ports 100 -exclude-cdn -silent -rate 800 -c 20 2>>"$RD/logs/naabu.log" \
+              bb_timeout 150 naabu -l $RD/.tmp/asn_cidrs.txt -top-ports 100 -exclude-cdn -silent -rate 800 -c 20 2>>"$RD/logs/naabu.log" \
                 | awk -F: '{print "https://"$1":"$2}' > "$RD/subdomains/asn_ips.txt" || true
               if [ ! -s "$RD/subdomains/asn_ips.txt" ]; then
                 echo "⚠️ naabu DIRECT on CIDRs empty — one Tor retry (low rate)..."
-                timeout 90 proxychains4 -q naabu -l $RD/.tmp/asn_cidrs.txt -top-ports 50 -exclude-cdn -silent -rate 200 -c 5 2>>"$RD/logs/naabu.log" \
+                bb_timeout 90 proxychains4 -q naabu -l $RD/.tmp/asn_cidrs.txt -top-ports 50 -exclude-cdn -silent -rate 200 -c 5 2>>"$RD/logs/naabu.log" \
                   | awk -F: '{print "https://"$1":"$2}' > "$RD/subdomains/asn_ips.txt" || true
               fi
               echo "asnmap" > "$RD/meta/asn_source.txt"
@@ -1361,7 +1361,7 @@ jobs:
           PYEOF
               if [ -s $RD/.tmp/bgpview_cidrs.txt ]; then
                 sort -u $RD/.tmp/bgpview_cidrs.txt -o "$RD/subdomains/asn_cidrs.txt"
-                timeout 150 naabu -l "$RD/subdomains/asn_cidrs.txt" -top-ports 100 -exclude-cdn -silent -rate 800 -c 20 2>>"$RD/logs/naabu.log" \
+                bb_timeout 150 naabu -l "$RD/subdomains/asn_cidrs.txt" -top-ports 100 -exclude-cdn -silent -rate 800 -c 20 2>>"$RD/logs/naabu.log" \
                   | awk -F: '{print "https://"$1":"$2}' > "$RD/subdomains/asn_ips.txt" || true
                 echo "bgpview (after asnmap empty)" > "$RD/meta/asn_source.txt"
               fi
@@ -1412,7 +1412,7 @@ jobs:
           PYEOF
             if [ -s $RD/.tmp/bgpview_cidrs.txt ]; then
               sort -u $RD/.tmp/bgpview_cidrs.txt -o "$RD/subdomains/asn_cidrs.txt"
-              timeout 150 naabu -l "$RD/subdomains/asn_cidrs.txt" -top-ports 100 -exclude-cdn -silent -rate 800 -c 20 2>>"$RD/logs/naabu.log" \
+              bb_timeout 150 naabu -l "$RD/subdomains/asn_cidrs.txt" -top-ports 100 -exclude-cdn -silent -rate 800 -c 20 2>>"$RD/logs/naabu.log" \
                 | awk -F: '{print "https://"$1":"$2}' > "$RD/subdomains/asn_ips.txt" || true
               echo "bgpview (free fallback - less complete than asnmap)" > "$RD/meta/asn_source.txt"
             fi
@@ -2135,7 +2135,7 @@ jobs:
             mapfile -t _JS_FILES < <(find "$BODIES_DIR" -type f -size -2M 2>/dev/null | head -n 40)
             echo "🔗 Running LinkFinder across ${#_JS_FILES[@]} JS bodies (cap 40, skip >2MB)..."
             for jsfile in "${_JS_FILES[@]}"; do
-              timeout 20 python3 /tmp/LinkFinder/linkfinder.py -i "$jsfile" -o cli 2>>"$RD/logs/linkfinder.log" | sed "s#^#[$(basename "$jsfile")] #" >> "$RD/js_deep/linkfinder_endpoints.txt" || true
+              bb_timeout 20 python3 /tmp/LinkFinder/linkfinder.py -i "$jsfile" -o cli 2>>"$RD/logs/linkfinder.log" | sed "s#^#[$(basename "$jsfile")] #" >> "$RD/js_deep/linkfinder_endpoints.txt" || true
             done
             sort -u -o "$RD/js_deep/linkfinder_endpoints.txt" "$RD/js_deep/linkfinder_endpoints.txt" 2>/dev/null || true
           else
@@ -2156,7 +2156,7 @@ jobs:
             echo "🔑 Running SecretFinder across capped JS bodies..."
             mapfile -t _SF_FILES < <(find "$BODIES_DIR" -type f -size -2M 2>/dev/null | head -n 40)
             for jsfile in "${_SF_FILES[@]}"; do
-              timeout 20 python3 /tmp/SecretFinder/SecretFinder.py -i "$jsfile" -o cli 2>>"$RD/logs/secretfinder.log" | grep -v '\[ + \] URL:' | sed "s#^#[$(basename "$jsfile")] #" >> "$RD/js_deep/secretfinder_secrets.txt" || true
+              bb_timeout 20 python3 /tmp/SecretFinder/SecretFinder.py -i "$jsfile" -o cli 2>>"$RD/logs/secretfinder.log" | grep -v '\[ + \] URL:' | sed "s#^#[$(basename "$jsfile")] #" >> "$RD/js_deep/secretfinder_secrets.txt" || true
             done
             sort -u -o "$RD/js_deep/secretfinder_secrets.txt" "$RD/js_deep/secretfinder_secrets.txt" 2>/dev/null || true
           else
@@ -2178,11 +2178,11 @@ jobs:
           if command -v cariddi >/dev/null 2>&1 && [ -s "$CARIDDI_LIST" ]; then
             echo "🕷️ Running Cariddi against prioritized hosts ($(wc -l < "$CARIDDI_LIST"))..."
             # Valid flags: -e endpoints -s secrets -info -err -plain -ua -t timeout
-            timeout 180 proxychains4 -q bash -c "cat '$CARIDDI_LIST' | cariddi -e -s -info -err -ua '$SCAN_USER_AGENT' -t 10 -ot $RD/.tmp/cariddi_out" 2>>"$RD/logs/cariddi.log" || true
+            bb_timeout 180 proxychains4 -q bash -c "cat '$CARIDDI_LIST' | cariddi -e -s -info -err -ua '$SCAN_USER_AGENT' -t 10 -ot $RD/.tmp/cariddi_out" 2>>"$RD/logs/cariddi.log" || true
             : > "$RD/js_deep/cariddi_findings.txt"
             cat $RD/.tmp/cariddi_out.txt $RD/.tmp/cariddi_out.*.txt 2>/dev/null >> "$RD/js_deep/cariddi_findings.txt" || true
             if [ ! -s "$RD/js_deep/cariddi_findings.txt" ]; then
-              timeout 120 proxychains4 -q bash -c "cat '$CARIDDI_LIST' | cariddi -e -s -ua '$SCAN_USER_AGENT' -t 8"                 > $RD/.tmp/cariddi_stdout.txt 2>>"$RD/logs/cariddi.log" || true
+              bb_timeout 120 proxychains4 -q bash -c "cat '$CARIDDI_LIST' | cariddi -e -s -ua '$SCAN_USER_AGENT' -t 8"                 > $RD/.tmp/cariddi_stdout.txt 2>>"$RD/logs/cariddi.log" || true
               grep -viE "plain mode|you should define|Examples:|cariddi -" $RD/.tmp/cariddi_stdout.txt >> "$RD/js_deep/cariddi_findings.txt" 2>/dev/null || true
             fi
             grep -viE "plain mode|you should define|Examples:" "$RD/js_deep/cariddi_findings.txt" | grep -v "^$" > $RD/.tmp/cariddi_clean.txt 2>/dev/null || true
@@ -2201,7 +2201,7 @@ jobs:
           # plausible-looking string.
           if command -v trufflehog >/dev/null 2>&1 && [ -d "$BODIES_DIR" ]; then
             echo "🐷 Running TruffleHog filesystem scan on JS bodies..."
-            timeout 180 trufflehog filesystem "$BODIES_DIR" --json > "$RD/js_deep/trufflehog_findings.jsonl" 2>>"$RD/logs/trufflehog.log" || true
+            bb_timeout 180 trufflehog filesystem "$BODIES_DIR" --json > "$RD/js_deep/trufflehog_findings.jsonl" 2>>"$RD/logs/trufflehog.log" || true
           else
             echo "⚠️ trufflehog not installed or no JS bodies present - skipping"
             : > "$RD/js_deep/trufflehog_findings.jsonl"
@@ -2210,7 +2210,7 @@ jobs:
 
           if command -v gitleaks >/dev/null 2>&1 && [ -d "$BODIES_DIR" ]; then
             echo "🐛 Running Gitleaks filesystem scan on JS bodies..."
-            timeout 120 gitleaks detect --no-git --source "$BODIES_DIR" --report-format json --report-path "$RD/js_deep/gitleaks_findings.json" --exit-code 0 2>>"$RD/logs/gitleaks.log" || true
+            bb_timeout 120 gitleaks detect --no-git --source "$BODIES_DIR" --report-format json --report-path "$RD/js_deep/gitleaks_findings.json" --exit-code 0 2>>"$RD/logs/gitleaks.log" || true
           else
             echo "⚠️ gitleaks not installed or no JS bodies present - skipping"
             echo "[]" > "$RD/js_deep/gitleaks_findings.json"
@@ -2223,7 +2223,7 @@ jobs:
           if command -v mantra >/dev/null 2>&1 && [ -s "$RD/js/files.txt" ]; then
             echo "🔑 Running Mantra against $(wc -l < "$RD/js/files.txt") JS URL(s)..."
             head -n 40 "$RD/js/files.txt" > $RD/.tmp/mantra_urls.txt
-            timeout 120 proxychains4 -q bash -c "cat $RD/.tmp/mantra_urls.txt | mantra" 2>>"$RD/logs/mantra.log" | sed -E 's/\x1b\[[0-9;]*m//g' | grep -vE '^[[:space:]█║╗╝╚╔╣╠▓▒░═╦╩╬\\/_|─-]*$' > "$RD/js_deep/mantra_findings.txt" || true
+            bb_timeout 120 proxychains4 -q bash -c "cat $RD/.tmp/mantra_urls.txt | mantra" 2>>"$RD/logs/mantra.log" | sed -E 's/\x1b\[[0-9;]*m//g' | grep -vE '^[[:space:]█║╗╝╚╔╣╠▓▒░═╦╩╬\\/_|─-]*$' > "$RD/js_deep/mantra_findings.txt" || true
           else
             echo "⚠️ mantra not installed or no JS URLs present - skipping"
             : > "$RD/js_deep/mantra_findings.txt"
@@ -2897,8 +2897,12 @@ jobs:
       # it has to sit inside that programme's rules and rate expectations: not
       # because it is loud, but because generating traffic without checking the
       # rules is how a researcher loses an account. Both calls are bounded
-      # (timeout 300 then timeout 120) and both end in || true, so the step cannot
-      # fail the run; what it can do is burn seven minutes finding nothing.
+      # (bb_timeout 300 then bb_timeout 120, which record OK / FAILED / ABORTED to
+      # logs/timeouts.tsv and then behave exactly like timeout) and both end in
+      # || true, so the step cannot fail the run; what it can do is burn seven
+      # minutes finding nothing - and when it does, the Phase Failure Gate counts
+      # the ABORTED and prints it, instead of this step's green tick saying the
+      # tool ran and came back empty.
       - name: "🌩️ Cloud Origin Discovery (CloudFail + CloakQuest3r)"
         id: s_cloud_origin_discovery_cloudfail_cloakqu
         continue-on-error: true
@@ -2928,12 +2932,12 @@ jobs:
             # An internal timeout shorter than the step limit lets this one
             # piece fail gracefully and the step continue, instead of losing
             # everything after it to an abrupt external kill.
-            (cd /tmp/CloudFail && timeout 300 proxychains4 -q python3 -m cloudfail -t "${{ env.TARGET }}" --passive-only --confirm-scope --output text) >> "$RD/cloud/cloudfail.txt" 2>>"$RD/logs/cloud.log" || true
+            (cd /tmp/CloudFail && bb_timeout 300 proxychains4 -q python3 -m cloudfail -t "${{ env.TARGET }}" --passive-only --confirm-scope --output text) >> "$RD/cloud/cloudfail.txt" 2>>"$RD/logs/cloud.log" || true
           else
             echo "⚠️ CloudFail not installed, skipping"
           fi
           if [ -f /tmp/CloakQuest3r/cloakquest3r.py ]; then
-            echo "no" | timeout 120 python3 /tmp/CloakQuest3r/cloakquest3r.py "${{ env.TARGET }}" 2>>"$RD/logs/cloud.log" \
+            echo "no" | bb_timeout 120 python3 /tmp/CloakQuest3r/cloakquest3r.py "${{ env.TARGET }}" 2>>"$RD/logs/cloud.log" \
               | grep -E '([0-9]{1,3}\.){3}[0-9]{1,3}|[Cc]loudflare|subdomain' \
               | grep -viE 'twitter|discord|github\.com/spyboy|blog|created by|uncover the true|checking if the|scanning for|do you have a custom' >> "$RD/cloud/cloakquest.txt" || true
           else
@@ -3609,7 +3613,7 @@ jobs:
               if [ -n "$first_wp_host" ]; then
                 token_args=()
                 [ -n "${WPSCAN_API_TOKEN:-}" ] && token_args=(--api-token "$WPSCAN_API_TOKEN")
-                timeout 180 proxychains4 -q wpscan --url "$first_wp_host" --enumerate vp,vt,u --random-user-agent \
+                bb_timeout 180 proxychains4 -q wpscan --url "$first_wp_host" --enumerate vp,vt,u --random-user-agent \
                   --format json --output $RD/.tmp/wpscan_out.json "${token_args[@]}" >/dev/null 2>>"$RD/logs/wpscan.log" || true
                 if [ -s $RD/.tmp/wpscan_out.json ]; then
                   python3 -c "
