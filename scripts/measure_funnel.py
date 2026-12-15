@@ -1,0 +1,224 @@
+#!/usr/bin/env python3
+"""Measure one Zero Track run as a funnel, from that run's own logs and artifact.
+
+The point of this script is that a lane does not have to re-derive the numbers by hand, and that every number
+comes with the instrument that produced it. It reads only what the run itself wrote:
+
+  * the run's step logs, for the counts each stage prints in its own words;
+  * the run's artifact, for `recon/S2-hosts`, `recon/S2-live`, `recon/S3-endpoints`, `recon/COVERAGE`,
+    `triage/leads.jsonl` and `triage/final_report.json`;
+  * the current exporter, run against the artifact tree, for what the handoff would actually ship.
+
+    GITHUB_TOKEN=... python3 scripts/measure_funnel.py 49649482239
+    GITHUB_TOKEN=... python3 scripts/measure_funnel.py 49649482239 --json
+
+Nothing here confirms a finding. A lead is a lead.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import urllib.request
+import zipfile
+
+REPO = "Tawffik/BugBountyCI"
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+# Each key is one line a stage prints in its own words. A number with no key is a number nobody can check.
+PATTERNS = {
+    "subdomains_total": r"Total subdomains:\s*(\d+)",
+    "dnsx_resolved": r"dnsx resolved count:\s*(\d+) \(raw=(\d+)\)",
+    "scope_recheck": r"scope re-check at point of use:\s*candidates=(\d+) kept=(\d+) dropped=(\d+)",
+    "live_hosts": r"Live hosts:\s*(\d+)",
+    "url_breakdown": r"URL source breakdown:\s*(.+)",
+    "js_files": r"JS files found \(round 1[^)]*\):\s*(\d+)",
+    "js_endpoints": r"API endpoints \(from JS content\):\s*(\d+) \| Secrets:\s*(\d+)",
+    "triage": r"Triage: auto_confirmed=(\d+) validation_required=(\d+) leads=(\d+) observed=(\d+)",
+    "handoff": r"handoff:\s*(\S+) \(assets=(\d+), leads=(\d+)\)",
+    "recon_coverage": r'\{"phase": "recon_stage".*?\}',
+}
+
+
+def api(path, token, raw=False):
+    req = urllib.request.Request("https://api.github.com" + path,
+                                 headers={"Authorization": "token " + token,
+                                          "Accept": "application/vnd.github+json"})
+    with urllib.request.urlopen(req, timeout=120) as r:
+        data = r.read()
+    return data if raw else json.loads(data.decode())
+
+
+def download(url, token, dest):
+    req = urllib.request.Request(url, headers={"Authorization": "token " + token})
+    with urllib.request.urlopen(req, timeout=300) as r, open(dest, "wb") as fh:
+        fh.write(r.read())
+
+
+def grep_steps(logdir, patterns):
+    out = {}
+    for name in sorted(os.listdir(logdir)):
+        path = os.path.join(logdir, name)
+        if not os.path.isfile(path):
+            continue
+        try:
+            text = open(path, encoding="utf-8", errors="replace").read()
+        except OSError:
+            continue
+        for key, rx in patterns.items():
+            if key in out:
+                continue
+            m = re.search(rx, text)
+            if m:
+                out[key] = {"value": m.groups() or m.group(0), "step": name}
+    return out
+
+
+def collectors(logdir):
+    """Per-collector URL counts, from the URL Collection step's own summary lines."""
+    found = {}
+    for name in os.listdir(logdir):
+        if "URL Collection" not in name:
+            continue
+        text = open(os.path.join(logdir, name), encoding="utf-8", errors="replace").read()
+        for m in re.finditer(r"^\S+\s+(\w+)\s+(ok|broken|absent|not_configured|empty)\s*\(?(\d+)?\)?", text, re.M):
+            found.setdefault(m.group(1), {"status": m.group(2), "count": m.group(3) or "0"})
+    return found
+
+
+def measure(run_id, token, repo_dir=None):
+    run = api(f"/repos/{REPO}/actions/runs/{run_id}", token)
+    jobs = api(f"/repos/{REPO}/actions/runs/{run_id}/jobs", token)["jobs"]
+    steps = [s for j in jobs for s in j["steps"]]
+    out = {
+        "run": {"id": run_id, "status": run["status"], "conclusion": run["conclusion"],
+                "head_sha": run["head_sha"][:9], "created_at": run["created_at"],
+                "updated_at": run.get("updated_at")},
+        "steps": {"total": len(steps),
+                  "failed": [s["name"] for s in steps if s.get("conclusion") == "failure"],
+                  "skipped": len([s for s in steps if s.get("conclusion") == "skipped"])},
+        "stages": {}, "collectors": {}, "artifact": {}, "gate": [],
+    }
+    work = tempfile.mkdtemp(prefix=f"funnel-{run_id}-")
+    try:
+        logs_zip = os.path.join(work, "logs.zip")
+        download(f"https://api.github.com/repos/{REPO}/actions/runs/{run_id}/logs", token, logs_zip)
+        logdir = os.path.join(work, "logs")
+        with zipfile.ZipFile(logs_zip) as z:
+            z.extractall(logdir)
+        entries = [e for e in os.listdir(logdir) if os.path.isdir(os.path.join(logdir, e))]
+        top = os.path.join(logdir, entries[0]) if entries else logdir
+        out["stages"] = grep_steps(top, PATTERNS)
+        out["collectors"] = collectors(top)
+        for name in os.listdir(top):
+            if "Phase Failure Gate" in name:
+                text = open(os.path.join(top, name), encoding="utf-8", errors="replace").read()
+                out["gate"] = [l.split("##[error]", 1)[1].strip() for l in text.splitlines() if "##[error]" in l]
+        arts = api(f"/repos/{REPO}/actions/runs/{run_id}/artifacts", token).get("artifacts", [])
+        if arts:
+            art = arts[0]
+            out["artifact"] = {"id": art["id"], "name": art["name"], "bytes": art["size_in_bytes"]}
+            zpath = os.path.join(work, "art.zip")
+            download(f"https://api.github.com/repos/{REPO}/actions/artifacts/{art['id']}/zip", token, zpath)
+            artdir = os.path.join(work, "art")
+            with zipfile.ZipFile(zpath) as z:
+                z.extractall(artdir)
+            results = None
+            for root, dirs, _ in os.walk(artdir):
+                if "triage" in dirs:
+                    results = root
+            if results:
+                out["artifact"]["results"] = results
+                leads_path = os.path.join(results, "triage", "leads.jsonl")
+                if os.path.exists(leads_path):
+                    rows = [json.loads(l) for l in open(leads_path) if l.strip()]
+                    kinds = {}
+                    for r in rows:
+                        kinds[r.get("type")] = kinds.get(r.get("type"), 0) + 1
+                    out["leads"] = {"rows": len(rows),
+                                    "with_host": sum(1 for r in rows if r.get("host")),
+                                    "with_evidence_ref": sum(1 for r in rows
+                                                             if r.get("evidence_ref") or r.get("evidence_path")),
+                                    "by_type": kinds}
+                for name in ("final_report.json", "triage_summary.json"):
+                    p = os.path.join(results, "triage", name)
+                    if os.path.exists(p):
+                        d = json.load(open(p))
+                        out.setdefault("triage", {})[name] = d.get("metrics") or d
+                recon = os.path.join(results, "recon")
+                if os.path.isdir(recon):
+                    cov = [f for f in os.listdir(recon) if f.startswith("COVERAGE") and f.endswith(".json")]
+                    if cov:
+                        d = json.load(open(os.path.join(recon, cov[0])))
+                        kinds = {}
+                        for r in d.get("refusals", []):
+                            kinds[r.get("kind")] = kinds.get(r.get("kind"), 0) + 1
+                        out["recon"] = {"refusals": len(d.get("refusals", [])), "refusal_kinds": kinds,
+                                        "not_searched": [n.get("source") for n in d.get("not_searched", [])],
+                                        "notes": d.get("notes", [])}
+                if repo_dir:
+                    exporter = os.path.join(repo_dir, "scripts", "export_agent_handoff.py")
+                    if os.path.exists(exporter):
+                        hand = os.path.join(work, "handoff")
+                        r = subprocess.run([sys.executable, exporter, "--results", results,
+                                            "--target", run.get("display_title", "target"),
+                                            "--out", hand, "--program", "measured"],
+                                           capture_output=True, text=True)
+                        out["exporter"] = {"exit": r.returncode,
+                                           "last_line": (r.stdout.strip().splitlines() or [""])[-1]}
+    finally:
+        out["work_dir"] = work
+    return out
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("run_id")
+    ap.add_argument("--json", action="store_true")
+    ap.add_argument("--repo-dir", default=os.path.dirname(HERE))
+    a = ap.parse_args(argv)
+    token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
+    if not token:
+        print("no GITHUB_TOKEN in the environment", file=sys.stderr)
+        return 2
+    out = measure(a.run_id, token, a.repo_dir)
+    if a.json:
+        print(json.dumps(out, indent=2))
+        return 0
+    r = out["run"]
+    print(f"run {r['id']}  {r['status']}/{r['conclusion']}  head={r['head_sha']}  {r['created_at']} -> {r['updated_at']}")
+    print(f"steps: {out['steps']['total']} total, {len(out['steps']['failed'])} failed, {out['steps']['skipped']} skipped")
+    print("\nstages (each number is the stage's own printed line):")
+    for k, v in out["stages"].items():
+        print(f"  {k:18} {v['value']}   <- {v['step'][:60]}")
+    if out["collectors"]:
+        print("\ncollectors:")
+        for k, v in sorted(out["collectors"].items()):
+            print(f"  {k:12} {v['status']:14} {v['count']}")
+    if out.get("recon"):
+        print(f"\nrecon refusals: {out['recon']['refusals']} {out['recon']['refusal_kinds']}")
+        print(f"  not searched: {out['recon']['not_searched']}")
+        for n in out["recon"]["notes"]:
+            print(f"  note: {n[:150]}")
+    if out.get("leads"):
+        l = out["leads"]
+        print(f"\nleads: {l['rows']} rows, {l['with_host']} naming a host, {l['with_evidence_ref']} carrying an evidence reference")
+        print(f"  by type: {l['by_type']}")
+    if out.get("triage"):
+        for k, v in out["triage"].items():
+            print(f"  {k}: {json.dumps(v)[:300]}")
+    if out.get("exporter"):
+        print(f"\nexporter: exit {out['exporter']['exit']} - {out['exporter']['last_line']}")
+    if out["gate"]:
+        print(f"\nphase gate: {len(out['gate'])} reason(s)")
+        for g in out["gate"][:10]:
+            print("  " + g[:160])
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

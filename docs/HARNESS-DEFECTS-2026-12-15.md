@@ -1,0 +1,122 @@
+# Harness defects, 2026-12-15: four instruments that were switched off
+
+Written the night they were found, because the failure that has cost this project most is knowledge living in a
+chat instead of the repository. Every item below is a defect in the harness's own measurement path, not in a
+target. Each one made the pipeline report "nothing" about something it had actually found, and each was found
+by running the pipeline rather than by reading it.
+
+The target throughout was doctolib.fr (YesWeHack), admitted by `authoritative_scope.yaml` after the owner named
+it. The scope terms recorded for it: `rate_limit_rps 0.5` (the page publishes "Max 10 requests per second"; the
+estate paces at 2 s, slower), `required_headers` carrying the literal user agent the page demands
+(`... BugBounty/42 (YWH)`), the five wildcards and the named `www.`/`pro.` hosts, the page's Out of scopes list
+verbatim plus 21 family members the record had not expanded, and three apex seeds with an exception each
+because the pipeline dispatches on an apex and no wildcard covers its own apex.
+
+## 1. The scope authority could not fit in the secret that carries it
+
+**Symptom.** `provision_scope` decoded `BB_SCOPE_AUTHORITY_B64` with `base64 -d` and nothing else. The authority
+is 62,230 bytes raw, 82,976 base64; GitHub refuses a secret value over 48 KB (`{"message":"Value is too large"}`).
+Every run since the file grew was gated on an older, smaller authority - so a "not approved" verdict could be
+about a programme the owner had approved months earlier.
+
+**How it was measured.** `PUT /repos/.../actions/secrets/BB_SCOPE_AUTHORITY_B64` with the sealed value returned
+422 "Value is too large"; the same value gzipped is 11,400 bytes, 15,200 base64, and was accepted (204).
+
+**Fix.** The provision step tests the decoded bytes with `gzip -t` and unpacks them when they are gzip. A plain
+base64 secret still decodes, because the test decides rather than a flag. The change is inside an existing step,
+so no step id moved and the fault transcripts stay pinned. Commit `af7e6cbcd`. The published-scope secret hit the
+same cap (42,774 bytes raw, 57,032 base64) and got the same treatment in `c274003b1`.
+
+**What proves it fires.** No automated test covers a workflow step; the proof is the run log line
+`authority secret: gzip+base64, unpacked to 78802 bytes` followed by step 7 admitting the target. A run whose
+secret does not decode stops at step 6 with `::error::` naming the decode, not at step 7 with a scope refusal.
+
+## 2. There were two scope documents, and the governed path read the one with no rows
+
+**Symptom.** `authoritative_scope.yaml` admitted `*.doctolib.fr`; the recon stage reads `published_scope.yaml`
+instead, filtered by programme, and allows a host only by a row with `in_scope: true`, `rules_read: true`, a
+`source` and an `as_of`. That file had no Doctolib row at all, so 50 of 50 discovered hosts were refused
+"not named in the programme's published scope", the stage exited 1, and 76 of 92 steps never ran.
+
+**How it was measured.** `S2-hosts-*.tsv` shows all 50 rows `refused`; `COVERAGE-*.json` carries 51 refusals all
+with `kind: unnamed`; and the run's own sentence is the best line written about this pipeline all night:
+*"no host passed the scope check, so nothing was probed"*.
+
+**Fix.** `published_scope.yaml` is generated from `authoritative_scope.yaml` by
+`scripts/published_scope_from_authority.py` inside the provision step - one row per enabled pattern and per deny
+entry, in the schema `recon_stage` parses. `--require-programme` refuses by name when the programme being worked
+has no `in_scope` row, before any request. `BB_PUBLISHED_SCOPE_B64` is now a cross-check rather than a source:
+the decoded copy is compared against the derived rows and the run stops if they disagree. Commit `12dce50a2`
+(plus `c274003b1` for pyyaml, which the generator needs and the step did not install).
+
+**What proves it fires.** `tests/test_published_scope_from_authority.py`: an authority with no rows is refused and
+no file is written; a programme with no `in_scope` row is refused by name; a copy in another schema (`- asset:`
+rows, the shape the secret actually carried: 49 rows against the repository's 6 `- host:` rows) fails `--check`.
+And a fixture where the authority admits a wildcard with a deny entry inside it, asserted through `recon_stage`'s
+own parser: the wildcard host is allowed, the deny inside it is refused.
+
+**Result.** Run `49642053169`: 107 hosts discovered, 7 refused, and every one of the 7 is a real deny entry
+(community, doctocommit, exceptions, fb-dev, fm, info...). The other 100 were probed.
+
+## 3. The prober's answers could not be read
+
+**Symptom.** Every probed host was recorded `resolved, no HTTP answer` while httpx itself had answered 20 of them
+(doctolib) and 41 (tiktok). The stage then failed the run for having no live host. httpx keys its JSON by the URL
+it was given, so `a.example` comes back as `https://a.example/`, and the stage looked the bare host up in that
+dict and missed every row.
+
+**How it was measured.** `S2-live-*.tsv` on two runs: 69/69 and 71/71 `resolved, no HTTP answer`, against
+`COVERAGE` source rows recording httpx `status: ok, count: 20` and `41`. A prober that answered and a verdict of
+"no answer" cannot both be true.
+
+**Fix.** `_host_key()` normalises scheme, path, port and bracketed IPv6 on both sides of the lookup. When a
+prober answers and matches nothing, the coverage record now says *"read this as a parser defect, not as 'no host
+answered'"*, keeps the first raw row, and the source's status reads `unmatched`. Commit `3112156f7`.
+
+**What proves it fires.** `tests/test_recon_stage.py::test_an_httpx_answer_keyed_by_url_still_counts_as_live` and
+`::test_a_prober_that_matches_nothing_is_recorded_as_a_parser_defect`.
+
+**Result.** Run `49645843257`: 64 live of 85 answers, 304 endpoints, 9 JS bundles read.
+
+## 4. An empty archive source was allowed to erase a measured target
+
+**Symptom.** The phase verdict treated `empty` as fatal. gau and waybackurls both returned nothing, so the recon
+stage exited 1, the phase gate failed the run, and 76 steps were skipped - on a target on which it had just
+found 64 live services. The pipeline reported nothing about something it had measured.
+
+**Why that contradicts the estate's own vocabulary.** `docs/RUN_STATES.md` defines `empty` as "it ran correctly
+and the target has nothing here". Failing a run on the estate's own word for a clean result is the mirror image
+of the defect the word was invented to prevent.
+
+**Fix.** `failed` still stops the run with its exit code. `empty` is recorded, counted in the phase line, and
+reported as `degraded`. Commit `7a1895e34`.
+
+**What proves it fires.** `tests/test_recon_stage.py::test_an_empty_source_degrades_the_run_without_erasing_it`
+(status `degraded`, `empty_sources=2`, live surface still written) beside the unchanged
+`::test_a_failing_source_is_recorded_as_failed_not_as_zero` (status `error`, exit 1, the tool's own exit code and
+stderr).
+
+## What the funnel looked like while the defects were being removed
+
+All counts from run artifacts (`S2-hosts`, `S2-live`, `S3-endpoints`, `COVERAGE`) and from the step logs; the
+instrument for each is named.
+
+| step | run 49635282053 | run 49642053169 | run 49645843257 |
+|---|---|---|---|
+| hosts discovered (subfinder, `S2-hosts`) | 50 | 107 | 107 |
+| refused by the programme's deny list (`COVERAGE.refusals`, kind `excluded`) | 0 | 7 | 7 |
+| refused for want of a scope row (kind `unnamed`) | 51 | 0 | 0 |
+| live (httpx answer matched to a host, `S2-live`) | 0 | 0 | 64 |
+| endpoints (katana, `S3-endpoints`) | 0 | 0 | 304 |
+| JS bundles read (`COVERAGE.sources`, `curl (bundle)`) | 0 | 0 | 9 |
+| stage verdict | `error` | `error` | `error` (empty sources) |
+
+## Standing rules this night produced
+
+1. A number is not a fact until it names the instrument that produced it. "64 live" means httpx answered and the
+   answer matched a host that had passed the scope check.
+2. An absence must say which absence it is: nothing found, or nothing looked at. `not_configured`, `broken`,
+   `empty` and `absent` are four different sentences and only one of them is a result.
+3. A scope decision belongs in one file. Two files that can disagree will disagree.
+4. A tool that answers and a verdict of "no answer" cannot both be true; when they disagree, the parser is wrong
+   until proven otherwise.
