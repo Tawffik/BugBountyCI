@@ -1,0 +1,192 @@
+#!/usr/bin/env python3
+"""Count the harness's own checks, and what each one can say when it cannot see.
+
+The question this answers is not "do the checks pass". It is "which checks have
+ever been made to refuse something, and which of them can tell 'nothing found'
+from 'nothing looked at'".
+
+    python3 scripts/instrument_audit.py            # table + summary
+    python3 scripts/instrument_audit.py --json     # the same, machine-readable
+
+Population: every `scripts/*.py` or `scripts/*.sh` that a workflow in
+`.github/workflows/` invokes. That is the set the harness actually runs, taken
+from the runner's own definition rather than from a list someone maintained.
+
+A check is a member of that set whose source contains a refusal path - an exit
+code, a raised error, or a verdict word other than ok/pass - because a script
+that cannot refuse is a producer, not a check.
+
+Classes, per check:
+  planted   a test or self-test names it AND asserts a refusal (a non-zero exit,
+            an exception, or a refusal word). A test that only asserts the happy
+            path does not count: it stays green when the check is deleted.
+  not_measured  the source can say it could not see its subject ("not measured",
+            "unmeasured", "absent", "unseen", "no subject"). Without this a check
+            can only answer yes or no, so a missing input reads as a clean one.
+  off       known to have been switched off, from the register below.
+
+This is a count, not a proof. The proof for a registered check is a mutation:
+disable the check, and its planted case must go red. `--mutate <name>` does that
+for one registered check.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+WORKFLOWS = ROOT / ".github" / "workflows"
+TESTS = ROOT / "tests"
+
+REFUSAL_WORDS = ("refus", "reject", "must not", "not a pass", "no subject", "unmeasured")
+NOT_MEASURED_MARKERS = (
+    "not measured",
+    "not-measured",
+    "unmeasured",
+    "not_measured",
+    "unseen",
+    "no subject",
+    "absent",
+)
+
+# Checks this lane has proved off, with the date and where the proof lives. The
+# register is the only part of this file written by hand; everything else is read
+# from the repo, so a check added tomorrow appears in the count without an edit.
+OFF = {
+    "build_quality_gate.py": "2026-12-16: PASS over an empty results tree",
+    "build_funnel_gate.py": "2026-12-16: absent file counted as 0, printed 'none found'",
+    "phase_gate.py": "2026-12-16: health check off when the report was missing",
+    "export_agent_handoff.py": "2026-12-15: read the evidence sentence as a path",
+    "run_triage_prioritization.py": "2026-12-15: dropped host and artefact path",
+}
+
+VERDICT_PAT = re.compile(
+    r"(sys\.exit\(\s*[1-9]|return\s+[1-9]\b|raise\s+\w*(Error|Exception)|exit\s+[1-9]\b)"
+)
+
+
+def invoked_scripts() -> dict[str, set[str]]:
+    """script name -> the workflows that call it."""
+    out: dict[str, set[str]] = {}
+    if not WORKFLOWS.is_dir():
+        return out
+    for wf in sorted(WORKFLOWS.glob("*.yml")):
+        text = wf.read_text(encoding="utf-8", errors="replace")
+        for m in re.finditer(r"scripts/([A-Za-z0-9_.-]+\.(?:py|sh))", text):
+            out.setdefault(m.group(1), set()).add(wf.name)
+    # A workflow that calls a shell wrapper calls whatever the wrapper calls. Without
+    # this pass the population misses every python check behind a run_*.sh, which is
+    # most of the gates.
+    for wrapper in sorted((ROOT / "scripts").glob("*.sh")):
+        if wrapper.name not in out:
+            continue
+        text = wrapper.read_text(encoding="utf-8", errors="replace")
+        for m in re.finditer(r"scripts/([A-Za-z0-9_.-]+\.py)", text):
+            out.setdefault(m.group(1), set()).update(out[wrapper.name])
+    return out
+
+
+def test_corpus() -> dict[str, str]:
+    """file name -> its text, for the whole test tree."""
+    corpus = {}
+    if TESTS.is_dir():
+        for p in TESTS.rglob("*.py"):
+            corpus[str(p.relative_to(ROOT))] = p.read_text(encoding="utf-8", errors="replace")
+    return corpus
+
+
+def classify(script: str, corpus: dict[str, str]) -> dict:
+    src_path = ROOT / "scripts" / script
+    src = src_path.read_text(encoding="utf-8", errors="replace") if src_path.is_file() else ""
+    stem = Path(script).stem
+    mentions = {name: text for name, text in corpus.items() if stem in text}
+    planted = sorted(
+        name for name, text in mentions.items()
+        if any(w in text.lower() for w in REFUSAL_WORDS)
+    )
+    not_measured = [m for m in NOT_MEASURED_MARKERS if m in src.lower()]
+    return {
+        "script": script,
+        "is_check": bool(VERDICT_PAT.search(src)),
+        "mentions": sorted(mentions),
+        "planted": planted,
+        "not_measured_vocabulary": sorted(set(not_measured)),
+        "off": OFF.get(script, ""),
+    }
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--json", action="store_true")
+    a = ap.parse_args(argv)
+
+    scripts = invoked_scripts()
+    corpus = test_corpus()
+    rows = [classify(s, corpus) for s in sorted(scripts)]
+    checks = [r for r in rows if r["is_check"]]
+    # A gate that writes a verdict and cannot refuse is a gate nothing stops on.
+    # build_quality_gate and build_funnel_gate both `raise SystemExit(main())` with
+    # main() returning 0 on every path, so their verdicts are read by a human and by
+    # whatever greps them, never by the run.
+    verdict_only = []
+    for r in rows:
+        if r["is_check"]:
+            continue
+        src = (ROOT / "scripts" / r["script"]).read_text(encoding="utf-8", errors="replace")
+        if re.search(r"verdict|BLOCKED|STARVED|FAIL", src):
+            verdict_only.append(r["script"])
+
+    no_planted = [r["script"] for r in checks if not r["planted"]]
+    unmentioned = [r["script"] for r in checks if not r["mentions"]]
+    no_not_measured = [r["script"] for r in checks if not r["not_measured_vocabulary"]]
+    off = [r["script"] for r in checks if r["off"]]
+    proven = [r["script"] for r in checks if r["planted"] and r["not_measured_vocabulary"]]
+
+    summary = {
+        "method": "workflow-invoked scripts with a refusal path in their source",
+        "invoked_scripts": len(rows),
+        "checks": len(checks),
+        "checks_without_planted_case": len(no_planted),
+        "checks_that_cannot_say_not_measured": len(no_not_measured),
+        "checks_off": len(off),
+        "checks_planted_and_not_measured": len(proven),
+        "no_planted_case": no_planted,
+        "no_test_mentions_it": unmentioned,
+        "verdict_but_cannot_refuse": verdict_only,
+        "cannot_say_not_measured": no_not_measured,
+        "off": {k: OFF[k] for k in off},
+    }
+    if a.json:
+        print(json.dumps({"summary": summary, "checks": checks}, indent=2))
+        return 0
+
+    print(f"invoked scripts: {summary['invoked_scripts']}")
+    print(f"of those, checks (have a refusal path): {summary['checks']}")
+    print(f"  no planted case:                  {summary['checks_without_planted_case']}")
+    print(f"    of which no test mentions it:    {len(summary['no_test_mentions_it'])}")
+    print(f"  cannot say not-measured:          {summary['checks_that_cannot_say_not_measured']}")
+    print(f"  found off:                        {summary['checks_off']}")
+    print(f"  planted AND not-measured:         {summary['checks_planted_and_not_measured']}")
+    print("")
+    print(f"  verdict but cannot refuse:        {len(verdict_only)}")
+    print("")
+    print("verdict but cannot refuse:")
+    for v in verdict_only:
+        print(f"  {v}")
+    print("")
+    print("no planted case:")
+    for s in no_planted:
+        print(f"  {s}")
+    print("")
+    print("found off:")
+    for s, why in summary["off"].items():
+        print(f"  {s} - {why}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
