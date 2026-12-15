@@ -110,14 +110,26 @@ def build(rd: Path, target: str) -> dict[str, Any]:
     cands = _jsonl(rd / "github_exposure" / "candidates.jsonl") + _jsonl(
         rd / "dorking" / "candidates.jsonl"
     )
+    # ERROR is not EMPTY. On the Doctolib run (41235828335) github_exposure and dorking both returned ERROR and this
+    # board reported OK beside a zero, which reads as a clean sweep of a source that could not be read at all.
+    upstream = {
+        "github_exposure": gh.get("provider_status") or gh.get("status"),
+        "dorking": dork.get("provider_status") or dork.get("status"),
+    }
+    broken = [name for name, st in upstream.items() if str(st or "").upper() in ("ERROR", "FAILED", "BROKEN")]
+    status = "ERROR" if broken else "OK"
+    note = (
+        "Search-engine rows are operator links only (no scrape). "
+        "API candidates merged when github_exposure/dorking ran. LEAD only."
+        if not broken else
+        f"{' and '.join(broken)} returned ERROR, so a zero here is a failed read and not an empty sweep - "
+        f"ERROR is not EMPTY."
+    )
     return {
         "schema": SCHEMA,
         "target": target,
-        "status": "OK",
-        "note": (
-            "Search-engine rows are operator links only (no scrape). "
-            "API candidates merged when github_exposure/dorking ran. LEAD only."
-        ),
+        "status": status,
+        "note": note,
         "operator_search_urls": urls,
         "github_api_status": gh.get("provider_status") or gh.get("status"),
         "github_candidates_kept": gh.get("candidates_kept"),
@@ -206,7 +218,7 @@ def main() -> int:
         json.dumps(
             {
                 "phase": "smart_dork_board",
-                "status": "ok",
+                "status": str(report.get("status") or "OK").lower(),
                 "detail": f"urls={len(report.get('operator_search_urls') or [])} api_cands={report.get('api_candidate_count')}",
             },
             indent=2,
@@ -214,7 +226,8 @@ def main() -> int:
         + "\n",
         encoding="utf-8",
     )
-    print(json.dumps({"urls": len(report["operator_search_urls"]), "api": report["api_candidate_count"]}))
+    print(json.dumps({"urls": len(report["operator_search_urls"]), "api": report["api_candidate_count"],
+                      "status": report.get("status"), "note": report.get("note")}))
     return 0
 
 
