@@ -107,9 +107,9 @@
     "phase failure gate: 3 reason(s) - see above"
   ],
   "recorded_on": "offline harness (no runner); steps context synthesized from the step's real exit code: failure if non-zero, cancelled if killed",
-  "workflow_sha256": "cf9018b734301fdefebcaad667c6077d745de993fb77cd054f512e297dd91c92",
+  "workflow_sha256": "e7581aa0fd79f4d48674a88b07635510a37f2b14f6d7b1926bde121d734f748f",
   "workflow_pin": {
-    "gate_step_sha256": "dadaff39e9f7a69e42088b7a3b9a22e867fe75dba1faaae1b96039b5771579be",
-    "step_ids_sha256": "e908b84653ed743643b80df3a18928cf285bd10dd0e0c2cfcb58a8180cd071c8"
+    "gate_step_sha256": "6e7d39eba44a1cd8855d0915bc1b249bb47ce47872bb85d832a5520740bf8db8",
+    "step_ids_sha256": "66b092988d90e6c05ff6b20cde8068c576ebcd960a850fe9aad4d55ee2a22e3e"
   }
 }
