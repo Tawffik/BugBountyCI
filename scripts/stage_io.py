@@ -63,6 +63,7 @@ Usage
 from __future__ import annotations
 
 import argparse
+import datetime
 import json
 import re
 import sys
@@ -463,6 +464,7 @@ def build_contract(
 
     return {
         "schema": SCHEMA,
+        "generated_at": datetime.date.today().isoformat(),
         "generated_from": {
             "workflow": str(workflow_path).replace(str(root) + "/", ""),
             "run_id": run_id,
@@ -705,6 +707,20 @@ def render_stage_table(contract: dict) -> str:
                 verdict=_cell(run.get("conclusion") or "n/a", 12),
             )
         )
+    warn = sum(
+        1
+        for stage in contract.get("stages") or []
+        for out in stage.get("outputs") or []
+        if out.get("enforce") == "warn"
+    )
+    if warn:
+        lines += [
+            "",
+            f"{warn} declared outputs are unconfirmed: the reference run never produced them, so "
+            "the gate warns rather than fails, and `docs/DATAFLOW_STAGES.md` lists each one as a "
+            "work item with the run that would settle it.",
+            "",
+        ]
     lines += [
         "",
         "## How to read the On disk column",
@@ -789,6 +805,39 @@ def render_dataflow(contract: dict) -> str:
     if order_viol:
         lines += ["### Order violations", "", "| Stage | File | Written by |", "|---|---|---|"]
         lines += [f"| {sid} | `{path}` | {prod} |" for sid, path, prod in order_viol]
+        lines.append("")
+
+    # The unconfirmed declarations are a work list with a date on it, not a category
+    # that lives forever: each one is either confirmed by the next run that reaches it,
+    # or it is a path the extractor invented and the contract should lose.
+    unconfirmed = []
+    for stage in stages:
+        for out in stage.get("outputs") or []:
+            if out.get("enforce") == "warn":
+                unconfirmed.append((stage["id"], "declares", out["path"]))
+        for inp in stage.get("inputs") or []:
+            if inp.get("enforce") == "warn" and inp.get("kind") in ("phantom", "order_violation"):
+                unconfirmed.append((stage["id"], "reads", inp["path"]))
+    if unconfirmed:
+        lines += [
+            "### Unconfirmed declarations - the work list",
+            "",
+            f"Recorded {contract.get('generated_at') or 'n/a'} from run `{gen.get('run_id') or 'n/a'}`. "
+            "Each line below is a file a stage says it uses that this run never produced. One "
+            "of two things is true and only a run settles which: the stage is starved or "
+            "skipped on this target and the next run that reaches it will confirm the "
+            "declaration, or the extractor invented the path and the contract should lose it. "
+            "The gate warns on these instead of failing, because a gate that fails on its own "
+            "uncertainty gets switched off. `tests/test_stage_io.py` fails once this list is "
+            "30 days old, so it cannot become furniture.",
+            "",
+            "| Stage | Says | File | Confirmed by |",
+            "|---|---|---|---|",
+        ]
+        for sid, verb, path in unconfirmed:
+            lines.append(
+                f"| {sid} | {verb} | `{path}` | a run in which {sid} reaches it |"
+            )
         lines.append("")
 
     lines += [

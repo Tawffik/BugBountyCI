@@ -1147,7 +1147,24 @@ jobs:
           # when the file was absent the count fell back to a green 0. A run's data lives
           # under the run's own directory; nothing reads a path another run could have written.
           mkdir -p "$RD/.tmp"
-          cat "$RD"/subdomains/*.txt 2>/dev/null | tr -d '\r' | sed 's/^\*\.//' | grep -iE "\.${TARGET}\$|^${TARGET}\$" | tr '[:upper:]' '[:lower:]' | sort -u > "$RD/.tmp/raw_subs.txt"
+          # grep's exit status carries two different facts here and the pipeline used to
+          # conflate them. 1 means "no candidate matches this target", which is ordinary on a
+          # lab or an IP target; 2 and above mean grep itself failed. Under GitHub's default
+          # `bash -eo pipefail` the first killed the whole step - that is why
+          # subdomains/resolved.txt was empty and meta/phases/dns_resolve.json never appeared
+          # on run 49539146847 - and a bare `|| true` would have hidden the second.
+          filter_rc=0
+          cat "$RD"/subdomains/*.txt 2>/dev/null | tr -d '\r' | sed 's/^\*\.//' \
+            | grep -iE "\.${TARGET}\$|^${TARGET}\$" | tr '[:upper:]' '[:lower:]' | sort -u \
+            > "$RD/.tmp/raw_subs.txt" || filter_rc=$?
+          case "${filter_rc}" in
+            0) : ;;
+            1) echo "ℹ️ passive filter: no candidate matches ${TARGET} (grep exit 1 - no match, not a broken filter)" ;;
+            *)
+              echo "::error::passive-source filter failed with exit ${filter_rc} - a broken grep or an unreadable file, not an empty target"
+              echo "subdomain_filter: passive-source filter exit ${filter_rc}" >> "$RD/logs/phase_failures.txt"
+              ;;
+          esac
 
           # --- Adaptive DNS-resolution timeout (2026-09-15) ---
           # Confirmed on a real run against binance.com: chaos.txt alone
@@ -1258,6 +1275,17 @@ jobs:
             echo "DNS_FAILED=false" >> "$GITHUB_ENV"
           fi
 
+          # The stage reported through a statement only, so its row said "no record" and the
+          # gate could not tell a filter failure from a target with no names. It states a
+          # status now, and the filter's exit code is part of it.
+          TOTAL_SUBS_N=$(wc -l < "$RD/subdomains/all_subs.txt" 2>/dev/null | tr -d ' ')
+          if [ "${filter_rc:-0}" -gt 1 ]; then
+            write_phase_status "$RD" "subdomain_enum" "error" "passive-source filter exit ${filter_rc}; all_subs=${TOTAL_SUBS_N:-0} resolved=${RESOLVED_N:-0}"
+          elif [ "${TOTAL_SUBS_N:-0}" -eq 0 ]; then
+            write_phase_status "$RD" "subdomain_enum" "empty" "no candidates from any passive source (raw=${RAW_SUBS_COUNT:-0})"
+          else
+            write_phase_status "$RD" "subdomain_enum" "ok" "all_subs=${TOTAL_SUBS_N} resolved=${RESOLVED_N:-0} raw=${RAW_SUBS_COUNT:-0}"
+          fi
           phase_statement "$RD" "subdomain_enum" "subdomains=$(wc -l <"$RD/subdomains/all_subs.txt" 2>/dev/null || echo 0)"
           phase_require_statement "$RD" "subdomain_enum" "the step ended without stating its result"
       - name: "🌐 ASN/CIDR Discovery"

@@ -211,3 +211,36 @@ def test_documents_are_generated_from_the_contract(tmp_path):
     assert "| # | Stage | Declares |" in table
     assert "urls/all.txt" in table or "urls/all.txt" in flow
     assert "Dead outputs:" in flow
+
+
+def test_unconfirmed_declarations_are_a_work_list_with_a_clock():
+    """A warning with no date on it becomes furniture.
+
+    The declarations the reference run never confirmed are allowed to warn instead of
+    failing the run - a gate that fails on its own uncertainty gets switched off, which
+    is how the all.txt defect survived. That tolerance is bounded: once the list is a
+    month old it is no longer a queue, it is a category, and somebody has to regenerate
+    the contract against a newer run or drop the declaration.
+    """
+    import datetime
+
+    contract_path = ROOT / "docs" / "STAGE_IO_CONTRACT.json"
+    if not contract_path.exists():
+        pytest.skip("no committed contract")
+    contract = json.loads(contract_path.read_text(encoding="utf-8"))
+    unconfirmed = [
+        (s["id"], o["path"])
+        for s in contract.get("stages") or []
+        for o in s.get("outputs") or []
+        if o.get("enforce") == "warn"
+    ]
+    generated_at = contract.get("generated_at")
+    assert generated_at, "the contract must record the day it was generated"
+    if not unconfirmed:
+        return
+    age = (datetime.date.today() - datetime.date.fromisoformat(generated_at)).days
+    assert age <= 30, (
+        f"{len(unconfirmed)} declarations have been unconfirmed for {age} days. Regenerate "
+        f"the contract against a newer run (`python3 scripts/stage_io.py emit --artifact "
+        f"<results tree> ...`) or remove the declarations the extractor invented."
+    )
