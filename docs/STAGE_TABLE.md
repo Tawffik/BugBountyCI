@@ -18,93 +18,93 @@ Four facts per stage, read from that run rather than from the YAML's intentions:
 
 | # | Stage | Declares | On disk | Next reader | Phase record | Run verdict |
 |---|-------|----------|---------|-------------|--------------|-------------|
-| 0 | 📥 Checkout Repository | — | no declared IO | — | — | success |
-| 1 | 🔧 Verify Toolchain | — | no declared IO | — | `toolchain`: statement only — missing=24 | success |
-| 2 | ⚡ Setup Go | — | no declared IO | — | — | success |
-| 3 | 🐍 Setup Python | — | no declared IO | — | — | success |
-| 4 | 🔒 Verify Target Is In Authorized Scope | — | no declared IO | — | `scope_verify`: statement only — lab mode: 127.0.0.1 (loopback only, http) | success |
-| 5 | ✅ Environment Validation | — | no declared IO | — | `env_validation`: statement only — done | success |
-| 6 | 🧅 Setup Tor Proxy (optional fallback — DIRECT… | — | no declared IO | — | `tor_setup`: statement only — proxychains=present | success |
-| 7 | 📦 Install System Dependencies | — | no declared IO | — | `install_system`: statement only — wpscan=present nikto=present nmap=present | success |
-| 8 | 🩺 Target Health Check | — | no declared IO | — | `target_health`: statement only — done | success |
-| 9 | 🗄️ Cache Go Toolchain | — | no declared IO | — | — | success |
-| 10 | 📦 Install Go Tools | — | no declared IO | — | `install_go`: statement only — subfinder=present httpx=present katana=present nu… | success |
-| 11 | 📦 Install Python Packages | — | no declared IO | — | `install_python`: statement only — corsy=present | success |
-| 12 | ✅ Verify Tools | — | no declared IO | — | `verify_tools`: statement only — checked=24 | success |
-| 13 | 🔄 Check For Newer Tool Versions | 1 | ok | — | `tool_versions`: statement only — done | success |
-| 14 | 📂 Create Results Directory | 21 | EMPTY ×17 | count_findings, s_asn_cidr_discovery, s… | `results_dir`: statement only — ready=yes | success |
-| 15 | 🗄️ Restore Previous Scan Snapshot (Diff Mode) | — | no declared IO | — | — | success |
-| 16 | 🌐 Subdomain Enumeration | 13 | ABSENT ×3; EMPTY ×8 | s_asn_cidr_discovery, s_live_host_probi… | `subdomain_enum`: no record | success |
-| 17 | 🌐 ASN/CIDR Discovery | 4 | ABSENT ×2; EMPTY ×1 | s_live_host_probing_fingerprinting | `asn_discovery`: no record | success |
-| 18 | 🏚️ Subdomain Takeover Check | 1 | EMPTY ×1 | — | — | success |
-| 19 | 🔒 Scope membership re-check (point of use) | 2 | EMPTY ×1 | s_live_host_probing_fingerprinting | `scope_use_recheck`: statement only — dropped=0 | success |
-| 20 | 🌍 Live Host Probing & Fingerprinting | 9 | ABSENT ×1; EMPTY ×4 | s_port_scanning, s_quality_gate_live_su… | `live_probe`: ok — low live count=4 hostnames=2 (possible WAF/IP block — Tor f… | success |
-| 21 | 🚦 Quality Gate — Live surface | — | no declared IO | — | `gate_live_statement`: statement only — live=4 skip_heavy=unset | success |
-| 22 | 🛡️ WAF Bypass Recon & Header Rotation | 3 | EMPTY ×3 | s_discord_notification | `waf_bypass`: no record | skipped |
-| 23 | 🔓 Port Scanning | 16 (1 nonempty) | EMPTY ×2 | s_diff_against_previous_scan, s_pipelin… | `port_scan`: OK — ports=1 | success |
-| 24 | 🔐 Absorb TLS SAN hosts (same-run) | 1 | ok | s_integration_quality_check_q_bar | — | success |
-| 25 | 📜 URL Collection | 23 (1 nonempty) | ABSENT ×2; EMPTY ×9 | s_information_disclosure_scan_git_backu… | `url_collection`: ok — urls=661; passive_weak=gau,wayback,wayback_js | success |
-| 26 | 🚦 Quality Gate — URL surface | — | no declared IO | — | `gate_urls_statement`: statement only — urls=661 | success |
-| 27 | 🗺️ URL surface lanes — present (Katana) vs hi… | 4 | ok | — | `url_surface_lanes`: ok | success |
-| 28 | 📁 Wayback important extensions → live 200/404… | 6 | ABSENT ×6 | — | — | success |
-| 29 | 📦 Archive sensitive probe (early — Tips mile … | 2 | ABSENT ×1; EMPTY ×1 | — | `archive_probe`: statement only — done | success |
-| 30 | 📦 JavaScript Analysis | 9 | ABSENT ×5; EMPTY ×3 | s_ai_agent_phase_2_payload_injection, s… | — | success |
-| 31 | 📦 Vulnerable Components (served manifest → OS… | 1 | ok | — | — | success |
-| 32 | 🧬 JS Deep Extraction (LinkFinder + Mantra + C… | 9 | EMPTY ×5 | s_redact_secret_shaped_values_before_ar… | — | success |
-| 33 | 🎯 Early scanners (wafw00f + Subzy + Arjun) — … | 6 | EMPTY ×3 | s_late_fed_scanners_dalfox_corsy_crlfuz… | `early_scanners`: statement only — wafw00f=present subzy=present arjun=present | success |
-| 34 | 🔓 Information Disclosure Scan (Git, Backups, … | 16 | ABSENT ×2; EMPTY ×11 | s_discord_notification, s_extended_reco… | — | success |
-| 35 | 🗺️ Source Map Analysis | 6 | ABSENT ×3; EMPTY ×3 | s_discord_notification, s_redact_secret… | `source_maps`: statement only — found=0 endpoints=0 | success |
-| 36 | 🤖 AI Infrastructure Reconnaissance (Strix Met… | 8 | EMPTY ×7 | count_findings, s_ip_spoofing_header_by… | `ai_infra`: statement only — summary_bytes=218 | success |
-| 37 | 🕵️ Extended Recon (GitHub / VHosts / Cloud St… | 6 | EMPTY ×2 | count_findings | `extended_recon`: statement only — github=7 vhosts=0 cloud=0 | success |
-| 38 | 🌩️ Cloud Origin Discovery (CloudFail + CloakQ… | 2 (2 nonempty) | ok | count_findings | `cloud_origin`: statement only — cloudfail=7 cloakquest=1 | success |
-| 39 | 🎯 Direct-to-Origin IP Probe (signals only — n… | 3 | EMPTY ×1 | count_findings | `origin_probe`: no record | skipped |
-| 40 | 🎭 IP-Spoofing Header Bypass (optional/legacy … | 3 | EMPTY ×3 | count_findings, s_api_discovery | `ip_spoof`: no record | skipped |
-| 41 | 🔌 API Discovery | 4 | EMPTY ×4 | s_ai_agent_phase_4_graphql_attacks, s_m… | `api_discovery`: statement only — swagger=0 graphql=0 admin=0 | success |
-| 42 | 🔎 Content Discovery Fuzzing | 2 | ABSENT ×1; EMPTY ×1 | count_findings | `smart_fuzzing`: empty — state=REQUESTS_EXECUTED_NO_MATCH findings=0 raw_matches=0 —… | success |
-| 43 | 🗺️ Parameter Intelligence | 2 | ok | s_late_fed_scanners_dalfox_corsy_crlfuz… | — | success |
-| 44 | 🎯 Late fed scanners (Dalfox + Corsy + CRLFuzz… | 4 | EMPTY ×3 | — | `late_scanners`: statement only — dalfox=present corsy=missing crlfuzz=present | success |
-| 45 | 🔐 Priority host status → blocked_surface | 3 | ABSENT ×1; EMPTY ×1 | — | `blocked_surface`: statement only — blocked_surface=0 fuel403=0 | success |
-| 46 | 🔐 Access-Control Intelligence (V1) | — | no declared IO | — | — | success |
-| 47 | 🛡️ Smart 403 Bypass (bounded, after Access-Co… | 2 | EMPTY ×1 | s_historical_pivot_bounded_validation_h… | — | success |
-| 48 | 🌐 Open Redirect Intelligence (V1) | — | no declared IO | — | — | success |
-| 49 | 🧬 Mass Assignment & Body Authorization | 1 | ok | — | `mass_assignment`: statement only — tested=0 findings=0 unmeasured=no_login_route:_PO… | success |
-| 50 | 🛡️ Security Analysis | 2 | EMPTY ×2 | count_findings | `security_analysis`: statement only — cors=0 sensitive=0 | success |
-| 51 | 🔌 CMS Fingerprint (WordPress) | 1 | EMPTY ×1 | — | `cms`: statement only — findings=0 | success |
-| 52 | 📸 Screenshots | — | no declared IO | — | `screenshots`: statement only — png=0 | success |
-| 53 | ☢️ Nuclei Vulnerability Scan | 2 | EMPTY ×1 | count_findings | — | success |
-| 54 | 🩹 Nikto Scan | 1 | EMPTY ×1 | — | `nikto`: statement only — findings=0 hosts=5/5 tool=present | success |
-| 55 | 🔭 OOB Setup (Interactsh) | — | no declared IO | — | `oob_setup`: no record | success |
-| 56 | 🧠 AI Agent Phase 1: Target Intelligence | 2 | ok | s_ai_agent_phase_2_payload_injection | `ai_target_intel`: statement only — providers=ok | success |
-| 57 | ☢️ AI Agent Phase 2: Payload Injection | 3 | EMPTY ×1 | count_findings | `ai_injection`: statement only — providers=ok | success |
-| 58 | 🔍 AI Agent Phase 3: XXE Check | 1 | ok | count_findings | `ai_xxe`: statement only — providers=ok | success |
-| 59 | 🕷️ AI Agent Phase 4: GraphQL Attacks | 1 | ok | count_findings | `ai_graphql`: statement only — providers=ok | success |
-| 60 | 🔄 AI Agent Phase 5: IDOR Testing | 1 | ok | count_findings | `ai_idor`: statement only — providers=ok | success |
-| 61 | 🎯 SSRF Intelligence (V1) | — | no declared IO | — | `ssrf`: skipped_starved — prerequisites not met — skipped (this is expected, not a fa… | success |
-| 62 | 📊 Metrics Baseline | 1 | ok | — | — | success |
-| 63 | 🔭 OOB Check (Interactsh) | 1 | EMPTY ×1 | s_historical_pivot_bounded_validation_h… | `oob_check`: statement only — done | success |
-| 64 | 🧬 AI Agent Phase 6: Chain Analysis | 1 | ok | — | `ai_chain`: statement only — providers=ok | success |
-| 65 | 📋 AI Final Security Report | 1 | ok | — | `ai_report_statement`: statement only — done | success |
-| 66 | 🔢 Count Total Findings | — | no declared IO | — | `count_findings`: statement only — total=0 critical=0 high=0 | success |
-| 67 | 🆚 Diff Against Previous Scan | 3 | EMPTY ×1 | s_pipeline_health_report | — | success |
-| 68 | 💾 Save Current Scan Snapshot | 8 | EMPTY ×4 | s_discord_notification, s_historical_40… | `snapshot`: statement only — done | success |
-| 69 | 💾 Save Snapshot Cache | — | no declared IO | — | — | success |
-| 70 | 📜 Historical 404/URL Pivot (offline correlati… | 1 | ok | — | — | success |
-| 71 | 🔗 Historical Pivot Bounded Validation → Hunter | 1 | ok | — | — | success |
-| 72 | 🔀 Representation Differential (Accept html vs… | 1 | ok | — | — | success |
-| 73 | 🏥 Pipeline Health Report | 1 | ok | s_phase_failure_gate | — | success |
-| 74 | 📋 Triage & Prioritization | 2 | ok | — | — | success |
-| 75 | 🔑 Manual Follow-up Commands (credential/SQLi … | 1 | ok | — | `manual_followup`: no record | success |
-| 76 | 📄 Professional Report Export | 1 | ok | — | — | success |
-| 77 | 📏 Integration quality check (Q-bar) | 1 | ok | — | `qbar`: statement only — qbar=present | success |
-| 78 | 🔒 Redact secret-shaped values before artifact… | — | no declared IO | — | `redact`: statement only — done | success |
-| 79 | 🧹 Prune heavy paths before artifact upload | — | no declared IO | — | `prune`: statement only — size_mb= | success |
-| 80 | 📦 Artifact preflight (quota guard) | — | no declared IO | — | `artifact_preflight`: statement only — done | success |
-| 81 | 🧬 Export Agent handoff | 1 | ok | — | `export_handoff`: statement only — done | success |
-| 82 | 📤 Upload Results Artifact | — | no declared IO | — | — | success |
-| 83 | 📣 Discord Notification | — | no declared IO | — | `discord`: no record | skipped |
-| 84 | 🚦 Phase Failure Gate | — | no declared IO | — | — | failure |
+| 0 | 📥 Checkout Repository | — | no declared IO | — | — | n/a |
+| 1 | 🔧 Verify Toolchain | 1 | ABSENT ×1 | s_verify_tools | `toolchain`: no record | n/a |
+| 2 | ⚡ Setup Go | — | no declared IO | — | — | n/a |
+| 3 | 🐍 Setup Python | — | no declared IO | — | — | n/a |
+| 4 | 🔒 Verify Target Is In Authorized Scope | — | no declared IO | — | `scope_verify`: no record | n/a |
+| 5 | ✅ Environment Validation | — | no declared IO | — | `env_validation`: no record | n/a |
+| 6 | 🧅 Setup Tor Proxy (optional fallback — DIRECT… | — | no declared IO | — | `tor_setup`: no record | n/a |
+| 7 | 📦 Install System Dependencies | — | no declared IO | — | `install_system`: no record | n/a |
+| 8 | 🩺 Target Health Check | — | no declared IO | — | `target_health`: no record | n/a |
+| 9 | 🗄️ Cache Go Toolchain | — | no declared IO | — | — | n/a |
+| 10 | 📦 Install Go Tools | — | no declared IO | — | `install_go`: no record | n/a |
+| 11 | 📦 Install Python Packages | — | no declared IO | — | `install_python`: no record | n/a |
+| 12 | ✅ Verify Tools | — | no declared IO | — | `verify_tools`: no record | n/a |
+| 13 | 🔄 Check For Newer Tool Versions | 1 | ok | — | `tool_versions`: no record | n/a |
+| 14 | 📂 Create Results Directory | 21 | ok | count_findings, s_asn_cidr_discovery, s… | `results_dir`: no record | n/a |
+| 15 | 🗄️ Restore Previous Scan Snapshot (Diff Mode) | — | no declared IO | — | — | n/a |
+| 16 | 🌐 Subdomain Enumeration | 13 | ABSENT ×3 | s_asn_cidr_discovery, s_live_host_probi… | `subdomain_enum`: no record | n/a |
+| 17 | 🌐 ASN/CIDR Discovery | 4 | ABSENT ×2 | s_live_host_probing_fingerprinting | `asn_discovery`: no record | n/a |
+| 18 | 🏚️ Subdomain Takeover Check | 1 | ok | — | — | n/a |
+| 19 | 🔒 Scope membership re-check (point of use) | 2 | ok | s_live_host_probing_fingerprinting | `scope_use_recheck`: no record | n/a |
+| 20 | 🌍 Live Host Probing & Fingerprinting | 9 | ABSENT ×1 | s_port_scanning, s_quality_gate_live_su… | `live_probe`: ok — low live count=4 hostnames=2 (possible WAF/IP block — Tor f… | n/a |
+| 21 | 🚦 Quality Gate — Live surface | — | no declared IO | — | `gate_live_statement`: no record | n/a |
+| 22 | 🛡️ WAF Bypass Recon & Header Rotation | 3 | ok | s_discord_notification | `waf_bypass`: no record | n/a |
+| 23 | 🔓 Port Scanning | 17 (1 nonempty) | ABSENT ×1 | s_diff_against_previous_scan, s_pipelin… | `port_scan`: OK — ports=1 | n/a |
+| 24 | 🔐 Absorb TLS SAN hosts (same-run) | 1 | ok | s_integration_quality_check_q_bar | — | n/a |
+| 25 | 📜 URL Collection | 24 (1 nonempty) | ABSENT ×3 | s_information_disclosure_scan_git_backu… | `url_collection`: ok — urls=661; passive_weak=gau,wayback,wayback_js | n/a |
+| 26 | 🚦 Quality Gate — URL surface | — | no declared IO | — | `gate_urls_statement`: no record | n/a |
+| 27 | 🗺️ URL surface lanes — present (Katana) vs hi… | 4 | ok | — | `url_surface_lanes`: ok | n/a |
+| 28 | 📁 Wayback important extensions → live 200/404… | 7 | ABSENT ×7 | — | — | n/a |
+| 29 | 📦 Archive sensitive probe (early — Tips mile … | 3 | ABSENT ×2 | — | `archive_probe`: no record | n/a |
+| 30 | 📦 JavaScript Analysis | 11 | ABSENT ×6 | s_ai_agent_phase_2_payload_injection, s… | — | n/a |
+| 31 | 📦 Vulnerable Components (served manifest → OS… | 2 | ABSENT ×1 | — | — | n/a |
+| 32 | 🧬 JS Deep Extraction (LinkFinder + Mantra + C… | 9 | ok | s_pipeline_health_report, s_redact_secr… | — | n/a |
+| 33 | 🎯 Early scanners (wafw00f + Subzy + Arjun) — … | 6 | ok | s_late_fed_scanners_dalfox_corsy_crlfuz… | `early_scanners`: no record | n/a |
+| 34 | 🔓 Information Disclosure Scan (Git, Backups, … | 19 | ABSENT ×5 | s_discord_notification, s_extended_reco… | — | n/a |
+| 35 | 🗺️ Source Map Analysis | 8 | ABSENT ×3 | s_discord_notification, s_extended_reco… | `source_maps`: no record | n/a |
+| 36 | 🤖 AI Infrastructure Reconnaissance (Strix Met… | 8 | ok | count_findings, s_ip_spoofing_header_by… | `ai_infra`: no record | n/a |
+| 37 | 🕵️ Extended Recon (GitHub / VHosts / Cloud St… | 6 | ok | count_findings | `extended_recon`: no record | n/a |
+| 38 | 🌩️ Cloud Origin Discovery (CloudFail + CloakQ… | 2 | ok | count_findings | `cloud_origin`: no record | n/a |
+| 39 | 🎯 Direct-to-Origin IP Probe (signals only — n… | 3 | ok | count_findings | `origin_probe`: no record | n/a |
+| 40 | 🎭 IP-Spoofing Header Bypass (optional/legacy … | 3 | ok | count_findings, s_api_discovery | `ip_spoof`: no record | n/a |
+| 41 | 🔌 API Discovery | 4 | ok | s_ai_agent_phase_4_graphql_attacks, s_m… | `api_discovery`: no record | n/a |
+| 42 | 🔎 Content Discovery Fuzzing | 2 | ABSENT ×1 | count_findings | `smart_fuzzing`: empty — state=REQUESTS_EXECUTED_NO_MATCH findings=0 raw_matches=0 —… | n/a |
+| 43 | 🗺️ Parameter Intelligence | 2 | ok | s_late_fed_scanners_dalfox_corsy_crlfuz… | — | n/a |
+| 44 | 🎯 Late fed scanners (Dalfox + Corsy + CRLFuzz… | 4 | ok | — | `late_scanners`: no record | n/a |
+| 45 | 🔐 Priority host status → blocked_surface | 4 | ABSENT ×1 | — | `blocked_surface`: no record | n/a |
+| 46 | 🔐 Access-Control Intelligence (V1) | — | no declared IO | — | — | n/a |
+| 47 | 🛡️ Smart 403 Bypass (bounded, after Access-Co… | 2 | ok | s_historical_pivot_bounded_validation_h… | — | n/a |
+| 48 | 🌐 Open Redirect Intelligence (V1) | — | no declared IO | — | — | n/a |
+| 49 | 🧬 Mass Assignment & Body Authorization | 1 | ok | — | `mass_assignment`: no record | n/a |
+| 50 | 🛡️ Security Analysis | 2 | ok | count_findings | `security_analysis`: no record | n/a |
+| 51 | 🔌 CMS Fingerprint (WordPress) | 1 | ok | — | `cms`: no record | n/a |
+| 52 | 📸 Screenshots | 1 | ABSENT ×1 | — | `screenshots`: no record | n/a |
+| 53 | ☢️ Nuclei Vulnerability Scan | 2 | ok | count_findings | — | n/a |
+| 54 | 🩹 Nikto Scan | 1 | ok | — | `nikto`: no record | n/a |
+| 55 | 🔭 OOB Setup (Interactsh) | — | no declared IO | — | `oob_setup`: no record | n/a |
+| 56 | 🧠 AI Agent Phase 1: Target Intelligence | 2 | ok | s_ai_agent_phase_2_payload_injection | `ai_target_intel`: no record | n/a |
+| 57 | ☢️ AI Agent Phase 2: Payload Injection | 3 | ok | count_findings | `ai_injection`: no record | n/a |
+| 58 | 🔍 AI Agent Phase 3: XXE Check | 1 | ok | count_findings | `ai_xxe`: no record | n/a |
+| 59 | 🕷️ AI Agent Phase 4: GraphQL Attacks | 1 | ok | count_findings | `ai_graphql`: no record | n/a |
+| 60 | 🔄 AI Agent Phase 5: IDOR Testing | 1 | ok | count_findings | `ai_idor`: no record | n/a |
+| 61 | 🎯 SSRF Intelligence (V1) | — | no declared IO | — | `ssrf`: skipped_starved — prerequisites not met — skipped (this is expected, not a fa… | n/a |
+| 62 | 📊 Metrics Baseline | 1 | ok | — | — | n/a |
+| 63 | 🔭 OOB Check (Interactsh) | 1 | ok | s_historical_pivot_bounded_validation_h… | `oob_check`: no record | n/a |
+| 64 | 🧬 AI Agent Phase 6: Chain Analysis | 1 | ok | — | `ai_chain`: no record | n/a |
+| 65 | 📋 AI Final Security Report | 1 | ok | — | `ai_report_statement`: no record | n/a |
+| 66 | 🔢 Count Total Findings | — | no declared IO | — | `count_findings`: no record | n/a |
+| 67 | 🆚 Diff Against Previous Scan | 3 | ok | s_pipeline_health_report | — | n/a |
+| 68 | 💾 Save Current Scan Snapshot | 8 | ok | s_discord_notification, s_historical_40… | `snapshot`: no record | n/a |
+| 69 | 💾 Save Snapshot Cache | — | no declared IO | — | — | n/a |
+| 70 | 📜 Historical 404/URL Pivot (offline correlati… | 1 | ok | — | — | n/a |
+| 71 | 🔗 Historical Pivot Bounded Validation → Hunter | 1 | ok | — | — | n/a |
+| 72 | 🔀 Representation Differential (Accept html vs… | 1 | ok | — | — | n/a |
+| 73 | 🏥 Pipeline Health Report | 2 | ABSENT ×1 | s_phase_failure_gate | — | n/a |
+| 74 | 📋 Triage & Prioritization | 2 | ok | — | — | n/a |
+| 75 | 🔑 Manual Follow-up Commands (credential/SQLi … | 1 | ok | — | `manual_followup`: no record | n/a |
+| 76 | 📄 Professional Report Export | 1 | ok | — | — | n/a |
+| 77 | 📏 Integration quality check (Q-bar) | 1 | ok | — | `qbar`: no record | n/a |
+| 78 | 🔒 Redact secret-shaped values before artifact… | — | no declared IO | — | `redact`: no record | n/a |
+| 79 | 🧹 Prune heavy paths before artifact upload | — | no declared IO | — | `prune`: no record | n/a |
+| 80 | 📦 Artifact preflight (quota guard) | — | no declared IO | — | `artifact_preflight`: no record | n/a |
+| 81 | 🧬 Export Agent handoff | 1 | ok | — | `export_handoff`: no record | n/a |
+| 82 | 📤 Upload Results Artifact | — | no declared IO | — | — | n/a |
+| 83 | 📣 Discord Notification | — | no declared IO | — | `discord`: no record | n/a |
+| 84 | 🚦 Phase Failure Gate | — | no declared IO | — | — | n/a |
 
-27 declared outputs are unconfirmed: the reference run never produced them, so the gate warns rather than fails, and `docs/DATAFLOW_STAGES.md` lists each one as a work item with the run that would settle it.
+39 declared outputs are unconfirmed: the reference run never produced them, so the gate warns rather than fails, and `docs/DATAFLOW_STAGES.md` lists each one as a work item with the run that would settle it.
 
 
 ## How to read the On disk column

@@ -244,3 +244,167 @@ def test_unconfirmed_declarations_are_a_work_list_with_a_clock():
         f"the contract against a newer run (`python3 scripts/stage_io.py emit --artifact "
         f"<results tree> ...`) or remove the declarations the extractor invented."
     )
+
+
+# ---------------------------------------------------------------------------
+# --strict-handoffs: the handoff edges become fatal
+#
+# These are the four shapes of "the next stage read what this one did not write".
+# Before the flag every one of them was a warning, so a run could not fail for the
+# defect the gate exists to catch. The tests below pin each shape and pin the one
+# shape that must stay a warning: a read the extractor cannot attribute at all.
+# ---------------------------------------------------------------------------
+
+def _tiny_workflow(tmp_path: Path, steps: str) -> Path:
+    wf = tmp_path / ".github" / "workflows" / "zero-track-hunter.yml"
+    wf.parent.mkdir(parents=True, exist_ok=True)
+    wf.write_text(
+        "name: t\non: workflow_dispatch\njobs:\n  scan:\n    runs-on: ubuntu-latest\n    steps:\n"
+        + steps,
+        encoding="utf-8",
+    )
+    (tmp_path / "scripts").mkdir(exist_ok=True)
+    return wf
+
+
+def test_strict_handoffs_fails_a_read_no_stage_writes(tmp_path):
+    wf = _tiny_workflow(
+        tmp_path,
+        """\
+      - name: "Reader"
+        id: s_reader
+        run: |
+          RD="results/1-1"
+          write_phase_status "$RD" "reader" "ok" "done"
+          wc -l "$RD/urls/nobody.txt"
+""",
+    )
+    rd = _artifact(
+        tmp_path,
+        {},
+        {"reader": {"phase": "reader", "status": "ok", "detail": "done"}},
+    )
+    contract = stage_io.build_contract(wf, artifact=rd, run_id="1")
+    failures, warnings, _ = stage_io.check_stage_io(rd, contract)
+    assert failures == []
+    assert any("urls/nobody.txt" in w for w in warnings)
+
+    failures, _warnings, summary = stage_io.check_stage_io(rd, contract, strict_handoffs=True)
+    assert any("urls/nobody.txt" in f for f in failures)
+    assert summary["strict_handoffs"] is True
+    assert summary["handoff_failures"] == 1
+
+
+def test_strict_handoffs_fails_a_read_of_a_later_stage(tmp_path):
+    wf = _tiny_workflow(
+        tmp_path,
+        """\
+      - name: "Reader"
+        id: s_reader
+        run:
+          cat "$RD/urls/later.txt"
+      - name: "Writer"
+        id: s_writer
+        run: |
+          RD="results/1-1"
+          echo x > "$RD/urls/later.txt"
+""",
+    )
+    rd = _artifact(tmp_path, {"urls/later.txt": b"x\n"})
+    contract = stage_io.build_contract(wf, artifact=rd, run_id="1")
+    failures, warnings, _ = stage_io.check_stage_io(rd, contract)
+    assert not any("urls/later.txt" in f for f in failures)
+    assert any("urls/later.txt" in w for w in warnings)
+
+    failures, _warnings, _ = stage_io.check_stage_io(rd, contract, strict_handoffs=True)
+    assert any("urls/later.txt" in f and "later in the same run" in f for f in failures)
+
+
+def test_strict_handoffs_fails_a_handoff_the_producer_left_absent(tmp_path):
+    wf = _tiny_workflow(
+        tmp_path,
+        """\
+      - name: "Collect"
+        id: s_collect
+        run: |
+          RD="results/1-1"
+          write_phase_status "$RD" "collect" "ok" "done"
+          echo "http://b/" > "$RD/urls/katana.txt"
+      - name: "Report"
+        id: s_report
+        run: |
+          RD="results/1-1"
+          write_phase_status "$RD" "report" "ok" "done"
+          wc -l "$RD/urls/katana.txt"
+""",
+    )
+    rd = _artifact(
+        tmp_path,
+        {},
+        {
+            "collect": {"phase": "collect", "status": "ok", "detail": "done"},
+            "report": {"phase": "report", "status": "ok", "detail": "done"},
+        },
+    )
+    contract = stage_io.build_contract(wf, artifact=rd, run_id="1")
+    failures, _warnings, _ = stage_io.check_stage_io(rd, contract)
+    assert not any("urls/katana.txt" in f for f in failures)
+
+    failures, _warnings, _ = stage_io.check_stage_io(rd, contract, strict_handoffs=True)
+    assert any(
+        "s_report" in f and "urls/katana.txt" in f and "read nothing" in f for f in failures
+    )
+
+
+def test_strict_handoffs_fails_a_positive_count_over_a_zero_byte_read(tmp_path):
+    wf = _tiny_workflow(
+        tmp_path,
+        """\
+      - name: "Collect"
+        id: s_collect
+        run: |
+          RD="results/1-1"
+          echo "http://a/" > "$RD/urls/all.txt"
+      - name: "Report"
+        id: s_report
+        run: |
+          RD="results/1-1"
+          write_phase_status "$RD" "report" "ok" "urls=5"
+          wc -l "$RD/urls/all.txt"
+""",
+    )
+    rd = _artifact(
+        tmp_path,
+        {"urls/all.txt": b""},
+        {"report": {"phase": "report", "status": "ok", "detail": "urls=5"}},
+    )
+    contract = stage_io.build_contract(wf, artifact=rd, run_id="1")
+    failures, _warnings, _ = stage_io.check_stage_io(rd, contract, strict_handoffs=True)
+    assert any(
+        "s_report" in f and "claims 5" in f and "0 bytes" in f for f in failures
+    )
+
+
+def test_strict_handoffs_does_not_fail_a_read_it_cannot_attribute(tmp_path):
+    wf = _tiny_workflow(
+        tmp_path,
+        """\
+      - name: "Reader"
+        id: s_reader
+        run: |
+          RD="results/1-1"
+          write_phase_status "$RD" "reader" "ok" "done"
+          wc -l "$RD/urls/mystery.txt"
+""",
+    )
+    rd = _artifact(
+        tmp_path,
+        {"urls/mystery.txt": b"http://a/\n"},
+        {"reader": {"phase": "reader", "status": "ok", "detail": "done"}},
+    )
+    contract = stage_io.build_contract(wf, artifact=rd, run_id="1")
+    reader = next(s for s in contract["stages"] if s["id"] == "s_reader")
+    inp = next(i for i in reader["inputs"] if i["path"] == "urls/mystery.txt")
+    assert inp["kind"] == "writer_unresolved"
+    failures, _warnings, _ = stage_io.check_stage_io(rd, contract, strict_handoffs=True)
+    assert not any("urls/mystery.txt" in f for f in failures)

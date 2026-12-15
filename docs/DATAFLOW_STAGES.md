@@ -21,12 +21,12 @@ output when a loop reads it on every run. Every row below is a candidate: open t
 writer and the reader before calling it a defect. The one class that is not a
 candidate is a `[HAND]` output, which was checked against the artifact by hand.
 
-- **Dead outputs: 133** — a stage writes a file no later stage reads. The quiet
+- **Dead outputs: 147** — a stage writes a file no later stage reads. The quiet
   defect: nothing fails, the file looks like work, and no finding can come from it.
-- **Phantom inputs: 15** — a stage reads a file no stage writes and the file
+- **Phantom inputs: 6** — a stage reads a file no stage writes and the file
   was absent at the end of the run. The stage either invented its input or failed silently.
 - **Order violations: 4** — a stage reads a file a later stage writes.
-- **Writer unresolved: 78** — read, present in the artifact, no producing
+- **Writer unresolved: 66** — read, present in the artifact, no producing
   stage visible to the extractor. Reported, not gated.
 
 ### Dead outputs
@@ -66,7 +66,9 @@ candidate is a `[HAND]` output, which was checked against the artifact by hand.
 | s_port_scanning | `meta/live_probe_path.txt` |
 | s_port_scanning | `meta/resource_caps.json` |
 | s_port_scanning | `subdomains/asn_ips.txt` |
+| s_port_scanning | `subdomains/asn_ips_priority.txt` |
 | s_url_collection | `meta/archive_cdx_diag.txt` |
+| s_url_collection | `meta/gau_run.json` |
 | s_url_collection | `meta/html_extract_status.txt` |
 | s_url_collection | `urls/admin_panels.txt` |
 | s_url_collection | `urls/api_urls.txt` |
@@ -90,19 +92,24 @@ candidate is a `[HAND]` output, which was checked against the artifact by hand.
 | s_wayback_important_extensions_live_200_40 | `urls/wayback_important_404.txt` |
 | s_wayback_important_extensions_live_200_40 | `urls/wayback_important_content_supported.txt` |
 | s_wayback_important_extensions_live_200_40 | `urls/wayback_important_ext_candidates.txt` |
+| s_wayback_important_extensions_live_200_40 | `info_disclosure/wayback_important_ext_probes.jsonl` |
 | s_archive_sensitive_probe_early_tips_mile | `info_disclosure/archive_sensitive_summary.json` |
 | s_archive_sensitive_probe_early_tips_mile | `live/blocked_surface.txt` |
+| s_archive_sensitive_probe_early_tips_mile | `info_disclosure/archive_sensitive_probes.jsonl` |
 | s_javascript_analysis | `js/files_discovered.txt` |
 | s_javascript_analysis | `meta/js_download_diag.txt` |
+| s_javascript_analysis | `urls/js_derived_urls.txt` |
 | s_vulnerable_components | `detection/vulnerable_components_summary.json` |
+| s_vulnerable_components | `detection/vulnerable_components.jsonl` |
 | s_js_deep_extraction_linkfinder_mantra_car | `js_deep/cariddi_findings.txt` |
-| s_js_deep_extraction_linkfinder_mantra_car | `js_deep/gitleaks_findings.json` |
 | s_js_deep_extraction_linkfinder_mantra_car | `js_deep/linkfinder_endpoints.txt` |
 | s_js_deep_extraction_linkfinder_mantra_car | `js_deep/linkfinder_summary.json` |
 | s_js_deep_extraction_linkfinder_mantra_car | `js_deep/mantra_findings.txt` |
 | s_js_deep_extraction_linkfinder_mantra_car | `js_deep/trufflehog_findings.jsonl` |
 | s_js_deep_extraction_linkfinder_mantra_car | `meta/secret_candidates.json` |
 | s_js_deep_extraction_linkfinder_mantra_car | `meta/secret_candidates_si4.json` |
+| s_early_scanners_wafw00f_subzy_arjun_feed | `targeted/crlfuzz_findings.txt` |
+| s_early_scanners_wafw00f_subzy_arjun_feed | `targeted/dalfox_xss.txt` |
 | s_early_scanners_wafw00f_subzy_arjun_feed | `targeted/subzy_takeover.txt` |
 | s_early_scanners_wafw00f_subzy_arjun_feed | `targeted/wafw00f_findings.json` |
 | s_information_disclosure_scan_git_backups | `info_disclosure/backup_cdn_public_assets.txt` |
@@ -116,6 +123,10 @@ candidate is a `[HAND]` output, which was checked against the artifact by hand.
 | s_information_disclosure_scan_git_backups | `live/blocked_surface.txt` |
 | s_information_disclosure_scan_git_backups | `meta/exposure_dataflow_derived.json` |
 | s_information_disclosure_scan_git_backups | `meta/exposure_feed.json` |
+| s_information_disclosure_scan_git_backups | `info_disclosure/derived_probes.jsonl` |
+| s_information_disclosure_scan_git_backups | `info_disclosure/misconfig_content_hits.txt` |
+| s_information_disclosure_scan_git_backups | `info_disclosure/soft_404.txt` |
+| s_source_map_analysis | `meta/exposure_feed.json` |
 | s_source_map_analysis | `source_maps/analysis/endpoints.txt` |
 | s_source_map_analysis | `source_maps/analysis/secrets.txt` |
 | s_source_map_analysis | `source_maps/endpoints.txt` |
@@ -140,9 +151,11 @@ candidate is a `[HAND]` output, which was checked against the artifact by hand.
 | s_priority_host_status_blocked_surface | `live/blocked_surface.txt` |
 | s_priority_host_status_blocked_surface | `live/blocked_surface_summary.json` |
 | s_priority_host_status_blocked_surface | `live/priority_host_status_summary.json` |
+| s_priority_host_status_blocked_surface | `live/blocked_surface.jsonl` |
 | s_smart_403_bypass_bounded_after_access_co | `detection/smart_403_summary.json` |
 | s_mass_assignment | `detection/mass_assignment.json` |
 | s_cms_fingerprint_wordpress | `files/cms_findings.txt` |
+| s_screenshots | `screenshots/index.csv` |
 | s_nuclei_vulnerability_scan | `nuclei/skipped.txt` |
 | s_nikto_scan | `nuclei/nikto_findings.txt` |
 | s_ai_agent_phase_1_target_intelligence | `meta/ai_provider_used.txt` |
@@ -160,6 +173,7 @@ candidate is a `[HAND]` output, which was checked against the artifact by hand.
 | s_historical_404_url_pivot_offline_correla | `info_disclosure/historical_pivot_summary.json` |
 | s_historical_pivot_bounded_validation_hunt | `info_disclosure/historical_validation_summary.json` |
 | s_representation_differential_accept_html | `info_disclosure/representation_summary.json` |
+| s_pipeline_health_report | `meta/anchor_check.json` |
 | triage | `triage/triage.md` |
 | triage | `triage/triage_summary.json` |
 | s_manual_follow_up_commands_credential_sql | `manual_followup/commands.md` |
@@ -172,17 +186,8 @@ candidate is a `[HAND]` output, which was checked against the artifact by hand.
 | Stage | File |
 |---|---|
 | s_live_host_probing_fingerprinting | `live/live_asn.json` |
-| s_port_scanning | `subdomains/asn_ips_priority.txt` |
-| s_wayback_important_extensions_live_200_40 | `info_disclosure/wayback_important_ext_probes.jsonl` |
-| s_archive_sensitive_probe_early_tips_mile | `info_disclosure/archive_sensitive_probes.jsonl` |
-| s_javascript_analysis | `urls/js_derived_urls.txt` |
-| s_vulnerable_components | `detection/vulnerable_components.jsonl` |
-| s_information_disclosure_scan_git_backups | `info_disclosure/derived_probes.jsonl` |
-| s_information_disclosure_scan_git_backups | `info_disclosure/misconfig_content_hits.txt` |
-| s_information_disclosure_scan_git_backups | `info_disclosure/soft_404.txt` |
 | s_information_disclosure_scan_git_backups | `js_deep/linkfinder_urls.txt` |
 | s_priority_host_status_blocked_surface | `meta/scope_rejections.jsonl` |
-| s_screenshots | `screenshots/index.csv` |
 | s_ai_agent_phase_2_payload_injection | `ai_agent/oob_correlation.jsonl` |
 | s_ai_agent_phase_3_xxe_check | `ai_agent/oob_correlation.jsonl` |
 | s_oob_check_interactsh | `ai_agent/oob_correlation.jsonl` |
@@ -192,8 +197,8 @@ candidate is a `[HAND]` output, which was checked against the artifact by hand.
 | Stage | File | Written by |
 |---|---|---|
 | s_waf_bypass_recon_header_rotation | `live/hostname_targets.txt` | s_port_scanning |
-| s_js_deep_extraction_linkfinder_mantra_car | `js/endpoints.txt` | s_source_map_analysis |
-| s_information_disclosure_scan_git_backups | `js/endpoints.txt` | s_source_map_analysis |
+| s_archive_sensitive_probe_early_tips_mile | `live/blocked_surface.jsonl` | s_priority_host_status_blocked_surface |
+| s_information_disclosure_scan_git_backups | `live/blocked_surface.jsonl` | s_priority_host_status_blocked_surface |
 | s_information_disclosure_scan_git_backups | `source_maps/found.txt` | s_source_map_analysis |
 
 ### Unconfirmed declarations - the work list
@@ -202,6 +207,7 @@ Recorded 2026-12-15 from run `49539146847`. Each line below is a file a stage sa
 
 | Stage | Says | File | Confirmed by |
 |---|---|---|---|
+| toolchain_check | declares | `meta/toolchain.json` | a run in which toolchain_check reaches it |
 | s_subdomain_enumeration | declares | `meta/dns_resolve_path.txt` | a run in which s_subdomain_enumeration reaches it |
 | s_subdomain_enumeration | declares | `subdomains/permutations_resolved.txt` | a run in which s_subdomain_enumeration reaches it |
 | s_subdomain_enumeration | declares | `subdomains/wildcard_filtered.txt` | a run in which s_subdomain_enumeration reaches it |
@@ -210,8 +216,9 @@ Recorded 2026-12-15 from run `49539146847`. Each line below is a file a stage sa
 | s_live_host_probing_fingerprinting | declares | `meta/httpx_verbose_diag.txt` | a run in which s_live_host_probing_fingerprinting reaches it |
 | s_live_host_probing_fingerprinting | reads | `live/live_asn.json` | a run in which s_live_host_probing_fingerprinting reaches it |
 | s_waf_bypass_recon_header_rotation | reads | `live/hostname_targets.txt` | a run in which s_waf_bypass_recon_header_rotation reaches it |
-| s_port_scanning | reads | `subdomains/asn_ips_priority.txt` | a run in which s_port_scanning reaches it |
+| s_port_scanning | declares | `subdomains/asn_ips_priority.txt` | a run in which s_port_scanning reaches it |
 | s_url_collection | declares | `meta/archive_cdx_diag.txt` | a run in which s_url_collection reaches it |
+| s_url_collection | declares | `meta/gau_run.json` | a run in which s_url_collection reaches it |
 | s_url_collection | declares | `meta/html_extract_status.txt` | a run in which s_url_collection reaches it |
 | s_wayback_important_extensions_live_200_40 | declares | `info_disclosure/wayback_important_ext_summary.json` | a run in which s_wayback_important_extensions_live_200_40 reaches it |
 | s_wayback_important_extensions_live_200_40 | declares | `meta/wayback_important_ext.json` | a run in which s_wayback_important_extensions_live_200_40 reaches it |
@@ -219,24 +226,24 @@ Recorded 2026-12-15 from run `49539146847`. Each line below is a file a stage sa
 | s_wayback_important_extensions_live_200_40 | declares | `urls/wayback_important_404.txt` | a run in which s_wayback_important_extensions_live_200_40 reaches it |
 | s_wayback_important_extensions_live_200_40 | declares | `urls/wayback_important_content_supported.txt` | a run in which s_wayback_important_extensions_live_200_40 reaches it |
 | s_wayback_important_extensions_live_200_40 | declares | `urls/wayback_important_ext_candidates.txt` | a run in which s_wayback_important_extensions_live_200_40 reaches it |
-| s_wayback_important_extensions_live_200_40 | reads | `info_disclosure/wayback_important_ext_probes.jsonl` | a run in which s_wayback_important_extensions_live_200_40 reaches it |
+| s_wayback_important_extensions_live_200_40 | declares | `info_disclosure/wayback_important_ext_probes.jsonl` | a run in which s_wayback_important_extensions_live_200_40 reaches it |
 | s_archive_sensitive_probe_early_tips_mile | declares | `info_disclosure/archive_sensitive_summary.json` | a run in which s_archive_sensitive_probe_early_tips_mile reaches it |
-| s_archive_sensitive_probe_early_tips_mile | reads | `info_disclosure/archive_sensitive_probes.jsonl` | a run in which s_archive_sensitive_probe_early_tips_mile reaches it |
+| s_archive_sensitive_probe_early_tips_mile | declares | `info_disclosure/archive_sensitive_probes.jsonl` | a run in which s_archive_sensitive_probe_early_tips_mile reaches it |
+| s_archive_sensitive_probe_early_tips_mile | reads | `live/blocked_surface.jsonl` | a run in which s_archive_sensitive_probe_early_tips_mile reaches it |
 | s_javascript_analysis | declares | `js/api_endpoints.txt` | a run in which s_javascript_analysis reaches it |
 | s_javascript_analysis | declares | `js/files_discovered.txt` | a run in which s_javascript_analysis reaches it |
 | s_javascript_analysis | declares | `js/secrets.txt` | a run in which s_javascript_analysis reaches it |
 | s_javascript_analysis | declares | `js/secrets_low.txt` | a run in which s_javascript_analysis reaches it |
 | s_javascript_analysis | declares | `meta/js_download_diag.txt` | a run in which s_javascript_analysis reaches it |
-| s_javascript_analysis | reads | `urls/js_derived_urls.txt` | a run in which s_javascript_analysis reaches it |
-| s_vulnerable_components | reads | `detection/vulnerable_components.jsonl` | a run in which s_vulnerable_components reaches it |
-| s_js_deep_extraction_linkfinder_mantra_car | reads | `js/endpoints.txt` | a run in which s_js_deep_extraction_linkfinder_mantra_car reaches it |
+| s_javascript_analysis | declares | `urls/js_derived_urls.txt` | a run in which s_javascript_analysis reaches it |
+| s_vulnerable_components | declares | `detection/vulnerable_components.jsonl` | a run in which s_vulnerable_components reaches it |
 | s_information_disclosure_scan_git_backups | declares | `info_disclosure/derived_probes_summary.json` | a run in which s_information_disclosure_scan_git_backups reaches it |
 | s_information_disclosure_scan_git_backups | declares | `meta/exposure_dataflow_derived.json` | a run in which s_information_disclosure_scan_git_backups reaches it |
-| s_information_disclosure_scan_git_backups | reads | `info_disclosure/derived_probes.jsonl` | a run in which s_information_disclosure_scan_git_backups reaches it |
-| s_information_disclosure_scan_git_backups | reads | `info_disclosure/misconfig_content_hits.txt` | a run in which s_information_disclosure_scan_git_backups reaches it |
-| s_information_disclosure_scan_git_backups | reads | `info_disclosure/soft_404.txt` | a run in which s_information_disclosure_scan_git_backups reaches it |
-| s_information_disclosure_scan_git_backups | reads | `js/endpoints.txt` | a run in which s_information_disclosure_scan_git_backups reaches it |
+| s_information_disclosure_scan_git_backups | declares | `info_disclosure/derived_probes.jsonl` | a run in which s_information_disclosure_scan_git_backups reaches it |
+| s_information_disclosure_scan_git_backups | declares | `info_disclosure/misconfig_content_hits.txt` | a run in which s_information_disclosure_scan_git_backups reaches it |
+| s_information_disclosure_scan_git_backups | declares | `info_disclosure/soft_404.txt` | a run in which s_information_disclosure_scan_git_backups reaches it |
 | s_information_disclosure_scan_git_backups | reads | `js_deep/linkfinder_urls.txt` | a run in which s_information_disclosure_scan_git_backups reaches it |
+| s_information_disclosure_scan_git_backups | reads | `live/blocked_surface.jsonl` | a run in which s_information_disclosure_scan_git_backups reaches it |
 | s_information_disclosure_scan_git_backups | reads | `source_maps/found.txt` | a run in which s_information_disclosure_scan_git_backups reaches it |
 | s_source_map_analysis | declares | `source_maps/endpoints.txt` | a run in which s_source_map_analysis reaches it |
 | s_source_map_analysis | declares | `source_maps/found.txt` | a run in which s_source_map_analysis reaches it |
@@ -244,10 +251,11 @@ Recorded 2026-12-15 from run `49539146847`. Each line below is a file a stage sa
 | s_content_discovery_fuzzing | declares | `smart-fuzzing/fallback_status.json` | a run in which s_content_discovery_fuzzing reaches it |
 | s_priority_host_status_blocked_surface | declares | `live/priority_host_status_summary.json` | a run in which s_priority_host_status_blocked_surface reaches it |
 | s_priority_host_status_blocked_surface | reads | `meta/scope_rejections.jsonl` | a run in which s_priority_host_status_blocked_surface reaches it |
-| s_screenshots | reads | `screenshots/index.csv` | a run in which s_screenshots reaches it |
+| s_screenshots | declares | `screenshots/index.csv` | a run in which s_screenshots reaches it |
 | s_ai_agent_phase_2_payload_injection | reads | `ai_agent/oob_correlation.jsonl` | a run in which s_ai_agent_phase_2_payload_injection reaches it |
 | s_ai_agent_phase_3_xxe_check | reads | `ai_agent/oob_correlation.jsonl` | a run in which s_ai_agent_phase_3_xxe_check reaches it |
 | s_oob_check_interactsh | reads | `ai_agent/oob_correlation.jsonl` | a run in which s_oob_check_interactsh reaches it |
+| s_pipeline_health_report | declares | `meta/anchor_check.json` | a run in which s_pipeline_health_report reaches it |
 
 ## Per stage
 
@@ -267,7 +275,11 @@ No declared IO.
 
 id `toolchain_check` · phase `toolchain` · continue-on-error
 
-No declared IO.
+Reads:
+- `meta/toolchain.json` ← toolchain_check
+
+Writes:
+- [HAND] `meta/toolchain.json` → s_verify_tools (absent; expect present; hand: not seen in run 49539146847)
 
 ### 2. ⚡ Setup Go
 
@@ -339,41 +351,42 @@ No declared IO.
 
 id `s_verify_tools` · phase `verify_tools` · continue-on-error
 
-No declared IO.
+Reads:
+- `meta/toolchain.json` ← toolchain_check
 
 ### 13. 🔄 Check For Newer Tool Versions
 
 id `s_check_for_newer_tool_versions` · phase `tool_versions` · continue-on-error
 
 Writes:
-- `meta/tool_versions.md` → NOBODY READS IT (857 bytes; expect present; present in run 49539146847 (857 bytes))
+- `meta/tool_versions.md` → NOBODY READS IT (42 bytes; expect present; present in run 49539146847 (42 bytes))
 
 ### 14. 📂 Create Results Directory
 
 id `s_create_results_directory` · phase `results_dir` · continue-on-error
 
 Writes:
-- `live/live.json` → s_live_host_probing_fingerprinting (0 bytes; expect present; present in run 49539146847 (0 bytes))
-- `live/live.txt` → s_live_host_probing_fingerprinting (313 bytes; expect present; present in run 49539146847 (313 bytes))
-- `live/ports.txt` → s_port_scanning (13 bytes; expect present; present in run 49539146847 (13 bytes))
-- `live/tech.json` → s_live_host_probing_fingerprinting (0 bytes; expect present; present in run 49539146847 (0 bytes))
-- `live/verified.txt` → s_live_host_probing_fingerprinting (0 bytes; expect present; present in run 49539146847 (0 bytes))
-- `live/waf.txt` → NOBODY READS IT (0 bytes; expect present; present in run 49539146847 (0 bytes))
-- `nuclei/findings.jsonl` → count_findings (0 bytes; expect present; present in run 49539146847 (0 bytes))
-- `nuclei/findings_exposure.jsonl` → s_diff_against_previous_scan (0 bytes; expect present; present in run 49539146847 (0 bytes))
-- `nuclei/nikto_findings.txt` → s_nikto_scan (0 bytes; expect present; present in run 49539146847 (0 bytes))
-- `nuclei/takeover.jsonl` → NOBODY READS IT (0 bytes; expect present; present in run 49539146847 (0 bytes))
-- `subdomains/all_subs.txt` → s_subdomain_enumeration (91 bytes; expect present; present in run 49539146847 (91 bytes))
-- `subdomains/asn_ips.txt` → s_asn_cidr_discovery (0 bytes; expect present; present in run 49539146847 (0 bytes))
-- `subdomains/resolved.txt` → s_subdomain_enumeration (0 bytes; expect present; present in run 49539146847 (0 bytes))
-- `urls/all.txt` → s_url_collection (0 bytes; expect present; present in run 49539146847 (0 bytes))
-- `urls/gau.txt` → s_url_collection (0 bytes; expect present; present in run 49539146847 (0 bytes))
-- `urls/wayback.txt` → s_url_collection (1 bytes; expect present; present in run 49539146847 (1 bytes))
-- `waf_bypass/bypass_results.txt` → s_waf_bypass_recon_header_rotation (0 bytes; expect present; present in run 49539146847 (0 bytes))
-- `waf_bypass/ip_spoof_bypass.txt` → s_ip_spoofing_header_bypass_optional_legac (0 bytes; expect present; present in run 49539146847 (0 bytes))
-- `waf_bypass/origin_bypass.txt` → s_direct_to_origin_ip_probe_signals_only_n (0 bytes; expect present; present in run 49539146847 (0 bytes))
-- `waf_bypass/path_bypass.txt` → s_waf_bypass_recon_header_rotation (0 bytes; expect present; present in run 49539146847 (0 bytes))
-- `waf_bypass/waf_fingerprint.txt` → s_waf_bypass_recon_header_rotation (0 bytes; expect present; present in run 49539146847 (0 bytes))
+- `live/live.json` → s_live_host_probing_fingerprinting (2 bytes; expect present; present in run 49539146847 (2 bytes))
+- `live/live.txt` → s_live_host_probing_fingerprinting (28 bytes; expect present; present in run 49539146847 (28 bytes))
+- `live/ports.txt` → s_port_scanning (2 bytes; expect present; present in run 49539146847 (2 bytes))
+- `live/tech.json` → s_live_host_probing_fingerprinting (2 bytes; expect present; present in run 49539146847 (2 bytes))
+- `live/verified.txt` → s_live_host_probing_fingerprinting (2 bytes; expect present; present in run 49539146847 (2 bytes))
+- `live/waf.txt` → NOBODY READS IT (2 bytes; expect present; present in run 49539146847 (2 bytes))
+- `nuclei/findings.jsonl` → count_findings (2 bytes; expect present; present in run 49539146847 (2 bytes))
+- `nuclei/findings_exposure.jsonl` → s_diff_against_previous_scan (2 bytes; expect present; present in run 49539146847 (2 bytes))
+- `nuclei/nikto_findings.txt` → s_nikto_scan (2 bytes; expect present; present in run 49539146847 (2 bytes))
+- `nuclei/takeover.jsonl` → NOBODY READS IT (2 bytes; expect present; present in run 49539146847 (2 bytes))
+- `subdomains/all_subs.txt` → s_subdomain_enumeration (12 bytes; expect present; present in run 49539146847 (12 bytes))
+- `subdomains/asn_ips.txt` → s_asn_cidr_discovery (2 bytes; expect present; present in run 49539146847 (2 bytes))
+- `subdomains/resolved.txt` → s_subdomain_enumeration (2 bytes; expect present; present in run 49539146847 (2 bytes))
+- `urls/all.txt` → s_url_collection (2 bytes; expect present; present in run 49539146847 (2 bytes))
+- `urls/gau.txt` → s_url_collection (2 bytes; expect present; present in run 49539146847 (2 bytes))
+- `urls/wayback.txt` → s_url_collection (2 bytes; expect present; present in run 49539146847 (2 bytes))
+- `waf_bypass/bypass_results.txt` → s_waf_bypass_recon_header_rotation (2 bytes; expect present; present in run 49539146847 (2 bytes))
+- `waf_bypass/ip_spoof_bypass.txt` → s_ip_spoofing_header_bypass_optional_legac (2 bytes; expect present; present in run 49539146847 (2 bytes))
+- `waf_bypass/origin_bypass.txt` → s_direct_to_origin_ip_probe_signals_only_n (2 bytes; expect present; present in run 49539146847 (2 bytes))
+- `waf_bypass/path_bypass.txt` → s_waf_bypass_recon_header_rotation (2 bytes; expect present; present in run 49539146847 (2 bytes))
+- `waf_bypass/waf_fingerprint.txt` → s_waf_bypass_recon_header_rotation (2 bytes; expect present; present in run 49539146847 (2 bytes))
 
 ### 15. 🗄️ Restore Previous Scan Snapshot (Diff Mode)
 
@@ -386,26 +399,26 @@ No declared IO.
 id `s_subdomain_enumeration` · phase `subdomain_enum` · continue-on-error
 
 Reads:
-- `subdomains/all_subs.txt` ← s_create_results_directory
+- `subdomains/all_subs.txt` ← s_subdomain_enumeration
 - `subdomains/chaos.txt` ← s_subdomain_enumeration
 - `subdomains/findomain.txt` ← s_subdomain_enumeration
 - `subdomains/permutations_resolved.txt` ← s_subdomain_enumeration
-- `subdomains/resolved.txt` ← s_create_results_directory
+- `subdomains/resolved.txt` ← s_subdomain_enumeration
 - `subdomains/wildcard_filtered.txt` ← s_subdomain_enumeration
 
 Writes:
 - `meta/dns_resolve_path.txt` → NOBODY READS IT (absent; expect present; not seen in run 49539146847)
-- `meta/scan_health_warning.txt` → s_live_host_probing_fingerprinting (156 bytes; expect present; present in run 49539146847 (156 bytes))
-- `subdomains/all_subs.txt` → s_scope_membership_re_check_point_of_use (91 bytes; expect present; present in run 49539146847 (91 bytes))
-- `subdomains/amass.txt` → NOBODY READS IT (0 bytes; expect present; present in run 49539146847 (0 bytes))
-- `subdomains/assetfinder.txt` → NOBODY READS IT (0 bytes; expect present; present in run 49539146847 (0 bytes))
-- `subdomains/chaos.txt` → NOBODY READS IT (0 bytes; expect present; present in run 49539146847 (0 bytes))
-- `subdomains/crtsh.txt` → NOBODY READS IT (0 bytes; expect present; present in run 49539146847 (0 bytes))
-- `subdomains/dns_brute.txt` → NOBODY READS IT (0 bytes; expect present; present in run 49539146847 (0 bytes))
-- `subdomains/findomain.txt` → NOBODY READS IT (0 bytes; expect present; present in run 49539146847 (0 bytes))
+- `meta/scan_health_warning.txt` → s_live_host_probing_fingerprinting (2 bytes; expect present; present in run 49539146847 (2 bytes))
+- `subdomains/all_subs.txt` → s_scope_membership_re_check_point_of_use (12 bytes; expect present; present in run 49539146847 (12 bytes))
+- `subdomains/amass.txt` → NOBODY READS IT (2 bytes; expect present; present in run 49539146847 (2 bytes))
+- `subdomains/assetfinder.txt` → NOBODY READS IT (2 bytes; expect present; present in run 49539146847 (2 bytes))
+- `subdomains/chaos.txt` → NOBODY READS IT (2 bytes; expect present; present in run 49539146847 (2 bytes))
+- `subdomains/crtsh.txt` → NOBODY READS IT (2 bytes; expect present; present in run 49539146847 (2 bytes))
+- `subdomains/dns_brute.txt` → NOBODY READS IT (2 bytes; expect present; present in run 49539146847 (2 bytes))
+- `subdomains/findomain.txt` → NOBODY READS IT (2 bytes; expect present; present in run 49539146847 (2 bytes))
 - `subdomains/permutations_resolved.txt` → NOBODY READS IT (absent; expect present; not seen in run 49539146847)
-- `subdomains/resolved.txt` → s_asn_cidr_discovery (0 bytes; expect present; present in run 49539146847 (0 bytes))
-- `subdomains/subfinder.txt` → NOBODY READS IT (0 bytes; expect present; present in run 49539146847 (0 bytes))
+- `subdomains/resolved.txt` → s_asn_cidr_discovery (2 bytes; expect present; present in run 49539146847 (2 bytes))
+- `subdomains/subfinder.txt` → NOBODY READS IT (2 bytes; expect present; present in run 49539146847 (2 bytes))
 - `subdomains/wildcard_filtered.txt` → NOBODY READS IT (absent; expect present; not seen in run 49539146847)
 
 ### 17. 🌐 ASN/CIDR Discovery
@@ -416,62 +429,62 @@ Reads:
 - `meta/asn_skipped_reason.txt` ← s_asn_cidr_discovery
 - `meta/asn_source.txt` ← s_asn_cidr_discovery
 - `subdomains/asn_cidrs.txt` ← s_asn_cidr_discovery
-- `subdomains/asn_ips.txt` ← s_create_results_directory
+- `subdomains/asn_ips.txt` ← s_asn_cidr_discovery
 - `subdomains/resolved.txt` ← s_create_results_directory
 
 Writes:
-- `meta/asn_skipped_reason.txt` → NOBODY READS IT (220 bytes; expect present; present in run 49539146847 (220 bytes))
+- `meta/asn_skipped_reason.txt` → NOBODY READS IT (2 bytes; expect present; present in run 49539146847 (2 bytes))
 - `meta/asn_source.txt` → NOBODY READS IT (absent; expect present; not seen in run 49539146847)
 - `subdomains/asn_cidrs.txt` → NOBODY READS IT (absent; expect present; not seen in run 49539146847)
-- `subdomains/asn_ips.txt` → s_live_host_probing_fingerprinting (0 bytes; expect present; present in run 49539146847 (0 bytes))
+- `subdomains/asn_ips.txt` → s_live_host_probing_fingerprinting (2 bytes; expect present; present in run 49539146847 (2 bytes))
 
 ### 18. 🏚️ Subdomain Takeover Check
 
 id `s_subdomain_takeover_check` · continue-on-error
 
 Writes:
-- `nuclei/takeover.jsonl` → NOBODY READS IT (0 bytes; expect present; present in run 49539146847 (0 bytes))
+- `nuclei/takeover.jsonl` → NOBODY READS IT (2 bytes; expect present; present in run 49539146847 (2 bytes))
 
 ### 19. 🔒 Scope membership re-check (point of use)
 
 id `s_scope_membership_re_check_point_of_use` · phase `scope_use_recheck` · continue-on-error
 
 Reads:
-- `subdomains/all_subs.txt` ← s_create_results_directory
-- `subdomains/resolved.txt` ← s_create_results_directory
+- `subdomains/all_subs.txt` ← s_scope_membership_re_check_point_of_use
+- `subdomains/resolved.txt` ← s_scope_membership_re_check_point_of_use
 
 Writes:
-- `subdomains/all_subs.txt` → s_live_host_probing_fingerprinting (91 bytes; expect present; present in run 49539146847 (91 bytes))
-- `subdomains/resolved.txt` → s_live_host_probing_fingerprinting (0 bytes; expect present; present in run 49539146847 (0 bytes))
+- `subdomains/all_subs.txt` → s_live_host_probing_fingerprinting (12 bytes; expect present; present in run 49539146847 (12 bytes))
+- `subdomains/resolved.txt` → s_live_host_probing_fingerprinting (2 bytes; expect present; present in run 49539146847 (2 bytes))
 
 ### 20. 🌍 Live Host Probing & Fingerprinting
 
 id `s_live_host_probing_fingerprinting` · phase `live_probe` · continue-on-error · phase says `ok`
 
 Reads:
-- `live/live.json` ← s_create_results_directory
-- `live/live.txt` ← s_create_results_directory
+- `live/live.json` ← s_live_host_probing_fingerprinting
+- `live/live.txt` ← s_live_host_probing_fingerprinting
 - `live/live_asn.json` ← NOBODY WRITES IT
 - `live/live_direct.json` ← s_live_host_probing_fingerprinting
 - `live/tech.json` ← s_create_results_directory
 - `live/unverified.txt` ← s_live_host_probing_fingerprinting
-- `live/verified.txt` ← s_create_results_directory
+- `live/verified.txt` ← s_live_host_probing_fingerprinting
 - `meta/live_probe_path.txt` ← s_live_host_probing_fingerprinting
-- `meta/scan_health_warning.txt` ← s_subdomain_enumeration
+- `meta/scan_health_warning.txt` ← s_live_host_probing_fingerprinting
 - `subdomains/all_subs.txt` ← s_create_results_directory
 - `subdomains/asn_ips.txt` ← s_create_results_directory
 - `subdomains/resolved.txt` ← s_create_results_directory
 
 Writes:
-- `live/live.json` → s_port_scanning (0 bytes; expect present; present in run 49539146847 (0 bytes))
-- `live/live.txt` → s_quality_gate_live_surface (313 bytes; expect present; present in run 49539146847 (313 bytes))
-- `live/live_direct.json` → NOBODY READS IT (0 bytes; expect present; present in run 49539146847 (0 bytes))
-- `live/unverified.txt` → NOBODY READS IT (78 bytes; expect present; present in run 49539146847 (78 bytes))
-- `live/verified.txt` → NOBODY READS IT (0 bytes; expect present; present in run 49539146847 (0 bytes))
-- `live/waf.txt` → NOBODY READS IT (0 bytes; expect present; present in run 49539146847 (0 bytes))
+- `live/live.json` → s_port_scanning (2 bytes; expect present; present in run 49539146847 (2 bytes))
+- `live/live.txt` → s_quality_gate_live_surface (28 bytes; expect present; present in run 49539146847 (28 bytes))
+- `live/live_direct.json` → NOBODY READS IT (2 bytes; expect present; present in run 49539146847 (2 bytes))
+- `live/unverified.txt` → NOBODY READS IT (8 bytes; expect present; present in run 49539146847 (8 bytes))
+- `live/verified.txt` → NOBODY READS IT (2 bytes; expect present; present in run 49539146847 (2 bytes))
+- `live/waf.txt` → NOBODY READS IT (2 bytes; expect present; present in run 49539146847 (2 bytes))
 - `meta/httpx_verbose_diag.txt` → NOBODY READS IT (absent; expect present; not seen in run 49539146847)
-- `meta/live_probe_path.txt` → s_port_scanning (15 bytes; expect present; present in run 49539146847 (15 bytes))
-- `meta/scan_health_warning.txt` → NOBODY READS IT (156 bytes; expect present; present in run 49539146847 (156 bytes))
+- `meta/live_probe_path.txt` → s_port_scanning (2 bytes; expect present; present in run 49539146847 (2 bytes))
+- `meta/scan_health_warning.txt` → NOBODY READS IT (2 bytes; expect present; present in run 49539146847 (2 bytes))
 
 ### 21. 🚦 Quality Gate — Live surface
 
@@ -487,14 +500,14 @@ id `s_waf_bypass_recon_header_rotation` · phase `waf_bypass` · continue-on-err
 Reads:
 - `live/hostname_targets.txt` ← s_port_scanning
 - `live/live.txt` ← s_create_results_directory
-- `waf_bypass/bypass_results.txt` ← s_create_results_directory
-- `waf_bypass/path_bypass.txt` ← s_create_results_directory
-- `waf_bypass/waf_fingerprint.txt` ← s_create_results_directory
+- `waf_bypass/bypass_results.txt` ← s_waf_bypass_recon_header_rotation
+- `waf_bypass/path_bypass.txt` ← s_waf_bypass_recon_header_rotation
+- `waf_bypass/waf_fingerprint.txt` ← s_waf_bypass_recon_header_rotation
 
 Writes:
-- `waf_bypass/bypass_results.txt` → s_discord_notification (0 bytes; expect present; present in run 49539146847 (0 bytes))
-- `waf_bypass/path_bypass.txt` → NOBODY READS IT (0 bytes; expect present; present in run 49539146847 (0 bytes))
-- `waf_bypass/waf_fingerprint.txt` → NOBODY READS IT (0 bytes; expect present; present in run 49539146847 (0 bytes))
+- `waf_bypass/bypass_results.txt` → s_discord_notification (2 bytes; expect present; present in run 49539146847 (2 bytes))
+- `waf_bypass/path_bypass.txt` → NOBODY READS IT (2 bytes; expect present; present in run 49539146847 (2 bytes))
+- `waf_bypass/waf_fingerprint.txt` → NOBODY READS IT (2 bytes; expect present; present in run 49539146847 (2 bytes))
 
 ### 23. 🔓 Port Scanning
 
@@ -507,33 +520,34 @@ Reads:
 - `live/interesting.txt` ← s_port_scanning
 - `live/interesting_ranked.txt` ← s_port_scanning
 - `live/live.json` ← s_create_results_directory
-- `live/live.txt` ← s_create_results_directory
+- `live/live.txt` ← s_port_scanning
 - `live/nonstandard_live.txt` ← s_port_scanning
-- `live/ports.txt` ← s_create_results_directory
+- `live/ports.txt` ← s_port_scanning
 - `live/scan_order.txt` ← s_port_scanning
-- `meta/live_probe_path.txt` ← s_live_host_probing_fingerprinting
-- `subdomains/all_subs.txt` ← s_create_results_directory
-- `subdomains/asn_ips.txt` ← s_create_results_directory
-- `subdomains/asn_ips_priority.txt` ← NOBODY WRITES IT
+- `meta/live_probe_path.txt` ← s_port_scanning
+- `subdomains/all_subs.txt` ← s_port_scanning
+- `subdomains/asn_ips.txt` ← s_port_scanning
+- `subdomains/asn_ips_priority.txt` ← s_port_scanning
 - `subdomains/resolved.txt` ← s_create_results_directory
 
 Writes:
-- `live/critical_seeds.txt` → s_url_collection (272 bytes; expect present; present in run 49539146847 (272 bytes))
-- `live/expensive_targets.txt` → s_url_collection (313 bytes; expect present; present in run 49539146847 (313 bytes))
-- `live/hostname_targets.txt` → s_url_collection (121 bytes; expect present; present in run 49539146847 (121 bytes))
-- `live/interesting.txt` → s_diff_against_previous_scan (41 bytes; expect present; present in run 49539146847 (41 bytes))
-- `live/interesting_ranked.txt` → NOBODY READS IT (133 bytes; expect present; present in run 49539146847 (133 bytes))
-- `live/ip_port_candidates.txt` → NOBODY READS IT (41 bytes; expect present; present in run 49539146847 (41 bytes))
-- `live/live.txt` → s_url_collection (313 bytes; expect present; present in run 49539146847 (313 bytes))
-- `live/nonstandard_live.txt` → NOBODY READS IT (0 bytes; expect present; present in run 49539146847 (0 bytes))
-- `live/ports.txt` → s_pipeline_health_report (13 bytes; expect nonempty; port_scan states ports=1)
-- `live/scan_order.txt` → s_url_collection (313 bytes; expect present; present in run 49539146847 (313 bytes))
-- `meta/critical_seeds_note.txt` → NOBODY READS IT (18 bytes; expect present; present in run 49539146847 (18 bytes))
-- `meta/live_enrichment_caps.json` → NOBODY READS IT (104 bytes; expect present; present in run 49539146847 (104 bytes))
-- `meta/live_probe_path.txt` → NOBODY READS IT (15 bytes; expect present; present in run 49539146847 (15 bytes))
-- `meta/resource_caps.json` → NOBODY READS IT (157 bytes; expect present; present in run 49539146847 (157 bytes))
-- `subdomains/all_subs.txt` → s_url_collection (91 bytes; expect present; present in run 49539146847 (91 bytes))
-- `subdomains/asn_ips.txt` → NOBODY READS IT (0 bytes; expect present; present in run 49539146847 (0 bytes))
+- `live/critical_seeds.txt` → s_url_collection (24 bytes; expect present; present in run 49539146847 (24 bytes))
+- `live/expensive_targets.txt` → s_url_collection (28 bytes; expect present; present in run 49539146847 (28 bytes))
+- `live/hostname_targets.txt` → s_url_collection (10 bytes; expect present; present in run 49539146847 (10 bytes))
+- `live/interesting.txt` → s_diff_against_previous_scan (4 bytes; expect present; present in run 49539146847 (4 bytes))
+- `live/interesting_ranked.txt` → NOBODY READS IT (12 bytes; expect present; present in run 49539146847 (12 bytes))
+- `live/ip_port_candidates.txt` → NOBODY READS IT (4 bytes; expect present; present in run 49539146847 (4 bytes))
+- `live/live.txt` → s_url_collection (28 bytes; expect present; present in run 49539146847 (28 bytes))
+- `live/nonstandard_live.txt` → NOBODY READS IT (2 bytes; expect present; present in run 49539146847 (2 bytes))
+- `live/ports.txt` → s_pipeline_health_report (2 bytes; expect nonempty; port_scan states ports=1)
+- `live/scan_order.txt` → s_url_collection (28 bytes; expect present; present in run 49539146847 (28 bytes))
+- `meta/critical_seeds_note.txt` → NOBODY READS IT (2 bytes; expect present; present in run 49539146847 (2 bytes))
+- `meta/live_enrichment_caps.json` → NOBODY READS IT (2 bytes; expect present; present in run 49539146847 (2 bytes))
+- `meta/live_probe_path.txt` → NOBODY READS IT (2 bytes; expect present; present in run 49539146847 (2 bytes))
+- `meta/resource_caps.json` → NOBODY READS IT (2 bytes; expect present; present in run 49539146847 (2 bytes))
+- `subdomains/all_subs.txt` → s_url_collection (12 bytes; expect present; present in run 49539146847 (12 bytes))
+- `subdomains/asn_ips.txt` → NOBODY READS IT (2 bytes; expect present; present in run 49539146847 (2 bytes))
+- [HAND] `subdomains/asn_ips_priority.txt` → NOBODY READS IT (absent; expect present; hand: not seen in run 49539146847)
 
 ### 24. 🔐 Absorb TLS SAN hosts (same-run)
 
@@ -543,7 +557,7 @@ Reads:
 - `subdomains/tls_sans.txt` ← no writer visible [HAND: extractor blind spot]
 
 Writes:
-- `meta/tls_absorb_summary.json` → s_integration_quality_check_q_bar (258 bytes; expect present; present in run 49539146847 (258 bytes))
+- `meta/tls_absorb_summary.json` → s_integration_quality_check_q_bar (18 bytes; expect present; present in run 49539146847 (18 bytes))
 
 ### 25. 📜 URL Collection
 
@@ -559,10 +573,10 @@ Reads:
 - `meta/url_sources_health.json` ← no writer visible [HAND: extractor blind spot]
 - `subdomains/all_subs.txt` ← s_create_results_directory
 - `urls/admin_panels.txt` ← s_url_collection
-- `urls/all.txt` ← s_create_results_directory
+- `urls/all.txt` ← s_url_collection
 - `urls/api_urls.txt` ← s_url_collection
 - `urls/file_uploads.txt` ← s_url_collection
-- `urls/gau.txt` ← s_create_results_directory
+- `urls/gau.txt` ← s_url_collection
 - `urls/gf_categorized.txt` ← s_url_collection
 - `urls/gospider.txt` ← s_url_collection
 - `urls/hakrawler.txt` ← s_url_collection
@@ -578,34 +592,35 @@ Reads:
 - `urls/robots_sitemap.txt` ← s_url_collection
 - `urls/sensitive_files.txt` ← s_url_collection
 - `urls/urlscan.txt` ← s_url_collection
-- `urls/wayback.txt` ← s_create_results_directory
+- `urls/wayback.txt` ← s_url_collection
 - `urls/wayback_js.txt` ← s_url_collection
 - `urls/waymore.txt` ← s_url_collection
 
 Writes:
 - `meta/archive_cdx_diag.txt` → NOBODY READS IT (absent; expect present; not seen in run 49539146847)
+- `meta/gau_run.json` → NOBODY READS IT (absent; expect present; not seen in run 49539146847)
 - `meta/html_extract_status.txt` → NOBODY READS IT (absent; expect present; not seen in run 49539146847)
-- `urls/admin_panels.txt` → NOBODY READS IT (1437 bytes; expect present; present in run 49539146847 (1437 bytes))
-- `urls/all.txt` → s_quality_gate_url_surface (0 bytes; expect nonempty; url_collection states urls=661)
-- `urls/api_urls.txt` → NOBODY READS IT (181 bytes; expect present; present in run 49539146847 (181 bytes))
-- `urls/file_uploads.txt` → NOBODY READS IT (3620 bytes; expect present; present in run 49539146847 (3620 bytes))
-- `urls/gau.txt` → NOBODY READS IT (0 bytes; expect present; present in run 49539146847 (0 bytes))
-- `urls/gf_categorized.txt` → s_parameter_intelligence (76224 bytes; expect present; present in run 49539146847 (76224 bytes))
-- `urls/gospider.txt` → NOBODY READS IT (0 bytes; expect present; present in run 49539146847 (0 bytes))
-- `urls/hakrawler.txt` → NOBODY READS IT (0 bytes; expect present; present in run 49539146847 (0 bytes))
-- `urls/html_extract.txt` → s_javascript_analysis (0 bytes; expect present; present in run 49539146847 (0 bytes))
-- `urls/js_urls.txt` → NOBODY READS IT (69 bytes; expect present; present in run 49539146847 (69 bytes))
-- `urls/juicy.txt` → s_javascript_analysis (219 bytes; expect present; present in run 49539146847 (219 bytes))
-- `urls/katana.txt` → s_javascript_analysis (272 bytes; expect present; present in run 49539146847 (272 bytes))
-- `urls/login_flows.txt` → NOBODY READS IT (9058 bytes; expect present; present in run 49539146847 (9058 bytes))
-- `urls/otx.txt` → NOBODY READS IT (0 bytes; expect present; present in run 49539146847 (0 bytes))
-- `urls/params.txt` → s_parameter_intelligence (8796 bytes; expect present; present in run 49539146847 (8796 bytes))
-- `urls/robots_sitemap.txt` → NOBODY READS IT (0 bytes; expect present; present in run 49539146847 (0 bytes))
-- `urls/sensitive_files.txt` → s_information_disclosure_scan_git_backups (0 bytes; expect present; present in run 49539146847 (0 bytes))
-- `urls/urlscan.txt` → NOBODY READS IT (19444 bytes; expect present; present in run 49539146847 (19444 bytes))
-- `urls/wayback.txt` → s_javascript_analysis (1 bytes; expect present; present in run 49539146847 (1 bytes))
-- `urls/wayback_js.txt` → s_javascript_analysis (0 bytes; expect present; present in run 49539146847 (0 bytes))
-- `urls/waymore.txt` → NOBODY READS IT (54 bytes; expect present; present in run 49539146847 (54 bytes))
+- `urls/admin_panels.txt` → NOBODY READS IT (6 bytes; expect present; present in run 49539146847 (6 bytes))
+- `urls/all.txt` → s_quality_gate_url_surface (2 bytes; expect nonempty; url_collection states urls=661)
+- `urls/api_urls.txt` → NOBODY READS IT (10 bytes; expect present; present in run 49539146847 (10 bytes))
+- `urls/file_uploads.txt` → NOBODY READS IT (16 bytes; expect present; present in run 49539146847 (16 bytes))
+- `urls/gau.txt` → NOBODY READS IT (2 bytes; expect present; present in run 49539146847 (2 bytes))
+- `urls/gf_categorized.txt` → s_parameter_intelligence (324 bytes; expect present; present in run 49539146847 (324 bytes))
+- `urls/gospider.txt` → NOBODY READS IT (2 bytes; expect present; present in run 49539146847 (2 bytes))
+- `urls/hakrawler.txt` → NOBODY READS IT (2 bytes; expect present; present in run 49539146847 (2 bytes))
+- `urls/html_extract.txt` → s_javascript_analysis (2 bytes; expect present; present in run 49539146847 (2 bytes))
+- `urls/js_urls.txt` → NOBODY READS IT (2 bytes; expect present; present in run 49539146847 (2 bytes))
+- `urls/juicy.txt` → s_javascript_analysis (12 bytes; expect present; present in run 49539146847 (12 bytes))
+- `urls/katana.txt` → s_javascript_analysis (24 bytes; expect present; present in run 49539146847 (24 bytes))
+- `urls/login_flows.txt` → NOBODY READS IT (46 bytes; expect present; present in run 49539146847 (46 bytes))
+- `urls/otx.txt` → NOBODY READS IT (2 bytes; expect present; present in run 49539146847 (2 bytes))
+- `urls/params.txt` → s_parameter_intelligence (34 bytes; expect present; present in run 49539146847 (34 bytes))
+- `urls/robots_sitemap.txt` → NOBODY READS IT (2 bytes; expect present; present in run 49539146847 (2 bytes))
+- `urls/sensitive_files.txt` → s_information_disclosure_scan_git_backups (2 bytes; expect present; present in run 49539146847 (2 bytes))
+- `urls/urlscan.txt` → NOBODY READS IT (192 bytes; expect present; present in run 49539146847 (192 bytes))
+- `urls/wayback.txt` → s_javascript_analysis (2 bytes; expect present; present in run 49539146847 (2 bytes))
+- `urls/wayback_js.txt` → s_javascript_analysis (2 bytes; expect present; present in run 49539146847 (2 bytes))
+- `urls/waymore.txt` → NOBODY READS IT (4 bytes; expect present; present in run 49539146847 (4 bytes))
 
 ### 26. 🚦 Quality Gate — URL surface
 
@@ -622,17 +637,17 @@ Reads:
 - `meta/url_surface_lanes.json` ← s_url_surface_lanes_present_katana_vs_hist
 
 Writes:
-- `meta/url_surface_lanes.json` → NOBODY READS IT (780 bytes; expect present; present in run 49539146847 (780 bytes))
-- `urls/surface_historical_interesting.txt` → NOBODY READS IT (7033 bytes; expect present; present in run 49539146847 (7033 bytes))
-- `urls/surface_historical_only.txt` → NOBODY READS IT (19498 bytes; expect present; present in run 49539146847 (19498 bytes))
-- `urls/surface_present_only.txt` → NOBODY READS IT (272 bytes; expect present; present in run 49539146847 (272 bytes))
+- `meta/url_surface_lanes.json` → NOBODY READS IT (52 bytes; expect present; present in run 49539146847 (52 bytes))
+- `urls/surface_historical_interesting.txt` → NOBODY READS IT (16 bytes; expect present; present in run 49539146847 (16 bytes))
+- `urls/surface_historical_only.txt` → NOBODY READS IT (196 bytes; expect present; present in run 49539146847 (196 bytes))
+- `urls/surface_present_only.txt` → NOBODY READS IT (24 bytes; expect present; present in run 49539146847 (24 bytes))
 
 ### 28. 📁 Wayback important extensions → live 200/404 extract
 
 id `s_wayback_important_extensions_live_200_40` · continue-on-error
 
 Reads:
-- `info_disclosure/wayback_important_ext_probes.jsonl` ← NOBODY WRITES IT
+- `info_disclosure/wayback_important_ext_probes.jsonl` ← s_wayback_important_extensions_live_200_40
 - `meta/wayback_important_ext.json` ← s_wayback_important_extensions_live_200_40
 
 Writes:
@@ -642,6 +657,7 @@ Writes:
 - `urls/wayback_important_404.txt` → NOBODY READS IT (absent; expect present; not seen in run 49539146847)
 - `urls/wayback_important_content_supported.txt` → NOBODY READS IT (absent; expect present; not seen in run 49539146847)
 - `urls/wayback_important_ext_candidates.txt` → NOBODY READS IT (absent; expect present; not seen in run 49539146847)
+- [HAND] `info_disclosure/wayback_important_ext_probes.jsonl` → NOBODY READS IT (absent; expect present; hand: not seen in run 49539146847)
 
 ### 29. 📦 Archive sensitive probe (early — Tips mile after URLs)
 
@@ -650,12 +666,13 @@ id `s_archive_sensitive_probe_early_tips_mile` · phase `archive_probe` · conti
 Reads:
 - `fuel/content_leads.jsonl` ← no writer visible [HAND: extractor blind spot]
 - `fuel/sensitive_paths.txt` ← no writer visible [HAND: extractor blind spot]
-- `info_disclosure/archive_sensitive_probes.jsonl` ← NOBODY WRITES IT
-- `live/blocked_surface.jsonl` ← no writer visible [HAND: extractor blind spot]
+- `info_disclosure/archive_sensitive_probes.jsonl` ← s_archive_sensitive_probe_early_tips_mile
+- `live/blocked_surface.jsonl` ← s_priority_host_status_blocked_surface
 
 Writes:
 - `info_disclosure/archive_sensitive_summary.json` → NOBODY READS IT (absent; expect present; not seen in run 49539146847)
-- `live/blocked_surface.txt` → NOBODY READS IT (0 bytes; expect present; present in run 49539146847 (0 bytes))
+- `live/blocked_surface.txt` → NOBODY READS IT (2 bytes; expect present; present in run 49539146847 (2 bytes))
+- [HAND] `info_disclosure/archive_sensitive_probes.jsonl` → NOBODY READS IT (absent; expect present; hand: not seen in run 49539146847)
 
 ### 30. 📦 JavaScript Analysis
 
@@ -665,13 +682,12 @@ Reads:
 - `js/api_endpoints.txt` ← s_javascript_analysis
 - `js/files.txt` ← s_javascript_analysis
 - `js/files_discovered.txt` ← s_javascript_analysis
-- `js/idor_candidates.txt` ← s_javascript_analysis
 - `js/secrets.txt` ← s_javascript_analysis
 - `js/secrets_high.txt` ← s_javascript_analysis
 - `js/secrets_low.txt` ← s_javascript_analysis
 - `urls/all.txt` ← s_create_results_directory
 - `urls/html_extract.txt` ← s_url_collection
-- `urls/js_derived_urls.txt` ← NOBODY WRITES IT
+- `urls/js_derived_urls.txt` ← s_javascript_analysis
 - `urls/juicy.txt` ← s_url_collection
 - `urls/katana.txt` ← s_url_collection
 - `urls/priority_api.txt` ← no writer visible [HAND: extractor blind spot]
@@ -683,32 +699,35 @@ Reads:
 
 Writes:
 - `js/api_endpoints.txt` → s_parameter_intelligence (absent; expect present; not seen in run 49539146847)
-- `js/files.txt` → s_js_deep_extraction_linkfinder_mantra_car (0 bytes; expect present; present in run 49539146847 (0 bytes))
+- `js/files.txt` → s_js_deep_extraction_linkfinder_mantra_car (2 bytes; expect present; present in run 49539146847 (2 bytes))
 - `js/files_discovered.txt` → NOBODY READS IT (absent; expect present; not seen in run 49539146847)
-- `js/idor_candidates.txt` → s_ai_agent_phase_2_payload_injection (0 bytes; expect present; present in run 49539146847 (0 bytes))
+- `js/idor_candidates.txt` → s_ai_agent_phase_2_payload_injection (2 bytes; expect present; present in run 49539146847 (2 bytes))
 - `js/secrets.txt` → s_redact_secret_shaped_values_before_artif (absent; expect present; not seen in run 49539146847)
-- `js/secrets_high.txt` → s_diff_against_previous_scan (0 bytes; expect present; present in run 49539146847 (0 bytes))
+- `js/secrets_high.txt` → s_diff_against_previous_scan (2 bytes; expect present; present in run 49539146847 (2 bytes))
 - `js/secrets_low.txt` → s_redact_secret_shaped_values_before_artif (absent; expect present; not seen in run 49539146847)
 - `meta/js_download_diag.txt` → NOBODY READS IT (absent; expect present; not seen in run 49539146847)
-- `meta/url_filter_stats.json` → s_integration_quality_check_q_bar (573 bytes; expect present; present in run 49539146847 (573 bytes))
+- `meta/url_filter_stats.json` → s_integration_quality_check_q_bar (36 bytes; expect present; present in run 49539146847 (36 bytes))
+- [HAND] `js/endpoints.txt` → s_js_deep_extraction_linkfinder_mantra_car (2 bytes; expect present; hand: present in run 49539146847 (2 bytes))
+- [HAND] `urls/js_derived_urls.txt` → NOBODY READS IT (absent; expect present; hand: not seen in run 49539146847)
 
 ### 31. 📦 Vulnerable Components (served manifest → OSV)
 
 id `s_vulnerable_components` · continue-on-error
 
 Reads:
-- `detection/vulnerable_components.jsonl` ← NOBODY WRITES IT
+- `detection/vulnerable_components.jsonl` ← s_vulnerable_components
 - `live/live.txt` ← s_create_results_directory
 
 Writes:
-- `detection/vulnerable_components_summary.json` → NOBODY READS IT (297 bytes; expect present; present in run 49539146847 (297 bytes))
+- `detection/vulnerable_components_summary.json` → NOBODY READS IT (12 bytes; expect present; present in run 49539146847 (12 bytes))
+- [HAND] `detection/vulnerable_components.jsonl` → NOBODY READS IT (absent; expect present; hand: not seen in run 49539146847)
 
 ### 32. 🧬 JS Deep Extraction (LinkFinder + Mantra + Cariddi + TruffleHog + Gitleaks)
 
 id `s_js_deep_extraction_linkfinder_mantra_car` · continue-on-error
 
 Reads:
-- `js/endpoints.txt` ← s_source_map_analysis
+- `js/endpoints.txt` ← s_javascript_analysis
 - `js/files.txt` ← s_javascript_analysis
 - `js_deep/cariddi_findings.txt` ← s_js_deep_extraction_linkfinder_mantra_car
 - `js_deep/gitleaks_findings.json` ← s_js_deep_extraction_linkfinder_mantra_car
@@ -726,15 +745,15 @@ Reads:
 - `meta/secret_candidates_si4.json` ← s_js_deep_extraction_linkfinder_mantra_car
 
 Writes:
-- `js_deep/cariddi_findings.txt` → NOBODY READS IT (0 bytes; expect present; present in run 49539146847 (0 bytes))
-- `js_deep/gitleaks_findings.json` → NOBODY READS IT (3 bytes; expect present; present in run 49539146847 (3 bytes))
-- `js_deep/linkfinder_endpoints.txt` → NOBODY READS IT (0 bytes; expect present; present in run 49539146847 (0 bytes))
-- `js_deep/linkfinder_summary.json` → NOBODY READS IT (490 bytes; expect present; present in run 49539146847 (490 bytes))
-- `js_deep/mantra_findings.txt` → NOBODY READS IT (0 bytes; expect present; present in run 49539146847 (0 bytes))
-- `js_deep/secretfinder_secrets.txt` → s_redact_secret_shaped_values_before_artif (0 bytes; expect present; present in run 49539146847 (0 bytes))
-- `js_deep/trufflehog_findings.jsonl` → NOBODY READS IT (0 bytes; expect present; present in run 49539146847 (0 bytes))
-- `meta/secret_candidates.json` → NOBODY READS IT (507 bytes; expect present; present in run 49539146847 (507 bytes))
-- `meta/secret_candidates_si4.json` → NOBODY READS IT (553 bytes; expect present; present in run 49539146847 (553 bytes))
+- `js_deep/cariddi_findings.txt` → NOBODY READS IT (2 bytes; expect present; present in run 49539146847 (2 bytes))
+- `js_deep/gitleaks_findings.json` → s_pipeline_health_report (2 bytes; expect present; present in run 49539146847 (2 bytes))
+- `js_deep/linkfinder_endpoints.txt` → NOBODY READS IT (2 bytes; expect present; present in run 49539146847 (2 bytes))
+- `js_deep/linkfinder_summary.json` → NOBODY READS IT (34 bytes; expect present; present in run 49539146847 (34 bytes))
+- `js_deep/mantra_findings.txt` → NOBODY READS IT (2 bytes; expect present; present in run 49539146847 (2 bytes))
+- `js_deep/secretfinder_secrets.txt` → s_redact_secret_shaped_values_before_artif (2 bytes; expect present; present in run 49539146847 (2 bytes))
+- `js_deep/trufflehog_findings.jsonl` → NOBODY READS IT (2 bytes; expect present; present in run 49539146847 (2 bytes))
+- `meta/secret_candidates.json` → NOBODY READS IT (38 bytes; expect present; present in run 49539146847 (38 bytes))
+- `meta/secret_candidates_si4.json` → NOBODY READS IT (42 bytes; expect present; present in run 49539146847 (42 bytes))
 
 ### 33. 🎯 Early scanners (wafw00f + Subzy + Arjun) — feed surface only
 
@@ -746,14 +765,13 @@ Reads:
 - `subdomains/all_subs.txt` ← s_create_results_directory
 - `targeted/arjun_params.txt` ← s_early_scanners_wafw00f_subzy_arjun_feed
 - `targeted/passive_params.txt` ← no writer visible [HAND: extractor blind spot]
-- `targeted/subzy_takeover.txt` ← s_early_scanners_wafw00f_subzy_arjun_feed
 
 Writes:
-- `targeted/arjun_params.txt` → s_parameter_intelligence (653 bytes; expect present; present in run 49539146847 (653 bytes))
-- `targeted/corsy_findings.txt` → s_late_fed_scanners_dalfox_corsy_crlfuzz_a (0 bytes; expect present; present in run 49539146847 (0 bytes))
-- `targeted/crlfuzz_findings.txt` → s_late_fed_scanners_dalfox_corsy_crlfuzz_a (0 bytes; expect present; present in run 49539146847 (0 bytes))
-- `targeted/dalfox_xss.txt` → s_late_fed_scanners_dalfox_corsy_crlfuzz_a (0 bytes; expect present; present in run 49539146847 (0 bytes))
-- `targeted/subzy_takeover.txt` → NOBODY READS IT (67 bytes; expect present; present in run 49539146847 (67 bytes))
+- `targeted/arjun_params.txt` → s_parameter_intelligence (66 bytes; expect present; present in run 49539146847 (66 bytes))
+- `targeted/corsy_findings.txt` → s_late_fed_scanners_dalfox_corsy_crlfuzz_a (2 bytes; expect present; present in run 49539146847 (2 bytes))
+- `targeted/crlfuzz_findings.txt` → NOBODY READS IT (2 bytes; expect present; present in run 49539146847 (2 bytes))
+- `targeted/dalfox_xss.txt` → NOBODY READS IT (2 bytes; expect present; present in run 49539146847 (2 bytes))
+- `targeted/subzy_takeover.txt` → NOBODY READS IT (2 bytes; expect present; present in run 49539146847 (2 bytes))
 - `targeted/wafw00f_findings.json` → NOBODY READS IT (2 bytes; expect present; present in run 49539146847 (2 bytes))
 
 ### 34. 🔓 Information Disclosure Scan (Git, Backups, Configs)
@@ -764,18 +782,18 @@ Reads:
 - `fuel/content_leads.jsonl` ← no writer visible [HAND: extractor blind spot]
 - `info_disclosure/backup_files.txt` ← s_information_disclosure_scan_git_backups
 - `info_disclosure/config_files.txt` ← s_information_disclosure_scan_git_backups
-- `info_disclosure/derived_probes.jsonl` ← NOBODY WRITES IT
+- `info_disclosure/derived_probes.jsonl` ← s_information_disclosure_scan_git_backups
 - `info_disclosure/dir_listing.txt` ← s_information_disclosure_scan_git_backups
 - `info_disclosure/error_disclosure.txt` ← s_information_disclosure_scan_git_backups
 - `info_disclosure/git_exposure.txt` ← s_information_disclosure_scan_git_backups
-- `info_disclosure/misconfig_content_hits.txt` ← NOBODY WRITES IT
+- `info_disclosure/misconfig_content_hits.txt` ← s_information_disclosure_scan_git_backups
 - `info_disclosure/probe_results.jsonl` ← s_information_disclosure_scan_git_backups
 - `info_disclosure/soft404_summary.json` ← no writer visible [HAND: extractor blind spot]
-- `info_disclosure/soft_404.txt` ← NOBODY WRITES IT
-- `js/endpoints.txt` ← s_source_map_analysis
+- `info_disclosure/soft_404.txt` ← s_information_disclosure_scan_git_backups
+- `js/endpoints.txt` ← s_javascript_analysis
 - `js/files.txt` ← s_javascript_analysis
 - `js_deep/linkfinder_urls.txt` ← NOBODY WRITES IT
-- `live/blocked_surface.jsonl` ← no writer visible [HAND: extractor blind spot]
+- `live/blocked_surface.jsonl` ← s_priority_host_status_blocked_surface
 - `live/expensive_targets.txt` ← s_port_scanning
 - `live/hostname_targets.txt` ← s_port_scanning
 - `live/live.txt` ← s_create_results_directory
@@ -787,22 +805,25 @@ Reads:
 - `urls/sensitive_files.txt` ← s_url_collection
 
 Writes:
-- `info_disclosure/backup_cdn_public_assets.txt` → NOBODY READS IT (0 bytes; expect present; present in run 49539146847 (0 bytes))
-- `info_disclosure/backup_files.txt` → s_discord_notification (0 bytes; expect present; present in run 49539146847 (0 bytes))
-- `info_disclosure/backup_first_party.txt` → NOBODY READS IT (0 bytes; expect present; present in run 49539146847 (0 bytes))
-- `info_disclosure/backup_third_party.txt` → NOBODY READS IT (0 bytes; expect present; present in run 49539146847 (0 bytes))
-- `info_disclosure/config_files.txt` → s_discord_notification (0 bytes; expect present; present in run 49539146847 (0 bytes))
+- `info_disclosure/backup_cdn_public_assets.txt` → NOBODY READS IT (2 bytes; expect present; present in run 49539146847 (2 bytes))
+- `info_disclosure/backup_files.txt` → s_discord_notification (2 bytes; expect present; present in run 49539146847 (2 bytes))
+- `info_disclosure/backup_first_party.txt` → NOBODY READS IT (2 bytes; expect present; present in run 49539146847 (2 bytes))
+- `info_disclosure/backup_third_party.txt` → NOBODY READS IT (2 bytes; expect present; present in run 49539146847 (2 bytes))
+- `info_disclosure/config_files.txt` → s_discord_notification (2 bytes; expect present; present in run 49539146847 (2 bytes))
 - `info_disclosure/derived_probes_summary.json` → NOBODY READS IT (absent; expect present; not seen in run 49539146847)
-- `info_disclosure/dir_listing.txt` → NOBODY READS IT (0 bytes; expect present; present in run 49539146847 (0 bytes))
-- `info_disclosure/disclosure_lead_class.json` → NOBODY READS IT (238 bytes; expect present; present in run 49539146847 (238 bytes))
-- `info_disclosure/error_disclosure.txt` → NOBODY READS IT (0 bytes; expect present; present in run 49539146847 (0 bytes))
-- `info_disclosure/git_exposure.txt` → s_discord_notification (0 bytes; expect present; present in run 49539146847 (0 bytes))
-- `info_disclosure/priority_disclosure_summary.json` → NOBODY READS IT (323 bytes; expect present; present in run 49539146847 (323 bytes))
-- `info_disclosure/probe_results.jsonl` → s_historical_pivot_bounded_validation_hunt (0 bytes; expect present; present in run 49539146847 (0 bytes))
-- `live/blocked_surface.txt` → NOBODY READS IT (0 bytes; expect present; present in run 49539146847 (0 bytes))
-- `live/cloud_buckets.txt` → s_extended_recon_github_vhosts_cloud_stora (0 bytes; expect present; present in run 49539146847 (0 bytes))
+- `info_disclosure/dir_listing.txt` → NOBODY READS IT (2 bytes; expect present; present in run 49539146847 (2 bytes))
+- `info_disclosure/disclosure_lead_class.json` → NOBODY READS IT (14 bytes; expect present; present in run 49539146847 (14 bytes))
+- `info_disclosure/error_disclosure.txt` → NOBODY READS IT (2 bytes; expect present; present in run 49539146847 (2 bytes))
+- `info_disclosure/git_exposure.txt` → s_discord_notification (2 bytes; expect present; present in run 49539146847 (2 bytes))
+- `info_disclosure/priority_disclosure_summary.json` → NOBODY READS IT (26 bytes; expect present; present in run 49539146847 (26 bytes))
+- `info_disclosure/probe_results.jsonl` → s_historical_pivot_bounded_validation_hunt (2 bytes; expect present; present in run 49539146847 (2 bytes))
+- `live/blocked_surface.txt` → NOBODY READS IT (2 bytes; expect present; present in run 49539146847 (2 bytes))
+- `live/cloud_buckets.txt` → s_extended_recon_github_vhosts_cloud_stora (2 bytes; expect present; present in run 49539146847 (2 bytes))
 - `meta/exposure_dataflow_derived.json` → NOBODY READS IT (absent; expect present; not seen in run 49539146847)
-- `meta/exposure_feed.json` → NOBODY READS IT (675 bytes; expect present; present in run 49539146847 (675 bytes))
+- `meta/exposure_feed.json` → NOBODY READS IT (50 bytes; expect present; present in run 49539146847 (50 bytes))
+- [HAND] `info_disclosure/derived_probes.jsonl` → NOBODY READS IT (absent; expect present; hand: not seen in run 49539146847)
+- [HAND] `info_disclosure/misconfig_content_hits.txt` → NOBODY READS IT (absent; expect present; hand: not seen in run 49539146847)
+- [HAND] `info_disclosure/soft_404.txt` → NOBODY READS IT (absent; expect present; hand: not seen in run 49539146847)
 
 ### 35. 🗺️ Source Map Analysis
 
@@ -810,14 +831,20 @@ id `s_source_map_analysis` · phase `source_maps` · continue-on-error
 
 Reads:
 - `js/files.txt` ← s_javascript_analysis
+- `live/hostname_targets.txt` ← s_port_scanning
+- `live/live.txt` ← s_create_results_directory
 - `source_maps/analysis/endpoints.txt` ← s_source_map_analysis
 - `source_maps/analysis/found.txt` ← s_source_map_analysis
 - `source_maps/analysis/secrets.txt` ← s_source_map_analysis
+- `urls/juicy.txt` ← s_url_collection
+- `urls/sensitive_files.txt` ← s_url_collection
 
 Writes:
-- `source_maps/analysis/endpoints.txt` → NOBODY READS IT (0 bytes; expect present; present in run 49539146847 (0 bytes))
-- `source_maps/analysis/found.txt` → s_discord_notification (0 bytes; expect present; present in run 49539146847 (0 bytes))
-- `source_maps/analysis/secrets.txt` → NOBODY READS IT (0 bytes; expect present; present in run 49539146847 (0 bytes))
+- `live/cloud_buckets.txt` → s_extended_recon_github_vhosts_cloud_stora (2 bytes; expect present; present in run 49539146847 (2 bytes))
+- `meta/exposure_feed.json` → NOBODY READS IT (50 bytes; expect present; present in run 49539146847 (50 bytes))
+- `source_maps/analysis/endpoints.txt` → NOBODY READS IT (2 bytes; expect present; present in run 49539146847 (2 bytes))
+- `source_maps/analysis/found.txt` → s_discord_notification (2 bytes; expect present; present in run 49539146847 (2 bytes))
+- `source_maps/analysis/secrets.txt` → NOBODY READS IT (2 bytes; expect present; present in run 49539146847 (2 bytes))
 - `source_maps/endpoints.txt` → NOBODY READS IT (absent; expect present; not seen in run 49539146847)
 - `source_maps/found.txt` → NOBODY READS IT (absent; expect present; not seen in run 49539146847)
 - `source_maps/secrets.txt` → s_redact_secret_shaped_values_before_artif (absent; expect present; not seen in run 49539146847)
@@ -840,14 +867,14 @@ Reads:
 - `live/scan_order.txt` ← s_port_scanning
 
 Writes:
-- `ai_infra/admin_panels.txt` → s_ip_spoofing_header_bypass_optional_legac (0 bytes; expect present; present in run 49539146847 (0 bytes))
-- `ai_infra/endpoints.json` → NOBODY READS IT (0 bytes; expect present; present in run 49539146847 (0 bytes))
-- `ai_infra/endpoints_annotated.txt` → NOBODY READS IT (0 bytes; expect present; present in run 49539146847 (0 bytes))
-- `ai_infra/endpoints_live.txt` → count_findings (0 bytes; expect present; present in run 49539146847 (0 bytes))
-- `ai_infra/models.txt` → count_findings (0 bytes; expect present; present in run 49539146847 (0 bytes))
-- `ai_infra/prompt_injection.txt` → count_findings (0 bytes; expect present; present in run 49539146847 (0 bytes))
-- `ai_infra/summary.md` → NOBODY READS IT (218 bytes; expect present; present in run 49539146847 (218 bytes))
-- `ai_infra/supply_chain.txt` → count_findings (0 bytes; expect present; present in run 49539146847 (0 bytes))
+- `ai_infra/admin_panels.txt` → s_ip_spoofing_header_bypass_optional_legac (2 bytes; expect present; present in run 49539146847 (2 bytes))
+- `ai_infra/endpoints.json` → NOBODY READS IT (2 bytes; expect present; present in run 49539146847 (2 bytes))
+- `ai_infra/endpoints_annotated.txt` → NOBODY READS IT (2 bytes; expect present; present in run 49539146847 (2 bytes))
+- `ai_infra/endpoints_live.txt` → count_findings (2 bytes; expect present; present in run 49539146847 (2 bytes))
+- `ai_infra/models.txt` → count_findings (2 bytes; expect present; present in run 49539146847 (2 bytes))
+- `ai_infra/prompt_injection.txt` → count_findings (2 bytes; expect present; present in run 49539146847 (2 bytes))
+- `ai_infra/summary.md` → NOBODY READS IT (22 bytes; expect present; present in run 49539146847 (22 bytes))
+- `ai_infra/supply_chain.txt` → count_findings (2 bytes; expect present; present in run 49539146847 (2 bytes))
 
 ### 37. 🕵️ Extended Recon (GitHub / VHosts / Cloud Storage)
 
@@ -865,12 +892,12 @@ Reads:
 - `live/vhosts.txt` ← s_extended_recon_github_vhosts_cloud_stora
 
 Writes:
-- `js/github_recon.txt` → count_findings (374 bytes; expect present; present in run 49539146847 (374 bytes))
-- `js/github_recon_dropped.txt` → NOBODY READS IT (0 bytes; expect present; present in run 49539146847 (0 bytes))
-- `js/github_recon_raw.txt` → NOBODY READS IT (374 bytes; expect present; present in run 49539146847 (374 bytes))
-- `live/vhosts.txt` → count_findings (0 bytes; expect present; present in run 49539146847 (0 bytes))
-- `meta/cloud_url_hints.json` → NOBODY READS IT (361 bytes; expect present; present in run 49539146847 (361 bytes))
-- `meta/github_recon_filter_summary.json` → NOBODY READS IT (216 bytes; expect present; present in run 49539146847 (216 bytes))
+- `js/github_recon.txt` → count_findings (14 bytes; expect present; present in run 49539146847 (14 bytes))
+- `js/github_recon_dropped.txt` → NOBODY READS IT (2 bytes; expect present; present in run 49539146847 (2 bytes))
+- `js/github_recon_raw.txt` → NOBODY READS IT (14 bytes; expect present; present in run 49539146847 (14 bytes))
+- `live/vhosts.txt` → count_findings (2 bytes; expect present; present in run 49539146847 (2 bytes))
+- `meta/cloud_url_hints.json` → NOBODY READS IT (32 bytes; expect present; present in run 49539146847 (32 bytes))
+- `meta/github_recon_filter_summary.json` → NOBODY READS IT (24 bytes; expect present; present in run 49539146847 (24 bytes))
 
 ### 38. 🌩️ Cloud Origin Discovery (CloudFail + CloakQuest3r)
 
@@ -881,41 +908,41 @@ Reads:
 - `cloud/cloudfail.txt` ← s_cloud_origin_discovery_cloudfail_cloakqu
 
 Writes:
-- `cloud/cloakquest.txt` → count_findings (35 bytes; expect nonempty; cloud_origin states cloakquest=1)
-- `cloud/cloudfail.txt` → count_findings (348 bytes; expect nonempty; cloud_origin states cloudfail=7)
+- `cloud/cloakquest.txt` → count_findings (2 bytes; expect present; present in run 49539146847 (2 bytes))
+- `cloud/cloudfail.txt` → count_findings (14 bytes; expect present; present in run 49539146847 (14 bytes))
 
 ### 39. 🎯 Direct-to-Origin IP Probe (signals only — not confirmed bypass)
 
 id `s_direct_to_origin_ip_probe_signals_only_n` · phase `origin_probe` · continue-on-error
 
 Reads:
-- `waf_bypass/origin_bypass.txt` ← s_create_results_directory
+- `waf_bypass/origin_bypass.txt` ← s_direct_to_origin_ip_probe_signals_only_n
 
 Writes:
-- `cloud/cloakquest.txt` → count_findings (35 bytes; expect present; present in run 49539146847 (35 bytes))
-- `cloud/cloudfail.txt` → count_findings (348 bytes; expect present; present in run 49539146847 (348 bytes))
-- `waf_bypass/origin_bypass.txt` → NOBODY READS IT (0 bytes; expect present; present in run 49539146847 (0 bytes))
+- `cloud/cloakquest.txt` → count_findings (2 bytes; expect present; present in run 49539146847 (2 bytes))
+- `cloud/cloudfail.txt` → count_findings (14 bytes; expect present; present in run 49539146847 (14 bytes))
+- `waf_bypass/origin_bypass.txt` → NOBODY READS IT (2 bytes; expect present; present in run 49539146847 (2 bytes))
 
 ### 40. 🎭 IP-Spoofing Header Bypass (optional/legacy — prefer Smart 403)
 
 id `s_ip_spoofing_header_bypass_optional_legac` · phase `ip_spoof` · continue-on-error
 
 Reads:
-- `ai_infra/admin_panels.txt` ← s_ai_infrastructure_reconnaissance_strix_m
+- `ai_infra/admin_panels.txt` ← s_ip_spoofing_header_bypass_optional_legac
 - `js/admin.txt` ← s_ip_spoofing_header_bypass_optional_legac
-- `waf_bypass/ip_spoof_bypass.txt` ← s_create_results_directory
+- `waf_bypass/ip_spoof_bypass.txt` ← s_ip_spoofing_header_bypass_optional_legac
 
 Writes:
-- `ai_infra/admin_panels.txt` → count_findings (0 bytes; expect present; present in run 49539146847 (0 bytes))
-- `js/admin.txt` → s_api_discovery (0 bytes; expect present; present in run 49539146847 (0 bytes))
-- `waf_bypass/ip_spoof_bypass.txt` → NOBODY READS IT (0 bytes; expect present; present in run 49539146847 (0 bytes))
+- `ai_infra/admin_panels.txt` → count_findings (2 bytes; expect present; present in run 49539146847 (2 bytes))
+- `js/admin.txt` → s_api_discovery (2 bytes; expect present; present in run 49539146847 (2 bytes))
+- `waf_bypass/ip_spoof_bypass.txt` → NOBODY READS IT (2 bytes; expect present; present in run 49539146847 (2 bytes))
 
 ### 41. 🔌 API Discovery
 
 id `s_api_discovery` · phase `api_discovery` · continue-on-error
 
 Reads:
-- `js/admin.txt` ← s_ip_spoofing_header_bypass_optional_legac
+- `js/admin.txt` ← s_api_discovery
 - `js/graphql.txt` ← s_api_discovery
 - `js/swagger.txt` ← s_api_discovery
 - `js/swagger_paths.txt` ← s_api_discovery
@@ -924,10 +951,10 @@ Reads:
 - `live/scan_order.txt` ← s_port_scanning
 
 Writes:
-- `js/admin.txt` → s_manual_follow_up_commands_credential_sql (0 bytes; expect present; present in run 49539146847 (0 bytes))
-- `js/graphql.txt` → s_ai_agent_phase_4_graphql_attacks (0 bytes; expect present; present in run 49539146847 (0 bytes))
-- `js/swagger.txt` → NOBODY READS IT (0 bytes; expect present; present in run 49539146847 (0 bytes))
-- `js/swagger_paths.txt` → NOBODY READS IT (0 bytes; expect present; present in run 49539146847 (0 bytes))
+- `js/admin.txt` → s_manual_follow_up_commands_credential_sql (2 bytes; expect present; present in run 49539146847 (2 bytes))
+- `js/graphql.txt` → s_ai_agent_phase_4_graphql_attacks (2 bytes; expect present; present in run 49539146847 (2 bytes))
+- `js/swagger.txt` → NOBODY READS IT (2 bytes; expect present; present in run 49539146847 (2 bytes))
+- `js/swagger_paths.txt` → NOBODY READS IT (2 bytes; expect present; present in run 49539146847 (2 bytes))
 
 ### 42. 🔎 Content Discovery Fuzzing
 
@@ -942,7 +969,7 @@ Reads:
 - `smart-fuzzing/interesting.txt` ← s_port_scanning
 
 Writes:
-- `fuzzing/discovered.txt` → count_findings (0 bytes; expect present; present in run 49539146847 (0 bytes))
+- `fuzzing/discovered.txt` → count_findings (2 bytes; expect present; present in run 49539146847 (2 bytes))
 - `smart-fuzzing/fallback_status.json` → NOBODY READS IT (absent; expect present; not seen in run 49539146847)
 
 ### 43. 🗺️ Parameter Intelligence
@@ -950,7 +977,7 @@ Writes:
 id `s_parameter_intelligence` · continue-on-error
 
 Reads:
-- `detection/parameter_intelligence.json` ← no writer visible [HAND: extractor blind spot]
+- `detection/parameter_intelligence.json` ← s_parameter_intelligence
 - `js/api_endpoints.txt` ← s_javascript_analysis
 - `smart-fuzzing/target_profile.json` ← no writer visible [HAND: extractor blind spot]
 - `smart-fuzzing/vocabulary.json` ← no writer visible [HAND: extractor blind spot]
@@ -960,15 +987,15 @@ Reads:
 - `urls/params.txt` ← s_url_collection
 
 Writes:
-- [HAND] `detection/parameter_intelligence.json` → s_late_fed_scanners_dalfox_corsy_crlfuzz_a (3248 bytes; expect present; hand: present in run 49539146847 (3248 bytes))
-- [HAND] `meta/parameters.jsonl` → NOBODY READS IT (8309 bytes; expect present; hand: present in run 49539146847 (8309 bytes))
+- [HAND] `detection/parameter_intelligence.json` → s_late_fed_scanners_dalfox_corsy_crlfuzz_a (418 bytes; expect present; hand: present in run 49539146847 (418 bytes))
+- [HAND] `meta/parameters.jsonl` → NOBODY READS IT (66 bytes; expect present; hand: present in run 49539146847 (66 bytes))
 
 ### 44. 🎯 Late fed scanners (Dalfox + Corsy + CRLFuzz + Arjun API) — after PI/API
 
 id `s_late_fed_scanners_dalfox_corsy_crlfuzz_a` · phase `late_scanners` · continue-on-error
 
 Reads:
-- `detection/parameter_intelligence.json` ← no writer visible [HAND: extractor blind spot]
+- `detection/parameter_intelligence.json` ← s_parameter_intelligence
 - `feed/arjun_endpoints.txt` ← no writer visible [HAND: extractor blind spot]
 - `feed/corsy_urls.txt` ← no writer visible [HAND: extractor blind spot]
 - `feed/crlf_urls.txt` ← no writer visible [HAND: extractor blind spot]
@@ -977,19 +1004,17 @@ Reads:
 - `js/api_endpoints.txt` ← s_javascript_analysis
 - `smart-fuzzing/target_profile.json` ← no writer visible [HAND: extractor blind spot]
 - `smart-fuzzing/vocabulary.json` ← no writer visible [HAND: extractor blind spot]
-- `targeted/arjun_params.txt` ← s_early_scanners_wafw00f_subzy_arjun_feed
-- `targeted/corsy_findings.txt` ← s_early_scanners_wafw00f_subzy_arjun_feed
-- `targeted/crlfuzz_findings.txt` ← s_early_scanners_wafw00f_subzy_arjun_feed
-- `targeted/dalfox_xss.txt` ← s_early_scanners_wafw00f_subzy_arjun_feed
+- `targeted/arjun_params.txt` ← s_late_fed_scanners_dalfox_corsy_crlfuzz_a
+- `targeted/corsy_findings.txt` ← s_late_fed_scanners_dalfox_corsy_crlfuzz_a
 - `targeted/passive_params.txt` ← no writer visible [HAND: extractor blind spot]
 - `urls/gf_categorized.txt` ← s_url_collection
 - `urls/params.txt` ← s_url_collection
 
 Writes:
-- `targeted/arjun_params.txt` → NOBODY READS IT (653 bytes; expect present; present in run 49539146847 (653 bytes))
-- `targeted/corsy_findings.txt` → NOBODY READS IT (0 bytes; expect present; present in run 49539146847 (0 bytes))
-- `targeted/crlfuzz_findings.txt` → NOBODY READS IT (0 bytes; expect present; present in run 49539146847 (0 bytes))
-- `targeted/dalfox_xss.txt` → NOBODY READS IT (0 bytes; expect present; present in run 49539146847 (0 bytes))
+- `targeted/arjun_params.txt` → NOBODY READS IT (66 bytes; expect present; present in run 49539146847 (66 bytes))
+- `targeted/corsy_findings.txt` → NOBODY READS IT (2 bytes; expect present; present in run 49539146847 (2 bytes))
+- `targeted/crlfuzz_findings.txt` → NOBODY READS IT (2 bytes; expect present; present in run 49539146847 (2 bytes))
+- `targeted/dalfox_xss.txt` → NOBODY READS IT (2 bytes; expect present; present in run 49539146847 (2 bytes))
 
 ### 45. 🔐 Priority host status → blocked_surface
 
@@ -997,13 +1022,14 @@ id `s_priority_host_status_blocked_surface` · phase `blocked_surface` · contin
 
 Reads:
 - `fuel/403.txt` ← no writer visible [HAND: extractor blind spot]
-- `live/blocked_surface.jsonl` ← no writer visible [HAND: extractor blind spot]
+- `live/blocked_surface.jsonl` ← s_priority_host_status_blocked_surface
 - `meta/scope_rejections.jsonl` ← NOBODY WRITES IT
 
 Writes:
-- `live/blocked_surface.txt` → NOBODY READS IT (0 bytes; expect present; present in run 49539146847 (0 bytes))
-- `live/blocked_surface_summary.json` → NOBODY READS IT (63 bytes; expect present; present in run 49539146847 (63 bytes))
+- `live/blocked_surface.txt` → NOBODY READS IT (2 bytes; expect present; present in run 49539146847 (2 bytes))
+- `live/blocked_surface_summary.json` → NOBODY READS IT (8 bytes; expect present; present in run 49539146847 (8 bytes))
 - `live/priority_host_status_summary.json` → NOBODY READS IT (absent; expect present; not seen in run 49539146847)
+- [HAND] `live/blocked_surface.jsonl` → NOBODY READS IT (2 bytes; expect present; hand: present in run 49539146847 (2 bytes))
 
 ### 46. 🔐 Access-Control Intelligence (V1)
 
@@ -1016,11 +1042,11 @@ No declared IO.
 id `s_smart_403_bypass_bounded_after_access_co` · continue-on-error
 
 Reads:
-- `detection/smart_403_summary.json` ← no writer visible [HAND: extractor blind spot]
+- `detection/smart_403_summary.json` ← s_smart_403_bypass_bounded_after_access_co
 
 Writes:
-- [HAND] `detection/smart_403_summary.json` → NOBODY READS IT (409 bytes; expect present; hand: present in run 49539146847 (409 bytes))
-- [HAND] `detection/smart_403_findings.jsonl` → s_historical_pivot_bounded_validation_hunt (0 bytes; expect present; hand: present in run 49539146847 (0 bytes))
+- [HAND] `detection/smart_403_summary.json` → NOBODY READS IT (28 bytes; expect present; hand: present in run 49539146847 (28 bytes))
+- [HAND] `detection/smart_403_findings.jsonl` → s_historical_pivot_bounded_validation_hunt (2 bytes; expect present; hand: present in run 49539146847 (2 bytes))
 
 ### 48. 🌐 Open Redirect Intelligence (V1)
 
@@ -1036,7 +1062,7 @@ Reads:
 - `detection/mass_assignment.json` ← s_mass_assignment
 
 Writes:
-- `detection/mass_assignment.json` → NOBODY READS IT (303 bytes; expect present; present in run 49539146847 (303 bytes))
+- `detection/mass_assignment.json` → NOBODY READS IT (18 bytes; expect present; present in run 49539146847 (18 bytes))
 
 ### 50. 🛡️ Security Analysis
 
@@ -1050,8 +1076,8 @@ Reads:
 - `live/scan_order.txt` ← s_port_scanning
 
 Writes:
-- `cors/vulnerable.txt` → count_findings (0 bytes; expect present; present in run 49539146847 (0 bytes))
-- `files/sensitive.txt` → count_findings (0 bytes; expect present; present in run 49539146847 (0 bytes))
+- `cors/vulnerable.txt` → count_findings (2 bytes; expect present; present in run 49539146847 (2 bytes))
+- `files/sensitive.txt` → count_findings (2 bytes; expect present; present in run 49539146847 (2 bytes))
 
 ### 51. 🔌 CMS Fingerprint (WordPress)
 
@@ -1062,7 +1088,7 @@ Reads:
 - `live/tech.json` ← s_create_results_directory
 
 Writes:
-- `files/cms_findings.txt` → NOBODY READS IT (0 bytes; expect present; present in run 49539146847 (0 bytes))
+- `files/cms_findings.txt` → NOBODY READS IT (2 bytes; expect present; present in run 49539146847 (2 bytes))
 
 ### 52. 📸 Screenshots
 
@@ -1072,15 +1098,18 @@ Reads:
 - `live/hostname_targets.txt` ← s_port_scanning
 - `live/live.txt` ← s_create_results_directory
 - `live/scan_order.txt` ← s_port_scanning
-- `screenshots/index.csv` ← NOBODY WRITES IT
+- `screenshots/index.csv` ← s_screenshots
+
+Writes:
+- [HAND] `screenshots/index.csv` → NOBODY READS IT (absent; expect present; hand: not seen in run 49539146847)
 
 ### 53. ☢️ Nuclei Vulnerability Scan
 
 id `s_nuclei_vulnerability_scan` · continue-on-error
 
 Writes:
-- `nuclei/findings.jsonl` → count_findings (0 bytes; expect present; present in run 49539146847 (0 bytes))
-- `nuclei/skipped.txt` → NOBODY READS IT (19 bytes; expect present; present in run 49539146847 (19 bytes))
+- `nuclei/findings.jsonl` → count_findings (2 bytes; expect present; present in run 49539146847 (2 bytes))
+- `nuclei/skipped.txt` → NOBODY READS IT (2 bytes; expect present; present in run 49539146847 (2 bytes))
 
 ### 54. 🩹 Nikto Scan
 
@@ -1090,10 +1119,10 @@ Reads:
 - `live/expensive_targets.txt` ← s_port_scanning
 - `live/hostname_targets.txt` ← s_port_scanning
 - `live/scan_order.txt` ← s_port_scanning
-- `nuclei/nikto_findings.txt` ← s_create_results_directory
+- `nuclei/nikto_findings.txt` ← s_nikto_scan
 
 Writes:
-- `nuclei/nikto_findings.txt` → NOBODY READS IT (0 bytes; expect present; present in run 49539146847 (0 bytes))
+- `nuclei/nikto_findings.txt` → NOBODY READS IT (2 bytes; expect present; present in run 49539146847 (2 bytes))
 
 ### 55. 🔭 OOB Setup (Interactsh)
 
@@ -1106,8 +1135,8 @@ No declared IO.
 id `s_ai_agent_phase_1_target_intelligence` · phase `ai_target_intel` · continue-on-error
 
 Writes:
-- `ai_agent/attack_plan.json` → s_ai_agent_phase_2_payload_injection (4048 bytes; expect present; present in run 49539146847 (4048 bytes))
-- `meta/ai_provider_used.txt` → NOBODY READS IT (4 bytes; expect present; present in run 49539146847 (4 bytes))
+- `ai_agent/attack_plan.json` → s_ai_agent_phase_2_payload_injection (406 bytes; expect present; present in run 49539146847 (406 bytes))
+- `meta/ai_provider_used.txt` → NOBODY READS IT (2 bytes; expect present; present in run 49539146847 (2 bytes))
 
 ### 57. ☢️ AI Agent Phase 2: Payload Injection
 
@@ -1124,8 +1153,8 @@ Reads:
 
 Writes:
 - `ai_agent/injection_findings.json` → NOBODY READS IT (2 bytes; expect present; present in run 49539146847 (2 bytes))
-- `ai_agent/injection_findings.txt` → count_findings (0 bytes; expect present; present in run 49539146847 (0 bytes))
-- `meta/injection_test_summary.txt` → NOBODY READS IT (288 bytes; expect present; present in run 49539146847 (288 bytes))
+- `ai_agent/injection_findings.txt` → count_findings (2 bytes; expect present; present in run 49539146847 (2 bytes))
+- `meta/injection_test_summary.txt` → NOBODY READS IT (14 bytes; expect present; present in run 49539146847 (14 bytes))
 
 ### 58. 🔍 AI Agent Phase 3: XXE Check
 
@@ -1137,7 +1166,7 @@ Reads:
 - `live/live.txt` ← s_create_results_directory
 
 Writes:
-- `ai_agent/xxe_findings.txt` → count_findings (16 bytes; expect present; present in run 49539146847 (16 bytes))
+- `ai_agent/xxe_findings.txt` → count_findings (2 bytes; expect present; present in run 49539146847 (2 bytes))
 
 ### 59. 🕷️ AI Agent Phase 4: GraphQL Attacks
 
@@ -1147,7 +1176,7 @@ Reads:
 - `js/graphql.txt` ← s_api_discovery
 
 Writes:
-- `ai_agent/graphql_findings.txt` → count_findings (20 bytes; expect present; present in run 49539146847 (20 bytes))
+- `ai_agent/graphql_findings.txt` → count_findings (2 bytes; expect present; present in run 49539146847 (2 bytes))
 
 ### 60. 🔄 AI Agent Phase 5: IDOR Testing
 
@@ -1157,7 +1186,7 @@ Reads:
 - `js/idor_candidates.txt` ← s_javascript_analysis
 
 Writes:
-- `ai_agent/idor_findings.txt` → count_findings (17 bytes; expect present; present in run 49539146847 (17 bytes))
+- `ai_agent/idor_findings.txt` → count_findings (2 bytes; expect present; present in run 49539146847 (2 bytes))
 
 ### 61. 🎯 SSRF Intelligence (V1)
 
@@ -1171,11 +1200,11 @@ id `s_metrics_baseline` · continue-on-error
 
 Reads:
 - `detection/engine_results.json` ← no writer visible [HAND: extractor blind spot]
-- `detection/metrics.json` ← no writer visible [HAND: extractor blind spot]
+- `detection/metrics.json` ← s_metrics_baseline
 - `smart-fuzzing/response_diffs.json` ← no writer visible [HAND: extractor blind spot]
 
 Writes:
-- [HAND] `detection/metrics.json` → NOBODY READS IT (1356 bytes; expect present; hand: present in run 49539146847 (1356 bytes))
+- [HAND] `detection/metrics.json` → NOBODY READS IT (110 bytes; expect present; hand: present in run 49539146847 (110 bytes))
 
 ### 63. 🔭 OOB Check (Interactsh)
 
@@ -1185,14 +1214,14 @@ Reads:
 - `ai_agent/oob_correlation.jsonl` ← NOBODY WRITES IT
 
 Writes:
-- `ai_agent/oob_findings.txt` → s_historical_pivot_bounded_validation_hunt (0 bytes; expect present; present in run 49539146847 (0 bytes))
+- `ai_agent/oob_findings.txt` → s_historical_pivot_bounded_validation_hunt (2 bytes; expect present; present in run 49539146847 (2 bytes))
 
 ### 64. 🧬 AI Agent Phase 6: Chain Analysis
 
 id `s_ai_agent_phase_6_chain_analysis` · phase `ai_chain` · continue-on-error
 
 Writes:
-- `ai_agent/chained_analysis.json` → NOBODY READS IT (3534 bytes; expect present; present in run 49539146847 (3534 bytes))
+- `ai_agent/chained_analysis.json` → NOBODY READS IT (2 bytes; expect present; present in run 49539146847 (2 bytes))
 
 ### 65. 📋 AI Final Security Report
 
@@ -1203,7 +1232,7 @@ Reads:
 - `live/live.txt` ← s_create_results_directory
 
 Writes:
-- `ai/security_report.md` → NOBODY READS IT (153 bytes; expect present; present in run 49539146847 (153 bytes))
+- `ai/security_report.md` → NOBODY READS IT (10 bytes; expect present; present in run 49539146847 (10 bytes))
 
 ### 66. 🔢 Count Total Findings
 
@@ -1252,9 +1281,9 @@ Reads:
 - `urls/all.txt` ← s_create_results_directory
 
 Writes:
-- `diff/diff.md` → NOBODY READS IT (622 bytes; expect present; present in run 49539146847 (622 bytes))
-- `diff/new_nuclei.txt` → NOBODY READS IT (0 bytes; expect present; present in run 49539146847 (0 bytes))
-- `meta/previous_run_counts.json` → s_pipeline_health_report (62 bytes; expect present; present in run 49539146847 (62 bytes))
+- `diff/diff.md` → NOBODY READS IT (52 bytes; expect present; present in run 49539146847 (52 bytes))
+- `diff/new_nuclei.txt` → NOBODY READS IT (2 bytes; expect present; present in run 49539146847 (2 bytes))
+- `meta/previous_run_counts.json` → s_pipeline_health_report (2 bytes; expect present; present in run 49539146847 (2 bytes))
 
 ### 68. 💾 Save Current Scan Snapshot
 
@@ -1265,14 +1294,14 @@ Reads:
 - `nuclei/findings_exposure.jsonl` ← s_create_results_directory
 
 Writes:
-- `js/files.txt` → NOBODY READS IT (0 bytes; expect present; present in run 49539146847 (0 bytes))
-- `js/secrets_high.txt` → s_redact_secret_shaped_values_before_artif (0 bytes; expect present; present in run 49539146847 (0 bytes))
-- `live/interesting.txt` → NOBODY READS IT (41 bytes; expect present; present in run 49539146847 (41 bytes))
-- `live/live.txt` → s_discord_notification (313 bytes; expect present; present in run 49539146847 (313 bytes))
-- `smart-fuzzing/strategy_outcome.json` → NOBODY READS IT (2509 bytes; expect present; present in run 49539146847 (2509 bytes))
-- `subdomains/all_subs.txt` → s_discord_notification (91 bytes; expect present; present in run 49539146847 (91 bytes))
-- `subdomains/asn_ips.txt` → NOBODY READS IT (0 bytes; expect present; present in run 49539146847 (0 bytes))
-- `urls/all.txt` → s_historical_404_url_pivot_offline_correla (0 bytes; expect present; present in run 49539146847 (0 bytes))
+- `js/files.txt` → NOBODY READS IT (2 bytes; expect present; present in run 49539146847 (2 bytes))
+- `js/secrets_high.txt` → s_redact_secret_shaped_values_before_artif (2 bytes; expect present; present in run 49539146847 (2 bytes))
+- `live/interesting.txt` → NOBODY READS IT (4 bytes; expect present; present in run 49539146847 (4 bytes))
+- `live/live.txt` → s_discord_notification (28 bytes; expect present; present in run 49539146847 (28 bytes))
+- `smart-fuzzing/strategy_outcome.json` → NOBODY READS IT (156 bytes; expect present; present in run 49539146847 (156 bytes))
+- `subdomains/all_subs.txt` → s_discord_notification (12 bytes; expect present; present in run 49539146847 (12 bytes))
+- `subdomains/asn_ips.txt` → NOBODY READS IT (2 bytes; expect present; present in run 49539146847 (2 bytes))
+- `urls/all.txt` → s_historical_404_url_pivot_offline_correla (2 bytes; expect present; present in run 49539146847 (2 bytes))
 
 ### 69. 💾 Save Snapshot Cache
 
@@ -1289,7 +1318,7 @@ Reads:
 - `urls/all.txt` ← s_create_results_directory
 
 Writes:
-- `info_disclosure/historical_pivot_summary.json` → NOBODY READS IT (265 bytes; expect present; present in run 49539146847 (265 bytes))
+- `info_disclosure/historical_pivot_summary.json` → NOBODY READS IT (20 bytes; expect present; present in run 49539146847 (20 bytes))
 
 ### 71. 🔗 Historical Pivot Bounded Validation → Hunter
 
@@ -1301,8 +1330,8 @@ Reads:
 - `detection/cloud_exposure_findings.jsonl` ← no writer visible [HAND: extractor blind spot]
 - `detection/engine_results.json` ← no writer visible [HAND: extractor blind spot]
 - `detection/hunter_queue.md` ← no writer visible [HAND: extractor blind spot]
-- `detection/parameter_intelligence.json` ← no writer visible [HAND: extractor blind spot]
-- `detection/smart_403_findings.jsonl` ← no writer visible [HAND: extractor blind spot]
+- `detection/parameter_intelligence.json` ← s_parameter_intelligence
+- `detection/smart_403_findings.jsonl` ← s_smart_403_bypass_bounded_after_access_co
 - `info_disclosure/historical_pivots.jsonl` ← no writer visible [HAND: extractor blind spot]
 - `info_disclosure/historical_validation_summary.json` ← s_historical_pivot_bounded_validation_hunt
 - `info_disclosure/historical_validations.jsonl` ← no writer visible [HAND: extractor blind spot]
@@ -1315,7 +1344,7 @@ Reads:
 - `smart-fuzzing/response_ranking.json` ← no writer visible [HAND: extractor blind spot]
 
 Writes:
-- `info_disclosure/historical_validation_summary.json` → NOBODY READS IT (640 bytes; expect present; present in run 49539146847 (640 bytes))
+- `info_disclosure/historical_validation_summary.json` → NOBODY READS IT (26 bytes; expect present; present in run 49539146847 (26 bytes))
 
 ### 72. 🔀 Representation Differential (Accept html vs json)
 
@@ -1327,8 +1356,8 @@ Reads:
 - `detection/cloud_exposure_findings.jsonl` ← no writer visible [HAND: extractor blind spot]
 - `detection/engine_results.json` ← no writer visible [HAND: extractor blind spot]
 - `detection/hunter_queue.md` ← no writer visible [HAND: extractor blind spot]
-- `detection/parameter_intelligence.json` ← no writer visible [HAND: extractor blind spot]
-- `detection/smart_403_findings.jsonl` ← no writer visible [HAND: extractor blind spot]
+- `detection/parameter_intelligence.json` ← s_parameter_intelligence
+- `detection/smart_403_findings.jsonl` ← s_smart_403_bypass_bounded_after_access_co
 - `info_disclosure/historical_validations.jsonl` ← no writer visible [HAND: extractor blind spot]
 - `info_disclosure/probe_results.jsonl` ← s_information_disclosure_scan_git_backups
 - `info_disclosure/representation_diffs.jsonl` ← no writer visible [HAND: extractor blind spot]
@@ -1341,18 +1370,20 @@ Reads:
 - `smart-fuzzing/response_ranking.json` ← no writer visible [HAND: extractor blind spot]
 
 Writes:
-- `info_disclosure/representation_summary.json` → NOBODY READS IT (289 bytes; expect present; present in run 49539146847 (289 bytes))
+- `info_disclosure/representation_summary.json` → NOBODY READS IT (20 bytes; expect present; present in run 49539146847 (20 bytes))
 
 ### 73. 🏥 Pipeline Health Report
 
 id `s_pipeline_health_report` · continue-on-error
 
 Reads:
+- `js_deep/gitleaks_findings.json` ← s_js_deep_extraction_linkfinder_mantra_car
 - `live/ports.txt` ← s_create_results_directory
 - `meta/previous_run_counts.json` ← s_diff_against_previous_scan
 
 Writes:
-- `meta/pipeline_health.md` → s_phase_failure_gate (4312 bytes; expect present; present in run 49539146847 (4312 bytes))
+- `meta/anchor_check.json` → NOBODY READS IT (absent; expect present; not seen in run 49539146847)
+- `meta/pipeline_health.md` → s_phase_failure_gate (104 bytes; expect present; present in run 49539146847 (104 bytes))
 
 ### 74. 📋 Triage & Prioritization
 
@@ -1364,8 +1395,8 @@ Reads:
 - `triage/triage_summary.json` ← triage
 
 Writes:
-- `triage/triage.md` → NOBODY READS IT (357 bytes; expect present; present in run 49539146847 (357 bytes))
-- `triage/triage_summary.json` → NOBODY READS IT (222 bytes; expect present; present in run 49539146847 (222 bytes))
+- `triage/triage.md` → NOBODY READS IT (20 bytes; expect present; present in run 49539146847 (20 bytes))
+- `triage/triage_summary.json` → NOBODY READS IT (16 bytes; expect present; present in run 49539146847 (16 bytes))
 
 ### 75. 🔑 Manual Follow-up Commands (credential/SQLi candidates)
 
@@ -1374,18 +1405,18 @@ id `s_manual_follow_up_commands_credential_sql` · phase `manual_followup` · co
 Reads:
 - `ai_agent/injection_findings.txt` ← s_ai_agent_phase_2_payload_injection
 - `js/admin.txt` ← s_ip_spoofing_header_bypass_optional_legac
-- `manual_followup/commands.md` ← no writer visible [HAND: extractor blind spot]
+- `manual_followup/commands.md` ← s_manual_follow_up_commands_credential_sql
 - `urls/gf_categorized.txt` ← s_url_collection
 
 Writes:
-- [HAND] `manual_followup/commands.md` → NOBODY READS IT (19993 bytes; expect present; hand: present in run 49539146847 (19993 bytes))
+- [HAND] `manual_followup/commands.md` → NOBODY READS IT (198 bytes; expect present; hand: present in run 49539146847 (198 bytes))
 
 ### 76. 📄 Professional Report Export
 
 id `s_professional_report_export` · continue-on-error
 
 Writes:
-- `report/final_report.html` → NOBODY READS IT (8296 bytes; expect present; present in run 49539146847 (8296 bytes))
+- `report/final_report.html` → NOBODY READS IT (444 bytes; expect present; present in run 49539146847 (444 bytes))
 
 ### 77. 📏 Integration quality check (Q-bar)
 
@@ -1403,7 +1434,7 @@ Reads:
 - `smart-fuzzing/operator_summary.json` ← no writer visible [HAND: extractor blind spot]
 
 Writes:
-- `meta/integration_quality.json` → NOBODY READS IT (722 bytes; expect present; present in run 49539146847 (722 bytes))
+- `meta/integration_quality.json` → NOBODY READS IT (64 bytes; expect present; present in run 49539146847 (64 bytes))
 
 ### 78. 🔒 Redact secret-shaped values before artifact upload
 
@@ -1434,7 +1465,7 @@ No declared IO.
 id `s_export_agent_handoff` · phase `export_handoff` · continue-on-error
 
 Writes:
-- [HAND] `run-summary.json` → NOBODY READS IT (221 bytes; expect present; hand: present in run 49539146847 (221 bytes))
+- [HAND] `run-summary.json` → NOBODY READS IT (20 bytes; expect present; hand: present in run 49539146847 (20 bytes))
 
 ### 82. 📤 Upload Results Artifact
 

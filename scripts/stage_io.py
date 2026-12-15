@@ -343,6 +343,15 @@ def build_contract(
     writers_by_name: dict[str, list[int]] = {}
     for path, orders in sorted(writers.items()):
         writers_by_name.setdefault(Path(path).name, []).extend(orders)
+    # A hand-added output is a writer too. Without this the contract knows the file is
+    # produced but the input side still calls every read of it a phantom read, which
+    # is how a stage reading its own optional output got reported as reading a file
+    # nobody writes.
+    for step in steps:
+        for path in HAND_OUTPUTS.get(step["id"], []):
+            if step["order"] not in writers.setdefault(path, []):
+                writers[path].append(step["order"])
+            writers_by_name.setdefault(Path(path).name, []).append(step["order"])
 
     stages = []
     for step in steps:
@@ -402,10 +411,23 @@ def build_contract(
 
         inputs = []
         for path in sorted(r for r in reads if _is_input_path(r)):
-            orders = writers.get(path) or writers_by_name.get(Path(path).name) or []
+            exact = writers.get(path) or []
+            by_name = [] if exact else (writers_by_name.get(Path(path).name) or [])
+            orders = exact or by_name
             info = index.get(path)
             seeded = (root / path).exists() or path.startswith(SEED_PREFIXES)
-            if orders and not all(o > step["order"] for o in orders):
+            if step["order"] in orders:
+                # The step writes and reads the same file. That is one stage's own
+                # internal order, not a handoff between two stages, and failing it as
+                # one would fail every stage that builds a file and then reads it.
+                kind, producer = "intra_stage", step["id"]
+            elif by_name:
+                # Matched on the file's name only, in another directory. build_dataflow
+                # cannot follow the consumer's directory, so this is a guess - reported
+                # and never fatal. smart-fuzzing/interesting.txt is not
+                # live/interesting.txt, and the basename fallback used to say it was.
+                kind, producer = "handoff_by_name", steps[min(by_name)]["id"]
+            elif orders and not all(o > step["order"] for o in orders):
                 kind, producer = "handoff", steps[min(orders)]["id"]
             elif orders:
                 kind, producer = "order_violation", steps[min(orders)]["id"]
@@ -427,6 +449,11 @@ def build_contract(
                     "kind": kind,
                     "enforce": "fail" if counted and kind in ("phantom", "order_violation") else "warn",
                     "evidence": (f"{phase} states {counted[0]}={counts[counted[0]]}" if counted else ""),
+                    # The number this stage's own record claims for this input, or None.
+                    # check --strict-handoffs uses it to tell "read an empty file and
+                    # reported a count" (a contradiction) from "read an empty file and
+                    # said so" (a result).
+                    "counted": counts[counted[0]] if counted else None,
                     "last_run": info or {"bytes": 0, "lines": 0, "absent": True},
                 }
             )
@@ -522,7 +549,9 @@ def _stage_ran(stage: dict) -> bool:
     return True
 
 
-def check_stage_io(results_dir: str | Path, contract: dict) -> tuple[list[str], list[str], dict]:
+def check_stage_io(
+    results_dir: str | Path, contract: dict, strict_handoffs: bool = False
+) -> tuple[list[str], list[str], dict]:
     """Compare the contract against a finished results tree.
 
     Returns (failures, warnings, summary). A failure is a contradiction the run can
@@ -531,6 +560,14 @@ def check_stage_io(results_dir: str | Path, contract: dict) -> tuple[list[str], 
     it). Warnings are written to meta/stage_io.json and the health report and do not
     fail the run: a gate that fails on its own uncertainty is a gate people switch
     off, and that is how the all.txt defect survived.
+
+    `strict_handoffs` makes the handoff edges fatal too: a stage that ran and read a
+    path no stage writes, a stage that read a file a later stage writes, a handoff
+    whose producer left nothing behind, and a stage that read a 0-byte file while its
+    own record claimed a count. Those are the four shapes of "the next stage read
+    what this one did not write", and until this flag they were all warnings. The
+    flag is opt-in while the contract still has unattributed reads (the extractor's
+    own blind spots), so the first runs can be triaged rather than turned red.
     """
     rd = Path(results_dir)
     index = artifact_index(rd)
@@ -538,6 +575,20 @@ def check_stage_io(results_dir: str | Path, contract: dict) -> tuple[list[str], 
     failures: list[str] = []
     warnings: list[str] = []
     checked_outputs = checked_inputs = 0
+    handoff_failures = 0
+    # Paths whose producer already declares them and will fail on its own if they are
+    # absent. Failing the consumer as well would report one missing file twice and
+    # make the strict count read larger than the number of broken handoffs.
+    enforced_absent = {
+        out["path"]
+        for s in contract.get("stages") or []
+        for out in s.get("outputs") or []
+        if out.get("enforce") == "fail"
+    }
+    # One missing file is one broken handoff, however many stages read it. Collected
+    # here and reported once, naming every reader, so the count of strict failures is
+    # the number of broken handoffs and not the number of downstream stages.
+    missing_handoffs: dict[str, dict] = {}
 
     for stage in contract.get("stages") or []:
         # The run's own phase record is fresher than the contract's snapshot.
@@ -575,24 +626,71 @@ def check_stage_io(results_dir: str | Path, contract: dict) -> tuple[list[str], 
                 continue
             checked_inputs += 1
             hard = inp.get("enforce") == "fail"
-            if inp.get("kind") == "order_violation":
+            kind = inp.get("kind")
+            path = inp["path"]
+            info = index.get(path)
+            if kind == "order_violation":
                 msg = (
-                    f"{stage['id']} reads {inp['path']}, which {inp.get('producer')} writes "
+                    f"{stage['id']} reads {path}, which {inp.get('producer')} writes "
                     f"later in the same run - a stage cannot read what a later stage writes"
                 )
-                (failures if hard else warnings).append(msg)
+                if hard or strict_handoffs:
+                    failures.append(msg)
+                    handoff_failures += 1
+                else:
+                    warnings.append(msg)
                 continue
-            if inp.get("kind") == "phantom" and inp["path"] not in index:
-                msg = (
-                    f"{stage['id']} reads {inp['path']}; no earlier stage writes it and the file "
-                    f"is absent at the end of the run (stage status: {status})"
-                )
-                (failures if hard else warnings).append(msg)
+            if kind == "phantom":
+                if info is None:
+                    msg = (
+                        f"{stage['id']} reads {path}; no earlier stage writes it and the file "
+                        f"is absent at the end of the run (stage status: {status})"
+                    )
+                    if hard or strict_handoffs:
+                        failures.append(msg)
+                        handoff_failures += 1
+                    else:
+                        warnings.append(msg)
+                continue
+            if kind == "handoff" and strict_handoffs:
+                # The producer is a stage of this run. Two contradictions follow from
+                # that: the run ended without the file, or it ended with an empty one
+                # while this stage's own record claims it read something from it.
+                if info is None:
+                    if path in enforced_absent:
+                        # the producer's own declaration fails this run already
+                        continue
+                    entry = missing_handoffs.setdefault(
+                        path, {"producer": inp.get("producer"), "readers": []}
+                    )
+                    if stage["id"] not in entry["readers"]:
+                        entry["readers"].append(stage["id"])
+                    continue
+                elif info["bytes"] == 0 and (inp.get("counted") or 0) > 0:
+                    failures.append(
+                        f"{stage['id']} reads {path} and its own record claims "
+                        f"{inp.get('counted')}; the file is 0 bytes at the end of the run "
+                        f"(stage status: {status})"
+                    )
+                    handoff_failures += 1
+
+    for path, entry in sorted(missing_handoffs.items()):
+        readers = entry["readers"]
+        who = ", ".join(readers[:3])
+        if len(readers) > 3:
+            who += f" (+{len(readers) - 3} more)"
+        failures.append(
+            f"{who} read {path}, which {entry['producer']} declares as its output; the run "
+            f"ended without the file, so those stages read nothing"
+        )
+        handoff_failures += 1
 
     summary = {
         "schema": SCHEMA,
         "outputs_checked": checked_outputs,
         "inputs_checked": checked_inputs,
+        "strict_handoffs": bool(strict_handoffs),
+        "handoff_failures": handoff_failures,
         "failures": len(failures),
         "warnings": len(warnings),
     }
@@ -628,6 +726,29 @@ HAND_OUTPUTS = {
     "s_metrics_baseline": ["detection/metrics.json"],
     "s_manual_follow_up_commands_credential_sql": ["manual_followup/commands.md"],
     "s_export_agent_handoff": ["run-summary.json"],
+    # The writes below are real and each one was read at its own write site before it
+    # was added here; the extractor misses them because the path is built into a
+    # variable and opened by name (`out = live / "x.jsonl"`, then `out.open("w")`).
+    # Without them the contract says the file has no writer, so a stage that reads it
+    # is reported as reading something nobody writes - which is the wrong finding, and
+    # the reason the strict handoff mode could not be switched on.
+    "s_javascript_analysis": ["js/endpoints.txt", "urls/js_derived_urls.txt"],  # normalize_linkfinder.py:220, merge_js_into_url_surface.py:47
+    "s_vulnerable_components": ["detection/vulnerable_components.jsonl"],  # vulnerable_components.py:125
+    "s_wayback_important_extensions_live_200_40": [
+        "info_disclosure/wayback_important_ext_probes.jsonl"  # run_wayback_important_ext_probe.py:259
+    ],
+    "s_archive_sensitive_probe_early_tips_mile": [
+        "info_disclosure/archive_sensitive_probes.jsonl"  # run_archive_sensitive_probe.py:293
+    ],
+    "s_information_disclosure_scan_git_backups": [
+        "info_disclosure/derived_probes.jsonl",  # run_derived_disclosure_probes.py:444
+        "info_disclosure/misconfig_content_hits.txt",  # run_derived_disclosure_probes.py:439
+        "info_disclosure/soft_404.txt",  # filter_soft404.py:86
+    ],
+    "s_screenshots": ["screenshots/index.csv"],  # the screenshot tool's --write-csv-file
+    "s_priority_host_status_blocked_surface": ["live/blocked_surface.jsonl"],  # build_blocked_surface.py:66
+    "toolchain_check": ["meta/toolchain.json"],  # write_toolchain_state.py:47, called at workflow:309
+    "s_port_scanning": ["subdomains/asn_ips_priority.txt"],  # asn_priority_select.py:94, called from port_scan.sh:70
 }
 
 
@@ -925,7 +1046,8 @@ def cmd_emit(args) -> int:
 
 def cmd_check(args) -> int:
     contract = json.loads(Path(args.contract).read_text(encoding="utf-8"))
-    failures, warnings, summary = check_stage_io(args.results_dir, contract)
+    strict = bool(getattr(args, "strict_handoffs", False))
+    failures, warnings, summary = check_stage_io(args.results_dir, contract, strict_handoffs=strict)
     rd = Path(args.results_dir)
     if rd.is_dir():
         (rd / "meta").mkdir(parents=True, exist_ok=True)
@@ -941,6 +1063,7 @@ def cmd_check(args) -> int:
         f"stage_io: {summary['outputs_checked']} outputs and {summary['inputs_checked']} inputs "
         f"checked against {args.contract}; {summary['failures']} failure(s), "
         f"{summary['warnings']} warning(s)"
+        + (f" ({summary['handoff_failures']} handoff failure(s), strict mode)" if strict else "")
     )
     return 1 if failures else 0
 
@@ -972,6 +1095,13 @@ def main(argv: list[str] | None = None) -> int:
     c = sub.add_parser("check", help="the gate")
     c.add_argument("--results-dir", required=True)
     c.add_argument("--contract", default="docs/STAGE_IO_CONTRACT.json")
+    c.add_argument(
+        "--strict-handoffs",
+        action="store_true",
+        help="fail on handoff edges too: a read no stage writes, a read of a later "
+             "stage's output, a handoff whose producer left nothing, or a 0-byte read "
+             "under a positive count",
+    )
     c.set_defaults(func=cmd_check)
 
     d = sub.add_parser("docs", help="regenerate the two documents from a contract")
