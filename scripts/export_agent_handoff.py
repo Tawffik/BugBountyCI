@@ -113,7 +113,11 @@ def normalize_lead(row: dict, index: int) -> dict:
         "confidence": conf if conf in CONFIDENCES else "low",
         "status": status if status in PRODUCER_STATUSES else "new",
         "source": str(row.get("source") or "BugBountyCI"),
-        "_evidence_path": str(row.get("evidence") or ""),
+        # The path to the artefact, not the tool's sentence about it. Until 2026-12-15 this read `evidence`,
+        # which for every lead the triage step writes is a line of tool output, so no lead could ever carry
+        # an evidence row and the handoff shipped nothing. An explicit path field wins; `evidence` is still
+        # read for producers that put a real relative path there.
+        "_evidence_path": str(row.get("_evidence_path") or row.get("evidence_path") or row.get("evidence") or ""),
         "dedupe_key": key,
         "next_action": str(row.get("next_action") or "verify scope and reproduce"),
         "x": {"never_auto_confirmed": True, "producer_lead_id": str(raw_id)},
@@ -182,6 +186,7 @@ def build(results: Path, target: str, platform: str, program: str,
                  if line.strip() and not line.strip().startswith("#")]
 
     in_scope_hosts = {a["host"] for a in assets if a["scope_status"] == "in_scope"}
+    known_hosts = {a["host"] for a in assets}
     evidence = []
     kept: list = []
     refused: list = refused_out if refused_out is not None else []
@@ -209,6 +214,15 @@ def build(results: Path, target: str, platform: str, program: str,
             refused.append({"dedupe_key": lead.get("dedupe_key"), "class": lead.get("class"),
                             "had_host": False, "had_evidence": bool(lead.get("evidence_ref")),
                             "reason": "no host: the lead cannot name the asset it came from"})
+            continue
+        # The shared validator refuses a lead whose host is not an in-scope asset by raising, and main() turns that
+        # into a failed export: with no --scope-file every asset is `unknown`, so one such lead used to cost the
+        # whole handoff. The rule is applied here instead, per lead, so the rest of the run still ships and the
+        # refusal is named in leads-refused.jsonl.
+        if assets and host not in known_hosts:
+            refused.append({"dedupe_key": lead.get("dedupe_key"), "class": lead.get("class"),
+                            "had_host": True, "had_evidence": bool(lead.get("evidence_ref")),
+                            "reason": f"host is not an asset of this run: {host}"})
             continue
         if in_scope_hosts and host not in in_scope_hosts:
             refused.append({"dedupe_key": lead.get("dedupe_key"), "class": lead.get("class"),

@@ -29,14 +29,47 @@ EDGE_IP_RE = re.compile(
 )
 
 
+class Line(str):
+    """A line of tool output that remembers the file it came from.
+
+    The handoff gate requires every lead to name its host and point at an artefact. Both facts are here at read
+    time - the file is the argument to rl(), and 295 of 296 leads on 2026-12-15 had a hostname inside the line -
+    and both were thrown away, so the exporter refused every lead it was given. A str subclass carries the source
+    without changing a single call site.
+    """
+
+    source = ""
+    host = ""
+
+
+HOST_RE = re.compile(r"\b((?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24})\b", re.I)
+
+
+def _host_of(text: str) -> str:
+    """The first hostname-shaped token, lowercased. A line with none keeps an empty host, which the gate refuses."""
+    for m in HOST_RE.finditer(text or ""):
+        cand = m.group(1).lower().strip(".")
+        if "." in cand and not cand.replace(".", "").isdigit():
+            return cand
+    return ""
+
+
 def rl(rd: Path, path: str) -> List[str]:
     p = rd / path
     if not p.is_file():
         return []
+    out = []
     try:
-        return [l.strip() for l in p.read_text(encoding="utf-8", errors="replace").splitlines() if l.strip()]
+        for raw in p.read_text(encoding="utf-8", errors="replace").splitlines():
+            if not raw.strip():
+                continue
+            line = Line(raw.strip())
+            line.source = path
+            line.host = _host_of(raw)
+            out.append(line)
     except OSError:
         return []
+    return out
 
 
 def is_edge_ip_line(line: str) -> bool:
@@ -136,6 +169,13 @@ def build(rd: Path) -> dict[str, Any]:
                 "severity": sev,
                 "status": status,  # observed | lead | validation_required — never auto confirmed
                 "confidence": "low" if status == "observed" else "medium",
+                # The two fields the handoff gate needs, carried from the line that produced the lead.
+                "host": getattr(detail, "host", ""),
+                # `_evidence_path` is the name export_agent_handoff.py pops to hash the artefact; `evidence_path`
+                # is the same value under the name a reader expects. Both, because a rename in one place has
+                # already cost this pipeline a whole class of leads.
+                "_evidence_path": getattr(detail, "source", ""),
+                "evidence_path": getattr(detail, "source", ""),
                 "evidence": detail[:2000],
                 "dedupe_key": dedupe,
                 "never_auto_confirmed": True,
