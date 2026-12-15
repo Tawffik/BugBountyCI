@@ -129,6 +129,12 @@ def _scope_rows(programme: str | None):
     return rows
 
 
+def _target_label(args) -> str:
+    """What the coverage record calls this run. The workflow passes `--domain` and no `--target`, so the target falls
+    back to the domain rather than to None: on 2026-12-15 the title read "Recon coverage - None, 2026-12-15"."""
+    return str(getattr(args, "target", None) or getattr(args, "domain", None) or "")
+
+
 def _status_for(code: int, ok: bool, produced: int = 1, had_input: bool = True) -> str:
     """The tool's own word for what happened, and the one place it is decided.
 
@@ -272,7 +278,7 @@ def main(argv=None) -> int:
     os.makedirs(out, exist_ok=True)
     rows = _scope_rows(args.target)
 
-    coverage = {"target": args.target, "domain": args.domain, "date": date,
+    coverage = {"target": _target_label(args), "domain": args.domain, "date": date,
                 "sources": [], "refusals": [], "not_searched": [], "tools": [], "bundles": [],
                 "notes": ["no programme-supplied domain-ownership oracle is consulted: the published "
                           "scope rows and each host's own answer are the only authorities this stage uses"]
