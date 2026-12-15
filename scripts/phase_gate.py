@@ -126,7 +126,14 @@ def phase_integrity_errors(rd: Path) -> list[str]:
 def health_errors(rd: Path) -> list[str]:
     report = rd / "meta" / "pipeline_health.md"
     if not report.exists():
-        return []
+        # Check 4 asks whether the health verdict is BROKEN. A report that never
+        # appeared answers nothing, and until 2026-12-16 it answered "not BROKEN"
+        # by returning an empty list: the check was off exactly when its subject
+        # was missing, which is the one case it exists to catch.
+        return [
+            "meta/pipeline_health.md was never written - check 4 (health not BROKEN) "
+            "had no subject, so this run cannot claim its health is clean"
+        ]
     for line in report.read_text(errors="replace").splitlines():
         if line.startswith("## Overall:") and "BROKEN" in line:
             return [f"pipeline health verdict: {line.split('## Overall:', 1)[1].strip()}"]

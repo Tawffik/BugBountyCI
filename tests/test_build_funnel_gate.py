@@ -32,11 +32,18 @@ def test_dns_error(tmp_path: Path) -> None:
 
 
 def test_partial_thin_surface(tmp_path: Path) -> None:
+    """An empty tree is PARTIAL at best.
+
+    This used to accept FUNNEL_OK as well, which made the case satisfiable by the
+    wrong answer: the assertion could not tell a measured funnel from a gate that
+    had nothing to look at.
+    """
     (tmp_path / "live").mkdir()
     (tmp_path / "urls").mkdir()
-    # no live, no urls, no subs → PARTIAL thin
     report = build(tmp_path)
-    assert report["verdict"] in {"PARTIAL", "FUNNEL_OK"}
+    assert report["verdict"] == "PARTIAL", report
+    assert report["inputs_absent"], report
+    assert any("not measured" in r for r in report["reasons"]), report["reasons"]
 
 
 def test_every_count_row_carries_what_the_number_is(tmp_path: Path) -> None:

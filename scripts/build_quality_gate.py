@@ -56,6 +56,17 @@ def build(rd: Path) -> dict[str, Any]:
     ush = _load(rd / "meta" / "url_sources_health.json") or {}
     fg = _load(rd / "meta" / "funnel_gate.json") or {}
 
+    # What this gate can see at all. Before 2026-12-16 an empty results tree produced
+    # verdict PASS ("No critical stage integrity failures detected from meta"), which is
+    # a universal over an empty set: nothing was examined and the gate said clean.
+    subject = {
+        "phase_files": len(phases),
+        "engine_health": bool(eh),
+        "funnel_gate": bool(fg),
+        "url_sources_health": bool(ush),
+    }
+    has_subject = subject["phase_files"] > 0 or subject["engine_health"] or subject["funnel_gate"]
+
     findings: list[dict[str, str]] = []
     blocks_clean = False
 
@@ -176,6 +187,14 @@ def build(rd: Path) -> dict[str, Any]:
 
     overall_eh = str(eh.get("overall") or "")
     funnel = str(fg.get("verdict") or "UNKNOWN")
+    if not fg:
+        findings.append(
+            {
+                "severity": "medium",
+                "code": "funnel_gate_absent",
+                "detail": "meta/funnel_gate.json absent - GATE_0 never ran, so funnel integrity was not judged",
+            }
+        )
 
     # Smart fuzzing operator rollup
     sf_sum = _load(rd / "smart-fuzzing" / "operator_summary.json") or {}
@@ -242,6 +261,18 @@ def build(rd: Path) -> dict[str, Any]:
     elif overall_eh.upper() in ("DEGRADED", "FAIL", "FAILED", "ERROR"):
         verdict = "DEGRADED_ENGINE"
         operator = f"engine_health.overall={overall_eh}. Do not treat as clean PASS — review meta/engine_health.json."
+    elif not has_subject:
+        verdict = "UNMEASURED"
+        operator = (
+            "Nothing was measured: no phase files, no GATE_0 and no engine health under "
+            "meta/. This is not a pass - it is the gate with no subject."
+        )
+    elif funnel != "FUNNEL_OK":
+        verdict = "UNMEASURED"
+        operator = (
+            f"GATE_0 verdict={funnel}: the funnel was not measured as usable, so a clean "
+            "integrity reading is not available. This is not a pass."
+        )
     else:
         verdict = "PASS"
         operator = "No critical stage integrity failures detected from meta. Still review GATE_0."
@@ -255,6 +286,8 @@ def build(rd: Path) -> dict[str, Any]:
         "findings": findings,
         "phases_checked": {k: (phases.get(k) or {}).get("status") for k in CRITICAL},
         "blocks_clean": blocks_clean,
+        "subject": subject,
+        "has_subject": has_subject,
     }
 
 
@@ -269,6 +302,7 @@ def render_md(report: dict[str, Any]) -> str:
         f"- engine_health.overall: `{report.get('engine_health_overall')}`",
         f"- funnel (GATE_0): `{report.get('funnel_verdict')}`",
         f"- blocks_clean: `{report.get('blocks_clean')}`",
+        f"- subject: `{report.get('subject')}`",
         "",
         "## Findings",
         "",
