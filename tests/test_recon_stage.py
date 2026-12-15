@@ -319,3 +319,24 @@ def test_a_prober_that_matches_nothing_is_recorded_as_a_parser_defect(tmp_path):
     assert httpx["matched"] == 0
     assert any("parser defect" in n for n in cov["notes"]), cov["notes"]
     assert "resolved, no HTTP answer" in (tmp_path / "out" / "S2-live-2026-12-15.tsv").read_text()
+
+
+def test_an_empty_source_degrades_the_run_without_erasing_it(tmp_path):
+    """Both archive sources returning nothing killed run 49645843257 at the recon stage.
+
+    The stage had already found 107 hosts and 64 live services; it exited 1 on `empty` and 76 steps were
+    skipped, so the pipeline reported nothing about a target it had measured. `empty` is the estate's word
+    for "ran correctly, the target has nothing here", so it is recorded and counted, not fatal. `failed`
+    still stops the run - that is pinned by the test above.
+    """
+    bindir, scopedir = build(tmp_path, overrides={"gau": "exit 0", "waybackurls": "exit 0"})
+    r = run(tmp_path, bindir, scopedir)
+    assert r.returncode == 0, r.stdout + r.stderr
+    cov = json.loads((tmp_path / "out" / "COVERAGE-2026-12-15.json").read_text())
+    empties = {s["source"] for s in cov["sources"] if s["status"] == "empty"}
+    assert {"gau", "waybackurls"} <= empties, cov["sources"]
+    verdict = json.loads(r.stdout.strip().splitlines()[-1])
+    assert verdict["status"] == "degraded", verdict
+    assert "empty_sources=2" in verdict["detail"], verdict
+    # and the live surface is still there
+    assert "good.example\tlive" in (tmp_path / "out" / "S2-live-2026-12-15.tsv").read_text()

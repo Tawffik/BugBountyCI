@@ -152,11 +152,24 @@ def _status_for(code: int, ok: bool, produced: int = 1, had_input: bool = True) 
 
 
 def _phase_verdict(sources) -> tuple:
-    """The phase's own status and exit code, from the sources' words. EMPTY is an error here, not a quiet success."""
+    """The phase's own status and exit code, from the sources' words.
+
+    FAILED stops the run: a source that errored did not measure anything, and it says so with its exit code.
+
+    EMPTY does not stop it. `empty` is the estate's own word for "it ran correctly and the target has nothing
+    here" (docs/RUN_STATES.md), and treating it as fatal is what killed run 49645843257: both archive sources
+    came back empty on doctolib.fr, the recon stage exited 1, and 76 steps never ran - so the pipeline
+    reported nothing at all about a target on which it had already found 107 hosts and 64 live services. The
+    empty source is still named in the coverage record and still counted in this line, so the gap travels
+    with the result. It just no longer erases the result.
+    """
     failed = [s for s in sources if s.get("status") == "failed"]
     empty = [s for s in sources if s.get("status") == "empty"]
-    bad = failed or empty
-    return ("error" if bad else "ok"), (1 if bad else 0)
+    if failed:
+        return "error", 1
+    if empty:
+        return "degraded", 0
+    return "ok", 0
 
 
 def _host_key(value) -> str:
