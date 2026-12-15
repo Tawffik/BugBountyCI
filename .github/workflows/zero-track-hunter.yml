@@ -1672,17 +1672,41 @@ jobs:
           # POINT OF USE (URL surface): historical sources (gau/wayback) return URLs for
           # hosts the authority never granted, so the same membership check is applied to
           # the URL surface before any gate or engine reads it.
+          # THE FILTER NEVER WRITES OVER ITS INPUT. On 2026-12-15 this block read 661 URLs,
+          # asked the authority about 92 hosts, got zero back, and wrote the zero straight
+          # over urls/all.txt - so every downstream zero that run produced (JS, endpoints,
+          # secrets, API, and the funnel's own Collected URLs 0) was this one write, and the
+          # run looked like a target with nothing on it. The collected file stays as
+          # collected; the filtered set is its own file; and a filter that keeps none of a
+          # non-empty input says so and reds the run instead of proceeding with an empty set.
           if [ -s "$RD/urls/all.txt" ]; then
             python3 - "$RD" <<'FILTER' 2>>"$RD/logs/scope_use_check.log"
-          import sys, subprocess, pathlib
+          import os, sys, subprocess, pathlib
           rd = pathlib.Path(sys.argv[1]); f = rd / "urls" / "all.txt"
           urls = [l for l in f.read_text().splitlines() if l.strip()]
+          lab = (os.environ.get("LAB_MODE", "").lower() == "true"
+                 or os.environ.get("BBCI_LAB_MODE", "").lower() == "true")
+          if lab:
+              # A lab run's target is the loopback and the scope authority has never heard
+              # of it. Filtering it against that authority kept 0 of 92 hosts on
+              # 2026-12-15 and deleted everything the lab produced, which reads exactly
+              # like a clean target. Lab mode is wired here as it is at the scope gate.
+              print(f"url surface scope filter: SKIPPED in lab mode, urls {len(urls)} kept as collected")
+              (rd / "urls" / "all_in_scope.txt").write_text("\n".join(urls) + "\n")
+              raise SystemExit(0)
           hosts = sorted({u.split("://")[-1].split("/")[0].split(":")[0].lower() for u in urls if u.strip()})
           keep = set(subprocess.run(["python3", "scripts/scope_derive.py", "--filter"],
                                     input="\n".join(hosts), capture_output=True, text=True).stdout.split())
           kept = [u for u in urls if u.split("://")[-1].split("/")[0].split(":")[0].lower() in keep]
-          f.write_text("\n".join(kept) + ("\n" if kept else ""))
+          (rd / "urls" / "all_in_scope.txt").write_text("\n".join(kept) + ("\n" if kept else ""))
           print(f"url surface scope filter: urls {len(urls)}->{len(kept)} hosts {len(hosts)}->{len(keep)}")
+          if urls and not kept:
+              # Not a pass with an empty set: a named failure the gate reads.
+              with open(rd / "logs" / "phase_failures.txt", "a") as fh:
+                  fh.write("scope filter kept 0 of %d URL(s) and 0 of %d host(s): the scope "
+                           "authority has no entry for any of them (urls/all.txt left as collected, "
+                           "filtered set is empty in urls/all_in_scope.txt)\n" % (len(urls), len(hosts)))
+              print("::error::scope filter kept 0 of %d URLs - see logs/phase_failures.txt" % len(urls))
           FILTER
           fi
           # Single source: the URL Collection step stated its own count. The gate reads
