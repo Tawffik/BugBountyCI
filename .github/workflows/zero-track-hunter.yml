@@ -296,11 +296,17 @@ jobs:
             else
               echo "⚠️ $tool missing — will install"
               echo "⚠️ $tool missing" >> $RD/.tmp/tools_verified.txt
+              echo "$tool" >> $RD/.tmp/tools_missing_at_start.txt
               missing=$((missing+1))
             fi
           done
           echo "MISSING_TOOLS=$missing" >> "$GITHUB_ENV"
-          echo "Total missing: $missing"
+          # A bare "Total missing: 24" is a number with no state. The names are recorded
+          # here, and Verify Tools records what is still absent after the install steps;
+          # the funnel row prints not_configured with those names, or ok with the count
+          # that was installed.
+          mkdir -p "$RD/meta"
+          python3 scripts/write_toolchain_state.py --results-dir "$RD" --when start --checked 24 || true
 
           phase_statement "$RD" "toolchain" "missing=${missing:-unknown}"
           phase_require_statement "$RD" "toolchain" "the step ended without stating its result"
@@ -867,6 +873,8 @@ jobs:
             fi
           done
 
+          # The second half of the toolchain record: what the install steps did not fix.
+          python3 scripts/write_toolchain_state.py --results-dir "$RD" --when after --checked 24 || true
           phase_statement "$RD" "verify_tools" "checked=$(wc -l < $RD/.tmp/tools_verified.txt 2>/dev/null || echo 0)"
           phase_require_statement "$RD" "verify_tools" "the step ended without stating its result"
       - name: "🔄 Check For Newer Tool Versions"
@@ -5051,7 +5059,7 @@ jobs:
           # negative to anyone who opened the file.
           if [ -z "${ANTHROPIC_API_KEY}${OPENROUTER_API_KEY}${GROQ_API_KEY}${GEMINI_API_KEY}${OPENAI_API_KEY}${CEREBRAS_API_KEY}${TOKENROUTER_API_KEY}${EXPERIENTIAL_LABS_API_KEY}" ]; then
             mkdir -p "$RD/meta/phases" "$RD/logs"
-            printf '{"phase":"ai_report","status":"not_configured","detail":"no AI provider key - the report has no findings section","ts":"%s"}\n' \
+            printf '{"phase":"ai_report","status":"not_configured","detail":"no AI provider key among ANTHROPIC_API_KEY, OPENROUTER_API_KEY, GROQ_API_KEY, GEMINI_API_KEY, OPENAI_API_KEY, CEREBRAS_API_KEY, TOKENROUTER_API_KEY, EXPERIENTIAL_LABS_API_KEY - the report has no findings section","ts":"%s"}\n' \
               "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$RD/meta/phases/ai_report.json"
             echo "phase ai-report/no-provider-key: report cannot carry a findings section" >> "$RD/logs/phase_failures.txt"
             echo "::error::AI Final Security Report has no provider key. The report will not carry a findings section, so this run cannot report success."

@@ -37,7 +37,7 @@ fi
 RD="results/${TIMESTAMP}"
 mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
 python3 << 'PYEOF'
-import json, os, re
+import json, os, re, sys
 
 rd = "results/" + os.environ.get("TIMESTAMP", "")
 
@@ -122,28 +122,70 @@ counts["asn_ips"] = count("subdomains/asn_ips.txt")
 rows = []
 flags = []
 
+# THE VOCABULARY. One module decides what kind of zero a stage produced, so the
+# funnel, the step summary and meta/run_states.json cannot disagree about it.
+sys.path.insert(0, "scripts")
+try:
+    import run_states
+except Exception as _e:  # pragma: no cover - a broken import must not silence the funnel
+    run_states = None
+    flags.append(f"🔴 **run_states module missing** ({_e}) - every zero below is "
+                 f"unlabelled and must not be read as a result about the target.")
+rs = run_states.RunStates(rd) if run_states else None
+
+
+def state_flag(label, state, cell, reason):
+    reason = (reason or "").rstrip()
+    if reason.endswith("."):
+        reason = reason[:-1]
+    tail = f" - {reason}" if reason else ""
+    if state == run_states.NOT_CONFIGURED:
+        return (f"\u26aa **{label}: {cell}**{tail}. This stage was never configured, so its "
+                f"zero is not a fact about the target.")
+    if state == run_states.BROKEN:
+        return (f"\U0001f534 **{label}: broken**{tail}. It ran with its input present and "
+                f"produced nothing - do not read this as a clean result.")
+    if state == run_states.EMPTY:
+        return f"\u2705 **{label}: empty**{tail}."
+    if state == run_states.ABSENT:
+        return f"\u26aa **{label}: absent**{tail}."
+    return ""
+
+
+def state_row(label, val, source=False):
+    """A row whose stage produced nothing prints its state, never a digit."""
+    if rs is None:
+        rows.append(("\u26aa", label, "unknown (run_states unavailable)"))
+        return "\u26aa"
+    state, missing, reason = rs.resolve(label, None if source else val,
+                                        absent=(val is None and not source))
+    cell = rs.cell_for(label, None if source else val)
+    rows.append((run_states.ICON[state], label, cell))
+    if state != run_states.OK:
+        f = state_flag(label, state, cell, reason)
+        if f and f not in flags:
+            flags.append(f)
+    return run_states.ICON[state]
+
+
 def row(label, val, prior=None, ratio_warn=None):
+    if rs is not None and (val is None or val == 0):
+        return state_row(label, val)
     if val is None:
-        rows.append(("⚪", label, "ABSENT"))
-        flags.append(f"⚪ **{label}: no file** - this stage left no output at all, "
+        rows.append(("\u26aa", label, "absent"))
+        flags.append(f"\u26aa **{label}: absent** - this stage left no output at all, "
                      f"which is not a zero. Check the step log for this stage.")
-        return "⚪"
-    status = "✅"
+        return "\u26aa"
+    status = "\u2705"
     if prior is not None and prior > 0 and val == 0:
-        status = "🔴"
+        status = "\U0001f534"
     elif ratio_warn is not None and prior is not None and prior > 0 and val > 0:
-        # BUGFIX (2026-09-14): absolute-zero was the only thing this
-        # function could ever flag - confirmed on a real 23k-live-host
-        # run where "Collected URLs" landed at 533 (0.023 URLs per live
-        # host, essentially a collection failure) but still printed a
-        # plain ✅ because 533 isn't literally zero. A disproportionate
-        # yield relative to the previous stage is just as real a signal
-        # as a hard zero - it just needs a ratio check, not a== 0 check.
         min_threshold, min_prior_for_check = ratio_warn
         if prior >= min_prior_for_check and (val / prior) < min_threshold:
-            status = "🟡"
+            status = "\U0001f7e1"
     rows.append((status, label, val))
     return status
+
 
 row("Raw candidate names (subfinder+assetfinder+crt.sh+brute)", counts["raw_candidates"])
 s2 = row("DNS-confirmed subdomains", counts["resolved"], prior=counts["raw_candidates"])
@@ -188,91 +230,17 @@ row("WAF fingerprint hits", counts["waf_fingerprint"])
 row("Path-encoding WAF bypass findings", counts["path_bypass"])
 row("Direct-origin WAF bypass findings", counts["origin_bypass"])
 row("IP-spoofing header bypass findings", counts["ip_spoof_bypass"])
-# --- A stage whose tool is absent must not print a green zero ---
-# The phases already say not_configured. The funnel table did not inherit it, so a
-# run whose report listed "Missing tool(s): cariddi, trufflehog, mantra" still
-# scored all three a green 0 in the same table. Two records of one fact, the
-# flattering one winning - the exact defect this file exists to catch elsewhere.
-ROW_TOOLS = {
-    "Amass raw candidates (passive)": ["amass"],
-    "Cariddi findings (endpoints/secrets/extensions)": ["cariddi"],
-    "TruffleHog findings (JS bodies)": ["trufflehog"],
-    "Mantra API-key findings (JS/HTML)": ["mantra"],
-    "Arjun hidden parameters": ["arjun"],
-    "Dalfox XSS findings": ["dalfox"],
-    "Corsy CORS findings": ["corsy"],
-    "Subzy takeover findings (2nd opinion)": ["subzy"],
-    "CRLFuzz findings": ["crlfuzz"],
-    "WAF fingerprint hits": ["wafw00f"],
-}
-# A phase that says NOT_RUN is not a zero either. Bulk nuclei is deliberately not run
-# here - it moved to VulnRadar - and the table still scored "Nuclei findings 0", which
-# is a clean result for a scan nobody performed. The row inherits the phase's state,
-# and the report says out loud that no vulnerability scanner ran.
-ROW_PHASE = {"Nuclei findings": "nuclei"}
-phase_state = {}
-_pdir = os.path.join(rd, "meta", "phases")
-if os.path.isdir(_pdir):
-    for _f in sorted(os.listdir(_pdir)):
-        if not _f.endswith(".json"):
-            continue
-        try:
-            _p = json.load(open(os.path.join(_pdir, _f)))
-        except Exception:
-            continue
-        phase_state[_p.get("phase") or _f[:-5]] = _p
-not_run = {k: v for k, v in phase_state.items() if str(v.get("status", "")).upper() == "NOT_RUN"}
-for _label, _phase in ROW_PHASE.items():
-    if _phase not in not_run:
-        continue
-    try:
-        _i = [i for i, r in enumerate(rows) if r[1] == _label][0]
-    except IndexError:
-        continue
-    _st, _lb, _v = rows[_i]
-    if _st == "✅" and _v in (0, "0"):
-        rows[_i] = ("⚪", _label, "NOT RUN")
-        flags.append("⚪ **%s: NOT RUN** - %s. A zero here is not a clean target."
-                     % (_label, not_run[_phase].get("detail", "the phase did not run")))
-if not_run:
-    flags.insert(0, "⚪ **No vulnerability scanner ran in this run**: %s. Every count below is "
-                    "recon and detection only - read a zero as 'not scanned', never as 'clean'."
-                    % ", ".join(sorted(not_run)))
 
-# A stage that its own gate switched off is not a zero either. The two WAF-bypass
-# rows wrote an empty file and nothing else, so "ran on 12 hosts and found nothing"
-# and "never ran" read the same on the page. They say which one they are.
-GATED_ROWS = {}
-if os.environ.get("ENABLE_WAF_BYPASS", "false").lower() != "true":
-    GATED_ROWS["IP-spoofing header bypass findings"] = (
-        "ENABLE_WAF_BYPASS is not 'true', so this stage never ran")
-    GATED_ROWS["Path-encoding WAF bypass findings"] = (
-        "ENABLE_WAF_BYPASS is not 'true', so this stage never ran")
-for _label, _why in GATED_ROWS.items():
-    try:
-        _i = [i for i, r in enumerate(rows) if r[1] == _label][0]
-    except IndexError:
-        continue
-    _st, _lb, _v = rows[_i]
-    if _st == "✅" and _v in (0, "0"):
-        rows[_i] = ("⚪", _label, "ABSENT")
-        flags.append("⚪ **%s: ABSENT** - %s. A zero here would be a clean result "
-                     "for a stage that was switched off." % (_label, _why))
-
-absent_tools = [t for t in sorted({t for ts in ROW_TOOLS.values() for t in ts})
-                if os.system("command -v %s >/dev/null 2>&1" % t) != 0]
-inherited = []
-for _status, _label, _val in rows:
-    _need = ROW_TOOLS.get(_label)
-    if _status == "✅" and _need and any(t in absent_tools for t in _need):
-        _gone = ", ".join(t for t in _need if t in absent_tools)
-        inherited.append(("⚪", _label, "ABSENT"))
-        flags.append("⚪ **%s: ABSENT** - its tool is not installed in this run (%s), "
-                     "so a zero here would be a clean result for a stage that never ran."
-                     % (_label, _gone))
-    else:
-        inherited.append((_status, _label, _val))
-rows = inherited
+# A phase that never ran is not a zero either: bulk nuclei is deliberately not part of
+# Zero Track (VulnRadar owns it), and the row must not score it as clean.
+if rs is not None:
+    _not_run = [p for p in (rs._phases or {}).values()
+                if str(p.get("status") or "").upper() == "NOT_RUN"]
+    if _not_run:
+        flags.insert(0, "\u26aa **No vulnerability scanner ran in this run**: %s. Every count "
+                        "below is recon and detection only - read a zero as 'not "
+                        "scanned', never as 'clean'."
+                        % ", ".join(sorted(str(p.get("phase") or "?") for p in _not_run)))
 
 # --- THE ANCHOR CHECK: every count carries the count of its own input ----------------
 # urls/all.txt held 661 URLs when collection counted it and 0 when the stages below read
@@ -295,26 +263,43 @@ try:
         if not _idx or _a is None:
             continue
         _i = _idx[0]
+        # The anchor check's own words, rendered in the run's vocabulary: every cell
+        # starts with a state, so a reader never has to learn that NOT RUN and
+        # UNANCHORED are two more names for "not a result about the target".
         if _a["status"] == "not_run":
             _msg = _a["message"]
             if _msg.startswith("not_run: "):
-                _msg = "NOT RUN: " + _msg[len("not_run: "):]
-            rows[_i] = ("⚪", _entry["label"], _msg)
-            flags.append("⚪ **%s: NOT RUN** - %s. A zero here is not a clean target."
-                         % (_entry["label"], _a["message"]))
+                _msg = _msg[len("not_run: "):]
+            rows[_i] = ("⚪", _entry["label"], "absent (%s)" % _msg)
+            flags.append("⚪ **%s: absent** - %s. It had no input to work on, so a zero "
+                         "here is not a clean target." % (_entry["label"], _msg))
         elif _a["status"] == "empty":
             rows[_i] = ("✅", _entry["label"],
-                        "0 of %d %s (empty - real result)" % (_a["input_count"], _a["unit"]))
+                        "empty (0 of %d %s)" % (_a["input_count"], _a["unit"]))
         elif _a["status"] == "findings":
             rows[_i] = ("✅", _entry["label"],
-                        "%d of %d %s" % (_a["output_count"], _a["input_count"], _a["unit"]))
+                        "ok (%d of %d %s)" % (_a["output_count"], _a["input_count"], _a["unit"]))
         elif _a["status"] == "input_lost_after_run":
             rows[_i] = ("🔴", _entry["label"],
-                        "%d findings, input %s is empty now" % (_a["output_count"], _a["input"]))
-            flags.append("🔴 **%s**: %s" % (_entry["label"], _a["message"]))
+                        "broken (%d findings, input %s is empty now)"
+                        % (_a["output_count"], _a["input"]))
+            flags.append("🔴 **%s: broken** - %s" % (_entry["label"], _a["message"]))
         elif _a["status"] == "unanchored":
-            rows[_i] = ("⚪", _entry["label"], "UNANCHORED")
-            flags.append("⚪ **%s: UNANCHORED** - %s." % (_entry["label"], _a["message"]))
+            rows[_i] = ("⚪", _entry["label"], "absent (no declared input to anchor it to)")
+            flags.append("⚪ **%s: absent** - %s. No input is declared for this stage, so "
+                         "its count cannot be anchored to one." % (_entry["label"], _a["message"]))
+    if rs is not None:
+        # The anchor check answers a different question (was this count over an input?)
+        # in its own words. Same facts, one vocabulary: no input is absent, nothing
+        # found over a real input is empty, an input that vanished is broken.
+        _map = {"not_run": run_states.ABSENT, "unanchored": run_states.ABSENT,
+                "empty": run_states.EMPTY, "findings": run_states.OK,
+                "input_lost_after_run": run_states.BROKEN}
+        for _entry in _ig.STAGE_REGISTRY:
+            _a = anchor_result["stages"].get(_entry["stage"])
+            if not _a or _a["status"] not in _map:
+                continue
+            rs.set_override(_entry["label"], _map[_a["status"]], _a.get("message") or "")
     try:
         with open(os.path.join(rd, "meta", "anchor_check.json"), "w") as _fh:
             _fh.write(json.dumps(anchor_result, indent=2) + "\n")
@@ -326,24 +311,34 @@ except Exception as _exc:
 
 asn_source = text("meta/asn_source.txt").strip() or "none"
 asn_skip = text("meta/asn_skipped_reason.txt").strip()
-_asn_phase = phase_state.get("asn_discovery") or {}
-_asn_unconfigured = (
-    str(_asn_phase.get("status", "")).lower() == "not_configured"
-    or "PDCP_API_KEY not set" in asn_skip
-)
-if _asn_unconfigured and not counts["asn_ips"]:
-    # UNCONFIGURED, never 0. The stage had no key, so it never looked; a 0 in this
-    # row is a clean result for a stage that did not run, and that is the one thing
-    # this table exists to prevent.
-    rows.append(("⚪", f"ASN/CIDR-derived candidates (source: {asn_source})", "UNCONFIGURED"))
-    flags.append("⚪ **ASN/CIDR discovery: UNCONFIGURED** - PDCP_API_KEY is not set, so "
-                 "asnmap never ran. This is not a target with no ASN ranges; add the key "
-                 "and re-run to measure it. The keyless BGPView fallback is best-effort "
-                 "and does not cover this.")
-else:
-    row(f"ASN/CIDR-derived candidates (source: {asn_source})", counts["asn_ips"])
-    if asn_skip:
-        flags.append(f"ℹ️ **ASN/CIDR discovery degraded**: {asn_skip}")
+# A stage with no key never looked, so its zero is not a clean result. The row prints
+# not_configured with the name of the missing key, from the same table every other row
+# uses - the fact the old UNCONFIGURED cell carried, in the run's one vocabulary.
+row(f"ASN/CIDR-derived candidates (source: {asn_source})", counts["asn_ips"])
+if asn_skip and counts["asn_ips"]:
+    flags.append(f"ℹ️ **ASN/CIDR discovery degraded**: {asn_skip}")
+
+# --- the URL collectors, one row each -------------------------------------------
+# These are the zeros a reader could not tell apart on run 49539146847. Each collector
+# carries its own state, from meta/url_sources_health.json, which the collection stage
+# writes after asking the providers what they actually hold.
+for _label in (
+    "Passive archive: wayback",
+    "Passive archive: wayback JS (CDX)",
+    "Passive archive: gau",
+    "Passive archive: waymore",
+    "Passive archive: otx",
+    "Passive archive: urlscan",
+    "HTML extraction from live hosts",
+):
+    state_row(_label, None, source=True)
+
+# --- stages that are not recon but still used to print a number ------------------
+state_row("Toolchain (tools this run depends on)", None)
+state_row("AI report findings section", None)
+state_row("Authenticated surface (AUTH_COOKIE/AUTH_HEADER)", None)
+state_row("Passive enrichment keys (waymore)", None)
+state_row("Run notification (Discord)", None)
 
 # Two counts of the SAME population can disagree and that is a real defect: names the
 # scanner produced, against names DNS confirmed. That comparison stays red.
@@ -562,6 +557,20 @@ if anchor_result:
         lines += ["", _ig.render_anchor_md(anchor_result)]
     except Exception:
         pass
+
+# --- the summary line ------------------------------------------------------------
+# The number a reader needs in order to know whether a clean run is clean: how many
+# stages were never configured, how many broke, and how many measured nothing because
+# the target has nothing there.
+lines.append("")
+lines.append("## Run states")
+lines.append("")
+if rs is not None:
+    rs.write()
+    lines.append(rs.summary())
+else:
+    lines.append("🔴 **unavailable**: scripts/run_states.py could not be imported, so no "
+                 "zero in this report carries a state.")
 
 report = "\n".join(lines)
 os.makedirs(os.path.join(rd, "meta"), exist_ok=True)

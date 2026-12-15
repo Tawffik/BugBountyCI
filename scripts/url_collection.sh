@@ -137,22 +137,37 @@ GAUCFG
   echo "ℹ️ wrote $HOME/.gau.toml (default providers)" | tee -a "$RD/logs/gau.log"
 fi
 # bash -e: must absorb timeout 124 or step dies before katana/urlscan/merge
+# The exit code is kept, not thrown away. On run 49539146847 gau ran twice, exited 0
+# and wrote an empty file, and nothing in the run could say whether that was the target
+# (no archive holds it), the tool, or the runner. exit 127 is gau not being installed at
+# all - a stage that never existed, which is not a zero. exit 124 is a kill at the cap.
 GAU_T1=$(scale_timeout 480)
-timeout "$GAU_T1" gau "$TARGET" --subs --providers wayback,commoncrawl,otx,urlscan --o "$RD/urls/gau.txt" 2>>"$RD/logs/gau.log" || gau_exit=$?
-gau_exit=${gau_exit:-0}
-if [ "$gau_exit" -eq 124 ]; then
-  echo "⚠️ gau killed by timeout (${GAU_T1}s) - continuing with other URL sources" | tee -a "$RD/logs/gau.log"
-fi
-if [ ! -s "$RD/urls/gau.txt" ]; then
-  GAU_T2=$(scale_timeout 240)
-  echo "ℹ️ gau --subs empty - retrying without --subs (${GAU_T2}s)..." | tee -a "$RD/logs/gau.log"
-  timeout "$GAU_T2" gau "$TARGET" --providers wayback,commoncrawl,otx,urlscan --o "$RD/urls/gau.txt" 2>>"$RD/logs/gau.log" || gau_exit2=$?
-  gau_exit2=${gau_exit2:-0}
-  if [ "$gau_exit2" -eq 124 ]; then
-    echo "⚠️ gau retry killed by timeout" | tee -a "$RD/logs/gau.log"
+GAU_T2=$(scale_timeout 240)
+gau_exit1=""
+gau_exit2=""
+if ! command -v gau >/dev/null 2>&1; then
+  : > "$RD/urls/gau.txt"
+  echo "⚠️ gau is not installed in this run - its row says not_configured (gau), not zero" | tee -a "$RD/logs/gau.log"
+else
+  timeout "$GAU_T1" gau "$TARGET" --subs --providers wayback,commoncrawl,otx,urlscan --o "$RD/urls/gau.txt" 2>>"$RD/logs/gau.log" || gau_exit1=$?
+  gau_exit1=${gau_exit1:-0}
+  if [ "$gau_exit1" -eq 124 ]; then
+    echo "⚠️ gau killed by timeout (${GAU_T1}s) - continuing with other URL sources" | tee -a "$RD/logs/gau.log"
+  fi
+  if [ ! -s "$RD/urls/gau.txt" ]; then
+    echo "ℹ️ gau --subs empty - retrying without --subs (${GAU_T2}s)..." | tee -a "$RD/logs/gau.log"
+    timeout "$GAU_T2" gau "$TARGET" --providers wayback,commoncrawl,otx,urlscan --o "$RD/urls/gau.txt" 2>>"$RD/logs/gau.log" || gau_exit2=$?
+    gau_exit2=${gau_exit2:-0}
+    if [ "$gau_exit2" -eq 124 ]; then
+      echo "⚠️ gau retry killed by timeout" | tee -a "$RD/logs/gau.log"
+    fi
   fi
 fi
-echo "ℹ️ gau URLs: $(wc -l < "$RD/urls/gau.txt" 2>/dev/null || echo 0) (exit=${gau_exit})"
+mkdir -p "$RD/meta"
+printf '{"tool":"gau","exit1":"%s","exit2":"%s","count":%s}\n' \
+  "${gau_exit1:-}" "${gau_exit2:-}" "$(wc -l < "$RD/urls/gau.txt" 2>/dev/null || echo 0)" \
+  > "$RD/meta/gau_run.json" 2>/dev/null || true
+echo "ℹ️ gau: $(wc -l < "$RD/urls/gau.txt" 2>/dev/null || echo 0) URL(s) (exit1=${gau_exit1:-n/a} exit2=${gau_exit2:-n/a}) - if that is 0, the provider probe says which kind of zero it is"
 echo "🔍 Waymore (passive URL harvest — complements wayback/gau)..."
 touch "$RD/urls/waymore.txt"
 # Non-IP: if Actions secrets expose API keys as env, seed waymore config (no IP change).
@@ -619,6 +634,144 @@ with open(path, "w") as f:
 print(f"[url_sources_health] wrote {path} passive_failed={passive_failed}")
 PYHEALTH
 
+# --- When a passive collector came back empty, ask the providers why ----------------
+# SOURCE_EMPTY / SOURCE_FAILED says the collector produced nothing; it cannot say
+# whether the providers hold records, have started demanding a key, or were unreachable
+# from this runner. Three different facts, and only the last two make the stage broken.
+# One bounded request per provider, only when a collector is empty.
+EMPTY_SOURCES=""
+for _s in wayback wayback_js gau waymore otx urlscan; do
+  [ -s "$RD/urls/${_s}.txt" ] || EMPTY_SOURCES="${EMPTY_SOURCES:+$EMPTY_SOURCES,}$_s"
+done
+if [ -n "$EMPTY_SOURCES" ] && [ -f scripts/passive_provider_probe.py ]; then
+  echo "🔎 passive collectors empty (${EMPTY_SOURCES}) — asking the providers whether they hold anything for ${TARGET}..."
+  python3 scripts/passive_provider_probe.py --results-dir "$RD" --target "$TARGET" \
+    --sources "$EMPTY_SOURCES" 2>>"$RD/logs/passive_provider_probe.log" \
+    || echo "⚠️ provider probe soft-failed — the empty collectors below say so"
+fi
+
+# --- The state of every collector, in the one vocabulary the run uses ---------------
+# status/detail are kept for the consumers that already read them (quality gate,
+# exports); state/missing/reason are what the funnel row prints.
+python3 - "$RD" << 'PYSTATES'
+import json, os, re, sys
+rd = sys.argv[1]
+sys.path.insert(0, "scripts")
+try:
+    from passive_provider_probe import verdict_for_source, SOURCE_PROVIDERS
+except Exception:
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(sys.argv[0])), "scripts"))
+    from passive_provider_probe import verdict_for_source, SOURCE_PROVIDERS
+
+path = os.path.join(rd, "meta", "url_sources_health.json")
+try:
+    health = json.load(open(path))
+except Exception:
+    raise SystemExit(0)
+sources = health.get("sources") or {}
+
+
+def read_json(rel, default=None):
+    try:
+        return json.load(open(os.path.join(rd, rel)))
+    except Exception:
+        return default if default is not None else {}
+
+
+def read_text(rel):
+    try:
+        return open(os.path.join(rd, rel), errors="replace").read()
+    except OSError:
+        return ""
+
+
+probe = read_json("meta/passive_provider_probe.json", {})
+providers = probe.get("providers") or {}
+gau_run = read_json("meta/gau_run.json", {})
+html_status = read_text("meta/html_extract_status.txt").strip()
+live_hosts = sum(1 for l in read_text("live/live.txt").splitlines() if l.strip())
+
+LEGACY = {"OK": "ok", "SOURCE_EMPTY": "empty", "SOURCE_FAILED": "broken"}
+
+
+def passive_state(name):
+    verdict = verdict_for_source(0, providers, SOURCE_PROVIDERS.get(name, ["wayback"]))
+    return verdict["state"], list(verdict.get("missing") or []), verdict["reason"]
+
+
+for name, rec in sources.items():
+    n = int(rec.get("count") or 0)
+    if n > 0:
+        rec["state"], rec["missing"], rec["reason"] = "ok", [], "count=%d" % n
+        continue
+    if name == "gau":
+        e1 = str(gau_run.get("exit1") or "")
+        e2 = str(gau_run.get("exit2") or "")
+        if e1 in ("127", "") and e2 in ("127", ""):
+            rec["state"], rec["missing"], rec["reason"] = "not_configured", ["gau"], "gau is not installed in this run"
+        elif "124" in (e1, e2):
+            rec["state"], rec["missing"], rec["reason"] = "broken", [], "gau was killed at its cap (exit 124) before it finished one pass"
+        elif e1 not in ("0", "") or e2 not in ("0", ""):
+            rec["state"], rec["missing"], rec["reason"] = "broken", [], "gau exited %s/%s with no output" % (e1 or "n/a", e2 or "n/a")
+        else:
+            rec["state"], rec["missing"], rec["reason"] = passive_state("gau")
+        continue
+    if name == "otx":
+        m = re.search(r"http=(\d{3})", read_text("logs/otx.log"))
+        code = m.group(1) if m else "000"
+        if code in ("401", "403"):
+            rec["state"], rec["missing"], rec["reason"] = "not_configured", ["OTX_API_KEY"], (
+                "the OTX API answered %s authentication required, so this stage measured nothing" % code)
+        elif code == "000":
+            rec["state"], rec["missing"], rec["reason"] = "broken", [], "the OTX API could not be reached from this runner"
+        else:
+            rec["state"], rec["missing"], rec["reason"] = passive_state("otx")
+        continue
+    if name == "html_extract":
+        kv = dict(p.split("=", 1) for p in html_status.split() if "=" in p) if html_status else {}
+        attempted = int(kv.get("attempted", "0") or 0)
+        fetched = int(kv.get("fetched", "0") or 0)
+        if attempted == 0:
+            rec["state"], rec["missing"], rec["reason"] = "absent", [], "there was no live host list to scrape"
+        elif fetched == 0:
+            rec["state"], rec["missing"], rec["reason"] = "broken", [], (
+                "all %d host(s) failed to fetch - the pages were never read" % attempted)
+        else:
+            rec["state"], rec["missing"], rec["reason"] = "empty", [], (
+                "%d of %d host(s) fetched and their pages carried no extractable link" % (fetched, attempted))
+        continue
+    if name in ("katana", "hakrawler", "gospider"):
+        if live_hosts == 0:
+            rec["state"], rec["missing"], rec["reason"] = "absent", [], "no live hosts to crawl"
+        else:
+            rec["state"], rec["missing"], rec["reason"] = "broken", [], (
+                "crawled %d live host(s) and returned no URL" % live_hosts)
+        continue
+    if name in SOURCE_PROVIDERS:
+        rec["state"], rec["missing"], rec["reason"] = passive_state(name)
+        continue
+    # anything else keeps the legacy pair, mapped
+    rec["state"] = LEGACY.get(str(rec.get("status") or "").upper(), "broken")
+    rec["missing"] = []
+    rec["reason"] = str(rec.get("detail") or "")
+
+health["schema"] = "bugbountyci.url_sources_health.v2"
+health["states"] = {k: v.get("state") for k, v in sources.items()}
+health["note"] = ("state is one of not_configured / broken / empty / absent / ok. "
+                  "not_configured and broken are not evidence about the target; empty is a "
+                  "measurement; absent means the collector never reported.")
+json.dump(health, open(path, "w"), indent=2)
+print("📋 URL collector states (a number alone cannot say which kind of zero it is):")
+for k in sorted(sources):
+    v = sources[k]
+    cell = v["state"]
+    if v["state"] == "not_configured":
+        cell = "not_configured (%s)" % ", ".join(v.get("missing") or [])
+    elif v["state"] == "ok":
+        cell = "ok (%d)" % v["count"]
+    print("   %-12s %-22s %s" % (k, cell, v.get("reason", "")))
+PYSTATES
+
 # Phase status
 if type write_phase_status >/dev/null 2>&1; then
   _u=$(safe_count "$RD/urls/all.txt" 2>/dev/null || echo 0)
@@ -627,7 +780,13 @@ if type write_phase_status >/dev/null 2>&1; then
     _passive_note=$(python3 -c "import json;d=json.load(open('$RD/meta/url_sources_health.json'));print(','.join(d.get('passive_empty_or_failed') or []) or 'none')" 2>/dev/null || echo "")
   fi
   if [ "${_u:-0}" -eq 0 ] 2>/dev/null; then
-    write_phase_status "$RD" "url_collection" "empty" "zero URLs in all.txt"
+    # A zero in all.txt is only "empty" when the collectors that ran can explain it.
+    _broken=$(python3 -c "import json;d=json.load(open('$RD/meta/url_sources_health.json'));print(','.join(sorted(k for k,v in (d.get('sources') or {}).items() if v.get('state')=='broken')) or '')" 2>/dev/null || echo "")
+    if [ -n "$_broken" ]; then
+      write_phase_status "$RD" "url_collection" "error" "zero URLs in all.txt; broken collector(s): ${_broken}"
+    else
+      write_phase_status "$RD" "url_collection" "empty" "zero URLs in all.txt; every collector that ran is empty for this target"
+    fi
   elif [ -n "$_passive_note" ] && [ "$_passive_note" != "none" ]; then
     write_phase_status "$RD" "url_collection" "ok" "urls=${_u}; passive_weak=${_passive_note}"
   else
