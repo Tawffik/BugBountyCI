@@ -438,6 +438,17 @@ jobs:
           # all. All 50 discovered hosts were refused "not named in the programme's published scope", the
           # stage exited 1, and 76 steps never ran. Two files that can disagree will disagree, so this step
           # derives the published file from the authority and never reads a hand-maintained copy.
+          # pyyaml is not installed until the scope-verify step, and the generator parses the authority with it.
+          # Run 49641819070 died here on "No module named 'yaml'", which the step reported as "the authority
+          # yields no in_scope row" - a missing package wearing a scope refusal's clothes. Install, then generate.
+          if ! python3 -c 'import yaml' 2>/dev/null; then
+            if ! python3 -m pip install -q pyyaml; then
+              echo "::error::pyyaml is required to derive published_scope.yaml from the authority, and installing it failed."
+              phase_statement "$RD" "provision_scope" "pyyaml missing and could not be installed"
+              phase_require_statement "$RD" "provision_scope" ""
+              exit 1
+            fi
+          fi
           pub_gen="python3 scripts/published_scope_from_authority.py"
           if [[ -n "${{ inputs.programme }}" ]]; then
             if ! $pub_gen --out "$BB_SCOPE_DATA/published_scope.yaml" --require-programme "${{ inputs.programme }}"; then
