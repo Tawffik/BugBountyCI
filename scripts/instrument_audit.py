@@ -89,12 +89,31 @@ def invoked_scripts() -> dict[str, set[str]]:
     # A workflow that calls a shell wrapper calls whatever the wrapper calls. Without
     # this pass the population misses every python check behind a run_*.sh, which is
     # most of the gates.
-    for wrapper in sorted((ROOT / "scripts").glob("*.sh")):
-        if wrapper.name not in out:
-            continue
-        text = wrapper.read_text(encoding="utf-8", errors="replace")
-        for m in re.finditer(r"scripts/([A-Za-z0-9_.-]+\.py)", text):
-            out.setdefault(m.group(1), set()).update(out[wrapper.name])
+    # Iterate to a fixed point: a wrapper called by a wrapper is still an invocation.
+    # One pass missed every gate behind run_rrp_triage_bundle.sh, which is called by
+    # pipeline_health_report.sh, which is called by a step.
+    changed = True
+    while changed:
+        changed = False
+        for wrapper in sorted((ROOT / "scripts").glob("*.sh")):
+            if wrapper.name not in out:
+                continue
+            text = "\n".join(
+                ln.split("#", 1)[0]
+                for ln in wrapper.read_text(encoding="utf-8", errors="replace").splitlines()
+            )
+            # A wrapper calls a sibling by bare name (`run_if run_funnel_gate.sh`), so the
+            # `scripts/` prefix cannot be required here.
+            for m in re.finditer(r"([A-Za-z0-9_.-]+\.(?:py|sh))", text):
+                name = m.group(1)
+                if not (ROOT / "scripts" / name).is_file():
+                    continue
+                if name not in out:
+                    out[name] = set(out[wrapper.name])
+                    changed = True
+                elif name in out and not out[wrapper.name] <= out[name]:
+                    out[name] |= out[wrapper.name]
+                    changed = True
     return out
 
 
@@ -143,6 +162,12 @@ MUTATIONS = {
         "old": 'return "not measured - file absent"',
         "new": "return zero_word",
         "test": "tests/test_instrument_proofs.py::test_funnel_gate_says_not_measured_for_an_absent_input",
+    },
+    "assert_positive_control.py": {
+        "file": "scripts/assert_positive_control.py",
+        "old": "    if stored != EXPECTED:",
+        "new": "    if False:",
+        "test": "tests/test_positive_control_instrument.py::test_the_control_refuses_when_the_wrong_fields_are_stored",
     },
     "phase_gate.py": {
         "file": "scripts/phase_gate.py",

@@ -82,22 +82,33 @@ It also puts a bound on what "the funnel gate says FUNNEL_OK" can mean in any re
 the gate is not on the run's critical path, and the run's own verdict does not depend
 on it.
 
-## First population count (method and its bias)
+## Population count (method and its bias)
 
-`scripts/instrument_audit.py`, run at `1acce3b`:
+`scripts/instrument_audit.py`, at the head of this commit:
 
-    invoked scripts: 77      (every scripts/* that a workflow calls, plus what a
-                              called shell wrapper calls)
-    checks (have a refusal path in source): 23
-      no planted case:                    15
-        of which no test mentions it:      6
+    invoked scripts: 106     every scripts/* that a workflow calls, plus every sibling a
+                             called shell wrapper calls (iterated to a fixed point, shell
+                             comments stripped)
+    checks (a refusal path in source): 23
+      no planted case:                    13
+        of which no test names it at all:  4
       cannot say not-measured:            15
       found off:                           2
-      planted AND not-measured:            4
-    verdict but cannot refuse:            12
+      planted AND not-measured:            5
+    verdict but cannot refuse:            18
 
-The 15 is an upper bound on the real gap: "planted" is detected by looking for
-refusal language in a test that names the script, so a test that asserts on output
-text instead of an exit code is counted as missing one. The 6 with no test at all are
-not heuristic - nothing in `tests/` names them. The count is a first pass, not a
-result; the register and the mutation runner are what turn it into one.
+Four checks carry a mutation that switches them off, and each one's planted case goes
+red: build_quality_gate, build_funnel_gate, phase_gate, assert_positive_control
+(`python3 scripts/instrument_audit.py --mutate-all`).
+
+Bias, stated because it cuts both ways:
+
+- "Planted" is detected by refusal language in a test that names the script, so a test
+  that asserts on output text instead of an exit code is counted as missing one. The 13
+  is an upper bound on the real gap.
+- The 4 with no test naming them are not heuristic: nothing in `tests/` mentions them.
+- The 18 "verdict but cannot refuse" is a regex over source, so it includes scripts that
+  print a verdict word and are meant to be advisory. It is a list to read, not a defect
+  count.
+- The population is what the workflows call, so a check that runs only by hand is not in
+  it at all. That is a hole in the denominator, not in the checks.

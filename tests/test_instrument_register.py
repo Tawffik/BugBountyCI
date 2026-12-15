@@ -17,6 +17,12 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import instrument_audit as ia  # noqa: E402
 
 
+def test_every_mutation_names_a_check_the_audit_can_see() -> None:
+    invoked = ia.invoked_scripts()
+    for name in ia.MUTATIONS:
+        assert name in invoked, f"{name} has a mutation but no workflow calls it"
+
+
 def test_every_off_check_is_either_proved_here_or_named_where_it_is_proved() -> None:
     unaccounted = sorted(set(ia.OFF) - set(ia.MUTATIONS) - set(ia.OFF_PROVED_ELSEWHERE))
     assert not unaccounted, (
