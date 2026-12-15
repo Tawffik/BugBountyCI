@@ -1,0 +1,197 @@
+"""The recon stage must run the tools, refuse out-of-scope hosts, and say what it did not cover.
+
+The owner asked whether our own automation is supposed to do the recon and produce everything expected
+of it. The answer was no: the recon was hand work in a sandbox and five chain stages produced nothing.
+These tests pin the four properties that make the replacement a stage rather than a description of one:
+
+  * a host the programme's own record excludes is refused before any request, and the refusal is written;
+  * a missing tool stops the run and names itself, rather than producing a smaller answer;
+  * a source that fails is recorded as failed with its exit code, not as a zero;
+  * a source that cannot be searched says so with the reason, instead of being silently absent.
+"""
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[1]
+SCRIPT = REPO / "scripts" / "recon_stage.py"
+
+STUBS = {
+    "subfinder": "printf 'good.example\\nbad.example\\n'",
+    "amass": "printf 'good.example\\n'",
+    "chaos": "printf 'good.example\\n'",
+    "gau": "printf 'https://good.example/a?id=1\\nhttps://bad.example/b\\n'",
+    "waybackurls": "printf 'https://good.example/c\\n'",
+    "katana": "printf 'https://good.example/d?x=2\\n'",
+    "dnsx": "printf 'good.example [1.2.3.4]\\n'",
+    "httpx": "printf '{\"host\":\"good.example\",\"status_code\":200,\"content_type\":\"text/html\",\"title\":\"ok\"}\\n'",
+}
+
+SCOPE = """hosts:
+  - host: good.example
+    program: demo
+    in_scope: true
+    rules_read: true
+    source: https://example/programme
+    as_of: 2026-12-15
+    rate_limit_rps: 2
+  - host: bad.example
+    program: demo
+    in_scope: false
+    rules_read: true
+    source: https://example/programme
+    as_of: 2026-12-15
+"""
+
+
+def build(tmp_path, overrides=None, omit=()):
+    bindir = tmp_path / "bin"
+    scopedir = tmp_path / "scope"
+    bindir.mkdir()
+    scopedir.mkdir()
+    (scopedir / "published_scope.yaml").write_text(SCOPE)
+    stubs = dict(STUBS, **(overrides or {}))
+    for name, body in stubs.items():
+        if name in omit:
+            continue
+        p = bindir / name
+        p.write_text("#!/bin/sh\n" + body + "\n")
+        p.chmod(0o755)
+    return bindir, scopedir
+
+
+def run(tmp_path, bindir, scopedir, out="out", extra=(), stub_path_only=False):
+    path = str(bindir) if stub_path_only else str(bindir) + os.pathsep + os.environ.get("PATH", "")
+    env = dict(os.environ, PATH=path, BB_SCOPE_DATA=str(scopedir), CHAOS_KEY="stub")
+    cmd = [sys.executable, str(SCRIPT), "--domain", "example", "--out", str(tmp_path / out),
+           "--date", "2026-12-15", *extra]
+    return subprocess.run(cmd, capture_output=True, text=True, env=env)
+
+
+def test_out_of_scope_host_is_refused_before_any_request(tmp_path):
+    bindir, scopedir = build(tmp_path)
+    r = run(tmp_path, bindir, scopedir)
+    assert r.returncode == 0, r.stdout + r.stderr
+    live = (tmp_path / "out" / "S2-live-2026-12-15.tsv").read_text()
+    assert "bad.example" not in live
+    assert "good.example\tlive" in live
+    endpoints = (tmp_path / "out" / "S3-endpoints-2026-12-15.tsv").read_text()
+    assert "bad.example" not in endpoints
+    cov = json.loads((tmp_path / "out" / "COVERAGE-2026-12-15.json").read_text())
+    refused = {x["host"] for x in cov["refusals"]}
+    assert "bad.example" in refused
+    reason = [x["reason"] for x in cov["refusals"] if x["host"] == "bad.example"][0]
+    assert "excluded by the programme's own list" in reason and "2026-12-15" in reason
+    assert all(x["sent"] == 0 for x in cov["refusals"])
+
+
+def test_the_three_artefacts_are_named_for_the_stage_that_wrote_them(tmp_path):
+    bindir, scopedir = build(tmp_path)
+    assert run(tmp_path, bindir, scopedir).returncode == 0
+    names = sorted(p.name for p in (tmp_path / "out").iterdir())
+    assert "S2-hosts-2026-12-15.tsv" in names
+    assert "S2-live-2026-12-15.tsv" in names
+    assert "S3-endpoints-2026-12-15.tsv" in names
+    assert "COVERAGE-2026-12-15.json" in names
+    hosts = (tmp_path / "out" / "S2-hosts-2026-12-15.tsv").read_text().splitlines()
+    assert hosts[0].split("\t") == ["host", "source", "scope"]
+    assert any(line.startswith("good.example\t") and "subfinder" in line for line in hosts[1:])
+    eps = (tmp_path / "out" / "S3-endpoints-2026-12-15.tsv").read_text().splitlines()
+    assert eps[0].split("\t") == ["endpoint", "takes", "returns", "source", "bundle_sha256", "bundle_date"]
+    assert any("id=1" in line and "id" in line.split("\t")[1] for line in eps[1:])
+
+
+def test_a_missing_tool_stops_the_run_and_names_itself(tmp_path):
+    bindir, scopedir = build(tmp_path, omit=("httpx",))
+    # PATH is the stub directory alone, so a real httpx on the host cannot stand in for the missing one.
+    r = run(tmp_path, bindir, scopedir, stub_path_only=True)
+    assert r.returncode == 2
+    assert "httpx" in (r.stdout + r.stderr)
+    assert not (tmp_path / "out" / "S2-live-2026-12-15.tsv").exists()
+
+
+def test_a_failing_source_is_recorded_as_failed_not_as_zero(tmp_path):
+    bindir, scopedir = build(tmp_path, overrides={"gau": "echo 'gau: boom' >&2\nexit 3"})
+    r = run(tmp_path, bindir, scopedir)
+    assert r.returncode == 1
+    cov = json.loads((tmp_path / "out" / "COVERAGE-2026-12-15.json").read_text())
+    gau = [s for s in cov["sources"] if s["source"] == "gau"][0]
+    assert gau["status"] == "failed"
+    assert gau["exit"] == 3
+    assert "boom" in gau["stderr"]
+    assert json.loads(r.stdout.strip().splitlines()[-1])["status"] == "error"
+
+
+def test_a_source_that_cannot_be_searched_says_why(tmp_path):
+    bindir, scopedir = build(tmp_path)
+    env = dict(os.environ, PATH=str(bindir) + os.pathsep + os.environ.get("PATH", ""),
+               BB_SCOPE_DATA=str(scopedir))
+    env.pop("CHAOS_KEY", None)
+    cmd = [sys.executable, str(SCRIPT), "--domain", "example", "--out", str(tmp_path / "out"),
+           "--date", "2026-12-15"]
+    assert subprocess.run(cmd, capture_output=True, text=True, env=env).returncode == 0
+    cov = json.loads((tmp_path / "out" / "COVERAGE-2026-12-15.json").read_text())
+    skipped = {x["source"]: x["reason"] for x in cov["not_searched"]}
+    assert "chaos" in skipped and "CHAOS_KEY" in skipped["chaos"]
+
+
+def test_nothing_in_scope_means_nothing_probed_and_the_record_says_so(tmp_path):
+    bindir, scopedir = build(tmp_path)
+    (scopedir / "published_scope.yaml").write_text(
+        "hosts:\n  - host: bad.example\n    program: demo\n    in_scope: false\n"
+        "    rules_read: true\n    source: https://example/programme\n    as_of: 2026-12-15\n")
+    assert run(tmp_path, bindir, scopedir).returncode == 0
+    cov = json.loads((tmp_path / "out" / "COVERAGE-2026-12-15.json").read_text())
+    assert any("no host passed the scope check" in x["reason"] for x in cov["not_searched"])
+    live = (tmp_path / "out" / "S2-live-2026-12-15.tsv").read_text().splitlines()
+    assert live == ["host\tverdict\ttechnique\tstatus\tdetail"]
+
+
+def test_no_scope_authority_is_a_hard_stop(tmp_path):
+    bindir, scopedir = build(tmp_path)
+    env = dict(os.environ, PATH=str(bindir) + os.pathsep + os.environ.get("PATH", ""), CHAOS_KEY="stub")
+    env.pop("BB_SCOPE_DATA", None)
+    r = subprocess.run([sys.executable, str(SCRIPT), "--domain", "example", "--out", str(tmp_path / "out")],
+                       capture_output=True, text=True, env=env)
+    assert r.returncode != 0
+    assert "BB_SCOPE_DATA" in (r.stdout + r.stderr)
+
+
+def test_a_host_matching_an_exclusion_pattern_is_refused_by_name(tmp_path):
+    """Uber's list carries `*.scaledsolutions*.uber.com`: a pattern, not a host, and it has to bind."""
+    bindir, scopedir = build(tmp_path, overrides={"subfinder": "printf 'good.example\\nx.scaledsolutions-eu.uber.com\\n'"})
+    (scopedir / "published_scope.yaml").write_text(
+        "hosts:\n"
+        "  - host: good.example\n    program: demo\n    in_scope: true\n    rules_read: true\n"
+        "    source: https://example/programme\n    as_of: 2026-12-15\n"
+        "  - host: '*.scaledsolutions*.uber.com'\n    program: demo\n    in_scope: false\n"
+        "    rules_read: true\n    source: https://example/programme\n    as_of: 2026-12-15\n")
+    r = run(tmp_path, bindir, scopedir)
+    assert r.returncode == 0, r.stdout + r.stderr
+    cov = json.loads((tmp_path / "out" / "COVERAGE-2026-12-15.json").read_text())
+    ref = [x for x in cov["refusals"] if x["host"] == "x.scaledsolutions-eu.uber.com"]
+    assert ref, "the exclusion pattern did not bind"
+    assert "excluded by the programme's own list" in ref[0]["reason"]
+    assert ref[0]["kind"] == "excluded"
+    assert ref[0]["sent"] == 0
+
+
+def test_a_client_bundle_is_read_hashed_dated_and_its_paths_become_rows(tmp_path):
+    bindir, scopedir = build(tmp_path, overrides={
+        "katana": "printf 'https://good.example/static/app.js\\n'",
+        "curl": "printf 'var a=\"/api/v3/media?public_id=7\";var b=\"https://bad.example/x\";'",
+    })
+    r = run(tmp_path, bindir, scopedir)
+    assert r.returncode == 0, r.stdout + r.stderr
+    eps = (tmp_path / "out" / "S3-endpoints-2026-12-15.tsv").read_text().splitlines()
+    client = [l for l in eps if "\tclient code\t" in l]
+    assert client, "no row came from the client bundle"
+    row = [l for l in client if "/api/v3/media" in l][0].split("\t")
+    assert row[1] == "public_id"
+    assert len(row[4]) == 16 and row[5] == "2026-12-15"
+    assert not any("bad.example" in l for l in eps)
+    cov = json.loads((tmp_path / "out" / "COVERAGE-2026-12-15.json").read_text())
+    assert cov["bundles"] and len(cov["bundles"][0]["sha256"]) == 64
+    assert cov["bundles"][0]["read_on"] == "2026-12-15"

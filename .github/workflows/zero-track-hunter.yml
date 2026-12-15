@@ -51,6 +51,11 @@ on:
         required: false
         type: boolean
         default: false
+      bb_recon_stage:
+        description: "Run the recon stage (scripts/recon_stage.py): the nine tools, the scope refusal before any request, the S2 and S3 artefacts and the coverage record. Off by default, because it reaches the target and it stops by name if a tool is missing."
+        required: false
+        type: boolean
+        default: false
   workflow_call:
     inputs:
       target:
@@ -89,6 +94,11 @@ on:
         default: false
       bb_strict_handoffs:
         description: "Make a broken stage handoff fatal (see stage_io.py --strict-handoffs)."
+        required: false
+        type: boolean
+        default: false
+      bb_recon_stage:
+        description: "Run the recon stage (scripts/recon_stage.py) before the existing recon steps."
         required: false
         type: boolean
         default: false
@@ -193,6 +203,9 @@ env:
   # A check nobody can turn on is the same defect as a check that cannot fail, one level up:
   # stage_io --strict-handoffs existed and no dispatch could reach it. This is the input.
   BB_STRICT_HANDOFFS: ${{ github.event.inputs.bb_strict_handoffs || 'false' }}
+  # The recon stage the owner asked for: the tools run, the files S2 and S3 ask for are written, and the
+  # run records what it could not cover. Off by default; the switch is reachable from a dispatch.
+  BB_RECON_STAGE:     ${{ github.event.inputs.bb_recon_stage || 'false' }}
   HUNTING_MODE:       ${{ github.event.inputs.hunting_mode || 'normal' }}
   TIMESTAMP:          ${{ github.run_id }}-${{ github.run_number }}
   DISCORD_WEBHOOK:    ${{ secrets.DISCORD_WEBHOOK || '' }}
@@ -462,6 +475,33 @@ jobs:
 
           phase_statement "$RD" "scope_verify" "target=$target_lower"
           phase_require_statement "$RD" "scope_verify" "the step ended without stating its result"
+      - name: "🧭 Recon stage (S2+S3): the tools, the scope refusal, the artefacts, the coverage"
+        id: s_recon_stage
+        if: ${{ env.BB_RECON_STAGE == 'true' }}
+        env:
+          TARGET_DOMAIN: ${{ env.TARGET }}
+        run: |
+          # One stage, not nine steps that each leave a file behind: discovery, the scope refusal before
+          # any request, the live-or-refused answer per host, the endpoint inventory, and a coverage
+          # record naming what could not be searched. A missing tool stops it by name, because a smaller
+          # answer that looks complete is worse than no answer.
+          set -u
+          . scripts/pipeline_lib.sh
+          RD="results/${{ env.TIMESTAMP }}"
+          phase_begin "$RD" "recon_stage"
+          python3 scripts/recon_stage.py --check-tools
+          tools_rc=$?
+          if [ "$tools_rc" -ne 0 ]; then
+            phase_statement "$RD" "recon_stage" "tools missing: recon_stage --check-tools exited $tools_rc"
+            phase_require_statement "$RD" "recon_stage" ""
+            exit "$tools_rc"
+          fi
+          python3 scripts/recon_stage.py --domain "$TARGET_DOMAIN" --out "$RD/recon"
+          rc=$?
+          phase_statement "$RD" "recon_stage" "recon_stage exited $rc"
+          phase_require_statement "$RD" "recon_stage" ""
+          exit "$rc"
+
       - name: "✅ Environment Validation"
         id: s_environment_validation
         env:
