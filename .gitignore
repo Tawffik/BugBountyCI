@@ -36,3 +36,9 @@ scope/authoritative_scope.yaml
 scope/published_scope.yaml
 scope/approvals.yaml
 targets-bb.txt
+
+# A sandbox symlink named `results` has arrived inside two consecutive patches (pointing at
+# /tmp/fixture/results), and `git add -A` would have committed it. A repo carrying a symlink
+# into a builder's /tmp breaks on every clone. Ignored here, and tests/test_no_sandbox_paths.py
+# fails if one is ever tracked.
+/results
