@@ -2471,7 +2471,17 @@ jobs:
           # Priority-URL disclosure probes (feeds from url_priority_filter layers)
           if [ -f scripts/probe_priority_disclosure_urls.py ]; then
             python3 scripts/probe_priority_disclosure_urls.py --results-dir "$RD" --target "$TARGET" --budget 60 \
-              2>>"$RD/logs/priority_disclosure.log" || echo "⚠️ priority disclosure probe soft-failed"
+              2>>"$RD/logs/priority_disclosure.log"
+            _pdp=$?
+            if [ "$_pdp" -eq 3 ]; then
+              # exit 3 is CANNOT CHECK: there was no priority feed, so nothing was looked at.
+              # Say that in the phase file rather than letting a 0 read as "nothing sensitive here".
+              echo "⚪ priority disclosure probe: no priority feed this run — nothing was checked"
+              echo '{"phase":"priority_disclosure","status":"not_configured","detail":"no priority feed: urls/priority_high.txt, sensitive_files.txt, juicy.txt and wayback.txt all absent"}' \
+                > "$RD/meta/phases/priority_disclosure.json"
+            elif [ "$_pdp" -ne 0 ]; then
+              echo "⚠️ priority disclosure probe soft-failed (exit $_pdp)"
+            fi
           fi
           # P1a: stage-derived .map / backup-sibling probes (budget-capped, never CONFIRMED)
           python3 scripts/run_derived_disclosure_probes.py --results-dir "$RD" --target "${{ env.TARGET }}" --budget "${DERIVED_DISCLOSURE_BUDGET:-120}" 2>>"$RD/logs/derived_disclosure.log" || echo "⚠️ derived disclosure probes soft-failed"
