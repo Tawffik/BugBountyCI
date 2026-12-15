@@ -1,5 +1,12 @@
 # Chain audit, 2026-12-15 — scope-data → BugBountyCI → bounty-research → findings
 
+## What may appear in this public repository
+
+This repository is public. Programme names, host patterns, asset lists and finding identifiers are scope
+data and stay in the private repositories that hold them (`scope-data`, `findings`). What appears here is
+hashes, commit refs, dates, counts and mechanism. The pin file `scope/PUBLISHED_SCOPE.json` is held to
+the same line: hashes, refs and dates only, never a pattern, a programme or an asset.
+
 ## The rule to read before any row below
 
 **A party that could not measure must report a state, never a result.**
@@ -41,7 +48,7 @@ consumer of the verdict ever opens the record.
 | BugBountyCI | the phase gate's exit (step outcomes + `meta/phases/*.json`) | `meta/phases/*.json`, `logs/phase_failures.txt`, `logs/statements.log` | the gate opens the phase files. **Nothing opens the handoff**: `export_handoff` is not in `CRITICAL_PHASES`, the step is `continue-on-error`, its failure was echoed and the phase then stated "done". Fixed for the phase file; adding the phase to `CRITICAL_PHASES` is an owner decision. |
 | scope-data | none. There is no verdict in the repository at all | `DRIFT-2026-12-15.md` and the manual `scope_build.py --check` | no. The drift check runs when someone remembers, needs a second checkout, and its exit code is read by that person. `check.py` added so there is a verdict that needs only this directory. |
 | bounty-research | `bench/out/summary.md`: entries run, exact agreement, precision, recall | `bench/out/scorecard.csv` rows (`status`, `tokens`) | no. A manifest row with no corpus directory scored as a `miss` with `tokens=0`, and the summary counted it as an entry that ran. The 0 was the only trace. Fixed. |
-| findings | `STATUS.md` ("**Filed:** yes", "**Programme's answer:**") | the directory: `REPORT.md` and the files in `evidence/` | no. `perlego-content-path-20261210/STATUS.md` said `paywall-2026-12-10.png` was missing and "not copied here" while the 21,422-byte PNG sat in `evidence/`, committed in `867f047`. Fixed, and `check.py` now compares every STATUS with its directory. |
+| findings | `STATUS.md` ("**Filed:** yes", "**Programme's answer:**") | the directory: `REPORT.md` and the files in `evidence/` | no. One finding's `STATUS.md` said a capture was missing and "not copied here" while the 21,422-byte PNG sat in `evidence/`, committed in `867f047`. Fixed, and `check.py` now compares every STATUS with its directory. The directory name is in `findings/AUDIT-2026-12-15.md`, which is private for a reason. |
 
 In all four the verdict and the record were separate, and the consumer read only the verdict. That is the
 shape of every silent failure found here.
@@ -59,7 +66,9 @@ shape of every silent failure found here.
   and a date; `approvals.yaml`; `targets-bb.txt`.
 - **Does it produce that today.** Yes, and the records are internally consistent: `python3 check.py`
   (new) reports 0 failures, `records_ref` is `6d40de020`, built 2026-12-15, 52 records read. The DRIFT
-  document is accurate: bitwarden carries `in_scope: []` beside 25 `record_hosts`, okx is `not_approved`.
+  document is accurate: two programmes carry `in_scope: []` beside a populated `record_hosts`, and one of
+  them is `not_approved`. Neither is named here: this repository is public and a programme name is scope
+  data. Both are named in `scope-data/DRIFT-2026-12-15.md`, which is private.
 - **Defects.**
   - No CI and no verdict: the drift check is a command someone has to remember. `git log --oneline`
     shows the repository is edited by hand between builds.
@@ -70,8 +79,8 @@ shape of every silent failure found here.
 - **Fixed.** `check.py` + `tests/test_check.py` (4 seeded cases: the committed records pass; an
   unrecorded build, an approval the authority does not carry, and a published row with no source each
   fail).
-- **Left.** Deleting or renaming anything: not mine to do. The bitwarden/okx widening is an owner
-  decision and stays in `DRIFT-2026-12-15.md`.
+- **Left.** Deleting or renaming anything: not mine to do. The two-programme widening is an owner
+  decision and stays in `scope-data/DRIFT-2026-12-15.md`, which is private.
 
 ### BugBountyCI
 
@@ -136,14 +145,14 @@ shape of every silent failure found here.
   `STATUS.md` ("filed or not, where, when, and the programme's answer. `unknown` is a real answer").
 - **Does it produce that today.** Structurally yes: four directories, each with the three parts.
 - **Defects.**
-  - `perlego-content-path-20261210/STATUS.md` listed `paywall-2026-12-10.png` as missing; it was in
+  - one finding's `STATUS.md` listed a capture as missing; it was in
     `evidence/`, 21,422 bytes, PNG 1280x720, since the first commit.
   - Nothing compared a STATUS with its directory, so the disagreement could not be noticed.
 - **Fixed.** The STATUS, and `check.py` + `tests/test_check_stale_status.py` (3 seeded cases).
 - **Left.** The naming convention disagrees with the tree: the README says the date in the directory
-  name is the filing date, and both Superdrug directories carry the close date
-  (`superdrug-staging-swagger-20260813` was filed 2026-08-10, `superdrug-nhs-api-key-20261111` was filed
-  2026-11-09). Renaming changes identifiers the owner may have cited in a submission, so it is his call:
+  name is the filing date, and two directories carry the close date (filed 2026-08-10 and 2026-11-09,
+  named 20260813 and 20261111). Renaming changes identifiers the owner may have cited in a submission,
+  so it is his call:
   either rename, or change the README to say which date it means.
 
 ## Before and after
@@ -244,7 +253,7 @@ before: (no check existed)
 after:  python3 check.py
         4 finding directories checked, 0 problem(s)
         # before the STATUS fix the same command printed:
-        # perlego-content-path-20261210: STATUS.md lists `paywall-2026-12-10.png` as missing,
+        # <one finding>: STATUS.md lists a capture as missing,
         #   but evidence/paywall-2026-12-10.png is here
 ```
 

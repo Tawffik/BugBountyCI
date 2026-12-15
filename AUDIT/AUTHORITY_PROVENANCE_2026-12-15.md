@@ -12,7 +12,7 @@ needed the two fields that actually produced that hash and could not invent them
 | records_ref | `3465b9d` (Tawffik/bounty-targets, 2026-12-12 02:48, "fix: the scope authority is the generated BugBountyCI file, not the stale copy") |
 | built_on | 2026-12-12 |
 | authority_repo | `Tawffik/BugBountyCI` |
-| authority_commit | `a78986971f501fad70b2c199a7b7e7953f21875d` (2026-12-12 02:51, "scope: rebuild after removing the shopify wildcard from bbci-measurement") |
+| authority_commit | `a78986971f501fad70b2c199a7b7e7953f21875d` (2026-12-12 02:51, "scope: rebuild after removing a wildcard from a measurement programme") |
 | approvals | `scope/approvals.yaml` at `a789869` |
 | builder | `scripts/scope_build.py` at `a789869` |
 
@@ -77,5 +77,6 @@ The pin's shape is `bugbountyci.scope_authority_pin.v3`, written out in
 should report that it could not measure rather than comparing against its own copy.
 
 The programme-level difference between those two authorities - which is the number a re-pin decision
-needs - is in `scope-data/PIN-DIFF-2026-12-15.md`: the boundary widened by 24 host patterns, all inside
-`ifood`, and nothing was removed or narrowed.
+needs - is in `scope-data/PIN-DIFF-2026-12-15.md`, which is private because it names programmes and
+hosts. In shape: the boundary widened by 24 host patterns, all inside one programme, and nothing was
+removed or narrowed. That file also records what the approval behind that programme actually says.
