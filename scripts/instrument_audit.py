@@ -64,6 +64,14 @@ OFF = {
     "run_triage_prioritization.py": "2026-12-15: dropped host and artefact path",
 }
 
+# Checks that were found off by another lane and are not re-proved here. Named so
+# nothing is unaccounted for: a check in OFF must be either in MUTATIONS (this lane
+# proves it goes red) or here with where its proof lives.
+OFF_PROVED_ELSEWHERE = {
+    "export_agent_handoff.py": "docs/HARNESS-DEFECTS-2026-12-15.md (leads lane)",
+    "run_triage_prioritization.py": "docs/HARNESS-DEFECTS-2026-12-15.md (leads lane)",
+}
+
 VERDICT_PAT = re.compile(
     r"(sys\.exit\(\s*[1-9]|return\s+[1-9]\b|raise\s+\w*(Error|Exception)|exit\s+[1-9]\b)"
 )
@@ -119,10 +127,85 @@ def classify(script: str, corpus: dict[str, str]) -> dict:
     }
 
 
+
+# A planted case proves nothing until it goes red when the check is off. Each entry
+# is a check, the smallest edit that switches it off, and the case that must notice.
+# "A case green on both sides is decoration" is the rule this table enforces.
+MUTATIONS = {
+    "build_quality_gate.py": {
+        "file": "scripts/build_quality_gate.py",
+        "old": 'verdict = "UNMEASURED"',
+        "new": 'verdict = "PASS"',
+        "test": "tests/test_instrument_proofs.py::test_quality_gate_refuses_to_pass_over_an_empty_tree",
+    },
+    "build_funnel_gate.py": {
+        "file": "scripts/build_funnel_gate.py",
+        "old": 'return "not measured - file absent"',
+        "new": "return zero_word",
+        "test": "tests/test_instrument_proofs.py::test_funnel_gate_says_not_measured_for_an_absent_input",
+    },
+    "phase_gate.py": {
+        "file": "scripts/phase_gate.py",
+        "old": '        return [\n            "meta/pipeline_health.md was never written',
+        "new": '        return []\n        return [\n            "meta/pipeline_health.md was never written',
+        "test": "tests/test_instrument_proofs.py::test_phase_gate_fails_when_the_health_report_never_appeared",
+    },
+}
+
+
+def _pytest(node: str) -> int:
+    proc = subprocess.run(
+        [sys.executable, "-m", "pytest", node, "-q", "-p", "no:cacheprovider"],
+        cwd=str(ROOT), capture_output=True, text=True,
+    )
+    return proc.returncode
+
+
+def mutate(name: str) -> int:
+    """Switch one check off, and require its planted case to go red."""
+    spec = MUTATIONS.get(name)
+    if not spec:
+        print(f"no mutation registered for {name}")
+        return 2
+    path = ROOT / spec["file"]
+    original = path.read_text(encoding="utf-8")
+    if spec["old"] not in original:
+        print(f"{name}: mutation does not apply - the code it targets has moved")
+        return 2
+    baseline = _pytest(spec["test"])
+    if baseline != 0:
+        print(f"{name}: BASELINE RED - the case fails before the check is switched off")
+        return 1
+    try:
+        path.write_text(original.replace(spec["old"], spec["new"], 1), encoding="utf-8")
+        mutant = _pytest(spec["test"])
+    finally:
+        path.write_text(original, encoding="utf-8")
+    if mutant == 0:
+        print(f"{name}: DECORATION - the case stays green with the check switched off")
+        return 1
+    print(f"{name}: PROVED - case green on the check, red with it off")
+    return 0
+
+
+def mutate_all() -> int:
+    rc = 0
+    for name in MUTATIONS:
+        rc |= mutate(name)
+    return rc
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--json", action="store_true")
+    ap.add_argument("--mutate", help="switch one registered check off and require its case to go red")
+    ap.add_argument("--mutate-all", action="store_true", help="do that for every registered check")
     a = ap.parse_args(argv)
+
+    if a.mutate_all:
+        return mutate_all()
+    if a.mutate:
+        return mutate(a.mutate)
 
     scripts = invoked_scripts()
     corpus = test_corpus()
