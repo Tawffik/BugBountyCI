@@ -113,6 +113,9 @@ on:
       BB_SCOPE_AUTHORITY_B64:
         description: "The scope authority, base64-encoded: which programmes are approved and which patterns they cover. Data, not source, and a secret for the same reason as the published scope. Decoded to $BB_SCOPE_DATA/authoritative_scope.yaml before scope verification on every non-lab run."
         required: false
+      SCOPE_DATA_DEPLOY_KEY:
+        description: "Read-only deploy key on Tawffik/scope-data. When it is present the run clones the scope records instead of decoding the base64 copy, so the authority it decides with is the file the repository holds. Optional: without it the run falls back to BB_SCOPE_AUTHORITY_B64 and says so in GATE_0."
+        required: false
       ANTHROPIC_API_KEY:
         description: "API key for Anthropic (Claude)"
         required: false
@@ -373,6 +376,7 @@ jobs:
         if: ${{ env.BBCI_LAB_MODE != 'true' }}
         env:
           SCOPE_AUTHORITY_B64: ${{ secrets.BB_SCOPE_AUTHORITY_B64 || '' }}
+          SCOPE_DATA_DEPLOY_KEY: ${{ secrets.SCOPE_DATA_DEPLOY_KEY || '' }}
         run: |
           # The scope records are data: they name live programmes, so they are secrets, decoded here into a
           # directory outside the tree, and never committed, never in an artifact. A lab run does not need
@@ -392,41 +396,105 @@ jobs:
           export BB_SCOPE_DATA
           mkdir -p "$BB_SCOPE_DATA"
 
-          if [[ -z "${SCOPE_AUTHORITY_B64:-}" ]]; then
-            echo "::error::BB_SCOPE_AUTHORITY_B64 is empty. The scope authority is data and a secret; without it this run has nothing to authorise against, and an empty authority is not a narrower run, it is no run."
-            phase_statement "$RD" "provision_scope" "BB_SCOPE_AUTHORITY_B64 is empty"
-            phase_require_statement "$RD" "provision_scope" ""
-            exit 1
-          fi
-          if ! printf '%s' "$SCOPE_AUTHORITY_B64" | base64 -d > "$BB_SCOPE_DATA/authoritative_scope.yaml" 2>/tmp/auth-decode.err; then
-            echo "::error::could not decode BB_SCOPE_AUTHORITY_B64: $(cat /tmp/auth-decode.err)"
-            phase_statement "$RD" "provision_scope" "the authority secret did not decode"
-            phase_require_statement "$RD" "provision_scope" ""
-            exit 1
-          fi
-          if ! grep -q '^programs:' "$BB_SCOPE_DATA/authoritative_scope.yaml"; then
-            echo "::error::the decoded authority has no programs: key. Refusing to authorise a run against it."
-            phase_statement "$RD" "provision_scope" "the decoded authority has no programs: key"
-            phase_require_statement "$RD" "provision_scope" ""
-            exit 1
-          fi
-          if [[ -n "${BB_PUBLISHED_SCOPE_B64:-}" ]]; then
-            if ! printf '%s' "$BB_PUBLISHED_SCOPE_B64" | base64 -d > "$BB_SCOPE_DATA/published_scope.yaml" 2>/tmp/pub-decode.err; then
-              echo "::error::could not decode BB_PUBLISHED_SCOPE_B64: $(cat /tmp/pub-decode.err)"
-              phase_statement "$RD" "provision_scope" "the published scope secret did not decode"
+          # Where the authority comes from, and which copy it is.
+          #
+          # Until 2026-12-15 the only route was a base64 copy pasted into the BB_SCOPE_AUTHORITY_B64
+          # secret, and nothing compared it with Tawffik/scope-data. A programme's scope that NARROWED
+          # (a host sold or decommissioned) stayed allowed for as long as nobody re-pasted the secret,
+          # and every check in the estate read the same stale copy. The clone is the route that closes
+          # that. The secret stays as the fallback while the deploy key does not exist, and the run says
+          # which route it used so GATE_0 can show the age of the file it decided with.
+          SCOPE_SOURCE="secret-copy"
+          if [[ -n "${SCOPE_DATA_DEPLOY_KEY:-}" ]]; then
+            mkdir -p "$HOME/.ssh" && chmod 700 "$HOME/.ssh"
+            printf '%s\n' "$SCOPE_DATA_DEPLOY_KEY" > "$HOME/.ssh/scope_data"
+            chmod 600 "$HOME/.ssh/scope_data"
+            ssh-keyscan -H github.com >> "$HOME/.ssh/known_hosts" 2>/dev/null
+            if ! GIT_SSH_COMMAND="ssh -i $HOME/.ssh/scope_data -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes" \
+                 git clone --quiet --depth 1 git@github.com:Tawffik/scope-data.git "$BB_SCOPE_DATA"; then
+              echo "::error::SCOPE_DATA_DEPLOY_KEY is set and the clone of Tawffik/scope-data failed. Failing closed rather than falling back to the base64 secret: the fallback is the copy nothing compares with the records."
+              phase_statement "$RD" "provision_scope" "the scope-data clone failed with a deploy key present"
               phase_require_statement "$RD" "provision_scope" ""
               exit 1
             fi
-            if ! grep -q '^hosts:' "$BB_SCOPE_DATA/published_scope.yaml"; then
-              echo "::error::the decoded published scope carries no hosts: key."
-              phase_statement "$RD" "provision_scope" "the decoded published scope has no hosts: key"
+            SCOPE_SOURCE="clone"
+          fi
+
+          if [[ "$SCOPE_SOURCE" == "secret-copy" ]]; then
+            if [[ -z "${SCOPE_AUTHORITY_B64:-}" ]]; then
+              echo "::error::BB_SCOPE_AUTHORITY_B64 is empty. The scope authority is data and a secret; without it this run has nothing to authorise against, and an empty authority is not a narrower run, it is no run."
+              phase_statement "$RD" "provision_scope" "BB_SCOPE_AUTHORITY_B64 is empty"
+              phase_require_statement "$RD" "provision_scope" ""
+              exit 1
+            fi
+            if ! printf '%s' "$SCOPE_AUTHORITY_B64" | base64 -d > "$BB_SCOPE_DATA/authoritative_scope.yaml" 2>/tmp/auth-decode.err; then
+              echo "::error::could not decode BB_SCOPE_AUTHORITY_B64: $(cat /tmp/auth-decode.err)"
+              phase_statement "$RD" "provision_scope" "the authority secret did not decode"
+              phase_require_statement "$RD" "provision_scope" ""
+              exit 1
+            fi
+            if ! grep -q '^programs:' "$BB_SCOPE_DATA/authoritative_scope.yaml"; then
+              echo "::error::the decoded authority has no programs: key. Refusing to authorise a run against it."
+              phase_statement "$RD" "provision_scope" "the decoded authority has no programs: key"
+              phase_require_statement "$RD" "provision_scope" ""
+              exit 1
+            fi
+            if [[ -n "${BB_PUBLISHED_SCOPE_B64:-}" ]]; then
+              if ! printf '%s' "$BB_PUBLISHED_SCOPE_B64" | base64 -d > "$BB_SCOPE_DATA/published_scope.yaml" 2>/tmp/pub-decode.err; then
+                echo "::error::could not decode BB_PUBLISHED_SCOPE_B64: $(cat /tmp/pub-decode.err)"
+                phase_statement "$RD" "provision_scope" "the published scope secret did not decode"
+                phase_require_statement "$RD" "provision_scope" ""
+                exit 1
+              fi
+              if ! grep -q '^hosts:' "$BB_SCOPE_DATA/published_scope.yaml"; then
+                echo "::error::the decoded published scope carries no hosts: key."
+                phase_statement "$RD" "provision_scope" "the decoded published scope has no hosts: key"
+                phase_require_statement "$RD" "provision_scope" ""
+                exit 1
+              fi
+            else
+              echo "::warning::BB_PUBLISHED_SCOPE_B64 is empty: the programme's own published scope is not provisioned, so the deny list and the recon stage's scope rows will be missing."
+            fi
+          fi
+
+          AUTH="$BB_SCOPE_DATA/authoritative_scope.yaml"
+          if [[ ! -s "$AUTH" ]]; then
+            echo "::error::no authoritative_scope.yaml in $BB_SCOPE_DATA after provisioning (source=$SCOPE_SOURCE)."
+            phase_statement "$RD" "provision_scope" "no authority after provisioning (source=$SCOPE_SOURCE)"
+            phase_require_statement "$RD" "provision_scope" ""
+            exit 1
+          fi
+
+          # Which copy this run decided with, written where GATE_0 can read it. records_ref and
+          # built_on are in the file already and were read by nobody; the age is the only thing that
+          # says whether the authority still describes the programmes it claims to.
+          PROV=$(python3 scripts/scope_provenance.py --results "$RD" --dir "$BB_SCOPE_DATA" --source "$SCOPE_SOURCE") || {
+            echo "::error::could not read the provisioned scope authority for its provenance."
+            phase_statement "$RD" "provision_scope" "the authority could not be read for its provenance"
+            phase_require_statement "$RD" "provision_scope" ""
+            exit 1
+          }
+          echo "scope authority: $PROV"
+
+          # The copy this run decides with has to be the one the producer published. A copy that
+          # checks itself proves nothing: a tampered copy with a refreshed hash looks exactly like a
+          # legitimate refresh. scope/PUBLISHED_SCOPE.json on the scope-pin branch is BugBountyCI's own
+          # statement of what it built, and it is readable without credentials because this repository
+          # is public. A copy OLDER than the pin is the failure that matters - a programme's scope that
+          # narrowed after that date may still be allowed here - so it fails the run.
+          PIN="$RUNNER_TEMP/scope-pin.json"
+          if curl -fsS --max-time 20 -o "$PIN" \
+               "https://raw.githubusercontent.com/Tawffik/BugBountyCI/scope-pin/scope/PUBLISHED_SCOPE.json"; then
+            if ! python3 scripts/check_scope_pin.py --dir "$BB_SCOPE_DATA" --pin "$PIN"; then
+              echo "::error::the provisioned scope authority is older than the published pin. Refusing to decide live traffic with a stale authority."
+              phase_statement "$RD" "provision_scope" "the provisioned authority is older than the published pin"
               phase_require_statement "$RD" "provision_scope" ""
               exit 1
             fi
           else
-            echo "::warning::BB_PUBLISHED_SCOPE_B64 is empty: the programme's own published scope is not provisioned, so the deny list and the recon stage's scope rows will be missing."
+            echo "::warning::no published scope pin could be fetched; this run cannot tell whether its authority is the one the producer built."
           fi
-          phase_statement "$RD" "provision_scope" "authority patterns=$(grep -c 'pattern:' "$BB_SCOPE_DATA/authoritative_scope.yaml" || true) published_rows=$(grep -c '^  - asset:' "$BB_SCOPE_DATA/published_scope.yaml" 2>/dev/null || echo 0) dir=$BB_SCOPE_DATA"
+          phase_statement "$RD" "provision_scope" "$PROV published_rows=$(grep -c '^  - asset:' "$BB_SCOPE_DATA/published_scope.yaml" 2>/dev/null || echo 0) dir=$BB_SCOPE_DATA"
           phase_require_statement "$RD" "provision_scope" "the step ended without stating its result"
 
       - name: "🔒 Verify Target Is In Authorized Scope"

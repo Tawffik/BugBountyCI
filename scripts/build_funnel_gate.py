@@ -119,6 +119,18 @@ def build(results_dir: Path) -> dict[str, Any]:
         "port_scan": _read_phase(results_dir, "port_scan"),
     }
 
+    # Which scope authority this run decided with, and how old that copy is. Written by
+    # scripts/scope_provenance.py in the provision step. A run that cannot say which file it decided
+    # with is not a run whose "in scope" means anything.
+    scope_authority: dict[str, Any] = {}
+    prov_path = results_dir / "meta" / "scope_provenance.json"
+    if prov_path.is_file():
+        try:
+            loaded = json.loads(prov_path.read_text(encoding="utf-8", errors="replace"))
+            scope_authority = loaded if isinstance(loaded, dict) else {"error": "unexpected type"}
+        except (OSError, json.JSONDecodeError, ValueError):
+            scope_authority = {"error": "malformed"}
+
     dns_failed_flag = (results_dir / "meta" / "DNS_FAILED").is_file()
     skip_heavy = (results_dir / "meta" / "SKIP_HEAVY_SCAN").is_file()
 
@@ -194,6 +206,24 @@ def build(results_dir: Path) -> dict[str, Any]:
             f"priority_high ({priority_high}) ≈ urls/all ({urls_all_lines}) — filter may be too permissive"
         )
 
+    ref = str(scope_authority.get("records_ref") or "")
+    age = scope_authority.get("age_days")
+    if scope_authority and (not ref or ref == "unrecorded"):
+        reasons.append(
+            "scope authority carries no records_ref - this run cannot be traced to the records it "
+            "summarises (scope-data/README.md calls such a build not the copy that belongs here)"
+        )
+    if isinstance(age, int) and age > 45:
+        reasons.append(
+            f"scope authority was built {age} days ago (built_on={scope_authority.get('built_on')}) - a "
+            "programme's scope that narrowed since then may still be allowed here"
+        )
+    if str(scope_authority.get("source") or "") == "secret-copy":
+        reasons.append(
+            "scope authority came from the BB_SCOPE_AUTHORITY_B64 secret: nothing compares that copy "
+            "with Tawffik/scope-data, so the age below is the only evidence it is current"
+        )
+
     if not reasons and verdict == "FUNNEL_OK":
         reasons.append("DNS/live/URL counts look usable for operator review")
 
@@ -240,6 +270,7 @@ def build(results_dir: Path) -> dict[str, Any]:
             "ip_live_cap": ip_live_cap,
             "naabu_ip_cap": naabu_cap,
         },
+        "scope_authority": scope_authority,
         "resource_caps": caps,
         "asn_note": (
             "ASN/CIDR inventory is intentionally larger than promoted live/ports. "
@@ -274,6 +305,29 @@ def render_md(report: dict[str, Any]) -> str:
         f"{report.get('operator_ar', '')}",
         "",
         f"_{report.get('operator_en', '')}_",
+        "",
+        "## Scope authority (the file this run decided with)",
+        "",
+    ]
+    sa = report.get("scope_authority") or {}
+    if sa:
+        lines += [
+            "| field | value |",
+            "|-------|-------|",
+            f"| source | `{sa.get('source', '?')}` |",
+            f"| records_ref | `{sa.get('records_ref') or 'absent'}` |",
+            f"| built_on | `{sa.get('built_on') or 'absent'}` |",
+            f"| age_days | `{sa.get('age_days') if sa.get('age_days') is not None else 'unknown'}` |",
+            f"| patterns | `{sa.get('patterns', '?')}` |",
+            f"| sha256 | `{str(sa.get('sha256') or '')[:12]}` |",
+        ]
+    else:
+        lines += ["_not recorded for this run: no `meta/scope_provenance.json`._"]
+    lines += [
+        "",
+        "The gate decides live traffic with this file. `source=secret-copy` means it was decoded from "
+        "the `BB_SCOPE_AUTHORITY_B64` secret, and `age_days` is the only thing that says whether it "
+        "still describes the programmes it claims to.",
         "",
         "## Counts",
         "",

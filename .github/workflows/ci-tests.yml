@@ -51,6 +51,18 @@ jobs:
           }
           echo "BB_SCOPE_DATA=$RUNNER_TEMP/scope" >> "$GITHUB_ENV"
 
+      # The authority is data, and every reader gets a copy: this repository's run gate decodes a
+      # base64 secret, and security-research-agent keeps a vendored pin. A copy that checks itself
+      # proves nothing, so the producer publishes the hash it built - scope/PUBLISHED_SCOPE.json,
+      # readable without credentials because this repository is public - and this step refuses a
+      # tree where the published hash no longer matches the authority the records produce.
+      - name: "📌 The published scope pin matches the records"
+        run: |
+          python3 scripts/publish_scope_hash.py \
+            --dir "$BB_SCOPE_DATA" \
+            --out scope/PUBLISHED_SCOPE.json \
+            --check
+
       - name: Run regression suite
         run: |
           # The health-sync fixture writes "engine_health.overall: OK -> HEALTHY" into

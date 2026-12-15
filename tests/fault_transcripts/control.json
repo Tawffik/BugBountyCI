@@ -1,98 +1,102 @@
 {
-  "schema": "bugbountyci.fault_transcript.v1",
-  "id": "control",
-  "stage": {
-    "step_id": "s_quality_gate_live_surface",
-    "description": "none (control)"
+ "schema": "bugbountyci.fault_transcript.v1",
+ "id": "control",
+ "stage": {
+  "step_id": "s_quality_gate_live_surface",
+  "description": "none (control)"
+ },
+ "swallowed_by": "n/a",
+ "input": {
+  "fault": "none (control)",
+  "step_exit": {
+   "gate_live": 0,
+   "gate_urls": 0
   },
-  "swallowed_by": "n/a",
-  "input": {
-    "fault": "none (control)",
-    "step_exit": {
-      "gate_live": 0,
-      "gate_urls": 0
-    },
-    "step_said": []
-  },
-  "steps_context": {
-    "s_quality_gate_live_surface": {
-      "outcome": "success",
-      "conclusion": "success"
-    }
-  },
-  "phases": {
-    "access_control": {
-      "status": "ok",
-      "detail": "harness seed"
-    },
-    "arjun": {
-      "status": "ok",
-      "detail": "harness seed"
-    },
-    "dns_resolve": {
-      "status": "ok",
-      "detail": "harness seed"
-    },
-    "exposure_signature_desk": {
-      "status": "ok",
-      "detail": ""
-    },
-    "gate_live": {
-      "status": "ok",
-      "detail": "live=3"
-    },
-    "gate_urls": {
-      "status": "ok",
-      "detail": "urls=12"
-    },
-    "github_recon": {
-      "status": "ok",
-      "detail": "harness seed"
-    },
-    "information_disclosure": {
-      "status": "ok",
-      "detail": "harness seed"
-    },
-    "live_probe": {
-      "status": "ok",
-      "detail": "harness seed"
-    },
-    "open_redirect": {
-      "status": "ok",
-      "detail": "harness seed"
-    },
-    "port_scan": {
-      "status": "ok",
-      "detail": "harness seed"
-    },
-    "smart_dork_board": {
-      "status": "ok",
-      "detail": "urls=31 api_cands=0"
-    },
-    "smart_fuzzing": {
-      "status": "ok",
-      "detail": "harness seed"
-    },
-    "ssrf": {
-      "status": "ok",
-      "detail": "harness seed"
-    },
-    "url_collection": {
-      "status": "ok",
-      "detail": "harness seed"
-    }
-  },
-  "phase_failures": [],
-  "health_overall": "## Overall: \ud83d\udfe1 DEGRADED \u2014 see engine_health / flags",
-  "expected_gate_exit": 0,
-  "expected_gate_line": "phase failure gate: every step outcome clean, every critical phase reported, health not BROKEN",
-  "gate_stdout": [
-    "phase failure gate: every step outcome clean, every critical phase reported, health not BROKEN"
-  ],
-  "recorded_on": "offline harness (no runner); steps context synthesized from the step's real exit code: failure if non-zero, cancelled if killed",
-  "workflow_sha256": "e7581aa0fd79f4d48674a88b07635510a37f2b14f6d7b1926bde121d734f748f",
-  "workflow_pin": {
-    "gate_step_sha256": "6e7d39eba44a1cd8855d0915bc1b249bb47ce47872bb85d832a5520740bf8db8",
-    "step_ids_sha256": "2a7e92aec3f3b48deaef4573dd98c6cc7c1593fc913d2ceec6e4e13a58cff1c9"
+  "step_said": []
+ },
+ "steps_context": {
+  "s_quality_gate_live_surface": {
+   "outcome": "success",
+   "conclusion": "success"
   }
+ },
+ "phases": {
+  "access_control": {
+   "status": "ok",
+   "detail": "harness seed"
+  },
+  "arjun": {
+   "status": "ok",
+   "detail": "harness seed"
+  },
+  "dns_resolve": {
+   "status": "ok",
+   "detail": "harness seed"
+  },
+  "exposure_signature_desk": {
+   "status": "ok",
+   "detail": ""
+  },
+  "gate_live": {
+   "status": "ok",
+   "detail": "live=3"
+  },
+  "gate_urls": {
+   "status": "ok",
+   "detail": "urls=12"
+  },
+  "github_recon": {
+   "status": "ok",
+   "detail": "harness seed"
+  },
+  "information_disclosure": {
+   "status": "ok",
+   "detail": "harness seed"
+  },
+  "live_probe": {
+   "status": "ok",
+   "detail": "harness seed"
+  },
+  "open_redirect": {
+   "status": "ok",
+   "detail": "harness seed"
+  },
+  "port_scan": {
+   "status": "ok",
+   "detail": "harness seed"
+  },
+  "smart_dork_board": {
+   "status": "ok",
+   "detail": "urls=31 api_cands=0"
+  },
+  "smart_fuzzing": {
+   "status": "ok",
+   "detail": "harness seed"
+  },
+  "ssrf": {
+   "status": "ok",
+   "detail": "harness seed"
+  },
+  "url_collection": {
+   "status": "ok",
+   "detail": "harness seed"
+  },
+  "export_handoff": {
+   "status": "OK",
+   "detail": "handoff written for the target"
+  }
+ },
+ "phase_failures": [],
+ "health_overall": "## Overall: 🟡 DEGRADED — see engine_health / flags",
+ "expected_gate_exit": 0,
+ "expected_gate_line": "phase failure gate: every step outcome clean, every critical phase reported, health not BROKEN",
+ "gate_stdout": [
+  "phase failure gate: every step outcome clean, every critical phase reported, health not BROKEN"
+ ],
+ "recorded_on": "offline harness (no runner); steps context synthesized from the step's real exit code: failure if non-zero, cancelled if killed",
+ "workflow_sha256": "e7581aa0fd79f4d48674a88b07635510a37f2b14f6d7b1926bde121d734f748f",
+ "workflow_pin": {
+  "gate_step_sha256": "6e7d39eba44a1cd8855d0915bc1b249bb47ce47872bb85d832a5520740bf8db8",
+  "step_ids_sha256": "2a7e92aec3f3b48deaef4573dd98c6cc7c1593fc913d2ceec6e4e13a58cff1c9"
+ }
 }

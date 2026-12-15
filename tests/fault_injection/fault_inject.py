@@ -45,7 +45,8 @@ HEALTH_TOOLS = ["nikto", "wpscan", "gowitness", "subfinder", "httpx", "dnsx",
 CRAWLERS = ["katana", "gau", "waybackurls", "hakrawler", "gospider", "waymore"]
 CRITICAL_PHASES = ["dns_resolve", "gate_live", "gate_urls", "github_recon",
                    "smart_fuzzing", "information_disclosure", "ssrf", "open_redirect",
-                   "access_control", "port_scan", "live_probe", "url_collection", "arjun"]
+                   "access_control", "port_scan", "live_probe", "url_collection", "arjun",
+                   "export_handoff"]
 
 
 def render_map() -> dict:

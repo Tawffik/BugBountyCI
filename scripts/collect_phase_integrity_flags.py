@@ -38,6 +38,10 @@ CRITICAL_PHASES = (
     "live_probe",
     "url_collection",
     "arjun",
+    # added 2026-12-15: the handoff is the only output of a run that another repository consumes, and
+    # nothing watched it. The step is continue-on-error, so a failed export left the run green and the
+    # consumer with no handoff at all. A run with no handoff must fail, not warn.
+    "export_handoff",
 )
 
 

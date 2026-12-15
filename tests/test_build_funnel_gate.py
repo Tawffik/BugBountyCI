@@ -56,3 +56,37 @@ def test_every_count_row_carries_what_the_number_is(tmp_path: Path) -> None:
     for line in md.splitlines():
         if line.startswith("| ") and line.count("|") == 4 and "Metric" not in line:
             assert line.split("|")[3].strip(), line
+
+
+def test_gate_0_says_which_scope_authority_the_run_decided_with(tmp_path: Path) -> None:
+    """Seeded 2026-12-15: the authority's records_ref and built_on were read by nobody."""
+    (tmp_path / "meta").mkdir()
+    (tmp_path / "meta" / "scope_provenance.json").write_text(
+        '{"source": "secret-copy", "records_ref": "6d40de020", "built_on": "2026-12-15",'
+        ' "age_days": 0, "patterns": 100, "sha256": "fe7bf7d552edc28b8edaf77dcbd3da7b1e48a5e0a188d7786231f4478eaa7953"}')
+    report = build(tmp_path)
+    md = render_md(report)
+    assert "| records_ref | `6d40de020` |" in md
+    assert "| built_on | `2026-12-15` |" in md
+    assert "| source | `secret-copy` |" in md
+    assert any("secret" in r for r in report["reasons"]), report["reasons"]
+
+
+def test_a_stale_authority_is_named_in_the_reasons(tmp_path: Path) -> None:
+    (tmp_path / "meta").mkdir()
+    (tmp_path / "meta" / "scope_provenance.json").write_text(
+        '{"source": "clone", "records_ref": "abc123", "built_on": "2026-01-01", "age_days": 300, "patterns": 3}')
+    report = build(tmp_path)
+    assert any("narrowed" in r for r in report["reasons"]), report["reasons"]
+
+
+def test_an_unrecorded_authority_is_named_in_the_reasons(tmp_path: Path) -> None:
+    (tmp_path / "meta").mkdir()
+    (tmp_path / "meta" / "scope_provenance.json").write_text('{"source": "clone", "records_ref": ""}')
+    report = build(tmp_path)
+    assert any("records_ref" in r for r in report["reasons"]), report["reasons"]
+
+
+def test_gate_0_says_when_the_provenance_was_never_recorded(tmp_path: Path) -> None:
+    md = render_md(build(tmp_path))
+    assert "not recorded for this run" in md

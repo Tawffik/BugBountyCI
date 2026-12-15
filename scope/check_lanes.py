@@ -123,12 +123,36 @@ def self_check(path=None):
             errs.append(f"wildcard over public suffix: {p}")
         if not re.fullmatch(r"[a-z0-9._*-]+", p):
             errs.append(f"malformed pattern: {p!r}")
+    errs += authority_provenance_errors(path)
     # One authority per concern: `published_scope.yaml` may not widen what the generated authority allows.
     for host, program in provenance_allows(path):
         if allowed(host, allow, deny):
             errs.append(f"provenance widened the authority: {host} ({program}) is allowed only because "
                         f"published_scope.yaml names it")
     return errs
+
+
+def authority_provenance_errors(path=None):
+    """The authority has to say which records it was built from.
+
+    `scope-data/README.md`: "A build that says `unrecorded` was made without one and is not the copy
+    that belongs here." Nothing refused such a file until 2026-12-15, and this gate decides live
+    traffic with it: a build nobody can trace to a records commit cannot be checked against the
+    records it claims to summarise.
+    """
+    path = path or default_path()
+    try:
+        with open(path, encoding="utf-8") as f:
+            meta = (yaml.safe_load(f) or {}).get("generated") or {}
+    except (OSError, yaml.YAMLError):
+        return ["authority could not be read for its provenance"]
+    if not isinstance(meta, dict):
+        meta = {}
+    ref = str(meta.get("records_ref") or "")
+    if not ref or ref == "unrecorded":
+        return ["authority generated.records_ref is %r: a build without a records ref is not the copy "
+                "that belongs here (scope-data/README.md)" % (ref or "absent")]
+    return []
 
 
 def allowed(entry, allow, deny):

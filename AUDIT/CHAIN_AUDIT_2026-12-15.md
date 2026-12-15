@@ -1,5 +1,20 @@
 # Chain audit, 2026-12-15 — scope-data → BugBountyCI → bounty-research → findings
 
+## The rule to read before any row below
+
+**A party that could not measure must report a state, never a result.**
+
+Every silent failure in this group has that one shape. The handoff export could not write and the step
+said the phase was "done". The bench could not read its corpus and scored the entry as a miss. The
+findings STATUS could not see its own evidence and reported it missing. The gate decided with a copy
+nobody compared and reported "in scope". In each case the party that could not measure produced
+something a consumer reads as a result, and the record that would have shown the difference was never
+opened.
+
+So: a verdict is only as good as the record behind it, and the consumer has to open that record. Where
+it does not, the fix is one value set by the party that could not measure - `absent`, `not_configured`,
+`stale`, `unknown` - plus one read of it on the consumer side. Not a nicer message: a state.
+
 Four repositories audited as one chain, by the lane that owns them. The question is not "does it run",
 it is "does each repository produce the output it exists to produce, and does the next one read that
 output in the shape it expects, with something that notices when it does not".
@@ -274,3 +289,59 @@ The same shape appears twice more in this group, which is why it is the seam and
 handoff export could fail and the run stated the phase "done", and the bench could not read its corpus
 and scored the entry as a miss. In each case the party that could not measure reported a result instead
 of a state, and nothing downstream opened the record that would have shown it.
+
+What is left of this seam after the work in the last section: the clone route is written and the pin is
+published, but the clone only runs once the deploy key exists. Until then every run says
+`source=secret-copy` in GATE_0, and the pin check is the only thing standing between a narrowed scope
+and a scan.
+
+## What the owner decided, and what it changed
+
+Four decisions came back after the first report. All four are landed in this branch.
+
+**1. The scope authority: three checks, and a published hash.** The weakest seam below is closed as far
+as it can be closed from this repository.
+
+- *The age is visible.* `scripts/scope_provenance.py` writes `meta/scope_provenance.json` (source,
+  records_ref, built_on, age_days, patterns, sha256) in the provision step, the phase statement carries
+  the same line, and `GATE_0` renders a "Scope authority" block. A copy built more than 45 days ago, or
+  one with no `records_ref`, is named in GATE_0's reasons.
+- *The gate refuses a build it cannot trace.* `scope/check_lanes.py --self-check` now refuses
+  `records_ref` that is absent or `unrecorded`, which `scope-data/README.md` already called "not the copy
+  that belongs here".
+- *The clone route exists.* With `SCOPE_DATA_DEPLOY_KEY` set, the provision step clones
+  `Tawffik/scope-data` and decides with the file the repository holds; the base64 secret remains only as
+  the fallback while the key does not exist, and GATE_0 says which route ran. **What the third route
+  needs from the owner: one read-only deploy key on `Tawffik/scope-data`, added to this repository as
+  the secret `SCOPE_DATA_DEPLOY_KEY`.** `ci-tests.yml` already needs exactly that key, so it may already
+  exist.
+- *One published hash, three readers.* `scope/PUBLISHED_SCOPE.json` carries the sha256 of the generated
+  authority keyed by `records_ref`, `built_on` and the scope-data commit. It is committed here, and this
+  repository is public, so any consumer can read it without credentials:
+  `https://raw.githubusercontent.com/Tawffik/BugBountyCI/main/scope/PUBLISHED_SCOPE.json`.
+  `scripts/publish_scope_hash.py --check` fails CI when the pin no longer matches the records, and
+  `scripts/check_scope_pin.py` compares a run's provisioned authority against it: a copy **older** than
+  the pin fails the run, a copy newer warns (the pin has not caught up), and a missing pin warns rather
+  than passing silently. That is the number security-research-agent's `SOURCE_PIN` should compare
+  `original_sha256` against instead of against its own copy.
+
+  The pin lives in a different repository from the authority on purpose: refreshing it to match a
+  tampered copy takes write access to both. Publishing it from CI was rejected on the way: this
+  repository's own `tests/test_workflows.py::test_active_workflows_cannot_write_contents` forbids a
+  workflow with `contents: write`, and that rule is right.
+
+**2. `export_handoff` is a critical phase.** A run with no handoff now fails the gate instead of warning.
+`tests/fault_injection/fault_inject.py` follows the gate's critical list, and `control.json` - the
+synthetic unfaulted control - carries the phase file it would now write. The replay still asserts what it
+asserted: a run where every critical phase reported and no step failed passes.
+
+**3. The findings directories are not renamed.** The README now says the date is the close date and every
+STATUS carries both dates. See `findings/AUDIT-2026-12-15.md`.
+
+**4. `check_phase_witness_placement.py` stays red and named.** The Recon stage step still has no
+requirement closing it. It was red before this audit and it is not this lane's step.
+
+**Tests after all of it:** `627 passed, 48 skipped`. The seeded cases added tonight: the export cap and
+the refused host, the SRA absence and caps, the provenance reader, the pin (match / older / newer /
+missing / idempotent / check mode), the gate's provenance section, and `check_lanes` refusing an
+untraceable build.
