@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-15
+- feat(pipeline): run-state vocabulary - every zero says not_configured / broken / empty / absent, the anchor check's NOT RUN and UNANCHORED render in the same words, and the run ends with the counts (scripts/run_states.py, docs/RUN_STATES.md)
+- fix(pipeline): the toolchain record keeps the tool names, not `Total missing: 24`
+- fix(pipeline): the seven URL collectors get a row each, with a state, and an empty one is explained by a bounded probe of the providers it reads
+- fix(pipeline): gau's exit codes are kept (127 not installed, 124 killed at the cap), and a zero from it now names the provider evidence behind it
+- fix(pipeline): ai_report names the provider keys that are absent; AUTH_COOKIE/AUTH_HEADER, URLSCAN/VIRUSTOTAL and DISCORD_WEBHOOK get their own rows
+
 Newest first. These entries come from this repository's own commit history, collected on 2026-11-29 so the repo can be picked up without the original context. Add new entries at the top as work lands.
 
 ## 2026-11-21

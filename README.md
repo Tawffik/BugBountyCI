@@ -59,6 +59,8 @@ It is **not** an autonomous AI agent that â€œfinds and confirms bugs by itself.â
 
 The Phase Failure Gate (scripts/phase_gate.py) fails the run when a stage did not measure what the run reports: any step whose raw outcome is failure or cancelled, so continue-on-error cannot hide it; an absent logs/phase_failures.txt; a critical phase that never wrote its status file, or wrote ERROR, PARTIAL or not_configured; or a pipeline health verdict of BROKEN. The funnel prints ABSENT for a stage that left no file, never a zero.
 
+Every zero now says which kind of zero it is, in one vocabulary (scripts/run_states.py): `not_configured` (a key, a credential, a switch or a tool is missing - the stage cannot have measured the target), `broken` (it ran with its input present and produced nothing), `empty` (it ran correctly and the target has nothing here), `absent` (no output and no record). A row that prints a number instead of a state is a defect in the row. The run ends with the counts: `**Run states: not_configured N / broken M / empty K / absent J / measured P**`, which is what tells a reader whether a clean run is clean. See docs/RUN_STATES.md.
+
 Green means those checks passed. It does not mean the pipeline is covered: tests/fault_transcripts/ holds six recorded failing runs, one per class of failure measured on 2026-12-13, against 83 steps. The ceiling trap on the 29 long steps was fired on a runner on 13 December (run 49165869841): the step timed out and the trap did not run, so a kill at the ceiling is caught by the step-outcome rule, not by the trap.
 
 Red on a deliberately failing test is on the record: run 49164433473 failed at the step Run regression suite, and the revert, run 49164697001, came back green.
