@@ -1,9 +1,10 @@
 {
   "schema": "bugbountyci.stage_io.v1",
+  "generated_at": "2026-12-15",
   "generated_from": {
     "workflow": ".github/workflows/zero-track-hunter.yml",
     "run_id": "49539146847",
-    "commit": "c2927f3",
+    "commit": "cca07b1",
     "artifact": "/tmp/art/results/49539146847-39"
   },
   "stages": [

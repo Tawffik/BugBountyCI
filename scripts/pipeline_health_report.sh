@@ -517,7 +517,26 @@ python3 scripts/write_pipeline_exports.py "results/${TIMESTAMP}" || true
 # Tips mile: archive sensitive URLs → bounded live probe (before Easy-Wins rollup)
 if [ -f scripts/run_archive_sensitive_probe.py ]; then
   # Refresh with higher budget (early pass used 25 after URL collection).
-  python3 scripts/run_archive_sensitive_probe.py --results-dir "results/${TIMESTAMP}" --budget 40 || true
+  #
+  # This call used to end in `|| true`. The probe needs the scope records, which live
+  # outside this repository (BB_SCOPE_DATA); without that path it raises ScopeDataMissing
+  # and does no work. `|| true` turned that into a silent skip: the step read success, the
+  # stage produced nothing, and nothing named the variable. It is a named not_run now.
+  probe_log="results/${TIMESTAMP}/logs/archive_sensitive_probe.log"
+  probe_rc=0
+  python3 scripts/run_archive_sensitive_probe.py --results-dir "results/${TIMESTAMP}" --budget 40 \
+    2>"$probe_log" || probe_rc=$?
+  if [ "${probe_rc}" -ne 0 ]; then
+    if grep -q 'BB_SCOPE_DATA' "$probe_log" 2>/dev/null; then
+      write_phase_status "results/${TIMESTAMP}" "archive_sensitive_probe" "not_run" \
+        "BB_SCOPE_DATA is not set: the scope records are not in this checkout, so the probe cannot run" || true
+      echo "::warning::archive_sensitive_probe did not run: BB_SCOPE_DATA is not set - the scope records are outside this repository"
+    else
+      write_phase_status "results/${TIMESTAMP}" "archive_sensitive_probe" "error" \
+        "run_archive_sensitive_probe.py exited ${probe_rc}; see logs/archive_sensitive_probe.log" || true
+      echo "::warning::archive_sensitive_probe failed with exit ${probe_rc}; see logs/archive_sensitive_probe.log"
+    fi
+  fi
   if [ -f scripts/build_probe_fuel.py ]; then
     python3 scripts/build_probe_fuel.py --results-dir "results/${TIMESTAMP}" --target "${TARGET}" 2>>"results/${TIMESTAMP}/logs/probe_fuel.log" || true
   fi
