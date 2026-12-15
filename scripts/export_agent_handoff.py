@@ -122,7 +122,7 @@ def normalize_lead(row: dict, index: int) -> dict:
 
 def build(results: Path, target: str, platform: str, program: str,
           scope_file: Path | None, technologies: list[dict], run_url: str,
-          authorized: bool = False) -> dict:
+          authorized: bool = False, refused_out: list | None = None) -> dict:
     lead_path = find_first(results, LEAD_CANDIDATES)
     leads = [normalize_lead(row, i) for i, row in enumerate(read_jsonl(lead_path) if lead_path else [])]
     deduped = {}
@@ -155,6 +155,8 @@ def build(results: Path, target: str, platform: str, program: str,
 
     in_scope_hosts = {a["host"] for a in assets if a["scope_status"] == "in_scope"}
     evidence = []
+    kept: list = []
+    refused: list = refused_out if refused_out is not None else []
     for lead in leads:
         rel = lead.pop("_evidence_path", "")
         lead["evidence_ref"] = []
@@ -171,10 +173,21 @@ def build(results: Path, target: str, platform: str, program: str,
                 "status": "LEAD",
             })
             lead["evidence_ref"] = [ev_id]
-        # A lead may only point at a host that is in scope.
-        if lead.get("host") not in in_scope_hosts:
-            lead.pop("host", None)
+        # A lead that cannot name the host it came from is not a lead: the hunt's first move on it would be to
+        # rediscover which asset it meant. On 2026-12-15 this loop popped the host off every lead whose host was not in
+        # the in-scope asset set and kept the lead, so the handoff carried 296 leads and not one of them named a host.
+        host = str(lead.get("host") or "").strip()
+        if not host:
+            refused.append({"dedupe_key": lead.get("dedupe_key"), "class": lead.get("class"),
+                            "reason": "no host: the lead cannot name the asset it came from"})
+            continue
+        if in_scope_hosts and host not in in_scope_hosts:
+            refused.append({"dedupe_key": lead.get("dedupe_key"), "class": lead.get("class"),
+                            "reason": f"host out of scope: {host}"})
+            continue
+        kept.append(lead)
 
+    leads = kept
     return {
         "schema_version": SCHEMA_VERSION,
         "target_profile": {
@@ -251,9 +264,10 @@ def main() -> int:
         vendor, _, product = pair.partition(":")
         technologies.append({"vendor": vendor.strip(), "product": product.strip()})
 
+    refused: list = []
     handoff = build(results, args.target, args.platform, args.program,
                     Path(args.scope_file) if args.scope_file else None,
-                    technologies, args.run_url, args.authorized)
+                    technologies, args.run_url, args.authorized, refused_out=refused)
     validate(handoff, Path(args.scope_file) if args.scope_file else None)
 
     out = Path(args.out)
@@ -264,6 +278,8 @@ def main() -> int:
     (out / "evidence.json").write_text(json.dumps(handoff["evidence"], indent=2) + "\n", encoding="utf-8")
     (out / "assets.jsonl").write_text("".join(json.dumps(a) + "\n" for a in handoff["assets"]), encoding="utf-8")
     (out / "leads.jsonl").write_text("".join(json.dumps(l) + "\n" for l in handoff["leads"]), encoding="utf-8")
+    if refused:
+        (out / "leads-refused.jsonl").write_text("".join(json.dumps(r) + "\n" for r in refused), encoding="utf-8")
     (out / "README.md").write_text(
         f"# Agent handoff — {args.target}\n\n"
         f"- producer: BugBountyCI\n- run: {results.name}\n"
@@ -272,7 +288,8 @@ def main() -> int:
         "Consume with `bughunter/tools/handoff_ingest.py` in Agentic-Bug-Hunter.\n",
         encoding="utf-8",
     )
-    print(f"[+] handoff: {out} (assets={len(handoff['assets'])}, leads={len(handoff['leads'])})")
+    print(f"[+] handoff: {out} (assets={len(handoff['assets'])}, leads={len(handoff['leads'])}, "
+          f"refused={len(refused)})")
     return 0
 
 

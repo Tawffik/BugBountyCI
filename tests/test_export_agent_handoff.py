@@ -12,7 +12,9 @@ def test_export_handoff(tmp_path):
     (results / "extracted" / "triage").mkdir(parents=True)
     (results / "live").mkdir()
     (results / "extracted" / "triage" / "leads.jsonl").write_text(
-        json.dumps({"id": "l1", "type": "IDOR", "severity": "high", "confidence": "medium",
+        # The host is part of the fixture since 2026-12-15: a lead that cannot name the asset it came from is
+        # refused by the exporter now, so a lead without one would not reach the handoff at all.
+        json.dumps({"id": "l1", "type": "IDOR", "severity": "high", "confidence": "medium", "host": "api.example.com",
                     "source": "hunter", "status": "lead", "evidence": "GET /x", "dedupe_key": "d1"}) + "\n"
     )
     (results / "live" / "hostname_targets.txt").write_text("example.com\napi.example.com\n")

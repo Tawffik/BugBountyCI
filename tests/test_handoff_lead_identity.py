@@ -1,0 +1,62 @@
+"""A lead the hunt cannot reproduce must not leave the producer.
+
+Run 49587074035's handoff carried 296 leads and not one of them named a host: `export_agent_handoff.py` popped the
+`host` field off any lead whose host was not in the in-scope asset set and kept the lead. A "Takeover Fingerprint" at
+high/medium that names no host cannot be worked, and the next stage's first move is to rediscover which asset it meant.
+"""
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[1]
+SCRIPT = REPO / "scripts" / "export_agent_handoff.py"
+
+
+def _run(tmp_path, leads):
+    results = tmp_path / "results" / "123-example.com"
+    (results / "extracted" / "triage").mkdir(parents=True)
+    (results / "live").mkdir()
+    art = results / "meta" / "proof.txt"
+    art.parent.mkdir(parents=True, exist_ok=True)
+    art.write_text("GET /x -> 200\n", encoding="utf-8")
+    rows = []
+    for lead in leads:
+        row = {"severity": "high", "confidence": "medium", "source": "takeover",
+               "status": "new", "class": "Takeover Fingerprint"}
+        row.update(lead)
+        rows.append(json.dumps(row))
+    (results / "extracted" / "triage" / "leads.jsonl").write_text("\n".join(rows) + "\n", encoding="utf-8")
+    (results / "live" / "hostname_targets.txt").write_text("example.com\napi.example.com\n", encoding="utf-8")
+    scope = tmp_path / "scope.txt"
+    scope.write_text("*.example.com\nexample.com\n", encoding="utf-8")
+    out = tmp_path / "handoff"
+    proc = subprocess.run([sys.executable, str(SCRIPT), "--results", str(results),
+                           "--target", "example.com", "--out", str(out),
+                           "--scope-file", str(scope)], capture_output=True, text=True)
+    assert proc.returncode == 0, proc.stderr
+    handoff = json.loads((out / "handoff.json").read_text())
+    refused = []
+    if (out / "leads-refused.jsonl").exists():
+        refused = [json.loads(l) for l in (out / "leads-refused.jsonl").read_text().splitlines() if l.strip()]
+    return handoff, refused
+
+
+def test_a_lead_with_its_host_in_scope_survives_with_its_host(tmp_path):
+    handoff, _ = _run(tmp_path, [{"id": "a", "dedupe_key": "d-a", "host": "example.com",
+                                  "_evidence_path": "meta/proof.txt"}])
+    assert [l["host"] for l in handoff["leads"]] == ["example.com"]
+
+
+def test_a_lead_whose_host_is_out_of_scope_is_refused_not_stripped(tmp_path):
+    # The defect: this lead kept its place in the handoff and lost the only field that named it.
+    handoff, refused = _run(tmp_path, [{"id": "b", "dedupe_key": "d-b", "host": "outside.example.org",
+                                        "_evidence_path": "meta/proof.txt"}])
+    assert handoff["leads"] == [], "an out-of-scope lead must not be emitted"
+    assert refused and "out of scope" in refused[0]["reason"]
+
+
+def test_a_lead_that_names_no_host_is_refused(tmp_path):
+    handoff, refused = _run(tmp_path, [{"id": "c", "dedupe_key": "d-c", "_evidence_path": "meta/proof.txt"}])
+    assert handoff["leads"] == []
+    assert refused and "no host" in refused[0]["reason"]

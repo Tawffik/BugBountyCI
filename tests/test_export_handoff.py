@@ -19,7 +19,8 @@ def make_results(tmp):
          "severity": "HIGH", "confidence": "medium", "status": "reported", "evidence": "artifacts/diff1.json"},
         {"id": "L2", "dedupe_key": "ssrf:other.invalid", "class": "ssrf", "host": "other.invalid",
          "severity": "banana", "confidence": "???", "status": "verified_candidate", "evidence": ""},
-        {"id": "L3", "dedupe_key": "x:escape", "class": "x", "evidence": "../../etc/passwd"},
+        {"id": "L3", "dedupe_key": "x:escape", "class": "x", "host": "app.example.test",
+         "severity": "banana", "confidence": "???", "evidence": "../../etc/passwd"},
     ]
     (r / "triage" / "leads.jsonl").write_text("".join(json.dumps(x) + "\n" for x in rows))
     (r / "live" / "live.txt").write_text("app.example.test\nother.invalid\n")
@@ -55,7 +56,7 @@ class T(unittest.TestCase):
 
     def test_lead_without_artifact_has_no_evidence_row(self):
         by = {l["dedupe_key"]: l for l in self.h["leads"]}
-        self.assertEqual(by["ssrf:other.invalid"]["evidence_ref"], [])
+        self.assertEqual(by["x:escape"]["evidence_ref"], [])
 
     def test_path_escape_is_not_hashed(self):
         by = {l["dedupe_key"]: l for l in self.h["leads"]}
@@ -68,13 +69,20 @@ class T(unittest.TestCase):
     def test_enums_are_mapped_not_passed_through(self):
         by = {l["dedupe_key"]: l for l in self.h["leads"]}
         self.assertEqual(by["idor:app.example.test:/api/o/1"]["severity"], "high")
-        self.assertEqual(by["ssrf:other.invalid"]["severity"], "info")
-        self.assertEqual(by["ssrf:other.invalid"]["confidence"], "low")
+        self.assertEqual(by["x:escape"]["severity"], "info")
+        self.assertEqual(by["x:escape"]["confidence"], "low")
 
-    def test_out_of_scope_host_is_dropped_from_lead(self):
-        by = {l["dedupe_key"]: l for l in self.h["leads"]}
-        self.assertNotIn("host", by["ssrf:other.invalid"])
+    def test_out_of_scope_host_refuses_the_lead(self):
+        # Until 2026-12-15 this kept the lead and removed the host, which is how a handoff arrived with 296 leads and
+        # not one of them naming an asset. The lead is refused now, and the refusal says why.
+        refused = []
+        h = ex.build(self.r, "example.test", "demo", "demo", self.scope, [], "http://run",
+                     authorized=True, refused_out=refused)
+        by = {l["dedupe_key"]: l for l in h["leads"]}
+        self.assertNotIn("ssrf:other.invalid", by)
         self.assertEqual(by["idor:app.example.test:/api/o/1"]["host"], "app.example.test")
+        self.assertTrue(any(r["dedupe_key"] == "ssrf:other.invalid" and "out of scope" in r["reason"]
+                            for r in refused))
 
     def test_phase_health_never_invents_ok(self):
         ph = self.h["run_meta"]["phase_health"]
@@ -90,7 +98,9 @@ class T(unittest.TestCase):
         h = ex.build(self.r, "example.test", "demo", "demo", empty, [], "", authorized=True)
         self.assertEqual(h["target_profile"]["authorization"], "UNKNOWN")
         self.assertTrue(all(a["scope_status"] == "unknown" for a in h["assets"]))
-        self.assertTrue(all("host" not in l for l in h["leads"]))
+        # No scope data means no membership judgement: a lead that names a host keeps it, and one that names none is
+        # still refused.
+        self.assertTrue(all(l.get("host") for l in h["leads"]))
 
     def test_scope_file_changed_after_build_is_caught(self):
         self.scope.write_text("different.test\n")
