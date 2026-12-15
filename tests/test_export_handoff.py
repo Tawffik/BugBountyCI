@@ -21,6 +21,8 @@ def make_results(tmp):
          "severity": "banana", "confidence": "???", "status": "verified_candidate", "evidence": ""},
         {"id": "L3", "dedupe_key": "x:escape", "class": "x", "host": "app.example.test",
          "severity": "banana", "confidence": "???", "evidence": "../../etc/passwd"},
+        {"id": "L4", "dedupe_key": "x:mapped", "class": "x", "host": "app.example.test",
+         "severity": "banana", "confidence": "???", "evidence": "artifacts/diff1.json"},
     ]
     (r / "triage" / "leads.jsonl").write_text("".join(json.dumps(x) + "\n" for x in rows))
     (r / "live" / "live.txt").write_text("app.example.test\nother.invalid\n")
@@ -50,17 +52,25 @@ class T(unittest.TestCase):
 
     def test_evidence_hash_is_of_artifact_bytes(self):
         ev = self.h["evidence"]
-        self.assertEqual(len(ev), 1)
-        self.assertEqual(ev[0]["sha256"], hashlib.sha256(b'{"diff": 1}').hexdigest())
-        self.assertNotEqual(ev[0]["sha256"], v.EMPTY_SHA256)
+        self.assertTrue(ev)
+        self.assertEqual({e["ref"] for e in ev}, {"artifacts/diff1.json"})
+        for e in ev:
+            self.assertEqual(e["sha256"], hashlib.sha256(b'{"diff": 1}').hexdigest())
+            self.assertNotEqual(e["sha256"], v.EMPTY_SHA256)
 
     def test_lead_without_artifact_has_no_evidence_row(self):
+        # A lead whose evidence path leaves the results tree hashes nothing, and since 2026-12-15 a lead with no
+        # evidence row is refused rather than shipped with `evidence_ref: []`.
         by = {l["dedupe_key"]: l for l in self.h["leads"]}
-        self.assertEqual(by["x:escape"]["evidence_ref"], [])
+        self.assertNotIn("x:escape", by)
+        self.assertTrue(all(l["evidence_ref"] for l in self.h["leads"]))
 
     def test_path_escape_is_not_hashed(self):
-        by = {l["dedupe_key"]: l for l in self.h["leads"]}
-        self.assertEqual(by["x:escape"]["evidence_ref"], [])
+        refused = []
+        h = ex.build(self.r, "example.test", "demo", "demo", self.scope, [], "http://run",
+                     authorized=True, refused_out=refused)
+        self.assertTrue(any(r["dedupe_key"] == "x:escape" and "no evidence" in r["reason"] for r in refused))
+        self.assertFalse([e for e in h["evidence"] if ".." in e["ref"] or "passwd" in e["ref"]])
 
     def test_producer_cannot_set_gate_or_human_statuses(self):
         for ld in self.h["leads"]:
@@ -69,8 +79,8 @@ class T(unittest.TestCase):
     def test_enums_are_mapped_not_passed_through(self):
         by = {l["dedupe_key"]: l for l in self.h["leads"]}
         self.assertEqual(by["idor:app.example.test:/api/o/1"]["severity"], "high")
-        self.assertEqual(by["x:escape"]["severity"], "info")
-        self.assertEqual(by["x:escape"]["confidence"], "low")
+        self.assertEqual(by["x:mapped"]["severity"], "info")
+        self.assertEqual(by["x:mapped"]["confidence"], "low")
 
     def test_out_of_scope_host_refuses_the_lead(self):
         # Until 2026-12-15 this kept the lead and removed the host, which is how a handoff arrived with 296 leads and

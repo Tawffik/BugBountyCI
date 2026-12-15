@@ -44,19 +44,26 @@ def _run(tmp_path, leads):
 
 def test_a_lead_with_its_host_in_scope_survives_with_its_host(tmp_path):
     handoff, _ = _run(tmp_path, [{"id": "a", "dedupe_key": "d-a", "host": "example.com",
-                                  "_evidence_path": "meta/proof.txt"}])
+                                  "evidence": "meta/proof.txt"}])
     assert [l["host"] for l in handoff["leads"]] == ["example.com"]
 
 
 def test_a_lead_whose_host_is_out_of_scope_is_refused_not_stripped(tmp_path):
     # The defect: this lead kept its place in the handoff and lost the only field that named it.
     handoff, refused = _run(tmp_path, [{"id": "b", "dedupe_key": "d-b", "host": "outside.example.org",
-                                        "_evidence_path": "meta/proof.txt"}])
+                                        "evidence": "meta/proof.txt"}])
     assert handoff["leads"] == [], "an out-of-scope lead must not be emitted"
     assert refused and "out of scope" in refused[0]["reason"]
 
 
 def test_a_lead_that_names_no_host_is_refused(tmp_path):
-    handoff, refused = _run(tmp_path, [{"id": "c", "dedupe_key": "d-c", "_evidence_path": "meta/proof.txt"}])
+    handoff, refused = _run(tmp_path, [{"id": "c", "dedupe_key": "d-c", "evidence": "meta/proof.txt"}])
     assert handoff["leads"] == []
     assert refused and "no host" in refused[0]["reason"]
+
+
+def test_a_lead_with_nothing_to_check_it_against_is_refused(tmp_path):
+    # 2026-12-15: all 296 leads went out with evidence_ref [] and evidence.json [], so nothing could be reproduced.
+    handoff, refused = _run(tmp_path, [{"id": "d", "dedupe_key": "d-d", "host": "example.com"}])
+    assert handoff["leads"] == []
+    assert refused and "no evidence" in refused[0]["reason"]

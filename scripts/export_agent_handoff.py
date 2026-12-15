@@ -185,6 +185,12 @@ def build(results: Path, target: str, platform: str, program: str,
             refused.append({"dedupe_key": lead.get("dedupe_key"), "class": lead.get("class"),
                             "reason": f"host out of scope: {host}"})
             continue
+        # A lead with nothing to check it against is a conclusion without a proof. On 2026-12-15 all 296 leads went
+        # out with `evidence_ref: []` and `evidence.json: []`, so the next stage had nothing to reproduce from.
+        if not lead.get("evidence_ref"):
+            refused.append({"dedupe_key": lead.get("dedupe_key"), "class": lead.get("class"),
+                            "reason": "no evidence: nothing to check the lead against"})
+            continue
         kept.append(lead)
 
     leads = kept
