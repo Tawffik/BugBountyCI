@@ -129,6 +129,13 @@ def _scope_rows(programme: str | None):
     return rows
 
 
+def _status_for(code: int, ok: bool) -> str:
+    """A tool killed at its cap is ABORTED: its own word, never "ran and found nothing"."""
+    if ok:
+        return "ok"
+    return "aborted" if code == 124 else "failed"
+
+
 def _pattern_matches(host: str, pattern: str) -> bool:
     """A programme's own pattern: an exact host, or one carrying `*` anywhere (Uber's `*.scaledsolutions*.uber.com`)."""
     p = (pattern or "").lower().strip().strip(".")
@@ -202,6 +209,8 @@ def main(argv=None) -> int:
     ap.add_argument("--domain", help="the programme's apex domain")
     ap.add_argument("--out", help="directory to write the artefacts into")
     ap.add_argument("--max-hosts", type=int, default=200, help="cap on hosts probed, recorded in coverage")
+    ap.add_argument("--tool-timeout", type=int, default=420,
+                    help="seconds each tool gets before it is killed at its cap and recorded as aborted (default 420)")
     ap.add_argument("--max-bundles", type=int, default=20,
                     help="cap on client bundles read, recorded in coverage")
     ap.add_argument("--default-rps", type=float, default=1.0,
@@ -269,12 +278,12 @@ def main(argv=None) -> int:
                 {"source": name, "reason": "CHAOS_KEY is not set, so chaos was not searched"})
             continue
         cmd = [c.format(domain=args.domain) for c in template]
-        ok, stdout, stderr, code = run(cmd)
+        ok, stdout, stderr, code = run(cmd, timeout=args.tool_timeout)
         names = [ln.strip().lower() for ln in stdout.splitlines() if ln.strip()]
         for n in names:
             found.setdefault(n, set()).add(name)
         coverage["sources"].append({"stage": "S2", "source": name, "command": " ".join(cmd),
-                                    "status": "ok" if ok else "failed", "exit": code,
+                                    "status": _status_for(code, ok), "exit": code,
                                     "count": len(names), "stderr": (stderr or "").strip()[:400]})
 
     # 2. scope, before anything is sent
@@ -308,11 +317,12 @@ def main(argv=None) -> int:
             list_path = os.path.join(out, f".hosts-{date}.txt")
             with open(list_path, "w", encoding="utf-8") as lf:
                 lf.write("\n".join(capped) + "\n")
-            ok, stdout, stderr, code = run([PROBE[0], "-silent", "-a", "-resp", "-l", list_path])
+            ok, stdout, stderr, code = run([PROBE[0], "-silent", "-a", "-resp", "-l", list_path],
+                                           timeout=args.tool_timeout)
             resolved = {ln.split()[0].lower() for ln in stdout.splitlines() if ln.strip()}
             coverage["sources"].append({"stage": "S2", "source": "dnsx",
                                         "command": f"dnsx -silent -a -resp -l {list_path}",
-                                        "status": "ok" if ok else "failed", "exit": code,
+                                        "status": _status_for(code, ok), "exit": code,
                                         "count": len(resolved), "stderr": (stderr or "").strip()[:400]})
             rate = None
             for row in allowed.values():
@@ -329,7 +339,7 @@ def main(argv=None) -> int:
             cmd = [PROBE[1], "-silent", "-json", "-l", list_path, "-status-code", "-content-type"]
             if rate:
                 cmd += ["-rate-limit", str(int(rate))]
-            ok, stdout, stderr, code = run(cmd)
+            ok, stdout, stderr, code = run(cmd, timeout=args.tool_timeout)
             seen: dict[str, dict] = {}
             for line in stdout.splitlines():
                 try:
@@ -341,7 +351,7 @@ def main(argv=None) -> int:
                     seen[host] = obj
             coverage["sources"].append({"stage": "S2", "source": "httpx",
                                         "command": " ".join(cmd),
-                                        "status": "ok" if ok else "failed", "exit": code,
+                                        "status": _status_for(code, ok), "exit": code,
                                         "count": len(seen), "stderr": (stderr or "").strip()[:400]})
             for host in capped:
                 obj = seen.get(host)
@@ -377,12 +387,12 @@ def main(argv=None) -> int:
                 with open(live_path, "w", encoding="utf-8") as lf:
                     lf.write("\n".join(live_hosts) + "\n")
             cmd = [c.format(domain=args.domain, live_list=live_path) for c in template]
-            ok, stdout, stderr, code = run(cmd)
+            ok, stdout, stderr, code = run(cmd, timeout=args.tool_timeout)
             got = [ln.strip() for ln in stdout.splitlines() if ln.strip()]
             for u in got:
                 urls.setdefault(u, set()).add(name)
             coverage["sources"].append({"stage": "S3", "source": name, "command": " ".join(cmd),
-                                        "status": "ok" if ok else "failed", "exit": code,
+                                        "status": _status_for(code, ok), "exit": code,
                                         "count": len(got), "stderr": (stderr or "").strip()[:400]})
         for u in sorted(urls):
             ok, reason, _row, kind = scope_verdict(_host_of(u), rows, _path_of(u))
@@ -430,12 +440,14 @@ def main(argv=None) -> int:
     cov_md = os.path.join(out, f"COVERAGE-{date}.md")
     _write_coverage_md(cov_md, coverage, hosts_file, live_file, endpoints_file)
 
-    failed = [s for s in coverage["sources"] if s["status"] != "ok"]
+    failed = [s for s in coverage["sources"] if s["status"] == "failed"]
+    aborted = [s for s in coverage["sources"] if s["status"] == "aborted"]
     discovery_names = {n for n, _ in DISCOVERY}
     hosts_count = sum(s["count"] for s in coverage["sources"]
                       if s["stage"] == "S2" and s["source"] in discovery_names)
     detail = (f"hosts={hosts_count} live={len(live_hosts)} refused={len(coverage['refusals'])} "
-              f"not_searched={len(coverage['not_searched'])} failed_sources={len(failed)}")
+              f"not_searched={len(coverage['not_searched'])} failed_sources={len(failed)} "
+              f"aborted_at_cap={len(aborted)}")
     print(json.dumps({"phase": "recon_stage", "status": "ok" if not failed else "error", "detail": detail}))
     return 0 if not failed else 1
 
