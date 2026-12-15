@@ -153,8 +153,13 @@ def _lanes():
 def test_the_ruling_narrowed_the_patterns_no_record_names():
     """Owner ruling, relayed 2026-12-11: narrow to the record."""
     c, (allow, deny) = _lanes()
-    for host in ("*.aiven.io", "*.cloudinary.com", "capital.com", "swisscom.ch", "bluewin.ch"):
-        assert not c.allowed(host, allow, deny), "%s should have been narrowed off" % host
+    for pattern in ("*.aiven.io", "*.cloudinary.com", "capital.com", "swisscom.ch", "bluewin.ch"):
+        assert pattern not in allow, "%s should have been narrowed off" % pattern
+    # A host is not a pattern. Since the owner's ruling of 2026-12-15 a wildcard names its own apex, so
+    # capital.com the host passes through the enabled *.capital.com even though the bare pattern is gone.
+    assert c.matches("capital.com", "*.capital.com")
+    assert c.allowed("capital.com", allow, deny)
+    assert not c.allowed("swisscom.ch", allow, deny), "nothing enables swisscom.ch, apex or wildcard"
     # the record's own named hosts are untouched by a narrowing that only removes patterns
     assert c.allowed("aiven.io", allow, deny)
 

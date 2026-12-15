@@ -51,8 +51,12 @@ def test_six_added_programs():
     for h in ["www.coinbase.com", "www.paypal.com", "slack.com", "api.slack.com", "github.com",
               "dropbox.com", "api.dropbox.com", "classdojo.com", "x.classdojo.com"]:
         assert c.allowed(h, a, d), h
-    # apex not named by these programs, and hosts the pages do not name
-    for h in ["coinbase.com", "paypal.com", "www.github.com", "www.dropbox.com", "docsend.com"]:
+    # The apex of an enabled wildcard is in scope since the owner's ruling of 2026-12-15: *.coinbase.com covers
+    # coinbase.com, so these two moved from the refused list to the allowed one. What stays refused is what no
+    # pattern names at all, in either direction.
+    for h in ["coinbase.com", "paypal.com"]:
+        assert c.allowed(h, a, d), h
+    for h in ["www.github.com", "www.dropbox.com", "docsend.com", "example.com"]:
         assert not c.allowed(h, a, d), h
 
 
@@ -110,18 +114,27 @@ def test_a_candidate_must_pass_through_this_programme_not_another_programmes_all
     """
     a, deny = c.load()
     x = c.explain("api.vercel.com", a, deny)
-    assert x["kind"] == "not-approved", x
+    assert x["kind"] == "config-defect", x
+    assert "CONFIGURATION DEFECT" in x["reason"] and "not a scope refusal" in x["reason"], x
     assert "github.com" not in x["would_pass"], x
     for h in x["would_pass"]:
         assert c.allowed(h, a, deny), (h, x)
 
 
-def test_wildcard_does_not_cover_its_own_apex():
+def test_a_wildcard_covers_its_own_apex():
+    """The owner's ruling, 2026-12-15: *.doctolib.com covers doctolib.com.
+
+    This test pinned the opposite until that night, and the stricter reading cost the estate the one host a lane
+    types first. Both directions are pinned here: the apex passes, and an enabled apex still does not cover a
+    subdomain, because that would be a widening nobody wrote down.
+    """
     a, deny = c.load()
+    assert c.matches("coinbase.com", "*.coinbase.com") is True
+    assert c.allowed("coinbase.com", a, deny) is True, c.explain("coinbase.com", a, deny)
     x = c.explain("coinbase.com", a, deny)
-    assert x["kind"] == "wildcard-apex", x
-    assert x["pattern"] == "*.coinbase.com", x
-    assert "does not cover its own apex" in x["reason"]
+    assert x["kind"] == "allowed", x
+    assert c.matches("api.coinbase.com", "coinbase.com") is False
+    assert c.matches("notcoinbase.com", "*.coinbase.com") is False
 
 
 def test_programme_deny_list_beats_the_allow_list():

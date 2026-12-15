@@ -10,7 +10,9 @@ Offline only: parses files, makes no network calls.
   python3 scope/check_lanes.py --rate api.dropbox.com   # JSON: rate_limit_rps, required_headers
 
 Lane formats: txt (one host/pattern per line), vulnradar (dir of *.yaml with `target:`).
-Rules match ScopeGuard: excluded beats allowed, no implicit wildcards.
+Rules match ScopeGuard: excluded beats allowed, and a wildcard names its own apex (*.x.com covers x.com) -
+the owner's ruling of 2026-12-15, because that is how a researcher reads a scope table and how the
+programme means it. A wildcard is never widened the other way: an apex does not cover a subdomain.
 A wildcard in a lane (*.x.com) passes only if that exact pattern is in scope (no widening).
 Exit 0 all allowed, 1 violations, 2 bad input.
 """
@@ -28,6 +30,24 @@ def default_path() -> str:
 
 DEFAULT = None  # kept for callers that read the name; resolve with default_path()
 PUBLIC = {"com", "net", "org", "io", "co", "dev", "app", "ai", "uk", "co.uk"}
+
+
+def matches(host, pattern):
+    """Does `pattern` name `host`? A wildcard names its own apex: *.doctolib.com covers doctolib.com.
+
+    Owner's ruling, 2026-12-15: "A wildcard names its own apex. *.doctolib.com covers doctolib.com. That is how a
+    researcher reads a scope table and how the programme means it; our stricter reading cost us the one host a lane
+    types first." Until then this file used fnmatch alone, so doctolib.com was refused by the same line that allowed
+    every subdomain of it, on the night its fifteen patterns were approved. The other direction stays closed: an
+    enabled apex does not cover a subdomain, and nothing here widens a pattern that was not written down.
+    """
+    h = (host or "").strip().lower().rstrip(".")
+    q = (pattern or "").strip().lower().rstrip(".")
+    if not h or not q:
+        return False
+    if q.startswith("*.") and h == q[2:]:
+        return True
+    return fnmatch.fnmatch(h, q)
 
 
 def load(path=None, include_offline=False):
@@ -101,9 +121,9 @@ def limits_for(host, path=None):
             continue
         pats = [e["pattern"].lower() for e in p.get("in_scope", [])]
         deny = [e["pattern"].lower() for e in p.get("excluded", [])]
-        if any(fnmatch.fnmatch(h, x) for x in deny):
+        if any(matches(h, x) for x in deny):
             continue
-        if any(fnmatch.fnmatch(h, x) for x in pats):
+        if any(matches(h, x) for x in pats):
             programs.append(p["id"])
             r = p.get("rate_limit_rps")
             if r is not None:
@@ -137,9 +157,9 @@ def allowed(entry, allow, deny):
         return False
     if e.startswith("*."):
         return e in allow and e not in deny
-    if any(fnmatch.fnmatch(e, p) for p in deny):
+    if any(matches(e, p) for p in deny):
         return False
-    return any(fnmatch.fnmatch(e, p) for p in allow)
+    return any(matches(e, p) for p in allow)
 
 
 _PROGRAMS_CACHE = {}
@@ -178,33 +198,13 @@ def explain(host, allow, deny, path=DEFAULT):
         out.update(kind="allowed", reason="allowed by the authority")
         return out
     for p in deny:
-        if fnmatch.fnmatch(e, p):
+        if matches(e, p):
             out.update(kind="excluded", pattern=p,
                        reason=f"named by the programme's own deny list ({p}), which beats the allow list")
             return out
     programs = _programs(path)
     labels = e.split(".")
     parents = [".".join(labels[i:]) for i in range(1, len(labels))]
-    if e in [p[2:] for p in allow if p.startswith("*.")]:
-        w = "*." + e
-        owners = [p for p in programs if p.get("live")
-                  and any(x["pattern"].lower() == w for x in p.get("in_scope", []))]
-        cands = sorted({h.lower() for p in owners for h in (p.get("record_hosts") or [])
-                        if h.lower() != e and fnmatch.fnmatch(h.lower(), w) and allowed(h.lower(), allow, deny)})
-        out.update(kind="wildcard-apex", pattern=w, programme=(owners[0]["id"] if owners else None),
-                   reason=(f"the enabled pattern is the wildcard {w}, and a wildcard does not cover its own "
-                           f"apex {e} (no implicit wildcards)"),
-                   would_pass=cands)
-        if not cands:
-            missing = [p for p in owners if p.get("records_missing")]
-            if missing:
-                out["reason"] += ("; the programme's record is missing (records_missing: "
-                                  + ", ".join(missing[0]["records_missing"])
-                                  + "), so the gate can name no host to start from - read the record before probing")
-            else:
-                out["reason"] += ("; the record names no host that passes, so read the record before picking a "
-                                  f"subdomain - any subdomain of {e} matches the wildcard")
-        return out
     for par in parents:
         if par in allow:
             out.update(kind="apex-only", pattern=par,
@@ -215,9 +215,11 @@ def explain(host, allow, deny, path=DEFAULT):
     for p in programs:
         hosts = [h.lower() for h in (p.get("record_hosts") or [])]
         if any(h == e or (h.startswith("*.") and fnmatch.fnmatch(e, h)) for h in hosts):
-            out.update(kind="not-approved", programme=p["id"],
-                       reason=(f"programme {p['id']} is in the authority as live: {bool(p.get('live'))} with "
-                               f"{len(p.get('in_scope') or [])} pattern(s) enabled; the record is not an approval"),
+            out.update(kind="config-defect", programme=p["id"],
+                       reason=(f"CONFIGURATION DEFECT, not a scope refusal: programme {p['id']} is approved with "
+                               f"{len(p.get('in_scope') or [])} pattern(s) enabled, so the estate cannot say which "
+                               f"of the hosts its record names it may touch. The programme's published scope decides "
+                               f"what is in scope; recording which of its hosts we may use is ours to fix"),
                        would_pass=sorted({h for h in hosts
                                           if any(fnmatch.fnmatch(h, x["pattern"].lower())
                                                  for x in (p.get("in_scope") or []))

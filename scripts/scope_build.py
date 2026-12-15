@@ -114,6 +114,10 @@ def named_by(host, patterns):
             return True
         if p.startswith("*.") and fnmatch.fnmatch(host, p):
             return True
+        # A wildcard names its own apex (owner's ruling, 2026-12-15): a record that names *.doctolib.com has named
+        # doctolib.com, so an approval enabling the apex is named by its record rather than a defect.
+        if p.startswith("*.") and host == p[2:]:
+            return True
         if host.startswith("*.") and fnmatch.fnmatch(host, p):
             return True
     return False
