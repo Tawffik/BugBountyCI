@@ -10,6 +10,31 @@ reads, or reads a file nobody writes, the failure is **silent** — a phase quie
 nothing and the operator sees "0 findings" instead of "starved". This analyzer makes the
 producer→consumer graph explicit and flags the three gap classes before they reach a run.
 
+## Two questions, two tools
+
+`build_dataflow.py` answers "who writes this file and who reads it" from the workflow
+alone, and reports candidates. `stage_io.py` answers a narrower question the run can
+prove about itself: **did every stage produce the file it declares, and is the file still
+there when the run ends?**
+
+The difference is not academic. On run 49539146847 `urls/all.txt` was written with 661
+URLs at 12:40 (the stage's phase record says `urls=661`) and was 0 bytes at 13:07 when
+the report read it. A static graph cannot see that; a comparison of the declaration with
+the disk at the end of the run can. That check is the fifth entry in
+`scripts/phase_gate.py`, and it fails the run.
+
+```bash
+# regenerate the contract and both documents from a real run's artifact
+python3 scripts/stage_io.py emit \
+  --artifact /path/to/results/<run-id> --steps /path/to/jobs.json \
+  --run-id <run-id> --commit <sha> \
+  --contract docs/STAGE_IO_CONTRACT.json --docs-dir docs
+
+# the gate on its own (phase_gate.py calls it)
+python3 scripts/stage_io.py check --results-dir results/<run-id> \
+  --contract docs/STAGE_IO_CONTRACT.json
+```
+
 ## Tool
 
 `scripts/build_dataflow.py` — reads the workflow (and the helper scripts it invokes) and

@@ -77,6 +77,11 @@ def run_gate(rd: Path, steps: Path) -> subprocess.CompletedProcess:
     cmd = [sys.executable, str(GATE), "--results-dir", str(rd), "--steps", str(steps)]
     if ALLOWLIST.exists():
         cmd += ["--allowlist", str(ALLOWLIST)]
+    # The replay rebuilds the state that decides the PHASE verdicts. Check 5
+    # compares a stage contract against a real run tree, and a rebuilt state is not
+    # one, so the replay passes an empty contract and keeps measuring what it
+    # recorded. The workflow always passes the real contract.
+    cmd += ["--stage-io-contract", ""]
     return subprocess.run(cmd, capture_output=True, text=True)
 
 
