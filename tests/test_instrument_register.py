@@ -1,7 +1,9 @@
 """The register must not rot: a check cannot be listed without a way to prove it.
 
 The rule this enforces, in the words it is enforced in: a case green on both sides is
-decoration. Every check this lane has found off carries a mutation - the smallest edit
+decoration, and a case must be built in an environment where the thing it forbids is
+actually absent - a "no checkout beside this one" case in a tempdir under /tmp passed for
+the wrong reason on a machine that had a checkout in /tmp. Every check this lane has found off carries a mutation - the smallest edit
 that switches it off - and a planted case that must go red when it is off. If a
 mutation stops applying because the code moved, this test fails rather than the proof
 quietly disappearing.

@@ -28,6 +28,15 @@ Classes, per check:
 This is a count, not a proof. The proof for a registered check is a mutation:
 disable the check, and its planted case must go red. `--mutate <name>` does that
 for one registered check.
+
+Two rules a case has to satisfy before it counts, both learned the hard way:
+
+  * A case green on both sides is decoration. It must be red with the check off.
+  * A case must be built in an environment where the thing it forbids is actually
+    absent. A planted "no checkout beside this one" case built in a tempdir under
+    /tmp passed for the wrong reason on a machine that had a checkout in /tmp: it
+    was not testing the absence it claimed to test. Build the box, do not borrow
+    the machine.
 """
 from __future__ import annotations
 
