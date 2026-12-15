@@ -136,7 +136,10 @@ def main(argv: list[str] | None = None) -> int:
     for r in rows:
         if r["is_check"]:
             continue
-        src = (ROOT / "scripts" / r["script"]).read_text(encoding="utf-8", errors="replace")
+        sp = ROOT / "scripts" / r["script"]
+        if not sp.is_file():
+            continue
+        src = sp.read_text(encoding="utf-8", errors="replace")
         if re.search(r"verdict|BLOCKED|STARVED|FAIL", src):
             verdict_only.append(r["script"])
 

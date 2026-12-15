@@ -60,3 +60,44 @@ on the ids.
 Neither is done here. This file is the measurement, not the change: enabling branch
 protection would have blocked every lane mid-cycle, and that decision belongs to the
 owner.
+
+## Where the two gates that judge this run actually sit
+
+Not part of the CI question, but found while wiring the audit, and it changes what a
+green run means.
+
+`build_funnel_gate.py` (GATE_0) and `build_quality_gate.py` (QUALITY_GATE) are not
+invoked by any workflow step. Their only caller is `run_rrp_triage_bundle.sh`, whose
+only caller is `pipeline_health_report.sh` line 630, and that line ends `|| true`:
+
+    bash scripts/run_rrp_triage_bundle.sh "results/${TIMESTAMP}" "${TARGET}" || true
+
+Neither `main()` can return non-zero on any path, so even there they cannot stop
+anything. Their verdicts are text in `triage/GATE_0.md` and `meta/quality_gate.json`,
+read by a human or by whatever greps them. That is why the two defects fixed in
+`e24e4d9` mattered: a gate that cannot fail is read by a person, and a person reading
+"PASS" over an empty tree has no way to tell it from a measured clean run.
+
+It also puts a bound on what "the funnel gate says FUNNEL_OK" can mean in any record:
+the gate is not on the run's critical path, and the run's own verdict does not depend
+on it.
+
+## First population count (method and its bias)
+
+`scripts/instrument_audit.py`, run at `1acce3b`:
+
+    invoked scripts: 77      (every scripts/* that a workflow calls, plus what a
+                              called shell wrapper calls)
+    checks (have a refusal path in source): 23
+      no planted case:                    15
+        of which no test mentions it:      6
+      cannot say not-measured:            15
+      found off:                           2
+      planted AND not-measured:            4
+    verdict but cannot refuse:            12
+
+The 15 is an upper bound on the real gap: "planted" is detected by looking for
+refusal language in a test that names the script, so a test that asserts on output
+text instead of an exit code is counted as missing one. The 6 with no test at all are
+not heuristic - nothing in `tests/` names them. The count is a first pass, not a
+result; the register and the mutation runner are what turn it into one.
