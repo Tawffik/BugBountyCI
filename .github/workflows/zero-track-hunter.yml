@@ -41,6 +41,11 @@ on:
         options:
           - ubuntu-latest
           - sengi-standard-2-ubuntu-2404
+      bbci_lab_mode:
+        description: "Run against the estate's own lab on loopback instead of a programme. Only 127.0.0.1, localhost or ::1 are accepted as target in this mode; the authority is not consulted and plain http is used."
+        required: false
+        type: boolean
+        default: false
   workflow_call:
     inputs:
       target:
@@ -72,6 +77,11 @@ on:
         required: false
         default: true
         type: boolean
+      bbci_lab_mode:
+        description: "Run against the estate's own lab on loopback (127.0.0.1, localhost, ::1 only)."
+        required: false
+        type: boolean
+        default: false
 
     secrets:
       DISCORD_WEBHOOK:
@@ -165,6 +175,11 @@ concurrency:
 
 env:
   TARGET:             ${{ github.event.inputs.target }}
+  # THE LAB SWITCH IS AN INPUT, NOT ONLY AN ENVIRONMENT (main, 15 Dec 14:22). It was read from the
+  # environment with no way to set it from a dispatch, so the only end-to-end run available to a lane was
+  # one against a real programme. A mode that cannot be selected from the run that needs it is a mode that
+  # only exists on someone's box.
+  BBCI_LAB_MODE:      ${{ github.event.inputs.bbci_lab_mode || 'false' }}
   HUNTING_MODE:       ${{ github.event.inputs.hunting_mode || 'normal' }}
   TIMESTAMP:          ${{ github.run_id }}-${{ github.run_number }}
   DISCORD_WEBHOOK:    ${{ secrets.DISCORD_WEBHOOK || '' }}
