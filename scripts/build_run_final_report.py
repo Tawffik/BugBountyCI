@@ -30,6 +30,37 @@ def _jload(path: Path):
         return None
 
 
+def run_state(phase_health: dict, phase_failures: list, engine_health_overall) -> tuple:
+    """The one word for this run, and the sentence that goes with it.
+
+    Until 2026-12-15 a run carried three different words for one state: the workflow conclusion `failure` (a phase gate
+    tripped by a timed-out passive tool), `meta/pipeline_health.md` "Overall: BROKEN", and `engine_health: BROKEN` in
+    the final report. None of them said the true thing - the scan completed, the collection was incomplete - so a
+    reader had to hold three records and reconcile them.
+    """
+    # Two shapes carry the same fact: `meta/engine_health.json` holds `phases` as {name: {status, ...}} and
+    # `run_meta.json` holds `phase_health` as {name: "STATUS"}. Normalising here is the difference between reading the
+    # record and reading a field that happens to be absent - an absent field answers NOT_RUN for a run that ran.
+    normalised = {}
+    for name, value in (phase_health or {}).items():
+        status = value.get("status") if isinstance(value, dict) else value
+        normalised[name] = str(status or "").upper()
+    if not normalised:
+        return "NOT_RUN", "no phase recorded a result, so this run measured nothing"
+    # EMPTY and NOT_CONFIGURED are gaps for the same reason: run 49587074035's engine_health carries 3 EMPTY, 2
+    # NOT_CONFIGURED, 3 PARTIAL and 1 NOT_RUN phase, and a run with those is not a run whose collection was complete.
+    gap_words = ("ERROR", "NOT_RUN", "EMPTY", "NOT_CONFIGURED", "PARTIAL")
+    gaps = [name for name, value in sorted(normalised.items()) if value in gap_words]
+    failed = [line for line in phase_failures if line.strip()]
+    if gaps or failed:
+        named = ", ".join(gaps) if gaps else "a phase reported its own failure"
+        extra = f" ({len(failed)} phase failure(s) recorded, first: {failed[0].strip()})" if failed else ""
+        return ("COMPLETED_WITH_COLLECTION_GAPS",
+                f"the scan completed and the collection was incomplete: {named} did not collect{extra}. "
+                f"Read a zero here as a gap in collection, not as an empty target.")
+    return "COMPLETED", "the scan completed and every phase that ran produced its records"
+
+
 def build(results_dir: str, target: str = "") -> dict:
     rd = Path(results_dir)
     triage = rd / "triage"
@@ -41,6 +72,14 @@ def build(results_dir: str, target: str = "") -> dict:
     overall = (metrics.get("overall") or {}) if isinstance(metrics, dict) else {}
     qg = _jload(triage / "QUALITY_GATE.json") or {}
 
+    phase_health = eh.get("phase_health") if isinstance(eh, dict) else {}
+    if not phase_health and isinstance(eh, dict):
+        phase_health = eh.get("phases") or {}
+    phase_health = phase_health if isinstance(phase_health, dict) else {}
+    pf = meta / "phase_failures.txt"
+    phase_failures = pf.read_text(encoding="utf-8", errors="replace").splitlines() if pf.is_file() else []
+    _state = run_state(phase_health, phase_failures, eh.get("overall") if isinstance(eh, dict) else None)
+
     scope_rejected = 0
     sa = _jload(meta / "scope_audit.json")
     if isinstance(sa, dict):
@@ -51,6 +90,8 @@ def build(results_dir: str, target: str = "") -> dict:
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "target": target or (eh.get("target") if isinstance(eh, dict) else "") or "",
         "engine_health_overall": (eh.get("overall") if isinstance(eh, dict) else None),
+        "run_state": _state[0],
+        "run_state_sentence": _state[1],
         "quality_gate": qg.get("verdict") if isinstance(qg, dict) else None,
         "metrics": {
             "total_candidates": overall.get("total_candidates"),
@@ -90,6 +131,7 @@ def render_md(report: dict, results_dir: str) -> str:
         f"- **Target:** `{report.get('target') or '?'}`",
         f"- **Generated:** `{report.get('generated_at')}`",
         f"- **engine_health.overall:** `{report.get('engine_health_overall')}`",
+        f"- **run_state:** `{report.get('run_state')}` - {report.get('run_state_sentence')}",
         f"- **Quality gate:** `{report.get('quality_gate')}`",
         "",
         "## Metrics (detection)",
