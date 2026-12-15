@@ -14,9 +14,7 @@ Four facts per stage, read from that run rather than from the YAML's intentions:
    reads it in this workflow: a dead output.
 4. **Phase record** — what the stage said about itself, verbatim status and detail.
 
-Every step in this workflow except the last carries `continue-on-error: true`, so a
-stage that failed still shows a green tick at the job level. The phase record and this
-table are the only places that failure is visible.
+78 of the 85 steps carry `continue-on-error: true`, so a stage that failed still shows a green tick at the job level. The phase record and this table are the only places that failure is visible.
 
 | # | Stage | Declares | On disk | Next reader | Phase record | Run verdict |
 |---|-------|----------|---------|-------------|--------------|-------------|

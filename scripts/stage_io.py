@@ -638,6 +638,7 @@ def _cell(text: str, limit: int = 60) -> str:
 
 def render_stage_table(contract: dict) -> str:
     gen = contract.get("generated_from") or {}
+    coe = sum(1 for s in contract.get("stages") or [] if s.get("continue_on_error"))
     lines = [
         "# Zero Track — stage table",
         "",
@@ -656,9 +657,10 @@ def render_stage_table(contract: dict) -> str:
         "   reads it in this workflow: a dead output.",
         "4. **Phase record** — what the stage said about itself, verbatim status and detail.",
         "",
-        "Every step in this workflow except the last carries `continue-on-error: true`, so a",
-        "stage that failed still shows a green tick at the job level. The phase record and this",
-        "table are the only places that failure is visible.",
+        f"{coe} of the {len(contract.get('stages') or [])} steps carry "
+        "`continue-on-error: true`, so a stage that failed still shows a green tick at the "
+        "job level. The phase record and this table are the only places that failure is "
+        "visible.",
         "",
         "| # | Stage | Declares | On disk | Next reader | Phase record | Run verdict |",
         "|---|-------|----------|---------|-------------|--------------|-------------|",
