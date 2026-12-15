@@ -129,11 +129,28 @@ def _scope_rows(programme: str | None):
     return rows
 
 
-def _status_for(code: int, ok: bool) -> str:
-    """A tool killed at its cap is ABORTED: its own word, never "ran and found nothing"."""
-    if ok:
-        return "ok"
-    return "aborted" if code == 124 else "failed"
+def _status_for(code: int, ok: bool, produced: int = 1, had_input: bool = True) -> str:
+    """The tool's own word for what happened, and the one place it is decided.
+
+    A tool killed at its cap is ABORTED. A tool that exited 0 having had input and produced no rows is EMPTY, which is
+    never "ok": on 2026-12-15 run 49587074035 recorded `S3 | gau | ok | 0 | 0` while `meta/pipeline_health.md` called
+    the same collector broken, because the providers held four records and it returned none. Two records of one fact,
+    disagreeing, because "returned nothing" and "collected fine" printed the same word. A collector with nothing to
+    work on is SKIPPED, which is also not "ok" - it is a statement about the input, not about the collector.
+    """
+    if not ok:
+        return "aborted" if code == 124 else "failed"
+    if produced == 0:
+        return "empty" if had_input else "skipped"
+    return "ok"
+
+
+def _phase_verdict(sources) -> tuple:
+    """The phase's own status and exit code, from the sources' words. EMPTY is an error here, not a quiet success."""
+    failed = [s for s in sources if s.get("status") == "failed"]
+    empty = [s for s in sources if s.get("status") == "empty"]
+    bad = failed or empty
+    return ("error" if bad else "ok"), (1 if bad else 0)
 
 
 def _pattern_matches(host: str, pattern: str) -> bool:
@@ -283,7 +300,8 @@ def main(argv=None) -> int:
         for n in names:
             found.setdefault(n, set()).add(name)
         coverage["sources"].append({"stage": "S2", "source": name, "command": " ".join(cmd),
-                                    "status": _status_for(code, ok), "exit": code,
+                                    "status": _status_for(code, ok, produced=len(names), had_input=True),
+                                    "exit": code,
                                     "count": len(names), "stderr": (stderr or "").strip()[:400]})
 
     # 2. scope, before anything is sent
@@ -322,7 +340,9 @@ def main(argv=None) -> int:
             resolved = {ln.split()[0].lower() for ln in stdout.splitlines() if ln.strip()}
             coverage["sources"].append({"stage": "S2", "source": "dnsx",
                                         "command": f"dnsx -silent -a -resp -l {list_path}",
-                                        "status": _status_for(code, ok), "exit": code,
+                                        "status": _status_for(code, ok, produced=len(resolved),
+                                                              had_input=bool(capped)),
+                                        "exit": code,
                                         "count": len(resolved), "stderr": (stderr or "").strip()[:400]})
             rate = None
             for row in allowed.values():
@@ -351,7 +371,9 @@ def main(argv=None) -> int:
                     seen[host] = obj
             coverage["sources"].append({"stage": "S2", "source": "httpx",
                                         "command": " ".join(cmd),
-                                        "status": _status_for(code, ok), "exit": code,
+                                        "status": _status_for(code, ok, produced=len(seen),
+                                                              had_input=bool(capped)),
+                                        "exit": code,
                                         "count": len(seen), "stderr": (stderr or "").strip()[:400]})
             for host in capped:
                 obj = seen.get(host)
@@ -391,8 +413,10 @@ def main(argv=None) -> int:
             got = [ln.strip() for ln in stdout.splitlines() if ln.strip()]
             for u in got:
                 urls.setdefault(u, set()).add(name)
+            had_input = bool(live_hosts) if name == "katana" else True
             coverage["sources"].append({"stage": "S3", "source": name, "command": " ".join(cmd),
-                                        "status": _status_for(code, ok), "exit": code,
+                                        "status": _status_for(code, ok, produced=len(got), had_input=had_input),
+                                        "exit": code,
                                         "count": len(got), "stderr": (stderr or "").strip()[:400]})
         for u in sorted(urls):
             ok, reason, _row, kind = scope_verdict(_host_of(u), rows, _path_of(u))
@@ -442,14 +466,16 @@ def main(argv=None) -> int:
 
     failed = [s for s in coverage["sources"] if s["status"] == "failed"]
     aborted = [s for s in coverage["sources"] if s["status"] == "aborted"]
+    empty = [s for s in coverage["sources"] if s["status"] == "empty"]
     discovery_names = {n for n, _ in DISCOVERY}
     hosts_count = sum(s["count"] for s in coverage["sources"]
                       if s["stage"] == "S2" and s["source"] in discovery_names)
     detail = (f"hosts={hosts_count} live={len(live_hosts)} refused={len(coverage['refusals'])} "
               f"not_searched={len(coverage['not_searched'])} failed_sources={len(failed)} "
-              f"aborted_at_cap={len(aborted)}")
-    print(json.dumps({"phase": "recon_stage", "status": "ok" if not failed else "error", "detail": detail}))
-    return 0 if not failed else 1
+              f"aborted_at_cap={len(aborted)} empty_sources={len(empty)}")
+    status, code = _phase_verdict(coverage["sources"])
+    print(json.dumps({"phase": "recon_stage", "status": status, "detail": detail}))
+    return code
 
 
 def _merge_refusals(items):
@@ -532,6 +558,15 @@ def _write_coverage_md(path: str, cov: dict, hosts_file: str, live_file: str, en
     lines += rows(cov["sources"], ["stage", "source", "status", "count", "exit"]) if cov["sources"] else ["Nothing."]
     lines += ["", "## What could not be searched, and why", ""]
     lines += rows(cov["not_searched"], ["source", "reason"]) if cov["not_searched"] else ["Nothing was skipped."]
+    silent = [{"source": s.get("source", ""),
+               "reason": (f"exited {s.get('exit')} and returned 0 rows from input it had"
+                          if s.get("status") == "empty" else "had no input to work on")}
+              for s in cov["sources"] if s.get("status") in ("empty", "skipped")]
+    if silent:
+        lines += ["", "### Collectors that returned nothing", "",
+                  "A collector listed here ran, had something to work on, and produced no rows. That is a collection "
+                  "failure, not a finding that there is nothing there."]
+        lines += [""] + rows(silent, ["source", "reason"])
     lines += ["", "## Hosts refused before anything was sent", ""]
     unnamed = [r for r in cov["refusals"] if r.get("kind") == "unnamed"]
     if unnamed:
