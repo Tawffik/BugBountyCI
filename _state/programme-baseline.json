@@ -1,0 +1,672 @@
+{
+ "bugcrowd": {
+  "bitgo-mobileapps-mbb-og": {
+   "first_seen": "2026-12-15",
+   "name": "BitGo Mobile Apps Bug Bounty Engagement "
+  },
+  "bitso-mbb-og": {
+   "first_seen": "2026-12-15",
+   "name": "Bitso Managed Bug Bounty Engagement"
+  },
+  "blockchain-dot-com": {
+   "first_seen": "2026-12-15",
+   "name": "Blockchain.com Managed Bug Bounty Engagement"
+  },
+  "chime": {
+   "first_seen": "2026-12-15",
+   "name": "Chime Managed Bug Bounty Engagement"
+  },
+  "etoro-mbb-og": {
+   "first_seen": "2026-12-15",
+   "name": "eToro Managed Bug Bounty Engagement"
+  },
+  "fireblocks-mbb-og": {
+   "first_seen": "2026-12-15",
+   "name": "Fireblocks Web Managed Bug Bounty Engagement"
+  },
+  "hostgator-latam-bb": {
+   "first_seen": "2026-12-15",
+   "name": "HostGator LATAM Bug Bounty"
+  },
+  "internetbrands-public": {
+   "first_seen": "2026-12-15",
+   "name": "Internet Brands Public"
+  },
+  "klaviyo-og": {
+   "first_seen": "2026-12-15",
+   "name": "Klaviyo Managed Bug Bounty"
+  },
+  "launchdarkly-mbb-og": {
+   "first_seen": "2026-12-15",
+   "name": "LaunchDarkly Managed Bug Bounty Engagement"
+  },
+  "magiclabs-mbb-og": {
+   "first_seen": "2026-12-15",
+   "name": "Magic Labs Managed Bug Bounty Engagement"
+  },
+  "matlab-online": {
+   "first_seen": "2026-12-15",
+   "name": "MATLAB Online - Ongoing Bug Bounty Engagement"
+  },
+  "moovit-mbb-og": {
+   "first_seen": "2026-12-15",
+   "name": "Moovit Managed Bug Bounty Program"
+  },
+  "nubank": {
+   "first_seen": "2026-12-15",
+   "name": "Nubank Brasil Managed Bug Bounty Program"
+  },
+  "okta": {
+   "first_seen": "2026-12-15",
+   "name": "Okta"
+  },
+  "onetrust": {
+   "first_seen": "2026-12-15",
+   "name": "OneTrust"
+  },
+  "openai-safety": {
+   "first_seen": "2026-12-15",
+   "name": "Safety Bug Bounty"
+  },
+  "optus-mbb-og": {
+   "first_seen": "2026-12-15",
+   "name": "Optus Managed Bug Bounty"
+  },
+  "planethosterinc": {
+   "first_seen": "2026-12-15",
+   "name": "PlanetHoster Bug Bounty "
+  },
+  "rapyd": {
+   "first_seen": "2026-12-15",
+   "name": "Rapyd"
+  },
+  "snapnames": {
+   "first_seen": "2026-12-15",
+   "name": "SnapNames Bug Bounty"
+  },
+  "vinted-uab-mbb": {
+   "first_seen": "2026-12-15",
+   "name": "Vinted Bug Bounty"
+  },
+  "webdotcom": {
+   "first_seen": "2026-12-15",
+   "name": "Web.com Bug Bounty"
+  },
+  "zendesk": {
+   "first_seen": "2026-12-15",
+   "name": "Zendesk Managed Bug Bounty Engagement"
+  }
+ },
+ "hackerone": {
+  "1win_com": {
+   "first_seen": "2026-12-15",
+   "name": "1win"
+  },
+  "abercrombie_fitch_bbp": {
+   "first_seen": "2026-12-15",
+   "name": "Abercrombie & Fitch Bug Bounty"
+  },
+  "adevinta_vdp": {
+   "first_seen": "2026-12-15",
+   "name": "Adevinta"
+  },
+  "aegean_airlines_vdp": {
+   "first_seen": "2026-12-15",
+   "name": "Aegean Airlines Vulnerability Disclosure"
+  },
+  "agoda-public": {
+   "first_seen": "2026-12-15",
+   "name": "Agoda Public"
+  },
+  "alibaba_vdp": {
+   "first_seen": "2026-12-15",
+   "name": "Alibaba VDP"
+  },
+  "anduril_industries": {
+   "first_seen": "2026-12-15",
+   "name": "Anduril Industries"
+  },
+  "anthropic": {
+   "first_seen": "2026-12-15",
+   "name": "Anthropic"
+  },
+  "anthropic-model-safety": {
+   "first_seen": "2026-12-15",
+   "name": "Anthropic Model Safety"
+  },
+  "arc-bbp": {
+   "first_seen": "2026-12-15",
+   "name": "Arc"
+  },
+  "assa_abloy_americas": {
+   "first_seen": "2026-12-15",
+   "name": "Assa Abloy Americas"
+  },
+  "audible": {
+   "first_seen": "2026-12-15",
+   "name": "Audible"
+  },
+  "baird_vdp": {
+   "first_seen": "2026-12-15",
+   "name": "Baird"
+  },
+  "banco_plata": {
+   "first_seen": "2026-12-15",
+   "name": "Banco Plata"
+  },
+  "bankunited": {
+   "first_seen": "2026-12-15",
+   "name": "BankUnited"
+  },
+  "bestbuy": {
+   "first_seen": "2026-12-15",
+   "name": "Best Buy"
+  },
+  "bose_vdp": {
+   "first_seen": "2026-12-15",
+   "name": "Bose (VDP)"
+  },
+  "box_private": {
+   "first_seen": "2026-12-15",
+   "name": "Box BB"
+  },
+  "braze_inc": {
+   "first_seen": "2026-12-15",
+   "name": "Braze, Inc."
+  },
+  "british_airways_vdp": {
+   "first_seen": "2026-12-15",
+   "name": "British Airways VDP"
+  },
+  "citi_group": {
+   "first_seen": "2026-12-15",
+   "name": "Citi Group"
+  },
+  "clear": {
+   "first_seen": "2026-12-15",
+   "name": "CLEAR"
+  },
+  "clear_street_vdp": {
+   "first_seen": "2026-12-15",
+   "name": "Clear Street Disclosure Program"
+  },
+  "cognition": {
+   "first_seen": "2026-12-15",
+   "name": "Cognition"
+  },
+  "coindcx_vdp": {
+   "first_seen": "2026-12-15",
+   "name": "CoinDCX Vulnerability Disclosure"
+  },
+  "coinmate": {
+   "first_seen": "2026-12-15",
+   "name": "CoinMate.io"
+  },
+  "common_codes": {
+   "first_seen": "2026-12-15",
+   "name": "d-you App & German EUDI Wallet Ecosystem"
+  },
+  "corporatetools": {
+   "first_seen": "2026-12-15",
+   "name": "Corporate Tools"
+  },
+  "coupang": {
+   "first_seen": "2026-12-15",
+   "name": "Coupang"
+  },
+  "dailypay_vdp": {
+   "first_seen": "2026-12-15",
+   "name": "DailyPay VDP"
+  },
+  "discover-vdp": {
+   "first_seen": "2026-12-15",
+   "name": "Discover VDP"
+  },
+  "docusign": {
+   "first_seen": "2026-12-15",
+   "name": "DocuSign"
+  },
+  "doordash": {
+   "first_seen": "2026-12-15",
+   "name": "DoorDash"
+  },
+  "dust": {
+   "first_seen": "2026-12-15",
+   "name": "Dust"
+  },
+  "dyson": {
+   "first_seen": "2026-12-15",
+   "name": "Dyson"
+  },
+  "epicgames-vdp": {
+   "first_seen": "2026-12-15",
+   "name": "Epic Games VDP"
+  },
+  "essity": {
+   "first_seen": "2026-12-15",
+   "name": "Essity"
+  },
+  "experian": {
+   "first_seen": "2026-12-15",
+   "name": "Experian"
+  },
+  "fanduel-vdp": {
+   "first_seen": "2026-12-15",
+   "name": "FanDuel Response"
+  },
+  "ferrero": {
+   "first_seen": "2026-12-15",
+   "name": "Ferrero"
+  },
+  "flipkart": {
+   "first_seen": "2026-12-15",
+   "name": "Flipkart"
+  },
+  "gcash_vdp": {
+   "first_seen": "2026-12-15",
+   "name": "GCash Vulnerability Disclosure"
+  },
+  "getyourguide_vdp": {
+   "first_seen": "2026-12-15",
+   "name": "GetYourGuide VDP"
+  },
+  "gogo_vdp": {
+   "first_seen": "2026-12-15",
+   "name": "Gogo VDP"
+  },
+  "hack_the_box": {
+   "first_seen": "2026-12-15",
+   "name": "Hack The Box"
+  },
+  "henkel_vdp": {
+   "first_seen": "2026-12-15",
+   "name": "Henkel"
+  },
+  "hertz": {
+   "first_seen": "2026-12-15",
+   "name": "Hertz VDP"
+  },
+  "hexagon_vdp": {
+   "first_seen": "2026-12-15",
+   "name": "Hexagon-VDP"
+  },
+  "hotmartvdp": {
+   "first_seen": "2026-12-15",
+   "name": "Hotmart (VDP)"
+  },
+  "hpe_vdp": {
+   "first_seen": "2026-12-15",
+   "name": "HPE VDP"
+  },
+  "hubspot": {
+   "first_seen": "2026-12-15",
+   "name": "HubSpot"
+  },
+  "hyland_software": {
+   "first_seen": "2026-12-15",
+   "name": "Hyland Software"
+  },
+  "kaseya": {
+   "first_seen": "2026-12-15",
+   "name": "Kaseya"
+  },
+  "kraken-tech": {
+   "first_seen": "2026-12-15",
+   "name": "Kraken Tech (VDP)"
+  },
+  "live_nation": {
+   "first_seen": "2026-12-15",
+   "name": "Live Nation"
+  },
+  "lovable-vdp": {
+   "first_seen": "2026-12-15",
+   "name": "Lovable VDP"
+  },
+  "luminor": {
+   "first_seen": "2026-12-15",
+   "name": "Luminor"
+  },
+  "mcgrawhill": {
+   "first_seen": "2026-12-15",
+   "name": "McGraw Hill"
+  },
+  "meesho_bbp": {
+   "first_seen": "2026-12-15",
+   "name": "Meesho"
+  },
+  "mod_supply_chain_vdp": {
+   "first_seen": "2026-12-15",
+   "name": "MOD Supply Chain VDP"
+  },
+  "msci": {
+   "first_seen": "2026-12-15",
+   "name": "MSCI"
+  },
+  "mueller_water_products_vdp": {
+   "first_seen": "2026-12-15",
+   "name": "Mueller Water Products (VDP)"
+  },
+  "mufg-vdp": {
+   "first_seen": "2026-12-15",
+   "name": "MUFG VDP"
+  },
+  "nebius_ai_vdp": {
+   "first_seen": "2026-12-15",
+   "name": "Nebius AI Vulnerability Disclosure"
+  },
+  "neon_bbp": {
+   "first_seen": "2026-12-15",
+   "name": "Neon"
+  },
+  "netscaler_public_program": {
+   "first_seen": "2026-12-15",
+   "name": "NetScaler Public Program"
+  },
+  "notion": {
+   "first_seen": "2026-12-15",
+   "name": "Notion Labs, Inc."
+  },
+  "omarchy": {
+   "first_seen": "2026-12-15",
+   "name": "Omarchy"
+  },
+  "omnicell": {
+   "first_seen": "2026-12-15",
+   "name": "Omnicell"
+  },
+  "penn_entertainment": {
+   "first_seen": "2026-12-15",
+   "name": "Penn Entertainment"
+  },
+  "phonepe_vdp": {
+   "first_seen": "2026-12-15",
+   "name": "PhonePe"
+  },
+  "prism_vdp": {
+   "first_seen": "2026-12-15",
+   "name": "PRISM"
+  },
+  "qinetiq": {
+   "first_seen": "2026-12-15",
+   "name": "QinetiQ Response"
+  },
+  "recreation_gov_vdp": {
+   "first_seen": "2026-12-15",
+   "name": "Recreation.gov"
+  },
+  "regions_financial": {
+   "first_seen": "2026-12-15",
+   "name": "Regions Financial"
+  },
+  "ripio": {
+   "first_seen": "2026-12-15",
+   "name": "Ripio"
+  },
+  "robinhood": {
+   "first_seen": "2026-12-15",
+   "name": "Robinhood Markets Bounty"
+  },
+  "robinhood_markets": {
+   "first_seen": "2026-12-15",
+   "name": "Robinhood Markets"
+  },
+  "semtech": {
+   "first_seen": "2026-12-15",
+   "name": "Semtech"
+  },
+  "singlestore": {
+   "first_seen": "2026-12-15",
+   "name": "SingleStore"
+  },
+  "smartsheet_vdp": {
+   "first_seen": "2026-12-15",
+   "name": "Smartsheet (VDP)"
+  },
+  "stripchat": {
+   "first_seen": "2026-12-15",
+   "name": "Stripchat"
+  },
+  "syfe_bbp": {
+   "first_seen": "2026-12-15",
+   "name": "Syfe"
+  },
+  "taxwell-vdp": {
+   "first_seen": "2026-12-15",
+   "name": "Taxwell VDP"
+  },
+  "tbs-sct": {
+   "first_seen": "2026-12-15",
+   "name": "Treasury Board of Canada Secretariat/Secr\u00e9tariat du Conseil du Tr\u00e9sor du Canada"
+  },
+  "tines_automation_vdp": {
+   "first_seen": "2026-12-15",
+   "name": "Tines (VDP)"
+  },
+  "tucows_vdp": {
+   "first_seen": "2026-12-15",
+   "name": "Tucows (VDP)"
+  },
+  "twilio": {
+   "first_seen": "2026-12-15",
+   "name": "Twilio"
+  },
+  "unico_idtech": {
+   "first_seen": "2026-12-15",
+   "name": "Unico IDtech"
+  },
+  "vanguard": {
+   "first_seen": "2026-12-15",
+   "name": "Vanguard"
+  },
+  "vectra_ai_vdp": {
+   "first_seen": "2026-12-15",
+   "name": "Vectra AI, Inc. (Response)"
+  },
+  "vercel": {
+   "first_seen": "2026-12-15",
+   "name": "Vercel"
+  },
+  "verisk_vdp": {
+   "first_seen": "2026-12-15",
+   "name": "Verisk VDP"
+  },
+  "vf-corporation-vdp": {
+   "first_seen": "2026-12-15",
+   "name": "VF Corporation - VDP"
+  },
+  "vodafone": {
+   "first_seen": "2026-12-15",
+   "name": "Vodafone"
+  },
+  "walt_io": {
+   "first_seen": "2026-12-15",
+   "name": "Walt.io"
+  },
+  "whatnot": {
+   "first_seen": "2026-12-15",
+   "name": "Whatnot"
+  },
+  "wolt": {
+   "first_seen": "2026-12-15",
+   "name": "Wolt"
+  },
+  "xp_inc_vdp": {
+   "first_seen": "2026-12-15",
+   "name": "XP Inc Vulnerability Disclosure"
+  },
+  "zooplus": {
+   "first_seen": "2026-12-15",
+   "name": "Zooplus"
+  }
+ },
+ "yeswehack": {
+  "atg-public-bug-bounty-program": {
+   "first_seen": "2026-12-15",
+   "name": "ATG Public Bug Bounty Program"
+  },
+  "bookbeat": {
+   "first_seen": "2026-12-15",
+   "name": "BookBeat"
+  },
+  "boursobank-bug-bounty-program": {
+   "first_seen": "2026-12-15",
+   "name": "BoursoBank Bug Bounty Program"
+  },
+  "bug-bounty-program-blablacar": {
+   "first_seen": "2026-12-15",
+   "name": "Bug Bounty Program - BlaBlaCar"
+  },
+  "cyberghost-bug-bounty-program": {
+   "first_seen": "2026-12-15",
+   "name": "CyberGhost - Bug Bounty Program"
+  },
+  "dana-bug-bounty-program": {
+   "first_seen": "2026-12-15",
+   "name": "DANA Bug Bounty Program"
+  },
+  "datadome-bot-bounty": {
+   "first_seen": "2026-12-15",
+   "name": "DataDome Bot Bounty"
+  },
+  "datadome-bug-bounty": {
+   "first_seen": "2026-12-15",
+   "name": "DataDome Bug Bounty"
+  },
+  "decathlon": {
+   "first_seen": "2026-12-15",
+   "name": "DECATHLON"
+  },
+  "doctolib-public-bug-bounty-program": {
+   "first_seen": "2026-12-15",
+   "name": "Doctolib"
+  },
+  "dojo": {
+   "first_seen": "2026-12-15",
+   "name": "YesWeHack Dojo"
+  },
+  "dossier-medical-partage-program": {
+   "first_seen": "2026-12-15",
+   "name": "Dossier Medical Partag\u00e9 Bug Bounty Program"
+  },
+  "expressvpn-bug-bounty-program": {
+   "first_seen": "2026-12-15",
+   "name": "ExpressVPN - Bug Bounty Program"
+  },
+  "ezviz-bug-bounty-program": {
+   "first_seen": "2026-12-15",
+   "name": "Ezviz - Bug Bounty Program"
+  },
+  "govtech-vulnerability-disclosure-programme-policy": {
+   "first_seen": "2026-12-15",
+   "name": "GovTech - Vulnerability Disclosure Programme"
+  },
+  "grw-trading-fze-bug-bounty-program": {
+   "first_seen": "2026-12-15",
+   "name": "GRW Trading FZE - Open Bug Bounty Program"
+  },
+  "harman-international-public-bug-bounty": {
+   "first_seen": "2026-12-15",
+   "name": "Harman International Lifestyle Products & Services"
+  },
+  "harman-international-web-applications": {
+   "first_seen": "2026-12-15",
+   "name": "HARMAN International - Web Applications"
+  },
+  "infomaniak-bug-bounty-program": {
+   "first_seen": "2026-12-15",
+   "name": "Infomaniak Bug Bounty program"
+  },
+  "kiteworks-public-bug-bounty-program-1": {
+   "first_seen": "2026-12-15",
+   "name": "Kiteworks Public Bug Bounty Program"
+  },
+  "louis-vuitton-malletier-public-bug-bounty-program": {
+   "first_seen": "2026-12-15",
+   "name": "Louis Vuitton Malletier - Public Bug Bounty Program"
+  },
+  "mediamarktsaturn-bug-bounty-program": {
+   "first_seen": "2026-12-15",
+   "name": "MediaMarktSaturn Bug Bounty Program"
+  },
+  "mon-espace-sante-mes": {
+   "first_seen": "2026-12-15",
+   "name": "Mon Espace Sant\u00e9 (MES)"
+  },
+  "moneybox-bug-bounty": {
+   "first_seen": "2026-12-15",
+   "name": "Moneybox Bug Bounty"
+  },
+  "onedoc-sa-bug-bounty-program": {
+   "first_seen": "2026-12-15",
+   "name": "OneDoc"
+  },
+  "otto-de-bug-bounty": {
+   "first_seen": "2026-12-15",
+   "name": "OTTO.DE Bug Bounty"
+  },
+  "outscale": {
+   "first_seen": "2026-12-15",
+   "name": "3DS OUTSCALE"
+  },
+  "pine-labs-bug-bounty-program": {
+   "first_seen": "2026-12-15",
+   "name": "Pine Labs Bug Bounty Program"
+  },
+  "private-internet-access-bug-bounty-program": {
+   "first_seen": "2026-12-15",
+   "name": "Private Internet Access - Bug Bounty Program"
+  },
+  "programmes-de-primes-aux-bogues-du-gouvernement-du-quebec-cgcd": {
+   "first_seen": "2026-12-15",
+   "name": "Programme de prime aux bogues du Gouvernement du Qu\u00e9bec"
+  },
+  "sante-publique-france-bugbounty-public-program": {
+   "first_seen": "2026-12-15",
+   "name": "Sant\u00e9 Publique France Bug Bounty Program"
+  },
+  "swapcard": {
+   "first_seen": "2026-12-15",
+   "name": "Swapcard"
+  },
+  "swiss-post": {
+   "first_seen": "2026-12-15",
+   "name": "Swiss Post"
+  },
+  "swiss-post-evoting": {
+   "first_seen": "2026-12-15",
+   "name": "Swiss Post - E-Voting"
+  },
+  "teamviewer-bounty-program": {
+   "first_seen": "2026-12-15",
+   "name": "TeamViewer - Bounty Program"
+  },
+  "telenor-sweden-public-bug-bounty-program": {
+   "first_seen": "2026-12-15",
+   "name": "Telenor Sweden Public Bug Bounty Program"
+  },
+  "tencent-bug-bounty-program": {
+   "first_seen": "2026-12-15",
+   "name": "Tencent Bug Bounty Program"
+  },
+  "toom-baumarkt-gmbh-bug-bounty-program": {
+   "first_seen": "2026-12-15",
+   "name": "toom Baumarkt GmbH - Webshop"
+  },
+  "vfs-global-bug-bounty-program": {
+   "first_seen": "2026-12-15",
+   "name": "VFS Global Bug Bounty Program"
+  },
+  "vidaxl-services-open-bug-bounty-program": {
+   "first_seen": "2026-12-15",
+   "name": "vidaXL Services - Open Bug Bounty Program"
+  },
+  "vincisa-public-program": {
+   "first_seen": "2026-12-15",
+   "name": "VINCI SA - Public program"
+  },
+  "zecible-public-bug-bounty-program": {
+   "first_seen": "2026-12-15",
+   "name": "ZECIBLE PUBLIC BUG BOUNTY PROGRAM"
+  }
+ }
+}

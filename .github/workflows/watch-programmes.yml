@@ -1,0 +1,83 @@
+# New-programme watch: the radar with no agent in it.
+#
+# Why it lives here: this repository is public, so its scheduled jobs actually start (the private estate repository's
+# jobs fail before their first step because its Actions minutes are exhausted), and this is the repository that holds
+# the recon workflow a new programme would be handed to, so the dispatch needs no second credential.
+#
+# What it does: reads the platforms' public listings, diffs them against `_state/programme-baseline.json` committed
+# here, and writes `_state/programme-watch-report.md`. The baseline in git IS the state; nothing depends on an agent.
+#
+# What it will not do: add a login for a platform whose listing needs one (those are recorded as NOT READABLE with the
+# status they returned, never as "nothing new"), commit when nothing is new, or dispatch a recon against a target it
+# cannot name - a public listing carries programme handles, and the domains live in the scope behind a membership.
+
+name: watch-programmes
+
+on:
+  schedule:
+    - cron: "10 5 * * *"      # daily, 05:10 UTC = 07:10 Cairo
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: watch-programmes
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the estate
+        uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Prove the watcher is here
+        run: |
+          set -eu
+          test -s scripts/watch-new-programmes.py || { echo "::error::scripts/watch-new-programmes.py is missing or empty, so nothing would be read"; exit 1; }
+
+      - name: Read the listings and diff against the committed baseline
+        id: watch
+        env:
+          RECON_WORKFLOW: zero-track-hunter.yml
+        run: |
+          set +e
+          python3 scripts/watch-new-programmes.py | tee /tmp/watch.log
+          code=${PIPESTATUS[0]}
+          echo "exit=$code" >> "$GITHUB_OUTPUT"
+          {
+            echo "### New-programme watch"
+            echo '```'
+            cat /tmp/watch.log
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$code" = "2" ] || [ "$code" = "12" ]; then
+            echo "::warning::at least one source could not be read; see the step summary. That is not the same as nothing new."
+          fi
+          if [ "$code" != "0" ] && [ "$code" != "2" ] && [ "$code" != "10" ] && [ "$code" != "12" ]; then
+            echo "::error::the watcher exited $code, which is not one of its documented codes, so this run proves nothing"
+            exit 1
+          fi
+
+      - name: Commit the baseline and the report when something is new
+        if: steps.watch.outputs.exit == '10' || steps.watch.outputs.exit == '12'
+        run: |
+          set -eu
+          git config user.name "watch-programmes"
+          git config user.email "watch-programmes@users.noreply.github.com"
+          git add _state/programme-baseline.json _state/programme-watch-report.md
+          if git diff --cached --quiet; then
+            echo "::error::the watcher said it found something new and the tree did not change; a finding with no commit is not a record"
+            exit 1
+          fi
+          printf '%s\n\n%s\n' \
+            "watch: new programme(s) recorded" \
+            "Claims: none - written by the scheduled watcher from _state/programme-watch-report.md; its content is the lines that file carries." > /tmp/commit-msg.txt
+          git commit -F /tmp/commit-msg.txt
+          git push
