@@ -270,16 +270,61 @@ asn_skip = text("meta/asn_skipped_reason.txt").strip()
 if asn_skip:
     flags.append(f"ℹ️ **ASN/CIDR discovery degraded**: {asn_skip}")
 
-# Three numbers about one fact, and they disagreed on a real run: DNS-confirmed 0,
-# total confirmed 6, live hosts 12, with resolved.txt empty. Say it, rather than
-# letting the reader pick the one they prefer.
+# Two counts of the SAME population can disagree and that is a real defect: names the
+# scanner produced, against names DNS confirmed. That comparison stays red.
+#
+# A count of names against a count of URLs is not a disagreement, and calling it one made
+# a red that is guaranteed on any target without DNS: on 2026-12-15 the funnel read
+# "resolved.txt is empty while all_subs.txt reports 6 and live.txt 14" as three numbers
+# about one fact, when live.txt holds IP:port URLs (hostnames=2 ip_urls=2 promoted by port
+# enrichment) and resolved.txt holds DNS names. A red that is always on is a red nobody
+# reads, so the two populations are reported side by side and named as different.
 if counts["resolved"] == 0 and (counts["all_subs"] or 0) > 0:
     flags.append("🔴 **Subdomain counts disagree**: `subdomains/resolved.txt` is empty "
-                 "while `subdomains/all_subs.txt` reports %d and `live/live.txt` %d. "
-                 "The resolved count comes from dnsx in this run; the other two come "
-                 "from files another stage wrote. Do not read any of the three as the "
-                 "surface of this target until they agree."
-                 % (counts["all_subs"], counts["live"] or 0))
+                 "while `subdomains/all_subs.txt` reports %d. Both count DNS names, so "
+                 "this is a real disagreement - do not read either as the surface of "
+                 "this target until they agree."
+                 % counts["all_subs"])
+live_names = text("meta/live_hostname_urls.txt").strip()
+if (counts["resolved"] or 0) == 0 and (counts["live"] or 0) > 0:
+    flags.append("ℹ️ **%d live URLs, 0 DNS-confirmed names**: these are two populations, "
+                 "not two numbers about one fact - `live/live.txt` holds URLs (including "
+                 "IP:port entries promoted by port enrichment), `subdomains/resolved.txt` "
+                 "holds names DNS answered for. On a target addressed by IP the second is "
+                 "expected to be empty, and that is not a stage disagreeing with itself."
+                 % (counts["live"] or 0))
+
+# THE FILE THAT WAS COUNTED AND THEN EMPTIED. On 2026-12-15 `urls/all.txt` held 661 URLs
+# at collection (its own phase record says so) and 0 when this report ran; the artifact
+# shows it at 0 bytes with every per-source file beside it intact. The funnel reported the
+# zero truthfully and could not say the file had been emptied, which is the difference
+# between "collection found nothing" and "collection's output was lost". Named here.
+_collected = None
+try:
+    import json as _json
+    _ph = _json.load(open(os.path.join(rd, "meta", "phases", "url_collection.json")))
+    _m = re.search(r"urls=(\d+)", str(_ph.get("detail", "")))
+    _collected = int(_m.group(1)) if _m else None
+except Exception:
+    _collected = None
+if (counts["urls"] or 0) == 0:
+    _sources = []
+    for _name in ("katana.txt", "katana_priority.txt", "wayback.txt", "gau.txt", "priority_high.txt"):
+        _p = os.path.join(rd, "urls", _name)
+        try:
+            if os.path.getsize(_p) > 0:
+                _sources.append(_name)
+        except OSError:
+            pass
+    if _sources:
+        flags.append("🔴 **urls/all.txt was emptied after collection**: the collection "
+                     "stage recorded %s URL(s) and the file holds 0 now, while these "
+                     "per-source files beside it are intact: %s. The zero in the funnel "
+                     "is real and it is not a collection failure - the merged file lost "
+                     "its contents after it was counted. Find the writer before reading "
+                     "any URL-stage zero as a finding."
+                     % (_collected if _collected is not None else "an unknown number of",
+                        ", ".join(_sources)))
 if s2 == "🔴":
     flags.append("🔴 **DNS resolution collapse**: candidates existed but none resolved. Historically caused by a dnsx `-l <file>` hang (fixed by switching to stdin piping) - if this fires again, check `logs/dnsx.log` for a NEW cause, don't assume it's the same one.")
 if s5 == "🔴":
