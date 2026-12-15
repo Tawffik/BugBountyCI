@@ -347,6 +347,11 @@ as it can be closed from this repository.
   whose tree produced the pin; a later publish appends to the history and never drops an entry. That is
   what makes an older `bbci_commit` answerable at all.
 
+  A commit that came *after* a pin has no entry, and that is by design rather than a gap: commits that
+  do not change the authority are not pins. A consumer that recorded such a commit resolves by
+  `by_sha256` using the copy it holds, which is stable across every commit that did not change the
+  authority. So both identifiers a consumer can hold are answerable, and neither answer is a guess.
+
   `scripts/publish_scope_hash.py --check` fails CI when `current` no longer matches the records (it
   compares against `current`, not `HEAD`: in CI the checkout is a merge commit that will never be a
   pin). `scripts/check_scope_pin.py` compares a run's provisioned authority against `current`: a copy
