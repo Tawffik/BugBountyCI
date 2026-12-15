@@ -77,6 +77,17 @@ def verdict(host, scope=None, inputs=INPUTS, published=None):
     if s["status"] != "ALLOWED":
         for c in COLS:
             row["cols"][c] = "UNKNOWN"
+        # One vocabulary for one state. `check_lanes.explain()` already distinguishes the reasons a host is
+        # refused - excluded by the programme, a programme approved with no recorded pattern, no programme at all -
+        # and this page used to re-derive its own words for the same facts, so okx read CONFIGURATION DEFECT at the
+        # gate and UNCONFIRMED here. The reason is taken from the gate; only the published row is added on top.
+        _allow, _deny = cl.load(scope)
+        _x = cl.explain(host, _allow, _deny, scope)
+        if _x["kind"] == "config-defect":
+            s["state"] = "config_defect"
+            row["verdict"] = "KILL"
+            row["why"].append(_x["reason"])
+            return row
         pub = published_for(host, published)
         if pub is None:
             s["state"] = "unconfirmed"
@@ -87,14 +98,22 @@ def verdict(host, scope=None, inputs=INPUTS, published=None):
             row["verdict"] = "KILL"
             row["why"].append("program published scope excludes it")
         else:
-            s.update({"status": "ALLOWED", "program": pub.get("program"), "evidence": "policy_page_read",
-                      "rps": pub.get("rate_limit_rps"), "headers": [], "pub_source": pub["source"], "rules_read": bool(pub.get("rules_read"))})
-            if not s["rules_read"]:
-                row["why"].append("program rules page not read (rate limit, automation, accounts)")
+            # This branch used to set the status back to ALLOWED whenever the published scope file said
+            # `in_scope: true`, and that allow-path is the defect this page carried: on 2026-12-15
+            # `check_lanes.py --host gitlab.com` refused with "no programme in the authority names this host or a
+            # parent of it" while `zt.py verdict gitlab.com` printed ALLOWED gitlab-h1, because the published file
+            # held a 2026-12-03 row for a programme the authority carries as approved: false, in_scope: [].
+            # The same allow-path was removed from the gate on 2026-12-11 (check_lanes.py:42-50) and left standing
+            # here. A page that can overturn the gate is the defect whatever the data says that day, so the status
+            # does not move: the disagreement is printed, and the verdict is KILL.
+            s["state"] = "denied_by_authority"
+            row["verdict"] = "KILL"
+            row["why"].append("the authority does not name this host or a parent of it")
+            row["why"].append("the published scope page names it in scope (%s, as of %s) and the authority does "
+                              "not: the page cannot overturn the gate" % (pub.get("source"), pub.get("as_of")))
             for c in COLS:
                 row["cols"][c] = "UNKNOWN"
-        if s["status"] != "ALLOWED":
-            return row
+        return row
     inp = inputs_for(s["program"], inputs)
     for c in COLS:
         v = inp.get(c)
@@ -120,7 +139,9 @@ def verdict(host, scope=None, inputs=INPUTS, published=None):
 def line(r):
     s = r["scope"]
     if s["status"] != "ALLOWED":
-        sc = {"unconfirmed": "UNCONFIRMED", "out_of_program": "OUT-OF-PROGRAM"}[s["state"]]
+        sc = {"unconfirmed": "UNCONFIRMED", "out_of_program": "OUT-OF-PROGRAM",
+              "denied_by_authority": "DENIED-BY-AUTHORITY",
+              "config_defect": "CONFIG-DEFECT"}[s["state"]]
     else:
         sc = ("ALLOWED " if s.get("evidence") == "policy_page_read" else "UNVERIFIED ") + str(s["program"]) + (" rps=%s" % s["rps"] if s.get("rps") else "")
     cols = " | ".join("%s=%s" % (c, (r["cols"][c].get("verdict") if isinstance(r["cols"][c], dict) else r["cols"][c])) for c in COLS)
@@ -139,6 +160,12 @@ def _ar(w):
         return "قواعد البرنامج (الحد، الأتمتة، الحسابات) لم تُقرأ"
     if w.startswith("program published scope excludes"):
         return "نطاق البرنامج المنشور لا يشمله"
+    if w.startswith("CONFIGURATION DEFECT"):
+        return "عيب عندنا مش رفض نطاق: البرنامج موافَق عليه ومفيش مضيفين مسجّلين ليه"
+    if w.startswith("the authority does not name this host"):
+        return "السلطة لا تسمّي هذا المضيف ولا أبًا له"
+    if w.startswith("the published scope page names it in scope"):
+        return "صفحة النطاق المنشورة تسمّيه، والسلطة لا: الصفحة لا تُلغي البوابة"
     if w.startswith("program policy page not read"):
         return "صفحة سياسة البرنامج لم تُقرأ"
     if w.startswith("adversarial verdict: dead"):
@@ -160,7 +187,9 @@ def page(rows):
         s = r["scope"]
         if s["status"] != "ALLOWED":
             sc = {"unconfirmed": "غير مؤكد: لم تُسجَّل صفحة نطاق البرنامج",
-                  "out_of_program": "خارج نطاق البرنامج"}[s["state"]]
+                  "out_of_program": "خارج نطاق البرنامج",
+                  "denied_by_authority": "مرفوض: السلطة لا تسمّي هذا المضيف، وصفحة البرنامج لا تُلغي البوابة",
+                  "config_defect": "عيب عندنا: البرنامج موافَق عليه ومفيش مضيفين مسجّلين - مش رفض نطاق"}[s["state"]]
         elif s.get("evidence") != "policy_page_read":
             sc = "غير مؤكد: %s (صفحة السياسة لم تُقرأ)" % s["program"]
         else:

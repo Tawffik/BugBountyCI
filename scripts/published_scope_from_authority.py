@@ -67,6 +67,13 @@ def rows_from_authority(doc):
         enabled = prog.get("in_scope") or []
         if not enabled:
             warnings.append(f"{program}: live with no enabled pattern, so it contributes no in_scope row")
+        # `rules_read` is what recon_stage requires before it allows a host, so it may only be true when the
+        # authority says the programme's terms were read. Until 2026-12-15 it was stamped true on every row, and
+        # the authority carries `bbci-measurement` with evidence `legacy_label_copied_unverified` - nine hosts
+        # whose terms nobody read, published as if they had been, and a verdict page reading them as
+        # policy_page_read. A generated field that asserts something the input does not say is the same defect as
+        # a hand-written one.
+        rules_read = (prog.get("evidence") == "policy_page_read")
         for entry in enabled:
             rows.append({
                 "host": entry.get("pattern"),
@@ -74,7 +81,8 @@ def rows_from_authority(doc):
                 "in_scope": True,
                 "source": source,
                 "as_of": as_of,
-                "rules_read": True,
+                "rules_read": rules_read,
+                "evidence": prog.get("evidence") or "",
                 "rate_limit_rps": rps,
                 "note": entry.get("note") or "enabled pattern from the authority",
             })
@@ -85,7 +93,8 @@ def rows_from_authority(doc):
                 "in_scope": False,
                 "source": source,
                 "as_of": as_of,
-                "rules_read": True,
+                "rules_read": rules_read,
+                "evidence": prog.get("evidence") or "",
                 "rate_limit_rps": rps,
                 "note": entry.get("note") or "deny entry from the authority",
             })
@@ -108,8 +117,14 @@ def validate(rows):
                 problems.append(f"{where}: in_scope but no source, so recon_stage would ignore it")
             if not r.get("as_of"):
                 problems.append(f"{where}: in_scope but no as_of, so recon_stage would ignore it")
-            if r.get("rules_read") is not True:
-                problems.append(f"{where}: in_scope but rules_read is not true")
+            if not isinstance(r.get("rules_read"), bool):
+                problems.append(f"{where}: rules_read is not a boolean")
+            # in_scope with rules_read false is a real state, not a defect: the host is published in scope and the
+            # terms were never read, so recon_stage must skip it and say why. What is a defect is rules_read true
+            # on a row whose programme evidence is not a policy page read - the generator would be asserting what
+            # it was never told.
+            if r.get("rules_read") is True and r.get("evidence") not in ("policy_page_read",):
+                problems.append(f"{where}: rules_read is true and the programme evidence is {r.get('evidence')!r}")
     return problems
 
 

@@ -32,11 +32,30 @@ def test_published_scope_cannot_allow_a_host_the_authority_refuses():
     assert "DENY host gitlab.com" in out
 
 
-def test_provenance_is_reported_and_not_honoured():
-    rc, out = run("--provenance")
+def test_provenance_is_reported_and_not_honoured(tmp_path):
+    """A published row the authority refuses is printed, and is still refused.
+
+    This read the committed published_scope.yaml until 2026-12-15 and found gitlab there, which was the point:
+    the file was hand-maintained and carried a row for a programme the authority holds as not approved. That file
+    is generated from the authority now, so it can no longer carry one, and an assertion that needs a stale row to
+    exist is a test that disappears with the data. The fixture carries the row instead, and the two things the
+    test is for are both pinned: the report names the host, and the gate still refuses it.
+    """
+    import shutil
+    d = tmp_path / "scope"
+    d.mkdir()
+    shutil.copy(os.path.join(os.environ["BB_SCOPE_DATA"], "authoritative_scope.yaml"),
+                d / "authoritative_scope.yaml")
+    (d / "published_scope.yaml").write_text(
+        "hosts:\n - {host: gitlab.com, program: gitlab-h1, in_scope: true, source: 'https://x.invalid', "
+        "as_of: '2026-12-03', rules_read: true}\n", encoding="utf-8")
+    rc, out = run("--provenance", "--scope", str(d / "authoritative_scope.yaml"))
     assert rc == 0, out
     assert "PROVENANCE-ONLY gitlab.com" in out, out
     assert "not allowed" in out
+    rc, out = run("--host", "gitlab.com", "--scope", str(d / "authoritative_scope.yaml"))
+    assert rc == 1, out
+    assert "DENY host gitlab.com" in out, out
 
 
 def test_self_check_passes():
