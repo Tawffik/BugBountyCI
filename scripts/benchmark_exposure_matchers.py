@@ -23,6 +23,9 @@ TRUE_POS = [
     ("/openapi.json", '{"openapi":"3.0.0","info":{"title":"x"},"paths":{}}'),
     ("/docker-compose.yml", "version: '3'\nservices:\n  web:\n    image: nginx\n"),
     ("/config.properties", "jdbc:mysql://db:3306/app\npassword=supersecretvalue\n"),
+    ("/metrics", "# HELP http_requests_total Total requests\n# TYPE http_requests_total counter\nhttp_requests_total{code=\"200\"} 41\n"),
+    ("/ftp/legal.md", "# Legal Information\n\nThe terms of use for this service.\n"),
+
 ]
 TRUE_NEG = [
     ("/.env", "<!DOCTYPE html><html><div id='root'></div></html>"),
@@ -30,6 +33,9 @@ TRUE_NEG = [
     ("/actuator/env", "<!DOCTYPE html><html>SPA</html>"),
     ("/app.js.map", "<!DOCTYPE html><html>catch-all</html>"),
     ("/.env", "API_KEY=YOUR_API_KEY_HERE\n"),  # placeholder
+    ("/metrics", "<!DOCTYPE html><html><head><title>app</title></head><body><div id=\"root\"></div></body></html>"),
+    ("/ftp/legal.md", "<!DOCTYPE html><html><body><div id=\"app\"></div></body></html>"),
+
 ]
 
 

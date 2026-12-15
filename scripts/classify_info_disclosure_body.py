@@ -68,6 +68,12 @@ _ACTUATOR_ENV = re.compile(
 )
 _ACTUATOR_LINKS = re.compile(r'"_links"\s*:\s*\{[\s\S]{0,400}"self"', re.I)
 _DIR_LISTING = re.compile(r"(Index of /|<title>\s*Index of)", re.I)
+# Prometheus exposition format: a metrics endpoint answering with counters and gauges is a
+# finding nobody in this pipeline used to name, even when the bytes were collected.
+_METRICS = re.compile(r"^#\s*(HELP|TYPE)\s+[a-zA-Z_:][a-zA-Z0-9_:]*", re.M)
+_METRIC_SAMPLE = re.compile(r"^[a-zA-Z_:][a-zA-Z0-9_:]*\{[^}]*\}\s+[-+0-9.eE]+|^[a-zA-Z_:][a-zA-Z0-9_:]*\s+[-+0-9.eE]+$", re.M)
+# A served document that is not HTML: markdown or plain text at a path that should not serve it.
+_MARKDOWN = re.compile(r"^(#{1,6}\s+\S|\s*[-*]\s+\S)", re.M)
 _SOURCE_MAP = re.compile(r'("version"\s*:\s*3|"sources"\s*:\s*\[|"mappings"\s*:)', re.I)
 
 _FIREBASE = re.compile(r"apiKey\s*[:=]|firebaseConfig|firebaseio\.com|measurementId", re.I)
@@ -204,6 +210,24 @@ def classify_fixed_path_body(
             return _result("INCONCLUSIVE", "low", reasons + ["actuator_index_not_env"], family)
         return _result("MALFORMED", "low", reasons + ["not_actuator_env"], family)
 
+    if family == "metrics":
+        if _SPA.search(sample) and not _METRICS.search(sample):
+            return _result("SPA_CATCHALL", "medium", reasons + ["html_not_metrics"], family)
+        if _METRICS.search(sample):
+            n = len(_METRIC_SAMPLE.findall(sample))
+            return _result("CONTENT_SUPPORTED", "medium",
+                           reasons + ["prometheus_exposition_format", f"metric_samples={n}"], family)
+        return _result("MALFORMED", "low", reasons + ["not_prometheus_exposition"], family)
+
+    if family == "static_doc":
+        if _SPA.search(sample) or "<html" in sample.lower():
+            return _result("SPA_CATCHALL", "medium", reasons + ["html_not_a_served_document"], family)
+        if _MARKDOWN.search(sample) or (content_type and content_type.startswith(("text/plain", "text/markdown"))):
+            return _result("CONTENT_SUPPORTED", "low",
+                           reasons + ["served_document_not_html", "LEAD only - content is readable"],
+                           family)
+        return _result("INCONCLUSIVE", "low", reasons + ["document_unclear"], family)
+
     if family == "dir_listing":
         if _DIR_LISTING.search(sample):
             return _result("CONTENT_SUPPORTED", "medium", reasons + ["directory_listing_marker"], family)
@@ -290,6 +314,10 @@ def _path_family(path: str) -> str:
         return "aws"
     if "/.env" in path or path.endswith(".env") or ".env." in path:
         return "env"
+    if path_l.rstrip("/").endswith("/metrics") or "/metrics" in path_l or "prometheus" in path_l:
+        return "metrics"
+    if path_l.endswith((".md", ".markdown", ".txt", ".log")):
+        return "static_doc"
     if any(x in path for x in (".sql", ".zip", ".tar", ".bak", "backup", "dump")):
         return "backup"
     if any(
