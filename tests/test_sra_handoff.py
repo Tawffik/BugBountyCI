@@ -41,3 +41,39 @@ def urlparse_path(doc):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SraHandoffAbsence(unittest.TestCase):
+    def test_no_target_writes_no_handoff(self):
+        """Until 2026-12-15 this wrote primary_host "unknown", hosts ["unknown"] and exited 0."""
+        td = tempfile.mkdtemp()
+        os.makedirs(os.path.join(td, "meta"))
+        rc = subprocess.call([sys.executable, os.path.join(ROOT, "scripts", "export_sra_handoff.py"),
+                              "--results-dir", td])
+        self.assertEqual(rc, 1)
+        self.assertFalse(os.path.exists(os.path.join(td, "meta", "sra_handoff.json")))
+
+    def test_a_stale_handoff_is_removed_when_the_run_cannot_describe_itself(self):
+        td = tempfile.mkdtemp()
+        os.makedirs(os.path.join(td, "meta"))
+        stale = os.path.join(td, "meta", "sra_handoff.json")
+        with open(stale, "w") as f:
+            f.write('{"schema": "bugbountyci.sra_handoff.v1"}')
+        subprocess.call([sys.executable, os.path.join(ROOT, "scripts", "export_sra_handoff.py"),
+                         "--results-dir", td])
+        self.assertFalse(os.path.exists(stale))
+
+    def test_a_capped_list_says_it_was_capped(self):
+        td = tempfile.mkdtemp()
+        os.makedirs(os.path.join(td, "meta"))
+        with open(os.path.join(td, "meta", "recon_export.json"), "w") as f:
+            json.dump({"target": "example.com", "run_id": "t1"}, f)
+        with open(os.path.join(td, "meta", "hosts.jsonl"), "w") as f:
+            for i in range(520):
+                f.write(json.dumps({"host": "h%03d.example.com" % i}) + "\n")
+        rc = subprocess.call([sys.executable, os.path.join(ROOT, "scripts", "export_sra_handoff.py"),
+                              "--results-dir", td])
+        self.assertEqual(rc, 0)
+        doc = json.load(open(os.path.join(td, "meta", "sra_handoff.json")))
+        self.assertEqual(len(doc["hosts"]), 500)
+        self.assertTrue(any("hosts capped at 500 of" in l for l in doc["limitations"]), doc["limitations"])

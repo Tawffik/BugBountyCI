@@ -23,6 +23,12 @@ import os
 import re
 from urllib.parse import urlparse
 
+# Display caps. Each one is reported in `limitations` when it bites, so a capped list never looks complete.
+HOST_CAP = 500
+TECH_CAP = 100
+ENDPOINT_CAP = 400
+URL_CAP = 200
+
 
 def _load_json(path: str):
     if not os.path.isfile(path):
@@ -73,10 +79,15 @@ def build_handoff(results_dir: str) -> dict:
     tp = _load_json(os.path.join(rd, "meta", "target_profile.json")) or {}
     eh = _load_json(os.path.join(rd, "meta", "engine_health.json")) or {}
 
-    target = (
-        str(rexp.get("target") or tp.get("target") or "").strip()
-        or "unknown"
-    )
+    target = str(rexp.get("target") or tp.get("target") or "").strip()
+    if not target:
+        # Until 2026-12-15 this fell back to the string "unknown", wrote a document whose primary_host was
+        # that placeholder and whose hosts list was ["unknown"], and exited 0 with contract_ok=True. A
+        # consumer cannot tell that from a real recon result, and the run that produced it looked fine.
+        # An absent handoff is a state the pipeline can name; a fabricated one is not.
+        raise ValueError(
+            "no target in meta/recon_export.json or meta/target_profile.json: the projection has nothing "
+            "to describe, so no handoff is written (absent, not a placeholder)")
     run_id = str(rexp.get("run_id") or tp.get("run_id") or "").strip()
 
     hosts: list[str] = []
@@ -170,19 +181,34 @@ def build_handoff(results_dir: str) -> dict:
     ) or {}
     secret_n = len(sc.get("candidates") or [])
 
+    # The caps are a display budget. Until 2026-12-15 nothing in the document said a list had been cut,
+    # so a consumer could not tell 500 hosts from the whole estate. The schema has one channel for this
+    # (limitations, maxItems 20), so the cap lines go first and the health flags follow.
+    techs = list(dict.fromkeys(technologies))
+    caps = []
+    if len(hosts) > HOST_CAP:
+        caps.append("hosts capped at %d of %d" % (HOST_CAP, len(hosts)))
+    if len(techs) > TECH_CAP:
+        caps.append("technologies capped at %d of %d" % (TECH_CAP, len(techs)))
+    if len(endpoints) > ENDPOINT_CAP:
+        caps.append("endpoints capped at %d of %d" % (ENDPOINT_CAP, len(endpoints)))
+    if len(urls) > URL_CAP:
+        caps.append("urls capped at %d of %d" % (URL_CAP, len(urls)))
+    limitations = (caps + list(eh.get("flags") or []))[:20]
+
     handoff = {
         "schema": "bugbountyci.sra_handoff.v1",
         "recon_id": run_id or f"bbci-{target}",
         "source": "bugbountyci.recon_export.v1",
         "primary_host": target,
-        "hosts": hosts[:500],
-        "technologies": list(dict.fromkeys(technologies))[:100],
-        "endpoints": endpoints[:400],
-        "urls": urls[:200],
+        "hosts": hosts[:HOST_CAP],
+        "technologies": techs[:TECH_CAP],
+        "endpoints": endpoints[:ENDPOINT_CAP],
+        "urls": urls[:URL_CAP],
         "actors": [],
         "resources": [],
         "engine_health_overall": eh.get("overall"),
-        "limitations": list(eh.get("flags") or [])[:20],
+        "limitations": limitations,
         "boundary": "BugBountyCI producer projection only; not SRA reasoning",
         "bbci_artifacts": {
             "recon_export": "meta/recon_export.json",
@@ -218,7 +244,14 @@ def main(argv=None) -> int:
     ap.add_argument("--results-dir", required=True)
     args = ap.parse_args(argv)
     rd = args.results_dir
-    doc = build_handoff(rd)
+    try:
+        doc = build_handoff(rd)
+    except ValueError as ex:
+        out = os.path.join(rd, "meta", "sra_handoff.json")
+        if os.path.exists(out):
+            os.remove(out)
+        print(f"❌ sra_handoff not written: {ex}")
+        return 1
     out = os.path.join(rd, "meta", "sra_handoff.json")
     os.makedirs(os.path.dirname(out), exist_ok=True)
     with open(out, "w") as f:

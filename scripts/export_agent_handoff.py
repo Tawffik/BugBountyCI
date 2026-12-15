@@ -28,6 +28,8 @@ PHASE_MAP = {"OK": "OK", "SUCCESS": "OK", "PASS": "OK", "PASSED": "OK", "EMPTY_V
              "PARTIAL": "PARTIAL", "ERROR": "ERROR", "FAILED": "ERROR", "FAIL": "ERROR",
              "NOT_RUN": "NOT_RUN", "SKIPPED": "NOT_RUN"}
 
+ASSET_CAP = 500
+
 LEAD_CANDIDATES = (
     "extracted/triage/leads.jsonl",
     "triage/leads.jsonl",
@@ -131,22 +133,48 @@ def build(results: Path, target: str, platform: str, program: str,
     leads = list(deduped.values())
 
     asset_path = find_first(results, ASSET_CANDIDATES)
+    today = datetime.now(timezone.utc).date().isoformat()
+
+    def in_scope(host: str) -> bool:
+        return bool(host and scope_file and scope_file.exists() and host_matches_scope(host, scope_file))
+
+    # A lead's host is an asset, and it is written FIRST, before the live list fills the cap.
+    # Until 2026-12-15 the cap was applied to the live list alone, so a lead on the 651st host of a
+    # 700-host run arrived at the consumer with no `host` at all - unactionable, and indistinguishable
+    # from a producer that never set one. The cap is a display budget; it may not cost a lead its host.
     assets = []
     seen = set()
+    for lead in leads:
+        host = lead.get("host") or ""
+        if not host or host in seen or not in_scope(host):
+            continue
+        seen.add(host)
+        assets.append({
+            "host": host,
+            "source": "leads",
+            "first_seen": today,
+            "scope_status": "in_scope",
+        })
+    lead_hosts = len(seen)
+
+    # Every distinct host in the file is COUNTED, whether or not it fits under the cap, so the
+    # truncation can be reported instead of looking like the whole inventory.
+    available = lead_hosts
     if asset_path:
         for line in asset_path.read_text(encoding="utf-8", errors="replace").splitlines():
             host = line.strip().split()[0] if line.strip() else ""
             if not host or host in seen:
                 continue
             seen.add(host)
+            available += 1
+            if len(assets) >= ASSET_CAP:
+                continue
             assets.append({
                 "host": host,
                 "source": str(asset_path.name),
-                "first_seen": datetime.now(timezone.utc).date().isoformat(),
-                "scope_status": "in_scope" if scope_file and host_matches_scope(host, scope_file) else "unknown",
+                "first_seen": today,
+                "scope_status": "in_scope" if in_scope(host) else "unknown",
             })
-            if len(assets) >= 500:
-                break
 
     scope = []
     if scope_file and scope_file.exists():
@@ -155,6 +183,7 @@ def build(results: Path, target: str, platform: str, program: str,
 
     in_scope_hosts = {a["host"] for a in assets if a["scope_status"] == "in_scope"}
     evidence = []
+    scope_refused = 0
     for lead in leads:
         rel = lead.pop("_evidence_path", "")
         lead["evidence_ref"] = []
@@ -171,9 +200,15 @@ def build(results: Path, target: str, platform: str, program: str,
                 "status": "LEAD",
             })
             lead["evidence_ref"] = [ev_id]
-        # A lead may only point at a host that is in scope.
-        if lead.get("host") not in in_scope_hosts:
-            lead.pop("host", None)
+        # A lead may only point at a host that is in scope. When the host is refused, say so in
+        # the lead's own x block: a dropped key with no marker reads as "the producer had no host",
+        # and the consumer cannot tell a refusal from a gap.
+        if not lead.get("host"):
+            lead.pop("host", None)          # a producer that named no host has no host to keep
+        elif lead["host"] not in in_scope_hosts:
+            refused = lead.pop("host")
+            lead["x"]["scope_host_refused"] = refused
+            scope_refused += 1
 
     return {
         "schema_version": SCHEMA_VERSION,
@@ -200,6 +235,13 @@ def build(results: Path, target: str, platform: str, program: str,
             "phase_health": read_phase_health(results),
             "run_url": run_url,
             "artifact": str(results),
+            "x": {
+                "assets_available": available,
+                "assets_exported": len(assets),
+                "asset_cap": ASSET_CAP,
+                "assets_truncated": available > len(assets),
+                "leads_scope_refused": scope_refused,
+            },
         },
     }
 

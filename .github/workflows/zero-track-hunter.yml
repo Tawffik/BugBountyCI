@@ -6000,7 +6000,28 @@ jobs:
           mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" "export_handoff"
-          python3 scripts/export_agent_handoff.py             --results "results/${TIMESTAMP}"             --target "${TARGET}"             --out "agent-handoff/${TARGET}"             --scope-file scope.txt             --run-url "$RUN_URL"             || echo "⚠️ handoff export skipped/failed"
+          # The step is continue-on-error, so a failed export does not fail the run - but it may not
+          # report "done" either. Until 2026-12-15 the failure was echoed and the phase was then
+          # stated "done" unconditionally, so a run could finish green with no handoff in its
+          # artifact and nothing in meta/ saying so. The export's own exit code now decides the
+          # status written for the phase.
+          if python3 scripts/export_agent_handoff.py \
+               --results "results/${TIMESTAMP}" \
+               --target "${TARGET}" \
+               --out "agent-handoff/${TARGET}" \
+               --scope-file scope.txt \
+               --run-url "$RUN_URL"; then
+            if command -v write_phase_status >/dev/null 2>&1; then
+              write_phase_status "$RD" "export_handoff" "OK" "handoff written for ${TARGET}"
+            fi
+            echo "handoff export: written"
+          else
+            if command -v write_phase_status >/dev/null 2>&1; then
+              write_phase_status "$RD" "export_handoff" "ERROR" "export_agent_handoff.py failed; no handoff for this run"
+            fi
+            echo "::warning::handoff export failed: agent-handoff/${TARGET} is absent from this run"
+            echo "handoff export: failed"
+          fi
           # One row per run, counts only. The artifact carries the detail and expires in five days;
           # this row is what survives it. No host, no URL, no lead title, no evidence body.
           if [ -d "agent-handoff/${TARGET}" ]; then
