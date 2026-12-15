@@ -335,22 +335,35 @@ as it can be closed from this repository.
   }
   ```
 
-  Three lookups, and a consumer needs one of them: by the BugBountyCI commit it recorded
-  (`pins[commit]`), by the sha256 of the copy it holds (`pins[by_sha256[sha256]]`), or by "whatever is
-  current" (`pins[current]`). A commit that is not a key has **no attestation**, and that is a real
-  answer: the consumer says it could not measure rather than falling back to its own copy.
-  `publish_scope_hash.py --lookup <commit-or-sha256>` prints the entry and exits 2 when there is none,
-  which is the same "could not measure" state security-research-agent's `check_scope_pin.py` already
-  uses.
+  Entries are keyed by the authority's own sha256 and each carries its own identity: `records_ref`,
+  `built_on`, `authority_repo`, `authority_commit`, `bbci_commit` and `published_at`. A consumer looks up
+  by the sha256 of its copy, by `records_ref`, by `authority_commit`, by `bbci_commit`, or takes
+  `current`. A value that is not an index key has **no attestation**, and that is a real answer: the
+  consumer says it could not measure rather than falling back to its own copy.
+  `publish_scope_hash.py --lookup <value>` prints the entry and exits 2 when there is none, which is the
+  same "could not measure" state security-research-agent's `check_scope_pin.py` already uses.
 
-  `--bbci-commit` defaults to `HEAD` of the checkout the publisher runs in, so the key is the commit
-  whose tree produced the pin; a later publish appends to the history and never drops an entry. That is
-  what makes an older `bbci_commit` answerable at all.
+  **Which identity is right, corrected on the evidence.** It is not a BugBountyCI commit *today* and it
+  was one until 2026-12-13. The authority lived in this repository's tree until `00ed797` (2026-12-13
+  23:03) removed it and it moved to `Tawffik/scope-data`, so an entry needs `authority_repo` as well as
+  `authority_commit`. The 2026-12-12 pin `2e514fd4` proves it: `git show a789869:scope/authoritative_scope.yaml`
+  is byte-identical to it, and rebuilding from `scope_build.py@a789869` + `approvals.yaml@a789869` +
+  records `@3465b9d` reproduces the same bytes. That entry is now published with
+  `authority_repo=Tawffik/BugBountyCI, authority_commit=a789869, records_ref=3465b9d`, and the proof is
+  in `AUDIT/AUTHORITY_PROVENANCE_2026-12-15.md`. The first answer given tonight - that no BugBountyCI
+  commit contains the authority - was wrong, and the consumer would have been handed a pin with today's
+  records against a 2026-12-12 copy.
 
-  A commit that came *after* a pin has no entry, and that is by design rather than a gap: commits that
-  do not change the authority are not pins. A consumer that recorded such a commit resolves by
-  `by_sha256` using the copy it holds, which is stable across every commit that did not change the
-  authority. So both identifiers a consumer can hold are answerable, and neither answer is a guess.
+  A later publish appends to the history and never drops an entry. A commit that came *after* a pin has
+  no entry, and that is by design rather than a gap: commits that do not change the authority are not
+  pins. A consumer that recorded such a commit resolves by sha256, which is stable across every commit
+  that did not change the authority.
+
+  The file is served to consumers at a fixed URL on the default branch, and a file that only a branch
+  serves is a promise rather than a publication: the URL was relayed as live tonight and served 404
+  twice because the pin had only ever been pushed to this lane's branch. `tests/test_published_pin.py`
+  fails if the file leaves the tree, and `ci-tests.yml` compares what the URL actually serves with what
+  the tree holds on `main`. Landing this branch is what makes the URL a contract.
 
   `scripts/publish_scope_hash.py --check` fails CI when `current` no longer matches the records (it
   compares against `current`, not `HEAD`: in CI the checkout is a merge commit that will never be a

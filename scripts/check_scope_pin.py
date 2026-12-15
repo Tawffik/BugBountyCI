@@ -66,11 +66,14 @@ def main(argv=None) -> int:
     except (OSError, json.JSONDecodeError) as ex:
         print("scope pin: WARN the published pin could not be read (%s)" % ex)
         return 0
-    # v2 is a history keyed by the BugBountyCI commit each pin was generated at, with `current`
-    # naming the newest; v1 was a single object. Resolve to one entry either way.
+    # v3 keys entries by the authority's own sha256 with `current` naming the newest; v2 keyed them by
+    # the BugBountyCI commit; v1 was a single object. Resolve to one entry whichever shape arrived.
     pin = doc
-    if isinstance(doc.get("pins"), dict):
+    if isinstance(doc.get("entries"), dict):
+        pin = doc["entries"].get(str(doc.get("current") or "")) or {}
+    elif isinstance(doc.get("pins"), dict):
         pin = doc["pins"].get(str(doc.get("current") or "")) or {}
+    if isinstance(doc.get("entries"), dict) or isinstance(doc.get("pins"), dict):
         if not pin:
             print("scope pin: WARN the published pin names no current entry; cannot compare")
             return 0

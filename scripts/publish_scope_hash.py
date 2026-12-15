@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Publish the sha256 of the generated scope authority, keyed by the commit that produced it.
+"""Publish what the scope authority is, keyed by its own identity.
 
 Why this exists: the authority is data, and every reader gets it as a COPY - a base64 secret decoded
 into BB_SCOPE_DATA at run time, a vendored copy with its own pin inside another repository. A copy that
@@ -7,48 +7,60 @@ checks itself proves nothing: a tampered copy with a refreshed hash is indisting
 legitimate refresh. So the producer publishes what it built, in a place a reader can fetch without
 credentials, and every reader compares its copy against that number instead of against itself.
 
-## The shape, out loud
+## Which identity is the right one
 
-`scope/PUBLISHED_SCOPE.json` is a HISTORY, not a snapshot, because a consumer pins a commit rather than
-"now". A consumer asks about the commit it recorded, which is usually not the current pin.
+The sha256 of the file, plus the two things that produced it, plus the commit that holds that exact
+file. Measured on 2026-12-15, because the first answer given was wrong:
+
+  * **`records_ref`** - the `Tawffik/bounty-targets` commit its records were read at. This is the axis
+    that says what the authority was built from.
+  * **`authority_repo` + `authority_commit`** - where that exact file lives. This moved: the authority
+    was in **`Tawffik/BugBountyCI`** until `00ed797` (2026-12-13 23:03, "no live-target data and no
+    scope records in the tree") removed it, and in **`Tawffik/scope-data`** from then on. A pin that
+    names only one of those two is right for one period and wrong for the other.
+
+`bbci_commit` is recorded as well, because a consumer already carries one, but it says only where the
+pin was published from. Do not compare it as an identity.
+
+The 2026-12-12 pin `2e514fd4` proves the point: it was said on 2026-12-15 that no BugBountyCI commit
+contains the authority, and that is false for that date. `git show a789869:scope/authoritative_scope.yaml`
+is byte-identical to `2e514fd4`, and rebuilding from `scope_build.py@a789869` + `approvals.yaml@a789869`
++ records `@3465b9d` reproduces the same bytes. So the honest entry for it is
+`authority_repo=Tawffik/BugBountyCI, authority_commit=a789869, records_ref=3465b9d` - not today's
+`scope-data` commit. See `AUDIT/AUTHORITY_PROVENANCE_2026-12-15.md`.
+
+## The shape, out loud
 
 ```json
 {
-  "schema": "bugbountyci.scope_authority_pin.v2",
-  "read_me": "...",
-  "current": "<bbci_commit of the newest entry>",
-  "pins": {
-    "<bbci_commit>": {
-      "bbci_commit": "...",        the BugBountyCI commit this pin was generated at
-      "sha256": "...",             of authoritative_scope.yaml as built
-      "records_ref": "...",        the bounty-targets commit the records were read at
-      "built_on": "YYYY-MM-DD",    the build date inside the authority
-      "scope_data_commit": "...",  the Tawffik/scope-data commit holding that file
-      "published_at": "..."
-    }
+  "schema": "bugbountyci.scope_authority_pin.v3",
+  "read_me": "…the lookups, in the file itself…",
+  "current": "<sha256 of the newest entry>",
+  "entries": {
+    "<sha256>": {"sha256": "…", "records_ref": "…", "built_on": "YYYY-MM-DD",
+                 "authority_repo": "…", "authority_commit": "…",
+                 "bbci_commit": "…", "published_at": "…"}
   },
-  "by_sha256": {"<sha256>": "<bbci_commit>"}
+  "by_records_ref":       {"<records_ref>":       "<sha256>"},
+  "by_authority_commit":  {"<authority_commit>":  "<sha256>"},
+  "by_bbci_commit":       {"<bbci_commit>":       "<sha256>"}
 }
 ```
 
-Three lookups, and a consumer needs exactly one of them:
-
-  * by the BugBountyCI commit it recorded        -> `pins[commit]`
-  * by the sha256 of the copy it holds           -> `pins[by_sha256[sha256]]`
-  * by "whatever is current"                     -> `pins[current]`
-
-A commit that is not in `pins` has no attestation, and that is a real answer: the consumer should say it
-could not measure rather than compare against its own copy. `--lookup` exits 2 for that case.
+Every entry carries its own identity, so a hit by any index tells the consumer what it landed on without
+it having to know which index it used.
 
 ## Usage
 
   python3 scripts/publish_scope_hash.py --dir ../scope-data --out scope/PUBLISHED_SCOPE.json
-  python3 scripts/publish_scope_hash.py --dir ... --out ... --check          # exit 1 when `current` is stale
-  python3 scripts/publish_scope_hash.py --lookup <commit-or-sha256> --out ... # print the entry, exit 2 if none
+  python3 scripts/publish_scope_hash.py --dir ... --out ... --check
+  python3 scripts/publish_scope_hash.py --lookup <sha256|records_ref|authority_commit|bbci_commit> --out ...
+  python3 scripts/publish_scope_hash.py --import-entry entry.json --out ...   # add a historical entry
 
-`--check` compares the records against the CURRENT entry, not against HEAD: in CI the checkout is a
-merge commit that will never be a pin, and the invariant that matters is "the published current pin
-still describes the authority the records produce".
+`--check` compares the records with the CURRENT entry, not with HEAD: in CI the checkout is a merge
+commit that will never be a pin, and the invariant is "the current pin still describes the authority the
+records produce". `--lookup` exits 2 when there is no attestation, which is the "could not measure"
+state a consumer should report rather than falling back to its own copy.
 """
 from __future__ import annotations
 
@@ -61,16 +73,23 @@ import subprocess
 import sys
 from pathlib import Path
 
-SCHEMA = "bugbountyci.scope_authority_pin.v2"
+SCHEMA = "bugbountyci.scope_authority_pin.v3"
 AUTHORITY = "authoritative_scope.yaml"
-FACTS = ("sha256", "records_ref", "built_on", "scope_data_commit")
+FACTS = ("sha256", "records_ref", "built_on", "authority_repo", "authority_commit")
+INDEXES = {"by_records_ref": "records_ref", "by_authority_commit": "authority_commit",
+           "by_bbci_commit": "bbci_commit"}
+IDENTITY = ("sha256", "records_ref", "built_on", "authority_repo", "authority_commit",
+            "bbci_commit", "published_at")
 READ_ME = (
-    "A history of the scope authority this repository has produced, keyed by the BugBountyCI commit "
-    "each pin was generated at. Look up `pins[<the bbci commit you recorded>]`, or "
-    "`pins[by_sha256[<the sha256 of the copy you hold>]]`, or `pins[current]` for the newest. A commit "
-    "that is not a key has no attestation - say you could not measure rather than comparing against "
-    "your own copy. Fields per entry: bbci_commit, sha256, records_ref, built_on, scope_data_commit, "
-    "published_at."
+    "One entry per version of the scope authority, keyed by the sha256 of authoritative_scope.yaml. "
+    "Each entry carries its own identity: sha256, records_ref (the bounty-targets commit the records "
+    "were read at), authority_repo and authority_commit (the repository and commit that hold that "
+    "exact file - Tawffik/BugBountyCI until 2026-12-13, Tawffik/scope-data from then on), plus "
+    "built_on, bbci_commit (where the pin was published from) and published_at. Look up "
+    "entries[<sha256 of your copy>], entries[by_records_ref[<ref>]], "
+    "entries[by_authority_commit[<commit>]] or entries[current] for the newest. A value that is not an "
+    "index key has no attestation: report that you could not measure rather than comparing against "
+    "your own copy."
 )
 
 
@@ -94,43 +113,74 @@ def entry(scope_dir: Path, bbci_commit: str) -> dict:
     raw = path.read_bytes()
     text = raw.decode("utf-8", errors="replace")
     return {
-        "bbci_commit": bbci_commit,
         "sha256": hashlib.sha256(raw).hexdigest(),
         "records_ref": _field(text, "records_ref"),
         "built_on": _field(text, "built_on"),
-        "scope_data_commit": _git(["rev-parse", "HEAD"], scope_dir),
+        "authority_repo": "Tawffik/scope-data",
+        "authority_commit": _git(["rev-parse", "HEAD"], scope_dir),
+        "bbci_commit": bbci_commit,
         "published_at": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
     }
 
 
+def _empty() -> dict:
+    return {"schema": SCHEMA, "read_me": READ_ME, "current": "", "entries": {},
+            "by_records_ref": {}, "by_authority_commit": {}, "by_bbci_commit": {}}
+
+
 def load(path: Path) -> dict:
-    """Read the pin file, migrating a v1 single object into the history shape."""
+    """Read the pin file, migrating the v1 single object and the v2 commit-keyed map."""
     if not path.is_file():
-        return {"schema": SCHEMA, "read_me": READ_ME, "current": "", "pins": {}, "by_sha256": {}}
+        return _empty()
     try:
         doc = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
-        return {"schema": SCHEMA, "read_me": READ_ME, "current": "", "pins": {}, "by_sha256": {}}
-    if isinstance(doc, dict) and isinstance(doc.get("pins"), dict):
+        return _empty()
+    if not isinstance(doc, dict):
+        return _empty()
+    if isinstance(doc.get("entries"), dict):
         doc.setdefault("schema", SCHEMA)
         doc.setdefault("read_me", READ_ME)
-        doc.setdefault("by_sha256", {})
         doc.setdefault("current", "")
+        for idx in INDEXES:
+            doc.setdefault(idx, {})
         return doc
-    legacy = {"schema": SCHEMA, "read_me": READ_ME, "current": "", "pins": {}, "by_sha256": {}}
-    if isinstance(doc, dict) and doc.get("sha256"):
-        key = str(doc.get("bbci_commit") or "")
-        if key:
-            legacy["pins"][key] = {k: doc.get(k) for k in ("sha256", "records_ref", "built_on",
-                                                           "scope_data_commit", "published_at")}
-            legacy["pins"][key]["bbci_commit"] = key
-            legacy["current"] = key
-            legacy["by_sha256"][str(doc["sha256"])] = key
-    return legacy
+    out = _empty()
+    legacy = []
+    if isinstance(doc.get("pins"), dict):                 # v2
+        legacy = [e for e in doc["pins"].values() if isinstance(e, dict) and e.get("sha256")]
+        if doc.get("current") and isinstance(doc["pins"].get(doc["current"]), dict):
+            out["current"] = doc["pins"][doc["current"]].get("sha256", "")
+    elif doc.get("sha256"):                              # v1
+        legacy = [doc]
+        out["current"] = doc["sha256"]
+    for e in legacy:
+        migrated = {k: e.get(k, "") for k in IDENTITY}
+        if not migrated.get("authority_commit") and e.get("scope_data_commit"):
+            migrated["authority_commit"] = e["scope_data_commit"]
+            migrated["authority_repo"] = "Tawffik/scope-data"
+        out["entries"][e["sha256"]] = migrated
+        for idx, field in INDEXES.items():
+            if e.get(field):
+                out[idx][str(e[field])] = e["sha256"]
+    return out
 
 
 def same(old: dict, new: dict) -> bool:
     return all(str(old.get(k) or "") == str(new.get(k) or "") for k in FACTS)
+
+
+def resolve(doc: dict, value: str):
+    value = (value or "").strip()
+    if not value:
+        return None
+    if value in doc["entries"]:
+        return doc["entries"][value]
+    for idx in INDEXES:
+        sha = doc[idx].get(value)
+        if sha and sha in doc["entries"]:
+            return doc["entries"][sha]
+    return None
 
 
 def main(argv=None) -> int:
@@ -139,63 +189,100 @@ def main(argv=None) -> int:
     ap.add_argument("--out", required=True)
     ap.add_argument("--bbci-commit", default="", help="defaults to HEAD of the checkout this script runs in")
     ap.add_argument("--check", action="store_true", help="exit 1 when the current pin no longer matches the records")
-    ap.add_argument("--lookup", default="", help="print the entry for this bbci commit or sha256; exit 2 when there is none")
+    ap.add_argument("--lookup", default="", help="print the entry for a sha256, records_ref, authority_commit or bbci_commit")
+    ap.add_argument("--import-entry", default="", help="merge one entry from this JSON file into the history")
     a = ap.parse_args(argv)
     out = Path(a.out)
     doc = load(out)
 
+    if a.import_entry:
+        try:
+            with open(a.import_entry, encoding="utf-8") as f:
+                new = json.load(f)
+        except (OSError, json.JSONDecodeError) as ex:
+            print(f"scope pin: cannot read the entry: {ex}", file=sys.stderr)
+            return 1
+        missing = [k for k in ("sha256", "records_ref", "built_on", "authority_repo", "authority_commit")
+                   if not str(new.get(k) or "").strip()]
+        if missing:
+            print("scope pin: refusing to import an entry with no %s - an entry that does not name its "
+                  "own identity is the thing this file exists to prevent" % ", ".join(missing),
+                  file=sys.stderr)
+            return 1
+        new.setdefault("bbci_commit", "")
+        new.setdefault("published_at", datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"))
+        doc["entries"][new["sha256"]] = {k: new.get(k, "") for k in IDENTITY}
+        for idx, field in INDEXES.items():
+            if new.get(field):
+                doc[idx][str(new[field])] = new["sha256"]
+        doc["schema"] = SCHEMA
+        doc["read_me"] = READ_ME
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8")
+        print("scope pin: imported sha256=%s records_ref=%s authority=%s@%s (%d in history)"
+              % (new["sha256"][:12], new["records_ref"], new["authority_repo"],
+                 str(new["authority_commit"])[:12], len(doc["entries"])))
+        return 0
+
     if a.lookup:
-        key = a.lookup.strip()
-        hit = doc["pins"].get(key) or doc["pins"].get(str(doc["by_sha256"].get(key, "")))
+        hit = resolve(doc, a.lookup)
         if not hit:
-            print("scope pin: no attestation for %s - this consumer cannot measure, it must not fall back "
-                  "to its own copy" % key, file=sys.stderr)
+            print("scope pin: no attestation for %s - this consumer cannot measure, and must not fall "
+                  "back to its own copy" % a.lookup, file=sys.stderr)
             return 2
         print(json.dumps(hit, indent=2))
         return 0
 
     if not a.dir:
-        ap.error("--dir is required unless --lookup is used")
+        ap.error("--dir is required unless --lookup or --import-entry is used")
     bbci = a.bbci_commit or _git(["rev-parse", "HEAD"], Path(__file__).resolve().parents[1])
-    if not bbci:
-        print("scope pin: cannot name the BugBountyCI commit this pin belongs to; refusing to publish a "
-              "pin with no key", file=sys.stderr)
-        return 1
     try:
         new = entry(Path(a.dir), bbci)
     except FileNotFoundError as ex:
         print(f"scope pin: {ex}")
         return 1
 
-    current = doc["pins"].get(doc["current"]) or {}
+    current = doc["entries"].get(doc["current"]) or {}
     if a.check:
         if same(current, new):
-            print("scope pin: current pin matches the records (sha256=%s records_ref=%s bbci_commit=%s)"
-                  % (new["sha256"][:12], new["records_ref"] or "?", doc["current"][:12]))
+            print("scope pin: current pin matches the records (sha256=%s records_ref=%s "
+                  "authority=%s@%s)"
+                  % (new["sha256"][:12], new["records_ref"] or "?", new["authority_repo"],
+                     str(new["authority_commit"])[:12]))
             return 0
-        print("scope pin: OUT OF DATE - current pin %s/%s, records now %s/%s. Publish it: "
+        print("scope pin: OUT OF DATE - current %s/%s, records now %s/%s. Publish it: "
               "python3 scripts/publish_scope_hash.py --dir <scope-data> --out %s"
               % (str(current.get("sha256") or "")[:12], current.get("records_ref") or "?",
                  new["sha256"][:12], new["records_ref"] or "?", out))
         return 1
 
     if same(current, new):
-        # the facts are the same; keep the history as it is rather than churning published_at
-        print("scope pin: unchanged (sha256=%s records_ref=%s current=%s)"
-              % (new["sha256"][:12], new["records_ref"] or "?", doc["current"][:12]))
+        # same authority; record where this pin was published from, keep the first published_at
+        if bbci and doc["by_bbci_commit"].get(bbci) != new["sha256"]:
+            doc["by_bbci_commit"][bbci] = new["sha256"]
+            out.parent.mkdir(parents=True, exist_ok=True)
+            out.write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8")
+            print("scope pin: unchanged authority (sha256=%s); recorded bbci_commit=%s as a publisher of it"
+                  % (new["sha256"][:12], bbci[:12]))
+            return 0
+        print("scope pin: unchanged (sha256=%s records_ref=%s)"
+              % (new["sha256"][:12], new["records_ref"] or "?"))
         return 0
 
-    doc["pins"][bbci] = new
-    doc["by_sha256"][new["sha256"]] = bbci
-    doc["current"] = bbci
+    doc["entries"][new["sha256"]] = new
+    for idx, field in INDEXES.items():
+        if new.get(field):
+            doc[idx][str(new[field])] = new["sha256"]
+    doc["current"] = new["sha256"]
     doc["schema"] = SCHEMA
     doc["read_me"] = READ_ME
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8")
-    print("scope pin: published bbci_commit=%s sha256=%s records_ref=%s built_on=%s scope_data_commit=%s "
-          "(%d in history)"
-          % (bbci[:12], new["sha256"], new["records_ref"] or "?", new["built_on"] or "?",
-             new["scope_data_commit"][:12] or "?", len(doc["pins"])))
+    print("scope pin: published sha256=%s records_ref=%s authority=%s@%s built_on=%s "
+          "bbci_commit=%s (%d in history)"
+          % (new["sha256"], new["records_ref"] or "?", new["authority_repo"],
+             str(new["authority_commit"])[:12] or "?", new["built_on"] or "?", bbci[:12],
+             len(doc["entries"])))
     return 0
 
 

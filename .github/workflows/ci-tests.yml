@@ -63,6 +63,22 @@ jobs:
             --out scope/PUBLISHED_SCOPE.json \
             --check
 
+      # A file that exists only on a branch is a promise, not a publication. The pin was promised to
+      # another lane at a fixed URL on 2026-12-15 and served 404 twice, because it had only ever been
+      # pushed to a lane branch. On main this compares what the URL actually serves with what the tree
+      # holds, so that gap cannot be silent again. It is skipped on other refs, where the URL cannot
+      # serve the branch and the comparison would only measure the merge that has not happened yet.
+      - name: "🔗 The documented URL serves this tree's pin"
+        if: github.ref == 'refs/heads/main'
+        run: |
+          set -euo pipefail
+          URL="https://raw.githubusercontent.com/Tawffik/BugBountyCI/main/scope/PUBLISHED_SCOPE.json"
+          if ! curl -fsS --max-time 20 -o "$RUNNER_TEMP/served-pin.json" "$URL"; then
+            echo "::error::$URL does not resolve. Consumers read the pin there; until it is merged to main that URL is a promise, not a contract."
+            exit 1
+          fi
+          python3 scripts/check_published_pin.py --served "$RUNNER_TEMP/served-pin.json" --tree scope/PUBLISHED_SCOPE.json
+
       - name: Run regression suite
         run: |
           # The health-sync fixture writes "engine_health.overall: OK -> HEALTHY" into
