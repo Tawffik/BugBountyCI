@@ -45,7 +45,33 @@ except ImportError:
         classify_fixed_path_body = None
 import re
 
-PRIORITY_ORDER = {"HIGH_SIGNAL": 0, "CONFIRMED": 0, "IDOR-CANDIDATE": 1, "LEAD": 2, "INTERESTING": 3, "RESEARCH_CONTEXT": 5}
+# The one tier ladder, as data: config/signal_tiers.json. This repository holds the canonical copy;
+# zero-track-harness vendors it byte-identically and pins the sha256 of these bytes, so the two trees
+# cannot drift without one of them failing a test. It lives in config/ rather than in this file because
+# a ladder written twice drifts silently: RESEARCH_CONTEXT ranked 5 here and 4 in the other tree, and
+# nothing in either tree noticed.
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+TIERS_PATH = os.path.join(REPO_ROOT, "config", "signal_tiers.json")
+
+
+def _load_priority_order(path: str = TIERS_PATH) -> dict:
+    """Read the ladder. Refuse rather than guess: a queue built on an absent ladder sorts by nothing."""
+    try:
+        with open(path, encoding="utf-8") as fh:
+            doc = json.load(fh)
+    except OSError as exc:
+        raise SystemExit(
+            "config/signal_tiers.json cannot be read (%s); refusing to rank leads on a ladder I do not have" % exc)
+    except ValueError as exc:
+        raise SystemExit(
+            "config/signal_tiers.json is not valid JSON (%s); refusing to rank leads on it" % exc)
+    rank = doc.get("rank")
+    if not isinstance(rank, dict) or not rank:
+        raise SystemExit("config/signal_tiers.json has no rank map; refusing to rank leads on it")
+    return {str(k): int(v) for k, v in rank.items()}
+
+
+PRIORITY_ORDER = _load_priority_order()
 # Within same priority_class, prefer research-dense engines over low-value noise.
 ENGINE_TIER = {
     "ssrf-v1": 8,  # demote differential SSRF below disclosure-style engines

@@ -1,0 +1,13 @@
+{
+  "schema": "bugbountyci.signal_tiers.v1",
+  "owner": "BugBountyCI",
+  "note": "The one lead tier ladder. This is the canonical copy: zero-track-harness vendors these exact bytes and pins their sha256, so a change here without a re-pin there fails that tree's test. Rank is investigation priority, not vulnerability severity.",
+  "rank": {
+    "HIGH_SIGNAL": 0,
+    "CONFIRMED": 0,
+    "IDOR-CANDIDATE": 1,
+    "LEAD": 2,
+    "INTERESTING": 3,
+    "RESEARCH_CONTEXT": 5
+  }
+}
