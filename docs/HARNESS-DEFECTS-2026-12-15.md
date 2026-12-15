@@ -1,4 +1,4 @@
-# Harness defects, 2026-12-15: four instruments that were switched off
+# Harness defects, 2026-12-15: six instruments that were switched off
 
 Written the night they were found, because the failure that has cost this project most is knowledge living in a
 chat instead of the repository. Every item below is a defect in the harness's own measurement path, not in a
@@ -95,6 +95,39 @@ reported as `degraded`. Commit `7a1895e34`.
 (status `degraded`, `empty_sources=2`, live surface still written) beside the unchanged
 `::test_a_failing_source_is_recorded_as_failed_not_as_zero` (status `error`, exit 1, the tool's own exit code and
 stderr).
+
+## 5. The triage writer threw away the two facts the handoff gate demands
+
+**Symptom.** The exporter refused all 296 leads of run 49587074035 with *"none named a host and none carried
+evidence"*. The leads were not empty of information: 295 of the 296 carried a hostname inside their `evidence`
+string, and the file each line came from is the argument to `rl()` at every call site. The writer emitted neither.
+
+**How it was measured.** `triage/leads.jsonl` keys: `id, source, type, severity, status, confidence, evidence,
+dedupe_key, never_auto_confirmed` - no `host`, no `url`, no path. Against 296 rows.
+
+**Fix.** `rl()` returns `Line` (a `str` subclass) carrying `.source` and `.host`, so no call site changed; the row
+now carries `host` and `_evidence_path` (the name the exporter pops to hash the artefact) beside `evidence_path`.
+Commit `0fbf5c001`.
+
+## 6. The exporter read the evidence sentence as if it were a path, and one bad lead cost the whole handoff
+
+**Symptom.** `normalize_lead` set `_evidence_path` from `row.get("evidence")` - a line of tool output - so no lead
+could ever produce an evidence row even when it named a real artefact. And a lead whose host was not an asset of
+the run made the shared validator raise, which `main()` turns into a failed export: with no `--scope-file` every
+asset is `unknown`, so one such lead lost the entire handoff.
+
+**Fix.** An explicit path field wins, with `evidence` as a fallback for producers that put a real relative path
+there; and the asset rule is applied per lead, so the rest of the run still ships and the refusal is named in
+`leads-refused.jsonl`. Commit `0fbf5c001`.
+
+**What proves 5 and 6 fire.** `tests/test_lead_to_handoff.py` plants one subzy takeover line and one CORS line: two
+leads that name their hosts and their artefacts, two evidence rows hashed from the real files, both leads shipped
+with an `evidence_ref`; and a third test plants a lead whose host is not an asset and gets it refused by name. A
+rule that has never refused anything is not known to be on.
+
+**The zero this explains.** Run 49645843257 recorded 304 endpoints and 0 leads. That is *nothing looked at*: the
+304 endpoints were the recon stage's own S3 inventory, and the run died at step 16, so Triage (78) and Export (85)
+were skipped. Had it reached them, defects 5 and 6 would have shipped nothing anyway.
 
 ## What the funnel looked like while the defects were being removed
 
