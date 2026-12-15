@@ -102,3 +102,29 @@ def test_legacy_mutation_workflows_are_disabled():
     ):
         assert (legacy / name).is_file(), f"{name} should live in _legacy_disabled"
         assert not (WF / name).exists(), f"{name} must not be active"
+
+
+def test_the_workflow_is_still_a_workflow():
+    """Four assertions on shape, because a YAML parse is not a structure check.
+
+    A commit on this branch rebuilt zero-track-hunter.yml from its step blocks and deleted
+    everything above the first step - name, on, permissions, concurrency, env, defaults and
+    the jobs key itself. The file parsed as YAML, so every check that only asked "does it
+    parse" passed. It was a list of 84 steps with no workflow around it, and GitHub would
+    have rejected it as invalid. The runner noticed because it reads jobs.full_scan and got
+    a list; that observation belongs in a test, not in one person's run.
+    """
+    data = yaml.safe_load(MAIN.read_text(encoding="utf-8"))
+    assert isinstance(data, dict), (
+        "the workflow file is a %s, not a mapping - its header has been deleted"
+        % type(data).__name__)
+    # yaml 1.1 reads a bare `on:` key as the boolean True, so accept either spelling
+    for key in ("name", "permissions", "concurrency", "env", "jobs"):
+        assert key in data, "the workflow has no %r key - the header is incomplete" % key
+    assert ("on" in data) or (True in data), "the workflow has no trigger key - the header is incomplete"
+    assert isinstance(data["jobs"], dict), "jobs is a %s, not a mapping" % type(data["jobs"]).__name__
+    assert list(data["jobs"]) == ["full_scan"], "jobs changed: %s" % list(data["jobs"])
+    steps = data["jobs"]["full_scan"]["steps"]
+    # 84 at the time this test was written; 85 when Vulnerable Components became a stage.
+    # A change here is meant to be a decision someone makes in a diff, not a drift.
+    assert len(steps) == 85, "step count changed: %d, expected 85" % len(steps)

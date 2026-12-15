@@ -132,6 +132,16 @@ on:
       WORKFLOW_PAT:
         description: "Optional PAT fallback for GitHub recon / cross-workflow automation"
         required: false
+      BBCI_LAB_USER:
+        description: >
+          Login for the estate's own lab when the pipeline runs against it on loopback
+          (lab mode). The lab's published test accounts; nothing real, and never
+          hardcoded in the workflow.
+        required: false
+      BBCI_LAB_PASS:
+        description: >
+          Password for BBCI_LAB_USER. Same scope: the lab's own test account.
+        required: false
     outputs:
       run_url:
         description: "Link to the GitHub Actions run"
@@ -256,22 +266,29 @@ jobs:
         id: toolchain_check
         continue-on-error: true
         run: |
+          RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
+          mkdir -p "$RD/.tmp"
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" "toolchain"
           echo "=== GitHub-Hosted Runner Toolchain Check ==="
-          : > /tmp/tools_verified.txt
+          : > $RD/.tmp/tools_verified.txt
           missing=0
           for tool in subfinder httpx katana dnsx assetfinder waybackurls gau gf uro alterx naabu ffuf gowitness asnmap nikto wpscan amass cariddi gitleaks trufflehog mantra dalfox subzy crlfuzz; do
             if command -v "$tool" >/dev/null 2>&1; then
               echo "✅ $tool"
-              echo "✅ $tool" >> /tmp/tools_verified.txt
+              echo "✅ $tool" >> $RD/.tmp/tools_verified.txt
             else
               echo "⚠️ $tool missing — will install"
-              echo "⚠️ $tool missing" >> /tmp/tools_verified.txt
+              echo "⚠️ $tool missing" >> $RD/.tmp/tools_verified.txt
               missing=$((missing+1))
             fi
           done
           echo "MISSING_TOOLS=$missing" >> "$GITHUB_ENV"
           echo "Total missing: $missing"
 
+          phase_statement "$RD" "toolchain" "missing=${missing:-unknown}"
+          phase_require_statement "$RD" "toolchain" "the step ended without stating its result"
       - name: "⚡ Setup Go"
         id: s_setup_go
         uses: actions/setup-go@v7
@@ -303,32 +320,72 @@ jobs:
           TARGET_INPUT: ${{ inputs.target }}
           EVENT_NAME: ${{ github.event_name }}
         run: |
+          RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" "scope_verify"
           set -euo pipefail
           target="$(echo "${TARGET_INPUT}" | xargs)"
           target="${target%/}"
+          # --- lab mode: an explicit fixture path for a local, known-vulnerable target -----------
+          # A positive control needs a target the estate already owns and knows is broken. Lab mode
+          # is the ONLY way loopback and plain http are accepted, and it accepts nothing else: any
+          # host that is not 127.0.0.1, localhost or ::1 is a hard stop even with the flag on. A
+          # gate that is easier to bypass for a real target is worse than the defect it fixes.
+          if [[ "${BBCI_LAB_MODE:-false}" == "true" ]]; then
+            lab_host="${target%%:*}"
+            case "$lab_host" in
+              127.0.0.1|localhost|::1|"[::1]")
+                echo "::warning::LAB MODE: target $target is loopback. The authority is not consulted, plain http is used, and no other host is accepted in this mode."
+                echo "SCHEME=http" >> "$GITHUB_ENV"
+                echo "LAB_MODE=true" >> "$GITHUB_ENV"
+                echo "TARGET=$target" >> "$GITHUB_ENV"
+                phase_statement "$RD" "scope_verify" "lab mode: $target (loopback only, http)"
+                phase_require_statement "$RD" "scope_verify" ""
+                exit 0 ;;
+              *)
+                echo "::error::LAB MODE refuses '$target': only 127.0.0.1, localhost or ::1 are accepted in lab mode, with or without a port."
+                phase_statement "$RD" "scope_verify" "lab mode refused a non-loopback target"
+                phase_require_statement "$RD" "scope_verify" ""
+                exit 1 ;;
+            esac
+          fi
+          
           if [[ "$target" == http://* || "$target" == https://* ]]; then
             echo "::error::Target must be a bare domain (e.g. example.com), not a URL: '$target'"
+          phase_statement "$RD" "scope_verify" "Target must be a bare domain e.g. example.com"
+          phase_require_statement "$RD" "scope_verify" ""
             exit 1
           fi
           if [[ "$target" == */* ]]; then
             echo "::error::Target must not contain a path: '$target'"
+          phase_statement "$RD" "scope_verify" "Target must not contain a path"
+          phase_require_statement "$RD" "scope_verify" ""
             exit 1
           fi
           if [[ "$target" =~ [[:space:]] ]] || [[ "$target" =~ [\;\|\&\$\`\(\)\{\}\<\>\'\"\!] ]]; then
             echo "::error::Target contains forbidden characters: '$target'"
+          phase_statement "$RD" "scope_verify" "Target contains forbidden characters"
+          phase_require_statement "$RD" "scope_verify" ""
             exit 1
           fi
           if [[ "$target" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "::error::Target must be a domain name, not an IP address: '$target'"
+          phase_statement "$RD" "scope_verify" "Target must be a domain name, not an IP address"
+          phase_require_statement "$RD" "scope_verify" ""
             exit 1
           fi
           if [[ "$target" == \** ]]; then
             echo "::error::Target must be a concrete domain (example.com), not a wildcard pattern: '$target'"
+          phase_statement "$RD" "scope_verify" "Target must be a concrete domain example.com, not"
+          phase_require_statement "$RD" "scope_verify" ""
             exit 1
           fi
           target_lower="$(echo "$target" | tr '[:upper:]' '[:lower:]')"
           if [[ ! "$target_lower" =~ ^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$ ]]; then
             echo "::error::Target is not a valid domain name: '$target'"
+          phase_statement "$RD" "scope_verify" "Target is not a valid domain name"
+          phase_require_statement "$RD" "scope_verify" ""
             exit 1
           fi
 
@@ -337,15 +394,21 @@ jobs:
           # Offline parse, no network to the target. Unset means stop, never a fallback copy.
           if [[ ! -f "scope/check_lanes.py" ]]; then
             echo "::error::scope/check_lanes.py missing from checkout. Failing closed."
+          phase_statement "$RD" "scope_verify" "scopecheck_lanes.py missing from checkout. Failing"
+          phase_require_statement "$RD" "scope_verify" ""
             exit 1
           fi
           if [[ -z "${BB_SCOPE_DATA:-}" || ! -f "${BB_SCOPE_DATA}/authoritative_scope.yaml" ]]; then
             echo "::error::BB_SCOPE_DATA is unset or has no authoritative_scope.yaml. The scope records live outside this repository. Failing closed."
+          phase_statement "$RD" "scope_verify" "BB_SCOPE_DATA is unset or has no authoritative_scop"
+          phase_require_statement "$RD" "scope_verify" ""
             exit 1
           fi
           pip install -q pyyaml
           python3 scope/check_lanes.py --self-check --host "$target_lower" || {
             echo "::error::'$target' is NOT allowed by scope/authoritative_scope.yaml. Failing closed."
+          phase_statement "$RD" "scope_verify" ""
+          phase_require_statement "$RD" "scope_verify" ""
             exit 1
           }
           # POINT OF WRITE: the authority's own patterns, never a derived wildcard.
@@ -355,12 +418,16 @@ jobs:
           # were outside the authority). scripts/scope_derive.py fails closed.
           python3 scripts/scope_derive.py --host "$target_lower" > scope.txt || {
             echo "::error::could not derive scope from the authority for '$target_lower'. Failing closed."
+          phase_statement "$RD" "scope_verify" "could not derive scope from the authority for"
+          phase_require_statement "$RD" "scope_verify" ""
             exit 1
           }
           echo "scope.txt patterns: $(grep -vc '^#' scope.txt)"
           echo "✅ Target authorized by authoritative scope file: $target_lower"
           echo "TARGET=$target_lower" >> "$GITHUB_ENV"
 
+          phase_statement "$RD" "scope_verify" "target=$target_lower"
+          phase_require_statement "$RD" "scope_verify" "the step ended without stating its result"
       - name: "✅ Environment Validation"
         id: s_environment_validation
         env:
@@ -369,6 +436,10 @@ jobs:
           # can never be executed as code on the runner - it's just an inert string.
           TARGET_INPUT: ${{ inputs.target }}
         run: |
+          RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" "env_validation"
           FAILED=0
           target="$(echo "${TARGET_INPUT}" | xargs)"
           if [ -z "$target" ]; then
@@ -396,14 +467,22 @@ jobs:
           fi
           if [ "$FAILED" = "1" ]; then
             echo "::error::Environment validation failed - see above. Stopping before wasting any further job time."
+          phase_statement "$RD" "env_validation" "Environment validation failed - see above. Stopping"
+          phase_require_statement "$RD" "env_validation" ""
             exit 1
           fi
 
+          phase_statement "$RD" "env_validation" "done"
+          phase_require_statement "$RD" "env_validation" "the step ended without stating its result"
       - name: "🧅 Setup Tor Proxy (optional fallback — DIRECT is primary on sengi)"
         id: s_setup_tor_proxy_optional_fallback_direct
         continue-on-error: true
         timeout-minutes: 20
         run: |
+          RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" "tor_setup"
           set -uo pipefail
           echo "Installing Tor + proxychains4 + build deps..."
           sudo apt-get update -qq && sudo apt-get install -y -qq tor proxychains4 libffi-dev gcc python3-dev
@@ -550,19 +629,31 @@ jobs:
           # Python urllib also misinterprets socks5:// in HTTP_PROXY as an HTTP proxy.
           # Instead, we explicitly prefix commands with "proxychains4 -q" where needed.
 
+          phase_statement "$RD" "tor_setup" "proxychains=$(command -v proxychains4 >/dev/null 2>&1 && echo present || echo missing)"
+          phase_require_statement "$RD" "tor_setup" "the step ended without stating its result"
       - name: "📦 Install System Dependencies"
         id: s_install_system_dependencies
         continue-on-error: true
         run: |
+          RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" "install_system"
           echo "Installing missing system dependencies..."
           sudo apt-get update -qq && sudo apt-get install -y -qq git curl wget unzip jq dnsutils libpcap-dev build-essential ripgrep nikto ruby-full nmap
           sudo gem install wpscan 2>/dev/null || echo "⚠️ wpscan gem install failed/skipped"
 
+          phase_statement "$RD" "install_system" "wpscan=$(command -v wpscan >/dev/null 2>&1 && echo present || echo missing) nikto=$(command -v nikto >/dev/null 2>&1 && echo present || echo missing) nmap=$(command -v nmap >/dev/null 2>&1 && echo present || echo missing)"
+          phase_require_statement "$RD" "install_system" "the step ended without stating its result"
       - name: "🩺 Target Health Check"
         id: s_target_health_check
         continue-on-error: true
         timeout-minutes: 2
         run: |
+          RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" "target_health"
           target="${{ env.TARGET }}"
           if getent hosts "$target" >/dev/null 2>&1 || dig +short "$target" 2>/dev/null | grep -q .; then
             echo "✅ DNS resolves for $target"
@@ -580,6 +671,8 @@ jobs:
             echo "ℹ️ HTTPS probe via Tor https://${target}: $code"
           fi
 
+          phase_statement "$RD" "target_health" "done"
+          phase_require_statement "$RD" "target_health" "the step ended without stating its result"
       - name: "🗄️ Cache Go Toolchain"
         id: tool_cache
         uses: actions/cache@v6
@@ -591,6 +684,10 @@ jobs:
         id: s_install_go_tools
         continue-on-error: true
         run: |
+          RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" "install_go"
           mkdir -p /tmp/toolbin
           export GOBIN=/tmp/toolbin
           export PATH="/tmp/toolbin:/usr/local/bin:$PATH"
@@ -683,10 +780,16 @@ jobs:
           cp -r /tmp/toolbin/.gf ~/.gf/ 2>/dev/null || true
           echo "✅ Go tools installation step finished"
 
+          phase_statement "$RD" "install_go" "subfinder=$(command -v subfinder >/dev/null 2>&1 && echo present || echo missing) httpx=$(command -v httpx >/dev/null 2>&1 && echo present || echo missing) katana=$(command -v katana >/dev/null 2>&1 && echo present || echo missing) nuclei=$(command -v nuclei >/dev/null 2>&1 && echo present || echo missing)"
+          phase_require_statement "$RD" "install_go" "the step ended without stating its result"
       - name: "📦 Install Python Packages"
         id: s_install_python_packages
         continue-on-error: true
         run: |
+          RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" "install_python"
           # BUGFIX: ubuntu-latest is Ubuntu 24.04, which enforces PEP 668
           # "externally-managed-environment" by default - a plain `pip3 install`
           # with no venv and no override flag refuses to install ANYTHING and exits
@@ -728,20 +831,29 @@ jobs:
           fi
           pip3 install -q -r /tmp/Corsy/requirements.txt 2>/dev/null || true
 
+          phase_statement "$RD" "install_python" "corsy=$( [ -f /tmp/Corsy/corsy.py ] && echo present || echo missing)"
+          phase_require_statement "$RD" "install_python" "the step ended without stating its result"
       - name: "✅ Verify Tools"
         id: s_verify_tools
         continue-on-error: true
         run: |
+          RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
+          mkdir -p "$RD/.tmp"
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" "verify_tools"
           export PATH="/tmp/toolbin:/usr/local/bin:$PATH"
-          : > /tmp/tools_verified.txt
+          : > $RD/.tmp/tools_verified.txt
           for tool in subfinder httpx katana dnsx assetfinder waybackurls gau gf uro alterx naabu ffuf gowitness asnmap nikto wpscan amass cariddi gitleaks trufflehog mantra dalfox subzy crlfuzz; do
             if command -v "$tool" >/dev/null 2>&1; then
-              echo "✅ $tool"; echo "✅ $tool" >> /tmp/tools_verified.txt
+              echo "✅ $tool"; echo "✅ $tool" >> $RD/.tmp/tools_verified.txt
             else
-              echo "⚠️ $tool missing"; echo "⚠️ $tool missing" >> /tmp/tools_verified.txt
+              echo "⚠️ $tool missing"; echo "⚠️ $tool missing" >> $RD/.tmp/tools_verified.txt
             fi
           done
 
+          phase_statement "$RD" "verify_tools" "checked=$(wc -l < $RD/.tmp/tools_verified.txt 2>/dev/null || echo 0)"
+          phase_require_statement "$RD" "verify_tools" "the step ended without stating its result"
       - name: "🔄 Check For Newer Tool Versions"
         id: s_check_for_newer_tool_versions
         continue-on-error: true
@@ -749,6 +861,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" "tool_versions"
           mkdir -p "$RD/meta"
           python3 << 'PYEOF'
           import json, os, time, urllib.request
@@ -829,6 +944,8 @@ jobs:
           print("\n".join(lines))
           PYEOF
 
+          phase_statement "$RD" "tool_versions" "done"
+          phase_require_statement "$RD" "tool_versions" "the step ended without stating its result"
       - name: "📂 Create Results Directory"
         id: s_create_results_directory
         continue-on-error: true
@@ -840,6 +957,8 @@ jobs:
           # source_maps/ write was silently landing outside the results tree
           # and never made it into the final artifact. Single brace group now.
           RD="results/${{ env.TIMESTAMP }}"
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" "results_dir"
           mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta,triage,report}
           mkdir -p .previous_snapshot
           # Skeleton files: later steps must never `wc -l < missing` under set -e.
@@ -857,6 +976,8 @@ jobs:
           echo "ℹ️ NETWORK_MODE=${{ env.NETWORK_MODE }} USE_TOR=${{ env.USE_TOR }} (DIRECT primary on this runner)"
           cp /tmp/tool_install.log "$RD/logs/tool_install.log" 2>/dev/null || true
 
+          phase_statement "$RD" "results_dir" "ready=$( [ -d"$RD" ] && echo yes || echo no)"
+          phase_require_statement "$RD" "results_dir" "the step ended without stating its result"
       - name: "🗄️ Restore Previous Scan Snapshot (Diff Mode)"
         id: snapshot_restore
         continue-on-error: true
@@ -871,6 +992,9 @@ jobs:
         timeout-minutes: 50
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" "subdomain_enum"
           TARGET="${{ env.TARGET }}"
           echo "🔍 Subfinder..."
           # BUGFIX: subfinder/assetfinder/amass(-passive) only ever query third-party
@@ -950,9 +1074,9 @@ jobs:
             # actually distinguishable, not just present" logic already used for
             # httpx-vs-baseline and IDOR-vs-baseline elsewhere in this file.
             echo "🔍 Content-based wildcard filtering (candidates that route somewhere DIFFERENT from the generic catch-all page, not just ones that resolve)..."
-            curl -sL --max-time 20 "https://raw.githubusercontent.com/danielmiessler/SecLists/master/Discovery/DNS/subdomains-top1million-5000.txt" -o /tmp/dns_list.txt 2>/dev/null || true
+            curl -sL --max-time 20 "https://raw.githubusercontent.com/danielmiessler/SecLists/master/Discovery/DNS/subdomains-top1million-5000.txt" -o $RD/.tmp/dns_list.txt 2>/dev/null || true
             : > "$RD/subdomains/wildcard_filtered.txt"
-            if [ -s /tmp/dns_list.txt ]; then
+            if [ -s $RD/.tmp/dns_list.txt ]; then
               BASELINE_LEN=$(curl -s -o /dev/null -w '%{size_download}' --max-time 10 -H "Host: ${WILD_TOKEN}.${TARGET}" "http://${WILDCARD_IP}/" 2>/dev/null || echo 0)
               check_wildcard_candidate() {
                 local word="$1" host="$2" wip="$3" baseline="$4" rd="$5"
@@ -967,7 +1091,7 @@ jobs:
                 fi
               }
               export -f check_wildcard_candidate
-              head -400 /tmp/dns_list.txt > /tmp/wildcard_word_sample.txt
+              head -400 $RD/.tmp/dns_list.txt > $RD/.tmp/wildcard_word_sample.txt
               running=0; start_sec=$SECONDS
               while IFS= read -r word; do
                 [ -z "$word" ] && continue
@@ -981,7 +1105,7 @@ jobs:
                   wait -n 2>/dev/null || wait
                   running=$((running - 1))
                 fi
-              done < /tmp/wildcard_word_sample.txt
+              done < $RD/.tmp/wildcard_word_sample.txt
               wait
             fi
             echo "✅ Content-based wildcard filtering found $(wc -l < "$RD/subdomains/wildcard_filtered.txt" 2>/dev/null || echo 0) candidate(s) with distinguishable content"
@@ -989,7 +1113,7 @@ jobs:
             echo "🔍 DNS Brute-force (capped at 4 minutes so it can never starve the merge/resolve steps below)..."
             # BUGFIX: this downloads a public wordlist from GitHub, not the target -
             # same unnecessary-Tor category as subfinder/waybackurls above.
-            curl -sL --max-time 20 "https://raw.githubusercontent.com/danielmiessler/SecLists/master/Discovery/DNS/subdomains-top1million-5000.txt" -o /tmp/dns_list.txt 2>/dev/null || true
+            curl -sL --max-time 20 "https://raw.githubusercontent.com/danielmiessler/SecLists/master/Discovery/DNS/subdomains-top1million-5000.txt" -o $RD/.tmp/dns_list.txt 2>/dev/null || true
             # BUGFIX 1: the wordlist has bare words ("www", "mail"...) - they must have
             # the target domain appended before being fed to dnsx, otherwise dnsx is
             # asked to resolve just "www" (not "www.target.com"), which can never
@@ -999,11 +1123,16 @@ jobs:
             # script before it ever reached the merge/resolve/alterx code below -
             # meaning all_subs.txt never got created at all. "timeout 240" guarantees
             # this can never happen again, no matter how slow DNS resolution is.
-            [ -s /tmp/dns_list.txt ] && timeout 240 bash -c "sed \"s/\\\$/.${TARGET}/\" /tmp/dns_list.txt | dnsx -silent -a -cname -resp -t 200 | awk '{print \$1}'" > "$RD/subdomains/dns_brute.txt" 2>>"$RD/logs/dnsx.log" || true
+            [ -s $RD/.tmp/dns_list.txt ] && timeout 240 bash -c "sed \"s/\\\$/.${TARGET}/\" $RD/.tmp/dns_list.txt | dnsx -silent -a -cname -resp -t 200 | awk '{print \$1}'" > "$RD/subdomains/dns_brute.txt" 2>>"$RD/logs/dnsx.log" || true
           fi
 
           echo "🔄 Merging passive sources..."
-          cat "$RD"/subdomains/*.txt 2>/dev/null | tr -d '\r' | sed 's/^\*\.//' | grep -iE "\.${TARGET}\$|^${TARGET}\$" | tr '[:upper:]' '[:lower:]' | sort -u > /tmp/raw_subs.txt
+          # This file used to be /tmp/raw_subs.txt, a path every run on the box shares, so a
+          # run with no subfinder opened its own funnel with the previous run's count - and
+          # when the file was absent the count fell back to a green 0. A run's data lives
+          # under the run's own directory; nothing reads a path another run could have written.
+          mkdir -p "$RD/.tmp"
+          cat "$RD"/subdomains/*.txt 2>/dev/null | tr -d '\r' | sed 's/^\*\.//' | grep -iE "\.${TARGET}\$|^${TARGET}\$" | tr '[:upper:]' '[:lower:]' | sort -u > "$RD/.tmp/raw_subs.txt"
 
           # --- Adaptive DNS-resolution timeout (2026-09-15) ---
           # Confirmed on a real run against binance.com: chaos.txt alone
@@ -1016,7 +1145,7 @@ jobs:
           # in the DNS-resolution step instead. Scale the resolve timeout
           # with candidate volume so a large candidate list gets a
           # proportionally longer window instead of being silently starved.
-          RAW_SUBS_COUNT=$(wc -l < /tmp/raw_subs.txt 2>/dev/null || echo 0)
+          RAW_SUBS_COUNT=$(wc -l < "$RD/.tmp/raw_subs.txt" 2>/dev/null || echo 0)
           RESOLVE_TIMEOUT=240
           if [ "${RAW_SUBS_COUNT:-0}" -gt 10000 ]; then
             RESOLVE_TIMEOUT=900
@@ -1029,8 +1158,8 @@ jobs:
           : > "$RD/subdomains/resolved.txt"
           mkdir -p "$RD/meta/phases" "$RD/logs"
           # Pass 1: dnsx via stdin (avoid -l hang history). Lower threads on flaky resolvers.
-          if [ -s /tmp/raw_subs.txt ] && command -v dnsx >/dev/null; then
-            timeout "$RESOLVE_TIMEOUT" bash -c 'cat /tmp/raw_subs.txt | dnsx -silent -resp -a -t 50 -retry 2 | awk "{print \$1}" | sort -u' \
+          if [ -s "$RD/.tmp/raw_subs.txt" ] && command -v dnsx >/dev/null; then
+            timeout "$RESOLVE_TIMEOUT" bash -c 'cat "$1" | dnsx -silent -resp -a -t 50 -retry 2 | awk "{print \$1}" | sort -u' _ "$RD/.tmp/raw_subs.txt" \
               > "$RD/subdomains/resolved.txt" 2>>"$RD/logs/dnsx.log" || true
           fi
           # Normalize: first token only (hostname), drop empties
@@ -1045,31 +1174,31 @@ jobs:
 
           # Pass 2: dig/getent fallback when dnsx returns nothing but candidates exist
           # (capital.com run 93: 221 raw → 0 resolved; dnsx.log empty — tooling/resolver, not empty target)
-          if [ "${RESOLVED_N:-0}" -eq 0 ] && [ -s /tmp/raw_subs.txt ]; then
+          if [ "${RESOLVED_N:-0}" -eq 0 ] && [ -s "$RD/.tmp/raw_subs.txt" ]; then
             echo "⚠️ dnsx returned 0 — fallback dig/getent on up to 400 candidates..." | tee -a "$RD/logs/dnsx.log"
-            : > /tmp/dig_resolved.txt
+            : > $RD/.tmp/dig_resolved.txt
             resolve_one() {
               h="$1"
               [ -z "$h" ] && return
               if getent ahosts "$h" 2>/dev/null | head -1 | grep -q .; then
-                echo "$h" >> /tmp/dig_resolved.txt
+                echo "$h" >> $RD/.tmp/dig_resolved.txt
                 return
               fi
               if command -v dig >/dev/null 2>&1; then
                 if dig +short +time=3 +tries=1 "$h" A 2>/dev/null | grep -E '^[0-9.]+' | head -1 | grep -q .; then
-                  echo "$h" >> /tmp/dig_resolved.txt
+                  echo "$h" >> $RD/.tmp/dig_resolved.txt
                   return
                 fi
                 if dig +short +time=3 +tries=1 "$h" CNAME 2>/dev/null | grep -q .; then
-                  echo "$h" >> /tmp/dig_resolved.txt
+                  echo "$h" >> $RD/.tmp/dig_resolved.txt
                 fi
               fi
             }
             export -f resolve_one
             # Cap work so we never burn the whole step on dig
-            head -400 /tmp/raw_subs.txt | xargs -P 15 -I{} bash -c 'resolve_one "$@"' _ {} 2>>"$RD/logs/dnsx.log" || true
-            if [ -s /tmp/dig_resolved.txt ]; then
-              sort -u /tmp/dig_resolved.txt > "$RD/subdomains/resolved.txt"
+            head -400 "$RD/.tmp/raw_subs.txt" | xargs -P 15 -I{} bash -c 'resolve_one "$@"' _ {} 2>>"$RD/logs/dnsx.log" || true
+            if [ -s $RD/.tmp/dig_resolved.txt ]; then
+              sort -u $RD/.tmp/dig_resolved.txt > "$RD/subdomains/resolved.txt"
               RESOLVED_N=$(wc -l < "$RD/subdomains/resolved.txt" | tr -d ' ')
               echo "✅ dig/getent fallback recovered $RESOLVED_N host(s)" | tee -a "$RD/logs/dnsx.log"
               echo "dig_fallback" > "$RD/meta/dns_resolve_path.txt"
@@ -1114,12 +1243,18 @@ jobs:
             echo "DNS_FAILED=false" >> "$GITHUB_ENV"
           fi
 
+          phase_statement "$RD" "subdomain_enum" "subdomains=$(wc -l <"$RD/subdomains/all_subs.txt" 2>/dev/null || echo 0)"
+          phase_require_statement "$RD" "subdomain_enum" "the step ended without stating its result"
       - name: "🌐 ASN/CIDR Discovery"
         id: s_asn_cidr_discovery
         continue-on-error: true
         timeout-minutes: 25
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
+          mkdir -p "$RD/.tmp"
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" "asn_discovery"
           : > "$RD/subdomains/asn_ips.txt"
           mkdir -p "$RD/meta"
           if [ -n "${{ env.PDCP_API_KEY }}" ] && command -v asnmap >/dev/null; then
@@ -1127,35 +1262,35 @@ jobs:
             # Find IP ranges owned by the org behind this domain - this can surface
             # servers/services that have NO subdomain or DNS record pointing to them
             # at all, which nothing else in this pipeline would ever find.
-            : > /tmp/asn_cidrs.txt
+            : > $RD/.tmp/asn_cidrs.txt
             echo "🌐 asnmap DIRECT by domain..."
-            timeout 90 asnmap -d "${{ env.TARGET }}" -silent -o /tmp/asn_cidrs.txt 2>>"$RD/logs/asnmap.log" || true
+            timeout 90 asnmap -d "${{ env.TARGET }}" -silent -o $RD/.tmp/asn_cidrs.txt 2>>"$RD/logs/asnmap.log" || true
             # Fallback: resolve apex/www and query by IP (often works when -d is empty)
-            if [ ! -s /tmp/asn_cidrs.txt ]; then
+            if [ ! -s $RD/.tmp/asn_cidrs.txt ]; then
               echo "⚠️ asnmap -d empty — trying IP-based lookup from DNS + resolved hosts..."
-              : > /tmp/asn_ips_seed.txt
+              : > $RD/.tmp/asn_ips_seed.txt
               for h in "${{ env.TARGET }}" "www.${{ env.TARGET }}" "onlinedoctor.${{ env.TARGET }}" "api.${{ env.TARGET }}"; do
-                getent ahostsv4 "$h" 2>/dev/null | awk '{print $1}' | head -3 >> /tmp/asn_ips_seed.txt || true
-                dig +short A "$h" 2>/dev/null | grep -E '^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$' | head -3 >> /tmp/asn_ips_seed.txt || true
+                getent ahostsv4 "$h" 2>/dev/null | awk '{print $1}' | head -3 >> $RD/.tmp/asn_ips_seed.txt || true
+                dig +short A "$h" 2>/dev/null | grep -E '^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$' | head -3 >> $RD/.tmp/asn_ips_seed.txt || true
               done
               if [ -s "$RD/subdomains/resolved.txt" ]; then
                 while IFS= read -r h; do
                   [ -z "$h" ] && continue
-                  dig +short A "$h" 2>/dev/null | grep -E '^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$' | head -1 >> /tmp/asn_ips_seed.txt || true
+                  dig +short A "$h" 2>/dev/null | grep -E '^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$' | head -1 >> $RD/.tmp/asn_ips_seed.txt || true
                 done < <(head -30 "$RD/subdomains/resolved.txt")
               fi
-              sort -u /tmp/asn_ips_seed.txt -o /tmp/asn_ips_seed.txt 2>/dev/null || true
-              echo "ℹ️ asnmap IP seeds: $(wc -l < /tmp/asn_ips_seed.txt 2>/dev/null || echo 0)" | tee -a "$RD/logs/asnmap.log"
-              if [ -s /tmp/asn_ips_seed.txt ]; then
-                timeout 90 asnmap -i /tmp/asn_ips_seed.txt -silent -o /tmp/asn_cidrs.txt 2>>"$RD/logs/asnmap.log" || true
+              sort -u $RD/.tmp/asn_ips_seed.txt -o $RD/.tmp/asn_ips_seed.txt 2>/dev/null || true
+              echo "ℹ️ asnmap IP seeds: $(wc -l < $RD/.tmp/asn_ips_seed.txt 2>/dev/null || echo 0)" | tee -a "$RD/logs/asnmap.log"
+              if [ -s $RD/.tmp/asn_ips_seed.txt ]; then
+                timeout 90 asnmap -i $RD/.tmp/asn_ips_seed.txt -silent -o $RD/.tmp/asn_cidrs.txt 2>>"$RD/logs/asnmap.log" || true
               fi
             fi
-            if [ ! -s /tmp/asn_cidrs.txt ]; then
+            if [ ! -s $RD/.tmp/asn_cidrs.txt ]; then
               echo "⚠️ asnmap DIRECT still empty — trying Tor..."
-              timeout 60 proxychains4 -q asnmap -d "${{ env.TARGET }}" -silent -o /tmp/asn_cidrs.txt 2>>"$RD/logs/asnmap.log" || true
+              timeout 60 proxychains4 -q asnmap -d "${{ env.TARGET }}" -silent -o $RD/.tmp/asn_cidrs.txt 2>>"$RD/logs/asnmap.log" || true
             fi
             attempt=1
-            while [ ! -s /tmp/asn_cidrs.txt ] && [ "$attempt" -le 2 ]; do
+            while [ ! -s $RD/.tmp/asn_cidrs.txt ] && [ "$attempt" -le 2 ]; do
               # Same flaky-circuit signature as the live-host retry above (0
               # output, 0 errors, despite Tor itself being up). A real run
               # showed even ONE retry isn't always enough, so this now tries
@@ -1169,18 +1304,18 @@ jobs:
               echo "⚠️ asnmap attempt $attempt returned nothing with no error logged - forcing a fresh Tor circuit and retrying (attempt $((attempt+1))/3)..."
               sudo pkill -HUP -x tor 2>/dev/null || true
               sleep 8
-              timeout 60 proxychains4 -q asnmap -d "${{ env.TARGET }}" -silent -o /tmp/asn_cidrs.txt 2>>"$RD/logs/asnmap.log" || true
+              timeout 60 proxychains4 -q asnmap -d "${{ env.TARGET }}" -silent -o $RD/.tmp/asn_cidrs.txt 2>>"$RD/logs/asnmap.log" || true
               attempt=$((attempt + 1))
             done
-            if [ -s /tmp/asn_cidrs.txt ]; then
-              sort -u /tmp/asn_cidrs.txt -o "$RD/subdomains/asn_cidrs.txt"
-              cp "$RD/subdomains/asn_cidrs.txt" /tmp/asn_cidrs.txt
+            if [ -s $RD/.tmp/asn_cidrs.txt ]; then
+              sort -u $RD/.tmp/asn_cidrs.txt -o "$RD/subdomains/asn_cidrs.txt"
+              cp "$RD/subdomains/asn_cidrs.txt" $RD/.tmp/asn_cidrs.txt
               echo "ℹ️ ASN CIDRs saved: $(wc -l < "$RD/subdomains/asn_cidrs.txt") ranges"
-              timeout 150 naabu -l /tmp/asn_cidrs.txt -top-ports 100 -exclude-cdn -silent -rate 800 -c 20 2>>"$RD/logs/naabu.log" \
+              timeout 150 naabu -l $RD/.tmp/asn_cidrs.txt -top-ports 100 -exclude-cdn -silent -rate 800 -c 20 2>>"$RD/logs/naabu.log" \
                 | awk -F: '{print "https://"$1":"$2}' > "$RD/subdomains/asn_ips.txt" || true
               if [ ! -s "$RD/subdomains/asn_ips.txt" ]; then
                 echo "⚠️ naabu DIRECT on CIDRs empty — one Tor retry (low rate)..."
-                timeout 90 proxychains4 -q naabu -l /tmp/asn_cidrs.txt -top-ports 50 -exclude-cdn -silent -rate 200 -c 5 2>>"$RD/logs/naabu.log" \
+                timeout 90 proxychains4 -q naabu -l $RD/.tmp/asn_cidrs.txt -top-ports 50 -exclude-cdn -silent -rate 200 -c 5 2>>"$RD/logs/naabu.log" \
                   | awk -F: '{print "https://"$1":"$2}' > "$RD/subdomains/asn_ips.txt" || true
               fi
               echo "asnmap" > "$RD/meta/asn_source.txt"
@@ -1206,11 +1341,11 @@ jobs:
           except Exception as e:
               os.makedirs(os.path.join(rd, "logs"), exist_ok=True)
               open(os.path.join(rd, "logs", "bgpview.log"), "w").write("BGPView lookup failed: %s" % e)
-          open("/tmp/bgpview_cidrs.txt", "w").write("\n".join(prefixes))
+          open("$RD/.tmp/bgpview_cidrs.txt", "w").write("\n".join(prefixes))
           print("BGPView: %d CIDR(s)" % len(prefixes) if prefixes else "BGPView: no usable data")
           PYEOF
-              if [ -s /tmp/bgpview_cidrs.txt ]; then
-                sort -u /tmp/bgpview_cidrs.txt -o "$RD/subdomains/asn_cidrs.txt"
+              if [ -s $RD/.tmp/bgpview_cidrs.txt ]; then
+                sort -u $RD/.tmp/bgpview_cidrs.txt -o "$RD/subdomains/asn_cidrs.txt"
                 timeout 150 naabu -l "$RD/subdomains/asn_cidrs.txt" -top-ports 100 -exclude-cdn -silent -rate 800 -c 20 2>>"$RD/logs/naabu.log" \
                   | awk -F: '{print "https://"$1":"$2}' > "$RD/subdomains/asn_ips.txt" || true
                 echo "bgpview (after asnmap empty)" > "$RD/meta/asn_source.txt"
@@ -1256,12 +1391,12 @@ jobs:
               with open(os.path.join(rd, "logs", "bgpview.log"), "w") as f:
                   f.write(f"BGPView lookup failed: {e}")
 
-          with open("/tmp/bgpview_cidrs.txt", "w") as f:
+          with open("$RD/.tmp/bgpview_cidrs.txt", "w") as f:
               f.write("\n".join(prefixes))
           print(f"BGPView: {len(prefixes)} CIDR range(s) found" if prefixes else "BGPView: no usable data")
           PYEOF
-            if [ -s /tmp/bgpview_cidrs.txt ]; then
-              sort -u /tmp/bgpview_cidrs.txt -o "$RD/subdomains/asn_cidrs.txt"
+            if [ -s $RD/.tmp/bgpview_cidrs.txt ]; then
+              sort -u $RD/.tmp/bgpview_cidrs.txt -o "$RD/subdomains/asn_cidrs.txt"
               timeout 150 naabu -l "$RD/subdomains/asn_cidrs.txt" -top-ports 100 -exclude-cdn -silent -rate 800 -c 20 2>>"$RD/logs/naabu.log" \
                 | awk -F: '{print "https://"$1":"$2}' > "$RD/subdomains/asn_ips.txt" || true
               echo "bgpview (free fallback - less complete than asnmap)" > "$RD/meta/asn_source.txt"
@@ -1271,6 +1406,7 @@ jobs:
           echo "✅ ASN CIDRs: $(wc -l < "$RD/subdomains/asn_cidrs.txt" 2>/dev/null || echo 0) | live candidates: $(wc -l < "$RD/subdomains/asn_ips.txt" 2>/dev/null || echo 0) (source: $(cat "$RD/meta/asn_source.txt" 2>/dev/null || echo none))"
           python3 scripts/write_asn_discovery_phase.py --results-dir "$RD" || true
 
+          phase_require_file "$RD" "asn_discovery" "meta/phases/asn_discovery.json" "the step ended without writing meta/phases/asn_discovery.json"
       - name: "🏚️ Subdomain Takeover Check"
         id: s_subdomain_takeover_check
         continue-on-error: true
@@ -1282,10 +1418,14 @@ jobs:
           # nuclei/takeover.jsonl so downstream readers never hit a missing-file
           # path.
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" takeover
           mkdir -p "$RD/nuclei" "$RD/logs"
           : > "$RD/nuclei/takeover.jsonl"
+          phase_statement "$RD" takeover "done"
           echo "ℹ️ nuclei takeover scan removed — subzy owns takeover detection; use VulnRadar for CVE-scoped nuclei"
-
+          phase_require_statement "$RD" takeover "the step ended without stating its result"
       - name: "🔒 Scope membership re-check (point of use)"
         id: s_scope_membership_re_check_point_of_use
         # POINT OF USE: the write is where the widening happened, the use is where it
@@ -1295,6 +1435,8 @@ jobs:
         continue-on-error: true
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
+          . scripts/pipeline_lib.sh 2>/dev/null || true
           mkdir -p "$RD/meta/phases" "$RD/logs"
           BEFORE=0
           for f in "$RD/subdomains/all_subs.txt" "$RD/subdomains/resolved.txt"; do
@@ -1316,11 +1458,19 @@ jobs:
             echo "::warning::$DROPPED candidate host(s) were outside the authority and were removed before probing"
           fi
 
+          phase_statement "$RD" "scope_use_recheck" "dropped=${DROPPED:-0}"
+          phase_require_statement "$RD" "scope_use_recheck" "the step ended without stating its result"
       - name: "🌍 Live Host Probing & Fingerprinting"
         id: s_live_host_probing_fingerprinting
         continue-on-error: true
         timeout-minutes: 30
-        run: USE_TOR="${{ env.USE_TOR }}" NETWORK_MODE="${{ env.NETWORK_MODE }}" bash scripts/live_host_probing.sh
+        run: |
+          RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" "live_probe"
+          USE_TOR="${{ env.USE_TOR }}" NETWORK_MODE="${{ env.NETWORK_MODE }}" bash scripts/live_host_probing.sh
+          phase_require_file "$RD" "live_probe" "live/live.txt" "live_host_probing.sh exited without writing live/live.txt"
 
 
       - name: "🚦 Quality Gate — Live surface"
@@ -1328,6 +1478,8 @@ jobs:
         continue-on-error: true
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
+          . scripts/pipeline_lib.sh 2>/dev/null || true
           mkdir -p "$RD/meta/phases"
           LIVE_N=0
           [ -f "$RD/live/live.txt" ] && LIVE_N=$(wc -l < "$RD/live/live.txt" | tr -d ' ')
@@ -1346,6 +1498,8 @@ jobs:
           fi
 
 
+          phase_statement "$RD" "gate_live_statement" "live=${LIVE_N:-unknown} skip_heavy=${SKIP_HEAVY_SCAN:-unset}"
+          phase_require_statement "$RD" "gate_live_statement" "the step ended without stating its result"
       - name: "🛡️ WAF Bypass Recon & Header Rotation"
         id: s_waf_bypass_recon_header_rotation
         if: ${{ env.ENABLE_WAF_BYPASS == 'true' }}
@@ -1353,12 +1507,16 @@ jobs:
         timeout-minutes: 15
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
+          mkdir -p "$RD/.tmp"
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" "waf_bypass"
           # Cap: 76 hosts x many headers x Tor = 15min waste (superdrug 907s). Apex+www enough for header probe.
           INPUT="$RD/live/hostname_targets.txt"
           [ -s "$INPUT" ] || INPUT="$RD/live/live.txt"
-          [ -s "$INPUT" ] || { echo "https://${{ env.TARGET }}" > /tmp/fallback.txt; INPUT=/tmp/fallback.txt; }
-          head -8 "$INPUT" > /tmp/waf_hosts.txt
-          INPUT=/tmp/waf_hosts.txt
+          [ -s "$INPUT" ] || { echo "${SCHEME:-https}://${{ env.TARGET }}" > $RD/.tmp/fallback.txt; INPUT=$RD/.tmp/fallback.txt; }
+          head -8 "$INPUT" > $RD/.tmp/waf_hosts.txt
+          INPUT=$RD/.tmp/waf_hosts.txt
           echo "ℹ️ WAF header rotation hosts (capped): $(wc -l < "$INPUT")"
           : > "$RD/waf_bypass/bypass_results.txt"
           : > "$RD/waf_bypass/waf_fingerprint.txt"
@@ -1431,6 +1589,8 @@ jobs:
           echo "✅ WAF fingerprint: $(wc -l < "$RD/waf_bypass/waf_fingerprint.txt" 2>/dev/null || echo 0)"
           echo "✅ Path bypass: $(wc -l < "$RD/waf_bypass/path_bypass.txt" 2>/dev/null || echo 0)"
 
+          phase_statement "$RD" "waf_bypass" "results=$(wc -l <"$RD/waf_bypass/bypass_results.txt" 2>/dev/null || echo 0) hosts=$(wc -l < $RD/.tmp/waf_hosts.txt 2>/dev/null || echo 0)"
+          phase_require_statement "$RD" "waf_bypass" "the step ended without stating its result"
       - name: "🔓 Port Scanning"
         id: s_port_scanning
         continue-on-error: true
@@ -1440,8 +1600,13 @@ jobs:
           TARGET: ${{ env.TARGET }}
           SCAN_USER_AGENT: ${{ env.SCAN_USER_AGENT }}
         run: |
+          RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" port_scan
           chmod +x scripts/port_scan.sh
           bash scripts/port_scan.sh
+          phase_require "$RD" port_scan "port_scan.sh exited without writing meta/phases/port_scan.json"
 
       - name: "🔐 Absorb TLS SAN hosts (same-run)"
         id: s_absorb_tls_san_hosts_same_run
@@ -1452,20 +1617,42 @@ jobs:
           TARGET: ${{ env.TARGET }}
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" tls_absorb
           python3 scripts/absorb_tls_hosts.py --results-dir "$RD" --target "${{ env.TARGET }}" \
             2>>"$RD/logs/tls_absorb.log" || echo "⚠️ tls absorb soft-failed"
+          phase_require "$RD" tls_absorb "step ended without writing meta/phases/tls_absorb.json"
 
       - name: "📜 URL Collection"
         id: s_url_collection
         continue-on-error: true
         timeout-minutes: 120
-        run: bash scripts/url_collection.sh
+        run: |
+          RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" url_collection
+          # No collector installed means no URL surface, and an empty urls/all.txt is then not a
+          # measurement of the target - it is the absence of a crawl. On the aiven run of 03:41
+          # the log said "waybackurls: command not found", urls/all.txt was 0 lines while 12
+          # live hosts answered, and six downstream zeros were downstream of that emptiness.
+          if ! require_any_tool "$RD" url_collection katana gau waybackurls hakrawler gospider; then
+            phase_require "$RD" url_collection "no URL collector installed"
+            exit 0
+          fi
+          bash scripts/url_collection.sh
+          # the step states its own count once; every later reader takes it from here
+          phase_statement "$RD" url_collection "urls=$(wc -l < "$RD/urls/all.txt" 2>/dev/null || echo 0)"
+          phase_require "$RD" url_collection "url_collection.sh exited without writing its phase file - check logs for a kill"
 
       - name: "🚦 Quality Gate — URL surface"
         id: s_quality_gate_url_surface
         continue-on-error: true
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
+          . scripts/pipeline_lib.sh 2>/dev/null || true
           mkdir -p "$RD/meta/phases"
           # POINT OF USE (URL surface): historical sources (gau/wayback) return URLs for
           # hosts the authority never granted, so the same membership check is applied to
@@ -1483,9 +1670,23 @@ jobs:
           print(f"url surface scope filter: urls {len(urls)}->{len(kept)} hosts {len(hosts)}->{len(keep)}")
           FILTER
           fi
-          U=0
-          [ -f "$RD/urls/all.txt" ] && U=$(wc -l < "$RD/urls/all.txt" | tr -d ' ')
+          # Single source: the URL Collection step stated its own count. The gate reads
+          # that statement instead of counting the file a second time, because a number
+          # computed twice can disagree with itself and the disagreement is invisible.
+          # The file count survives only as a loud fallback when no statement exists.
+          # `|| true` is load-bearing: without it a missing statements.log makes the
+          # assignment fail under set -e and kills the gate before the fallback runs,
+          # which is a step that silently does nothing (found by running case B).
+          U=$(awk '$2=="url_collection" { for (i=3;i<=NF;i++) if ($i ~ /^urls=/) { split($i,a,"="); v=a[2] } } END { print v }' \
+                "$RD/logs/statements.log" 2>/dev/null || true)
+          if [ -z "${U:-}" ]; then
+            echo "phase gate_urls/no-statement: url_collection stated no count; falling back to the file count" \
+              >> "$RD/logs/phase_failures.txt"
+            U=0
+            [ -f "$RD/urls/all.txt" ] && U=$(wc -l < "$RD/urls/all.txt" | tr -d ' ')
+          fi
           U=${U:-0}
+          echo "ℹ️ URL count taken from the url_collection statement: $U"
           echo "URL_COUNT=$U" >> "$GITHUB_ENV"
           echo "ℹ️ Quality gate URLs=$U"
           if [ "$U" -eq 0 ] 2>/dev/null && [ "${LIVE_HOST_COUNT:-0}" -gt 0 ] 2>/dev/null; then
@@ -1496,11 +1697,16 @@ jobs:
           fi
 
 
+          phase_statement "$RD" "gate_urls_statement" "urls=${U:-unknown}"
+          phase_require_statement "$RD" "gate_urls_statement" "the step ended without stating its result"
       - name: "🗺️ URL surface lanes — present (Katana) vs historical (Waymore)"
         id: s_url_surface_lanes_present_katana_vs_hist
         continue-on-error: true
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" "url_surface_lanes"
           mkdir -p "$RD/meta/phases" "$RD/logs"
           if [ -f scripts/tag_url_surface_lanes.py ]; then
             python3 scripts/tag_url_surface_lanes.py --results-dir "$RD" \
@@ -1511,12 +1717,17 @@ jobs:
           fi
 
 
+          phase_statement "$RD" "url_surface_lanes" "done"
+          phase_require_statement "$RD" "url_surface_lanes" "the step ended without stating its result"
       - name: "📁 Wayback important extensions → live 200/404 extract"
         id: s_wayback_important_extensions_live_200_40
         continue-on-error: true
         timeout-minutes: 30
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" wayback_ext
           mkdir -p "$RD/info_disclosure" "$RD/meta/phases" "$RD/logs" "$RD/urls"
           BUDGET=80
           case "${HUNTING_MODE:-normal}" in
@@ -1531,6 +1742,8 @@ jobs:
           else
             echo "ℹ️ run_wayback_important_ext_probe.py missing — skip"
           fi
+          phase_statement "$RD" wayback_ext "done"
+          phase_require_statement "$RD" wayback_ext "the step ended without stating its result"
 
       - name: "📦 Archive sensitive probe (early — Tips mile after URLs)"
         id: s_archive_sensitive_probe_early_tips_mile
@@ -1540,6 +1753,9 @@ jobs:
           # Run once early so derived/info-disc/Easy-Wins consumers in mid-run
           # can see archive leads; export step may refresh with a higher budget.
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" "archive_probe"
           mkdir -p "$RD/info_disclosure" "$RD/meta/phases" "$RD/logs"
           if [ -f scripts/run_archive_sensitive_probe.py ]; then
             python3 scripts/run_archive_sensitive_probe.py --results-dir "$RD" --target "$TARGET" --budget 40 \
@@ -1552,12 +1768,18 @@ jobs:
             echo "ℹ️ run_archive_sensitive_probe.py missing — skip early archive probe"
           fi
 
+          phase_statement "$RD" "archive_probe" "done"
+          phase_require_statement "$RD" "archive_probe" "the step ended without stating its result"
       - name: "📦 JavaScript Analysis"
         id: s_javascript_analysis
         continue-on-error: true
         timeout-minutes: 45
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
+          mkdir -p "$RD/.tmp"
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" javascript_analysis
           INPUT="$RD/urls/all.txt"
           mode="${HUNTING_MODE:-normal}"
           cap=$({ [ "$mode" = "light" ] && echo 100; } || { [ "$mode" = "aggressive" ] && echo 500; } || echo 200)
@@ -1565,17 +1787,17 @@ jobs:
             # Raise caps: more JS = more endpoints/secrets signal (recon depth)
             cap=$({ [ "$mode" = "light" ] && echo 150; } || { [ "$mode" = "aggressive" ] && echo 800; } || echo 400)
             # Collect .js from ALL URL sources (all + wayback_js + html_extract + katana)
-            : > /tmp/js_candidates_sorted.txt
+            : > $RD/.tmp/js_candidates_sorted.txt
             for src in "$RD/urls/all.txt" "$RD/urls/wayback_js.txt" "$RD/urls/html_extract.txt" "$RD/urls/katana.txt" "$RD/urls/wayback.txt"; do
               [ -s "$src" ] || continue
-              grep -iE '\.js(\?|#|$)|/static/|/assets/|/chunks/|_next/static' "$src" 2>/dev/null >> /tmp/js_raw.txt || true
+              grep -iE '\.js(\?|#|$)|/static/|/assets/|/chunks/|_next/static' "$src" 2>/dev/null >> $RD/.tmp/js_raw.txt || true
             done
             # Also any script-like paths from html_extract without requiring .js suffix noise filter later
             if [ -s "$RD/urls/html_extract.txt" ]; then
-              grep -iE '\.mjs(\?|#|$)|\.jsx(\?|#|$)|bundle|chunk|webpack|vendor' "$RD/urls/html_extract.txt" >> /tmp/js_raw.txt 2>/dev/null || true
+              grep -iE '\.mjs(\?|#|$)|\.jsx(\?|#|$)|bundle|chunk|webpack|vendor' "$RD/urls/html_extract.txt" >> $RD/.tmp/js_raw.txt 2>/dev/null || true
             fi
-            grep -iE '^https?://' /tmp/js_raw.txt 2>/dev/null | sort -u > /tmp/js_candidates_sorted.txt || true
-            head -n "$cap" /tmp/js_candidates_sorted.txt > "$RD/js/files.txt" || true
+            grep -iE '^https?://' $RD/.tmp/js_raw.txt 2>/dev/null | sort -u > $RD/.tmp/js_candidates_sorted.txt || true
+            head -n "$cap" $RD/.tmp/js_candidates_sorted.txt > "$RD/js/files.txt" || true
             echo "✅ JS files found (round 1, multi-source): $(wc -l < "$RD/js/files.txt" 2>/dev/null || echo 0) (cap=$cap)"
             # BUGFIX: api_endpoints.txt/secrets.txt only got created INSIDE the
             # "$RD/js/files.txt is non-empty" branch below. When it's empty (0 .js
@@ -1845,8 +2067,31 @@ jobs:
             python3 scripts/url_priority_filter.py "$RD" 2>>"$RD/logs/url_priority_filter.log" || true
           fi
           fi
+          phase_statement "$RD" javascript_analysis "files=$(wc -l < "$RD/js/files.txt" 2>/dev/null || echo 0)"
           grep -iEo '/[0-9]+([/?][^ ]*)?$|[?&](id|user_id|uid|account_id|profile_id|order_id)=[0-9]+' "$INPUT" 2>/dev/null | sort -u > "$RD/js/idor_candidates.txt" || true
           echo "✅ IDOR candidates: $(wc -l < "$RD/js/idor_candidates.txt" 2>/dev/null || echo 0)"
+          phase_require_statement "$RD" javascript_analysis "the step ended without stating its result"
+      - name: "📦 Vulnerable Components (served manifest → OSV)"
+        id: s_vulnerable_components
+        continue-on-error: true
+        timeout-minutes: 15
+        run: |
+          RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,logs,detection,meta/phases,.tmp}
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" vulnerable_components
+          # The one benchmark category that is a rule rather than a hypothesis: a package and
+          # a version either match an OSV advisory or they do not. No manifest served means
+          # nothing was checked, which is exit 3 and a not_configured phase - never a zero.
+          python3 scripts/vulnerable_components.py --results-dir "$RD" --target "${{ env.TARGET }}" \
+            2>>"$RD/logs/vulnerable_components.log"
+          _vc=$?
+          if [ "$_vc" -eq 3 ]; then
+            echo "⚪ vulnerable components: no dependency manifest served by any live host — nothing was checked"
+          elif [ "$_vc" -ne 0 ]; then
+            echo "⚠️ vulnerable components stage exit $_vc — see logs/vulnerable_components.log"
+          fi
+          phase_require "$RD" vulnerable_components "the stage ended without writing its phase file"
 
       - name: "🧬 JS Deep Extraction (LinkFinder + Mantra + Cariddi + TruffleHog + Gitleaks)"
         id: s_js_deep_extraction_linkfinder_mantra_car
@@ -1859,6 +2104,10 @@ jobs:
           # engines entirely, so they catch things the regexes above miss -
           # this is additive, not a replacement for the step above.
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
+          mkdir -p "$RD/.tmp"
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" js_deep
           mkdir -p "$RD/js_deep"
           BODIES_DIR="$RD/js/bodies"
 
@@ -1914,15 +2163,15 @@ jobs:
           if command -v cariddi >/dev/null 2>&1 && [ -s "$CARIDDI_LIST" ]; then
             echo "🕷️ Running Cariddi against prioritized hosts ($(wc -l < "$CARIDDI_LIST"))..."
             # Valid flags: -e endpoints -s secrets -info -err -plain -ua -t timeout
-            timeout 180 proxychains4 -q bash -c "cat '$CARIDDI_LIST' | cariddi -e -s -info -err -ua '$SCAN_USER_AGENT' -t 10 -ot /tmp/cariddi_out" 2>>"$RD/logs/cariddi.log" || true
+            timeout 180 proxychains4 -q bash -c "cat '$CARIDDI_LIST' | cariddi -e -s -info -err -ua '$SCAN_USER_AGENT' -t 10 -ot $RD/.tmp/cariddi_out" 2>>"$RD/logs/cariddi.log" || true
             : > "$RD/js_deep/cariddi_findings.txt"
-            cat /tmp/cariddi_out.txt /tmp/cariddi_out.*.txt 2>/dev/null >> "$RD/js_deep/cariddi_findings.txt" || true
+            cat $RD/.tmp/cariddi_out.txt $RD/.tmp/cariddi_out.*.txt 2>/dev/null >> "$RD/js_deep/cariddi_findings.txt" || true
             if [ ! -s "$RD/js_deep/cariddi_findings.txt" ]; then
-              timeout 120 proxychains4 -q bash -c "cat '$CARIDDI_LIST' | cariddi -e -s -ua '$SCAN_USER_AGENT' -t 8"                 > /tmp/cariddi_stdout.txt 2>>"$RD/logs/cariddi.log" || true
-              grep -viE "plain mode|you should define|Examples:|cariddi -" /tmp/cariddi_stdout.txt >> "$RD/js_deep/cariddi_findings.txt" 2>/dev/null || true
+              timeout 120 proxychains4 -q bash -c "cat '$CARIDDI_LIST' | cariddi -e -s -ua '$SCAN_USER_AGENT' -t 8"                 > $RD/.tmp/cariddi_stdout.txt 2>>"$RD/logs/cariddi.log" || true
+              grep -viE "plain mode|you should define|Examples:|cariddi -" $RD/.tmp/cariddi_stdout.txt >> "$RD/js_deep/cariddi_findings.txt" 2>/dev/null || true
             fi
-            grep -viE "plain mode|you should define|Examples:" "$RD/js_deep/cariddi_findings.txt" | grep -v "^$" > /tmp/cariddi_clean.txt 2>/dev/null || true
-            if [ -s /tmp/cariddi_clean.txt ]; then cp /tmp/cariddi_clean.txt "$RD/js_deep/cariddi_findings.txt"; fi
+            grep -viE "plain mode|you should define|Examples:" "$RD/js_deep/cariddi_findings.txt" | grep -v "^$" > $RD/.tmp/cariddi_clean.txt 2>/dev/null || true
+            if [ -s $RD/.tmp/cariddi_clean.txt ]; then cp $RD/.tmp/cariddi_clean.txt "$RD/js_deep/cariddi_findings.txt"; fi
           else
             echo "⚠️ cariddi not installed or no live hosts - skipping"
             touch "$RD/js_deep/cariddi_findings.txt"
@@ -1958,8 +2207,8 @@ jobs:
           # pattern that keeps showing up in real disclosed reports.
           if command -v mantra >/dev/null 2>&1 && [ -s "$RD/js/files.txt" ]; then
             echo "🔑 Running Mantra against $(wc -l < "$RD/js/files.txt") JS URL(s)..."
-            head -n 40 "$RD/js/files.txt" > /tmp/mantra_urls.txt
-            timeout 120 proxychains4 -q bash -c "cat /tmp/mantra_urls.txt | mantra" 2>>"$RD/logs/mantra.log" | sed -E 's/\x1b\[[0-9;]*m//g' | grep -vE '^[[:space:]█║╗╝╚╔╣╠▓▒░═╦╩╬\\/_|─-]*$' > "$RD/js_deep/mantra_findings.txt" || true
+            head -n 40 "$RD/js/files.txt" > $RD/.tmp/mantra_urls.txt
+            timeout 120 proxychains4 -q bash -c "cat $RD/.tmp/mantra_urls.txt | mantra" 2>>"$RD/logs/mantra.log" | sed -E 's/\x1b\[[0-9;]*m//g' | grep -vE '^[[:space:]█║╗╝╚╔╣╠▓▒░═╦╩╬\\/_|─-]*$' > "$RD/js_deep/mantra_findings.txt" || true
           else
             echo "⚠️ mantra not installed or no JS URLs present - skipping"
             : > "$RD/js_deep/mantra_findings.txt"
@@ -1970,6 +2219,11 @@ jobs:
           if [ -f "$RD/meta/secret_candidates.json" ]; then
             python3 scripts/si4_classify.py --input "$RD/meta/secret_candidates.json" --out "$RD/meta/secret_candidates_si4.json" || true
           fi
+          # statement and requirement belong at the true end of the step: inserted inside
+          # the if-block above, they never ran when the branch was skipped, and the step
+          # exited 0 with no statement - a silent no-op inside the fix for silent no-ops.
+          phase_statement "$RD" js_deep "si4=$([ -s "$RD/meta/secret_candidates_si4.json" ] && echo yes || echo no)"
+          phase_require_statement "$RD" js_deep "the step ended without stating its result"
 
 
       - name: "🎯 Early scanners (wafw00f + Subzy + Arjun) — feed surface only"
@@ -1984,6 +2238,14 @@ jobs:
           #   Arjun    → BEFORE Parameter Intelligence (feeds PI)
           # Dalfox/Corsy/CRLFuzz moved to "Late fed scanners" AFTER PI+API.
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
+          mkdir -p "$RD/.tmp"
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" "early_scanners"
+          if ! require_any_tool "$RD" "early_scanners" wafw00f subzy arjun; then
+            echo "⏭️ early_scanners not configured - no tool to run; the phase says so rather than reporting zero"
+            exit 0
+          fi
           mkdir -p "$RD/targeted" "$RD/logs" "$RD/meta/phases"
           AUTH_ARGS=()
           [ -n "${{ env.AUTH_COOKIE }}" ] && AUTH_ARGS+=(--headers "Cookie: ${{ env.AUTH_COOKIE }}")
@@ -1991,7 +2253,7 @@ jobs:
           # --- wafw00f (apex fingerprint — not a vulnerability)
           if command -v wafw00f >/dev/null 2>&1; then
             echo "🛡️ wafw00f fingerprint apex..."
-            wafw00f "https://${{ env.TARGET }}" -a -o "$RD/targeted/wafw00f_findings.json" 2>>"$RD/logs/wafw00f.log" || true
+            wafw00f "${SCHEME:-https}://${{ env.TARGET }}" -a -o "$RD/targeted/wafw00f_findings.json" 2>>"$RD/logs/wafw00f.log" || true
           else
             echo "[]" > "$RD/targeted/wafw00f_findings.json"
           fi
@@ -2001,8 +2263,8 @@ jobs:
           if command -v subzy >/dev/null 2>&1 && [ -s "$RD/subdomains/all_subs.txt" ]; then
             echo "🏚️ Subzy on all_subs (cycle = list complete)..."
             subzy run --targets "$RD/subdomains/all_subs.txt" --hide_fails --concurrency 20 \
-              2>>"$RD/logs/subzy.log" | tee /tmp/subzy_raw.txt >/dev/null || true
-            grep -i "VULNERABLE" /tmp/subzy_raw.txt >> "$RD/targeted/subzy_takeover.txt" 2>/dev/null || true
+              2>>"$RD/logs/subzy.log" | tee $RD/.tmp/subzy_raw.txt >/dev/null || true
+            grep -i "VULNERABLE" $RD/.tmp/subzy_raw.txt >> "$RD/targeted/subzy_takeover.txt" 2>/dev/null || true
           else
             echo "ℹ️ Subzy skip — no all_subs or binary"
           fi
@@ -2010,28 +2272,28 @@ jobs:
 
           # --- Arjun (hidden params → PI / late dalfox feed)
           : > "$RD/targeted/arjun_params.txt"
-          ARJUN_INPUT=/tmp/arjun_seed_hosts.txt
+          ARJUN_INPUT=$RD/.tmp/arjun_seed_hosts.txt
           python3 scripts/build_arjun_seed.py --results-dir "$RD" --out "$ARJUN_INPUT" --cap 40 \
             2>>"$RD/logs/arjun.log" || true
           [ -s "$ARJUN_INPUT" ] || ARJUN_INPUT="$RD/live/hostname_targets.txt"
           [ -s "$ARJUN_INPUT" ] || ARJUN_INPUT="$RD/live/expensive_targets.txt"
           if command -v arjun >/dev/null 2>&1 && [ -s "$ARJUN_INPUT" ]; then
-            ARJUN_LIST=/tmp/arjun_targets.txt
+            ARJUN_LIST=$RD/.tmp/arjun_targets.txt
             python3 scripts/filter_arjun_targets.py --src "$ARJUN_INPUT" --dst "$ARJUN_LIST" --cap 10 --target "${{ env.TARGET }}" \
               2>>"$RD/logs/arjun.log" || true
             ARJUN_CRASH=0
             while IFS= read -r host; do
               [ -z "$host" ] && continue
               [ "${ARJUN_CRASH:-0}" -ge 3 ] && echo "⚠️ Arjun: stop after repeated crashes" && break
-              : > /tmp/arjun_out.txt
-              ARJUN_ERR=/tmp/arjun_err.txt
+              : > $RD/.tmp/arjun_out.txt
+              ARJUN_ERR=$RD/.tmp/arjun_err.txt
               : > "$ARJUN_ERR"
-              arjun -u "$host" -t 10 --rate-limit 20 "${AUTH_ARGS[@]}" -oT /tmp/arjun_out.txt 2>>"$ARJUN_ERR" >/dev/null || true
+              arjun -u "$host" -t 10 --rate-limit 20 "${AUTH_ARGS[@]}" -oT $RD/.tmp/arjun_out.txt 2>>"$ARJUN_ERR" >/dev/null || true
               cat "$ARJUN_ERR" >> "$RD/logs/arjun.log" || true
               if grep -q "AttributeError\|Traceback" "$ARJUN_ERR" 2>/dev/null; then
                 ARJUN_CRASH=$((ARJUN_CRASH + 1))
               fi
-              [ -s /tmp/arjun_out.txt ] && sed "s#^#[$host] #" /tmp/arjun_out.txt >> "$RD/targeted/arjun_params.txt"
+              [ -s $RD/.tmp/arjun_out.txt ] && sed "s#^#[$host] #" $RD/.tmp/arjun_out.txt >> "$RD/targeted/arjun_params.txt"
             done < "$ARJUN_LIST"
           else
             echo "⚠️ arjun skip — no binary/input"
@@ -2050,6 +2312,8 @@ jobs:
           : >> "$RD/targeted/corsy_findings.txt"
           : >> "$RD/targeted/crlfuzz_findings.txt"
 
+          phase_statement "$RD" "early_scanners" "wafw00f=$(command -v wafw00f >/dev/null 2>&1 && echo present || echo missing) subzy=$(command -v subzy >/dev/null 2>&1 && echo present || echo missing) arjun=$(command -v arjun >/dev/null 2>&1 && echo present || echo missing)"
+          phase_require_statement "$RD" "early_scanners" "the step ended without stating its result"
       - name: "🔓 Information Disclosure Scan (Git, Backups, Configs)"
         id: s_information_disclosure_scan_git_backups
         if: ${{ env.ENABLE_GIT_EXPOSURE == 'true' }}
@@ -2060,6 +2324,10 @@ jobs:
           # Case study #142/#143: step burned full 28m (1681s) on expensive_targets
           # cross-product (hosts×paths×proxychains). Budget died with little signal.
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
+          mkdir -p "$RD/.tmp"
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" information_disclosure
           mkdir -p "$RD/info_disclosure" "$RD/meta/phases" "$RD/logs"
           # Bounded probe evidence for body classifier (PR #14 contract)
           : > "$RD/info_disclosure/probe_results.jsonl"
@@ -2070,9 +2338,9 @@ jobs:
           RAW="$RD/live/hostname_targets.txt"
           [ -s "$RAW" ] || RAW="$RD/live/expensive_targets.txt"
           [ -s "$RAW" ] || RAW="$RD/live/scan_order.txt"
-          [ -s "$RAW" ] || { echo "https://${{ env.TARGET }}" > /tmp/fallback.txt; RAW=/tmp/fallback.txt; }
+          [ -s "$RAW" ] || { echo "${SCHEME:-https}://${{ env.TARGET }}" > $RD/.tmp/fallback.txt; RAW=$RD/.tmp/fallback.txt; }
 
-          INPUT=/tmp/info_disc_targets.txt
+          INPUT=$RD/.tmp/info_disc_targets.txt
           python3 scripts/filter_arjun_targets.py --src "$RAW" --dst "$INPUT" --cap 25 --no-trailing-slash --target "$TARGET" \
             2>>"$RD/logs/info_disclosure.log" || true
           echo "info-disclosure targets=$(wc -l < "$INPUT" 2>/dev/null || echo 0) (unique https hostnames, cap 25)"
@@ -2098,8 +2366,8 @@ jobs:
 
           # Always-record for body classifier E2E (SPA/AUTH/WAF/path-only). Cap keeps artifact bounded.
           # Tech-aware extra paths from live/tech.json (bounded; same probe loop)
-          : > /tmp/info_disc_extra_paths.txt
-          python3 scripts/info_disclosure_extra_paths.py "$RD/live/tech.json" /tmp/info_disc_extra_paths.txt 2>/dev/null || true
+          : > $RD/.tmp/info_disc_extra_paths.txt
+          python3 scripts/info_disclosure_extra_paths.py "$RD/live/tech.json" $RD/.tmp/info_disc_extra_paths.txt 2>/dev/null || true
 
           PROBE_CAP=80
           probe_count=0
@@ -2151,7 +2419,7 @@ jobs:
           done
 
           : > "$RD/info_disclosure/config_files.txt"
-          for path in "/.env" "/.env.local" "/.env.production" "/.env.staging" "/.env.development" "/.env.backup" "/config.json" "/secrets.json" "/config/secrets.yml" "/web.config" "/phpinfo.php" "/server-status" "/.aws/credentials" "/metrics" "/-/healthy" "/-/ready" "/debug/pprof/" "/humans.txt" "/actuator/env" "/.git/HEAD" $(tr "\n" " " < /tmp/info_disc_extra_paths.txt 2>/dev/null); do
+          for path in "/.env" "/.env.local" "/.env.production" "/.env.staging" "/.env.development" "/.env.backup" "/config.json" "/secrets.json" "/config/secrets.yml" "/web.config" "/phpinfo.php" "/server-status" "/.aws/credentials" "/metrics" "/-/healthy" "/-/ready" "/debug/pprof/" "/humans.txt" "/actuator/env" "/.git/HEAD" $(tr "\n" " " < $RD/.tmp/info_disc_extra_paths.txt 2>/dev/null); do
             budget_ok || break
             while IFS= read -r host; do
               [ -z "$host" ] && continue
@@ -2194,6 +2462,15 @@ jobs:
             done
           done < "$INPUT"
 
+          # A 200 on an SPA is not an exposure. Every hit recorded above is filtered against the
+          # server's own not-found page before a single count is printed, because a false
+          # exposure is worse than a zero: it is the first thing a triager rejects.
+          if [ -f scripts/filter_soft404.py ]; then
+            python3 scripts/filter_soft404.py --results-dir "$RD" 2>>"$RD/logs/soft404.log" \
+              || echo "⚠️ soft-404 filter soft-failed — the counts below may include the not-found page"
+          else
+            echo "⚠️ soft-404 filter missing — the counts below may include the not-found page"
+          fi
           git_n=$(wc -l < "$RD/info_disclosure/git_exposure.txt" 2>/dev/null | tr -d ' ' || echo 0)
           bak_n=$(wc -l < "$RD/info_disclosure/backup_files.txt" 2>/dev/null | tr -d ' ' || echo 0)
           cfg_n=$(wc -l < "$RD/info_disclosure/config_files.txt" 2>/dev/null | tr -d ' ' || echo 0)
@@ -2224,7 +2501,17 @@ jobs:
           # Priority-URL disclosure probes (feeds from url_priority_filter layers)
           if [ -f scripts/probe_priority_disclosure_urls.py ]; then
             python3 scripts/probe_priority_disclosure_urls.py --results-dir "$RD" --target "$TARGET" --budget 60 \
-              2>>"$RD/logs/priority_disclosure.log" || echo "⚠️ priority disclosure probe soft-failed"
+              2>>"$RD/logs/priority_disclosure.log"
+            _pdp=$?
+            if [ "$_pdp" -eq 3 ]; then
+              # exit 3 is CANNOT CHECK: there was no priority feed, so nothing was looked at.
+              # Say that in the phase file rather than letting a 0 read as "nothing sensitive here".
+              echo "⚪ priority disclosure probe: no priority feed this run — nothing was checked"
+              echo '{"phase":"priority_disclosure","status":"not_configured","detail":"no priority feed: urls/priority_high.txt, sensitive_files.txt, juicy.txt and wayback.txt all absent"}' \
+                > "$RD/meta/phases/priority_disclosure.json"
+            elif [ "$_pdp" -ne 0 ]; then
+              echo "⚠️ priority disclosure probe soft-failed (exit $_pdp)"
+            fi
           fi
           # P1a: stage-derived .map / backup-sibling probes (budget-capped, never CONFIRMED)
           python3 scripts/run_derived_disclosure_probes.py --results-dir "$RD" --target "${{ env.TARGET }}" --budget "${DERIVED_DISCLOSURE_BUDGET:-120}" 2>>"$RD/logs/derived_disclosure.log" || echo "⚠️ derived disclosure probes soft-failed"
@@ -2233,8 +2520,7 @@ jobs:
           fi
           python3 scripts/classify_disclosure_leads.py --results-dir "$RD" --target "$TARGET" \
             2>>"$RD/logs/disclosure_classify.log" || true
-
-
+          phase_require "$RD" information_disclosure "step ended without writing meta/phases/information_disclosure.json"
       - name: "🗺️ Source Map Analysis"
         id: s_source_map_analysis
         if: ${{ env.ENABLE_SOURCE_MAPS == 'true' }}
@@ -2242,6 +2528,9 @@ jobs:
         timeout-minutes: 35
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" "source_maps"
           # Stage-local outputs (do not wipe derived_disclosure prior map hits)
           mkdir -p "$RD/source_maps/analysis"
           : > "$RD/source_maps/analysis/found.txt"
@@ -2279,20 +2568,26 @@ jobs:
             sort -u -o "$RD/source_maps/secrets.txt" "$RD/source_maps/secrets.txt" 2>/dev/null || true
           fi
 
+          phase_statement "$RD" "source_maps" "found=$(wc -l <"$RD/source_maps/analysis/found.txt" 2>/dev/null || echo 0) endpoints=$(wc -l < "$RD/source_maps/analysis/endpoints.txt" 2>/dev/null || echo 0)"
+          phase_require_statement "$RD" "source_maps" "the step ended without stating its result"
       - name: "🤖 AI Infrastructure Reconnaissance (Strix Methodology)"
         id: s_ai_infrastructure_reconnaissance_strix_m
         continue-on-error: true
         timeout-minutes: 30
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
+          mkdir -p "$RD/.tmp"
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" "ai_infra"
           mkdir -p "$RD/ai_infra"
           INPUT="$RD/live/hostname_targets.txt"
           [ -s "$INPUT" ] || INPUT="$RD/live/scan_order.txt"
           [ -s "$INPUT" ] || INPUT="$RD/live/live.txt"
-          [ -s "$INPUT" ] || { echo "https://${{ env.TARGET }}" > /tmp/fallback.txt; INPUT=/tmp/fallback.txt; }
+          [ -s "$INPUT" ] || { echo "${SCHEME:-https}://${{ env.TARGET }}" > $RD/.tmp/fallback.txt; INPUT=$RD/.tmp/fallback.txt; }
 
           echo "🤖 Phase 1: AI Service Endpoint Discovery..."
-          printf "%s\n" "/v1/models" "/v1/chat/completions" "/v1/embeddings" "/v1/completions" "/v1/audio/transcriptions" "/api/tags" "/api/generate" "/api/version" "/api/pull" "/api/ps" "/v1/engine/list" "/docs" "/openapi.json" "/swagger.json" "/playground" "/prompt" "/llm" "/ai/chat" "/ai/completions" "/chat" "/generate" "/embeddings" > /tmp/ai_paths.txt
+          printf "%s\n" "/v1/models" "/v1/chat/completions" "/v1/embeddings" "/v1/completions" "/v1/audio/transcriptions" "/api/tags" "/api/generate" "/api/version" "/api/pull" "/api/ps" "/v1/engine/list" "/docs" "/openapi.json" "/swagger.json" "/playground" "/prompt" "/llm" "/ai/chat" "/ai/completions" "/chat" "/generate" "/embeddings" > $RD/.tmp/ai_paths.txt
 
           # BUGFIX: same broken "-l" bulk-mode pattern proven unreliable elsewhere
           # (confirmed on 3 real targets: httpx -l deterministically wrote 0 bytes
@@ -2319,7 +2614,7 @@ jobs:
               ) &
               running=$((running + 1))
               if [ "$running" -ge 5 ]; then wait -n 2>/dev/null || wait; running=$((running - 1)); fi
-            done < /tmp/ai_paths.txt
+            done < $RD/.tmp/ai_paths.txt
           done < "$INPUT"
           wait
           cat "$tmp_ai"/*.json 2>/dev/null | grep -v '^\s*$' > "$RD/ai_infra/endpoints.json" || : > "$RD/ai_infra/endpoints.json"
@@ -2426,12 +2721,18 @@ jobs:
           } > "$RD/ai_infra/summary.md"
           echo "✅ AI recon complete -> ai_infra/summary.md"
 
+          phase_statement "$RD" "ai_infra" "summary_bytes=$(wc -c <"$RD/ai_infra/summary.md" 2>/dev/null || echo 0)"
+          phase_require_statement "$RD" "ai_infra" "the step ended without stating its result"
       - name: "🕵️ Extended Recon (GitHub / VHosts / Cloud Storage)"
         id: s_extended_recon_github_vhosts_cloud_stora
         continue-on-error: true
         timeout-minutes: 35
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
+          mkdir -p "$RD/.tmp"
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" "extended_recon"
           TARGET="${{ env.TARGET }}"
           BASE_NAME="$(echo "$TARGET" | sed -E 's/\.(com|net|org|io|ch|co|dev|app)(\.[a-z]{2})?$//' | sed -E 's/.*\.//')"
 
@@ -2514,8 +2815,8 @@ jobs:
             # BUGFIX: same SIGPIPE-class fix as elsewhere - sort to a real file
             # first (live.txt can legitimately be much larger now that probe_hosts
             # actually finds real hosts), then head that file.
-            cat "$RD/live/live.txt" | dnsx -silent -resp-only -a 2>/dev/null | awk '{print $1}' | sort -u > /tmp/live_ips_sorted.txt || true
-            IPS=$(head -n 5 /tmp/live_ips_sorted.txt)
+            cat "$RD/live/live.txt" | dnsx -silent -resp-only -a 2>/dev/null | awk '{print $1}' | sort -u > $RD/.tmp/live_ips_sorted.txt || true
+            IPS=$(head -n 5 $RD/.tmp/live_ips_sorted.txt)
             # Pre-create these so a curl that fails to connect at all (common when
             # proxying raw IPs through Tor - curl often never opens -o's target file
             # if the connection itself is refused/timed out) doesn't leave a dangling
@@ -2570,12 +2871,17 @@ jobs:
           bash scripts/run_cloud_exposure.sh "$RD" "$TARGET" || true
           echo "✅ Cloud exposure candidates/leads: $(wc -l < "$RD/live/cloud_buckets.txt" 2>/dev/null || echo 0) (see detection/cloud_exposure_summary.json)"
 
+          phase_statement "$RD" "extended_recon" "github=$(wc -l <"$RD/js/github_recon.txt" 2>/dev/null || echo 0) vhosts=$(wc -l < "$RD/live/vhosts.txt" 2>/dev/null || echo 0) cloud=$(wc -l < "$RD/live/cloud_buckets.txt" 2>/dev/null || echo 0)"
+          phase_require_statement "$RD" "extended_recon" "the step ended without stating its result"
       - name: "🌩️ Cloud Origin Discovery (CloudFail + CloakQuest3r)"
         id: s_cloud_origin_discovery_cloudfail_cloakqu
         continue-on-error: true
         timeout-minutes: 25
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" "cloud_origin"
           : > "$RD/cloud/cloudfail.txt"
           : > "$RD/cloud/cloakquest.txt"
           if [ -f /tmp/CloudFail/cloudfail/__main__.py ]; then
@@ -2611,6 +2917,8 @@ jobs:
           # Strip ASCII banners so operators see IPs/hints only (not tool art)
           python3 scripts/sanitize_cloud_origin_outputs.py "$RD" 2>>"$RD/logs/cloud.log" || true
 
+          phase_statement "$RD" "cloud_origin" "cloudfail=$(wc -l <"$RD/cloud/cloudfail.txt" 2>/dev/null || echo 0) cloakquest=$(wc -l < "$RD/cloud/cloakquest.txt" 2>/dev/null || echo 0)"
+          phase_require_statement "$RD" "cloud_origin" "the step ended without stating its result"
       - name: "🎯 Direct-to-Origin IP Probe (signals only — not confirmed bypass)"
         id: s_direct_to_origin_ip_probe_signals_only_n
         if: ${{ env.ENABLE_WAF_BYPASS == 'true' }}
@@ -2629,6 +2937,10 @@ jobs:
           # reportable WAF-bypass finding on its own, independent of anything
           # else in this pipeline.
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
+          mkdir -p "$RD/.tmp"
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" "origin_probe"
           : > "$RD/waf_bypass/origin_bypass.txt"
 
           # Extract plausible IPv4 candidates from both discovery tools' free-
@@ -2636,17 +2948,19 @@ jobs:
           # to pull addresses out of prose/table output.
           grep -ohE '([0-9]{1,3}\.){3}[0-9]{1,3}' "$RD/cloud/cloudfail.txt" "$RD/cloud/cloakquest.txt" 2>/dev/null \
             | grep -vE '^(0\.|127\.|10\.|172\.(1[6-9]|2[0-9]|3[01])\.|192\.168\.|255\.)' \
-            | sort -u > /tmp/origin_candidates.txt
+            | sort -u > $RD/.tmp/origin_candidates.txt
 
-          if [ ! -s /tmp/origin_candidates.txt ]; then
+          if [ ! -s $RD/.tmp/origin_candidates.txt ]; then
             echo "ℹ️ No candidate origin IPs discovered this run - nothing to verify"
             echo "✅ Direct-origin bypass findings: 0"
+          phase_statement "$RD" "origin_probe" "Direct-origin bypass findings: 0"
+          phase_require_statement "$RD" "origin_probe" ""
             exit 0
           fi
 
           # Baseline: what the normal, CDN-routed request looks like, so we
           # have something to diff the direct-origin response against.
-          base_status=$(proxychains4 -q curl -sk -o /tmp/origin_baseline.html --max-time 8 -H "User-Agent: $SCAN_USER_AGENT" "https://${{ env.TARGET }}/" -w "%{http_code}" 2>/dev/null || echo "000")
+          base_status=$(proxychains4 -q curl -sk -o /tmp/origin_baseline.html --max-time 8 -H "User-Agent: $SCAN_USER_AGENT" "${SCHEME:-https}://${{ env.TARGET }}/" -w "%{http_code}" 2>/dev/null || echo "000")
           base_len=$(wc -c < /tmp/origin_baseline.html 2>/dev/null || echo 0)
 
           while IFS= read -r ip; do
@@ -2679,11 +2993,13 @@ jobs:
                 echo "[origin-ip-responds-redirect-only] ${scheme}://${ip}/ (Host: ${{ env.TARGET }}) | status=${status} | body_len=${test_len} (not a confirmed bypass)" >> "$RD/waf_bypass/origin_bypass.txt"
               fi
             done
-          done < /tmp/origin_candidates.txt
+          done < $RD/.tmp/origin_candidates.txt
 
           confirmed=$(grep -c "ORIGIN-IP-2XX-SIGNAL" "$RD/waf_bypass/origin_bypass.txt" 2>/dev/null || echo 0)
           echo "✅ Direct-origin bypass findings: $(wc -l < "$RD/waf_bypass/origin_bypass.txt" 2>/dev/null || echo 0) ($confirmed signal rows — not vulns)"
 
+          phase_statement "$RD" "origin_probe" "rows=$(wc -l <"$RD/waf_bypass/origin_bypass.txt" 2>/dev/null || echo 0) signals=$confirmed"
+          phase_require_statement "$RD" "origin_probe" "the step ended without stating its result"
       - name: "🎭 IP-Spoofing Header Bypass (optional/legacy — prefer Smart 403)"
         id: s_ip_spoofing_header_bypass_optional_legac
         if: ${{ env.ENABLE_WAF_BYPASS == 'true' }}
@@ -2698,12 +3014,18 @@ jobs:
           # touching the pipeline itself. If the file isn't present, this
           # step just skips cleanly.
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
+          mkdir -p "$RD/.tmp"
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" "ip_spoof"
           WORDLIST=".github/wordlists/ip-spoof-headers.txt"
           : > "$RD/waf_bypass/ip_spoof_bypass.txt"
 
           if [ ! -f "$WORDLIST" ]; then
             echo "ℹ️ No wordlist at $WORDLIST - add one to enable this check (see the harness pattern for how external files are read)"
             echo "✅ IP-spoof bypass findings: 0"
+          phase_statement "$RD" "ip_spoof" "IP-spoof bypass findings: 0"
+          phase_require_statement "$RD" "ip_spoof" ""
             exit 0
           fi
 
@@ -2715,18 +3037,20 @@ jobs:
           # earlier stages already found returning 401/403, cap it hard, and
           # only flag a genuine status-code flip (blocked -> 200), not just
           # "the header was accepted" with no observable behavior change.
-          : > /tmp/blocked_candidates.txt
+          : > $RD/.tmp/blocked_candidates.txt
           for f in "$RD/js/admin.txt" "$RD/ai_infra/admin_panels.txt"; do
             # BUGFIX: same SIGPIPE-class fix as elsewhere - no `|| true` here at
             # all previously, so if either source file were ever large enough to
             # trip this, it would have silently killed the rest of this step.
-            [ -f "$f" ] && { grep -oE '^\S+' "$f" 2>/dev/null > /tmp/blocked_candidates_f.txt || true; head -n 20 /tmp/blocked_candidates_f.txt >> /tmp/blocked_candidates.txt || true; }
+            [ -f "$f" ] && { grep -oE '^\S+' "$f" 2>/dev/null > $RD/.tmp/blocked_candidates_f.txt || true; head -n 20 $RD/.tmp/blocked_candidates_f.txt >> $RD/.tmp/blocked_candidates.txt || true; }
           done
-          sort -u -o /tmp/blocked_candidates.txt /tmp/blocked_candidates.txt
+          sort -u -o $RD/.tmp/blocked_candidates.txt $RD/.tmp/blocked_candidates.txt
 
-          if [ ! -s /tmp/blocked_candidates.txt ]; then
+          if [ ! -s $RD/.tmp/blocked_candidates.txt ]; then
             echo "ℹ️ No known-blocked admin/sensitive paths from earlier stages to test against - skipping"
             echo "✅ IP-spoof bypass findings: 0"
+          phase_statement "$RD" "ip_spoof" "IP-spoof bypass findings: 0"
+          phase_require_statement "$RD" "ip_spoof" ""
             exit 0
           fi
 
@@ -2734,11 +3058,11 @@ jobs:
           # a small number of interesting endpoints, not an exhaustive sweep.
           # BUGFIX: same SIGPIPE-class fix as elsewhere, applied defensively here
           # too in case a larger custom wordlist is ever dropped in.
-          sort -u "$WORDLIST" > /tmp/spoof_headers_sorted.txt || true
-          head -n 400 /tmp/spoof_headers_sorted.txt > /tmp/spoof_headers.txt || true
+          sort -u "$WORDLIST" > $RD/.tmp/spoof_headers_sorted.txt || true
+          head -n 400 $RD/.tmp/spoof_headers_sorted.txt > $RD/.tmp/spoof_headers.txt || true
 
           tested=0
-          head -n 3 /tmp/blocked_candidates.txt | while IFS= read -r target_url; do
+          head -n 3 $RD/.tmp/blocked_candidates.txt | while IFS= read -r target_url; do
             [ -z "$target_url" ] && continue
             base_status=$(proxychains4 -q curl -sk -o /dev/null --max-time 6 -H "User-Agent: $SCAN_USER_AGENT" "$target_url" -w "%{http_code}" 2>/dev/null || echo "000")
             base_status="${base_status: -3}"
@@ -2756,23 +3080,29 @@ jobs:
               if [ "$spoof_status" = "200" ]; then
                 echo "[IP-SPOOF-BYPASS] $target_url | baseline=$base_status -> spoofed=$spoof_status | header: $hline" >> "$RD/waf_bypass/ip_spoof_bypass.txt"
               fi
-            done < /tmp/spoof_headers.txt
+            done < $RD/.tmp/spoof_headers.txt
           done
 
           flips=$(wc -l < "$RD/waf_bypass/ip_spoof_bypass.txt" 2>/dev/null || echo 0)
-          echo "ℹ️ IP-spoof summary: candidates=$(wc -l < /tmp/blocked_candidates.txt 2>/dev/null || echo 0) flips=$flips (empty flips on modern Cloudflare is expected — not a step failure)"
+          echo "ℹ️ IP-spoof summary: candidates=$(wc -l < $RD/.tmp/blocked_candidates.txt 2>/dev/null || echo 0) flips=$flips (empty flips on modern Cloudflare is expected — not a step failure)"
           echo "✅ IP-spoof bypass findings: $flips"
 
+          phase_statement "$RD" "ip_spoof" "flips=${flips:-0}"
+          phase_require_statement "$RD" "ip_spoof" "the step ended without stating its result"
       - name: "🔌 API Discovery"
         id: s_api_discovery
         continue-on-error: true
         timeout-minutes: 45
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
+          mkdir -p "$RD/.tmp"
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" "api_discovery"
           INPUT="$RD/live/hostname_targets.txt"
           [ -s "$INPUT" ] || INPUT="$RD/live/expensive_targets.txt"
           [ -s "$INPUT" ] || INPUT="$RD/live/scan_order.txt"
-          [ -s "$INPUT" ] || { echo "https://${{ env.TARGET }}" > /tmp/fallback.txt; INPUT=/tmp/fallback.txt; }
+          [ -s "$INPUT" ] || { echo "${SCHEME:-https}://${{ env.TARGET }}" > $RD/.tmp/fallback.txt; INPUT=$RD/.tmp/fallback.txt; }
           : > "$RD/js/swagger.txt"
           : > "$RD/js/swagger_paths.txt"
           for path in "/swagger.json" "/v2/api-docs" "/v3/api-docs" "/openapi.json" "/api/docs" "/swagger-ui.html"; do
@@ -2790,12 +3120,12 @@ jobs:
           for path in "/graphql" "/graphiql" "/v1/graphql" "/api/graphql" "/playground"; do
             while IFS= read -r host; do
               host="$(echo "$host" | tr -d '\r' | xargs)"; [ -z "$host" ] && continue
-              s=$(proxychains4 -q curl -sk -o /tmp/gql.txt -w "%{http_code}" --max-time 5 -X POST -H "Content-Type: application/json" -d '{"query":"{__typename}"}' "${host}${path}" 2>/dev/null || echo "000")
+              s=$(proxychains4 -q curl -sk -o $RD/.tmp/gql.txt -w "%{http_code}" --max-time 5 -X POST -H "Content-Type: application/json" -d '{"query":"{__typename}"}' "${host}${path}" 2>/dev/null || echo "000")
               s="${s: -3}"  # curl -w already prints 000 on failure AND exits non-zero, so the || echo "000" fallback doubles it to 000000 - truncate to be safe either way
-              [ "$s" = "200" ] && grep -qiE '("data"|"errors")' /tmp/gql.txt 2>/dev/null && echo "[$s] ${host}${path}" >> "$RD/js/graphql.txt"
+              [ "$s" = "200" ] && grep -qiE '("data"|"errors")' $RD/.tmp/gql.txt 2>/dev/null && echo "[$s] ${host}${path}" >> "$RD/js/graphql.txt"
             done < "$INPUT"
           done
-          echo "/admin /administrator /panel /cpanel /login /wp-admin /dashboard /backend /portal" | tr ' ' '\n' > /tmp/admin_paths.txt
+          echo "/admin /administrator /panel /cpanel /login /wp-admin /dashboard /backend /portal" | tr ' ' '\n' > $RD/.tmp/admin_paths.txt
           # BUGFIX: same broken "-l" bulk-mode pattern proven unreliable elsewhere -
           # same nested per-(host,path) replacement as the AI infra path check above.
           : > "$RD/js/admin.txt"
@@ -2808,7 +3138,7 @@ jobs:
               ( proxychains4 -q httpx -u "${host}${path}" -mc 200,301,302,401,403 -H "User-Agent: $SCAN_USER_AGENT" -retries 2 -timeout 12 -silent 2>>"$RD/logs/admin.log" ) >> "$RD/js/admin.txt" &
               running=$((running + 1))
               if [ "$running" -ge 15 ]; then wait -n 2>/dev/null || wait; running=$((running - 1)); fi
-            done < /tmp/admin_paths.txt
+            done < $RD/.tmp/admin_paths.txt
           done < "$INPUT"
           wait
           # NOTE: entries below only matched an expected status code (200/301/302/401/403) -
@@ -2816,13 +3146,21 @@ jobs:
           if [ -s "$RD/js/admin.txt" ]; then sed -i '1i # CANDIDATE paths only (status-code match) - verify manually, not confirmed findings' "$RD/js/admin.txt"; fi
           echo "✅ Swagger: $(wc -l < "$RD/js/swagger.txt" 2>/dev/null || echo 0) | GraphQL: $(wc -l < "$RD/js/graphql.txt" 2>/dev/null || echo 0) | Admin: $(wc -l < "$RD/js/admin.txt" 2>/dev/null || echo 0)"
 
+          phase_statement "$RD" "api_discovery" "swagger=$(wc -l <"$RD/js/swagger.txt" 2>/dev/null || echo 0) graphql=$(wc -l < "$RD/js/graphql.txt" 2>/dev/null || echo 0) admin=$(wc -l < "$RD/js/admin.txt" 2>/dev/null || echo 0)"
+          phase_require_statement "$RD" "api_discovery" "the step ended without stating its result"
       - name: "🔎 Content Discovery Fuzzing"
         id: s_content_discovery_fuzzing
         continue-on-error: true
         timeout-minutes: 50
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
+          mkdir -p "$RD/.tmp"
           mkdir -p "$RD/fuzzing" "$RD/smart-fuzzing" "$RD/logs"
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          # witness by statement: discovered.txt may legitimately be empty, so the step
+          # states what it found and the gate requires that statement, not the file.
+          phase_begin "$RD" content_discovery
           : > "$RD/fuzzing/discovered.txt"
 
           # This step is continue-on-error: true, so GitHub paints it green no
@@ -2875,9 +3213,9 @@ jobs:
               echo "ℹ️ Smart fuzzing produced no results (gate=${_gate_reason:-missing_phase_status}) - falling back to common.txt"
               mkdir -p "$RD/smart-fuzzing" "$RD/meta/phases"
               echo '{"schema":"bugbountyci.smart_fuzzing_fallback.v1","used":true,"wordlist":"SecLists/common.txt","gate":"'"${_gate_reason:-missing_phase_status}"'","note":"Generic fallback — Intigriti: generic is start not end"}' > "$RD/smart-fuzzing/fallback_status.json"
-              curl -sL --max-time 15 "https://raw.githubusercontent.com/danielmiessler/SecLists/master/Discovery/Web-Content/common.txt" -o /tmp/content_wordlist.txt 2>/dev/null || true
+              curl -sL --max-time 15 "https://raw.githubusercontent.com/danielmiessler/SecLists/master/Discovery/Web-Content/common.txt" -o $RD/.tmp/content_wordlist.txt 2>/dev/null || true
               # P0: only in-scope hosts for generic ffuf fallback
-              FUZZ_INPUT=/tmp/content_disc_hosts.txt
+              FUZZ_INPUT=$RD/.tmp/content_disc_hosts.txt
               : > "$FUZZ_INPUT"
               for _src in \
                 "$RD/live/hostname_targets.txt" \
@@ -2890,7 +3228,7 @@ jobs:
                   2>>"$RD/logs/content_discovery.log" || true
                 [ -s "$FUZZ_INPUT" ] && break
               done
-              if [ -s /tmp/content_wordlist.txt ] && [ -s "$FUZZ_INPUT" ] && command -v ffuf >/dev/null; then
+              if [ -s $RD/.tmp/content_wordlist.txt ] && [ -s "$FUZZ_INPUT" ] && command -v ffuf >/dev/null; then
                 mode="${HUNTING_MODE:-normal}"
                 budget=$({ [ "$mode" = "light" ] && echo 240; } || { [ "$mode" = "aggressive" ] && echo 900; } || echo 500)
                 total=$(wc -l < "$FUZZ_INPUT")
@@ -2905,17 +3243,20 @@ jobs:
                     break
                   fi
                   i=$((i+1))
-                  timeout "$per_host" proxychains4 -q ffuf -w /tmp/content_wordlist.txt -u "${host}/FUZZ" -H "User-Agent: $SCAN_USER_AGENT" \
-                    -mc 200,204,301,302,307,401,403 -fs 0 -ac -t 8 -rate 20 -timeout 8 -of json -o /tmp/ffuf_out.json -s 2>>"$RD/logs/ffuf.log" || { rc=$?; echo "phase content-discovery/ffuf exit $rc on $host" >> "$RD/logs/phase_failures.txt"; }
-                  jq -r '.results[]? | select((.length // 0) > 0) | "\(.url) [\(.status)] \(.length) bytes"' /tmp/ffuf_out.json 2>/dev/null >> "$RD/fuzzing/discovered.txt" || { rc=$?; echo "phase content-discovery/jq exit $rc" >> "$RD/logs/phase_failures.txt"; }
-                  rm -f /tmp/ffuf_out.json
+                  timeout "$per_host" proxychains4 -q ffuf -w $RD/.tmp/content_wordlist.txt -u "${host}/FUZZ" -H "User-Agent: $SCAN_USER_AGENT" \
+                    -mc 200,204,301,302,307,401,403 -fs 0 -ac -t 8 -rate 20 -timeout 8 -of json -o $RD/.tmp/ffuf_out.json -s 2>>"$RD/logs/ffuf.log" || { rc=$?; echo "phase content-discovery/ffuf exit $rc on $host" >> "$RD/logs/phase_failures.txt"; }
+                  jq -r '.results[]? | select((.length // 0) > 0) | "\(.url) [\(.status)] \(.length) bytes"' $RD/.tmp/ffuf_out.json 2>/dev/null >> "$RD/fuzzing/discovered.txt" || { rc=$?; echo "phase content-discovery/jq exit $rc" >> "$RD/logs/phase_failures.txt"; }
+                  rm -f $RD/.tmp/ffuf_out.json
                 done < "$FUZZ_INPUT"
               fi
             fi
           fi
 
           sort -u -o "$RD/fuzzing/discovered.txt" "$RD/fuzzing/discovered.txt"
-          echo "✅ Content discovery hits: $(wc -l < "$RD/fuzzing/discovered.txt" 2>/dev/null || echo 0)"
+          hits=$(wc -l < "$RD/fuzzing/discovered.txt" 2>/dev/null || echo 0)
+          echo "✅ Content discovery hits: $hits"
+          phase_statement "$RD" content_discovery "hits=$hits"
+          phase_require_statement "$RD" content_discovery "the step ended without stating how many paths it found"
 
 
       - name: "🗺️ Parameter Intelligence"
@@ -2924,6 +3265,9 @@ jobs:
         timeout-minutes: 20
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" parameter_intelligence
           mkdir -p "$RD/detection"
           # Gap I: build endpoint→parameter map AFTER Content Discovery / Smart Fuzzing
           # and BEFORE Access-Control / Open-Redirect / SSRF so engines
@@ -2936,6 +3280,8 @@ jobs:
             echo "⚠️ parameter_intelligence.json missing — engines will fall back to prior candidate sources"
           fi
 
+          phase_require_file "$RD" parameter_intelligence detection/parameter_intelligence.json "step ended without producing it"
+
       - name: "🎯 Late fed scanners (Dalfox + Corsy + CRLFuzz + Arjun API) — after PI/API"
         id: s_late_fed_scanners_dalfox_corsy_crlfuzz_a
         continue-on-error: true
@@ -2945,6 +3291,13 @@ jobs:
           AUTH_COOKIE: ${{ env.AUTH_COOKIE }}
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" "late_scanners"
+          if ! require_any_tool "$RD" "late_scanners" dalfox corsy crlfuzz; then
+            echo "⏭️ late_scanners not configured - no tool to run; the phase says so rather than reporting zero"
+            exit 0
+          fi
           TARGET="${{ env.TARGET }}"
           mkdir -p "$RD/logs" "$RD/targeted" "$RD/feed"
           # Ensure Corsy present (same install path as toolchain)
@@ -2960,12 +3313,17 @@ jobs:
             python3 pipeline/detection/parameter_intelligence.py --results-dir "$RD" || true
           fi
 
+          phase_statement "$RD" "late_scanners" "dalfox=$(command -v dalfox >/dev/null 2>&1 && echo present || echo missing) corsy=$(command -v corsy >/dev/null 2>&1 && echo present || echo missing) crlfuzz=$(command -v crlfuzz >/dev/null 2>&1 && echo present || echo missing)"
+          phase_require_statement "$RD" "late_scanners" "the step ended without stating its result"
       - name: "🔐 Priority host status → blocked_surface"
         id: s_priority_host_status_blocked_surface
         continue-on-error: true
         timeout-minutes: 20
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" "blocked_surface"
           TARGET="${{ env.TARGET }}"
           if [ -f scripts/build_blocked_surface.py ]; then
             python3 scripts/build_blocked_surface.py --results-dir "$RD" 2>>"$RD/logs/blocked_surface.log" || true
@@ -2977,12 +3335,17 @@ jobs:
           echo "blocked_surface lines: $(wc -l < "$RD/live/blocked_surface.jsonl" 2>/dev/null || echo 0)"
           echo "fuel_403 lines: $(wc -l < "$RD/fuel/403.txt" 2>/dev/null || echo 0)"
 
+          phase_statement "$RD" "blocked_surface" "blocked_surface=$(wc -l <"$RD/live/blocked_surface.jsonl" 2>/dev/null || echo 0) fuel403=$(wc -l < "$RD/fuel/403.txt" 2>/dev/null || echo 0)"
+          phase_require_statement "$RD" "blocked_surface" "the step ended without stating its result"
       - name: "🔐 Access-Control Intelligence (V1)"
         id: s_access_control_intelligence_v1
         continue-on-error: true
         timeout-minutes: 30
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" access_control
           mkdir -p "$RD/detection"
           # First real engine on pipeline/detection/'s Detection Engine
           # Framework. Reads the 401/403 hits Content Discovery Fuzzing
@@ -2996,6 +3359,8 @@ jobs:
             ACCESS_CONTROL_USE_TOR=false \
             bash scripts/run_access_control.sh 2>>"$RD/logs/access_control.log" || true
 
+          phase_require "$RD" access_control "step ended without writing meta/phases/access_control.json"
+
 
       - name: "🛡️ Smart 403 Bypass (bounded, after Access-Control)"
         id: s_smart_403_bypass_bounded_after_access_co
@@ -3008,6 +3373,9 @@ jobs:
           SMART_403_MAX_ENDPOINTS: "12"
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" smart_403
           export RD TARGET
           mkdir -p "$RD/logs" "$RD/detection" "$RD/meta/phases"
           # Notion Smart 403 Framework — adaptive techniques on observed 401/403 only
@@ -3021,6 +3389,10 @@ jobs:
           else
             echo "ℹ️ smart_403 produced no summary (no blocked candidates or soft-fail)"
           fi
+          # both lines belong after the branch, not inside one: inside the else they only
+          # ran when no summary existed, which is the case that least needed a statement.
+          phase_statement "$RD" smart_403 "summary=$([ -s "$RD/detection/smart_403_summary.json" ] && echo yes || echo no)"
+          phase_require_statement "$RD" smart_403 "the step ended without stating its result"
 
       - name: "🌐 Open Redirect Intelligence (V1)"
         id: s_open_redirect_intelligence_v1
@@ -3028,6 +3400,9 @@ jobs:
         timeout-minutes: 25
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" open_redirect
           mkdir -p "$RD/detection"
           # Second real engine on the Detection Engine Framework.
           # Candidates only come from redirect-like parameters
@@ -3041,6 +3416,54 @@ jobs:
             OPEN_REDIRECT_USE_TOR=false \
             bash scripts/run_open_redirect.sh 2>>"$RD/logs/open_redirect.log" || true
 
+          phase_require "$RD" open_redirect "step ended without writing meta/phases/open_redirect.json"
+
+
+      - name: "🧬 Mass Assignment & Body Authorization"
+        id: s_mass_assignment
+        continue-on-error: true
+        timeout-minutes: 15
+        env:
+          BBCI_LAB_USER: ${{ secrets.BBCI_LAB_USER }}
+          BBCI_LAB_PASS: ${{ secrets.BBCI_LAB_PASS }}
+        run: |
+          RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" mass_assignment
+          mkdir -p "$RD/detection" "$RD/logs"
+          # The one class no other stage tests: a body field the client may not set. The
+          # comparison is the finding - a 200 is not, because a handler that ignores the
+          # field answers 200 as well.
+          # The login route is the target's own; the credential arrives through the
+          # environment from the run's secrets, so it is never in a command line, a file
+          # or a log.
+          python3 scripts/mass_assignment_probe.py --results-dir "$RD" --target "${{ env.TARGET }}" \
+            --scheme "${SCHEME:-https}" --login-url "${SCHEME:-https}://${{ env.TARGET }}/login" \
+            > "$RD/detection/mass_assignment.json" \
+            2>>"$RD/logs/mass_assignment.log" || true
+          RES=$(python3 - "$RD" <<'PYEOF'
+          import json, os, sys
+          rd = sys.argv[1]
+          p = os.path.join(rd, "detection", "mass_assignment.json")
+          try:
+              d = json.load(open(p))
+          except Exception:
+              d = None
+          if d is None:
+              print("tested=0 findings=0 unmeasured=no_output")
+          else:
+              u = (d.get("unmeasured") or "none").replace(" ", "_")[:70]
+              print("tested=%d findings=%d unmeasured=%s" % (d.get("tested", 0), len(d.get("findings") or []), u))
+          PYEOF
+          )
+          if echo "$RES" | grep -q 'unmeasured=none'; then
+            echo "✅ mass assignment: $RES"
+          else
+            echo "⚠️ mass assignment unmeasured: $RES - not a zero"
+          fi
+          phase_statement "$RD" "mass_assignment" "$RES"
+          phase_require_statement "$RD" "mass_assignment" "the step ended without stating whether it could test"
 
       - name: "🛡️ Security Analysis"
         id: s_security_analysis
@@ -3048,13 +3471,17 @@ jobs:
         timeout-minutes: 40
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
+          mkdir -p "$RD/.tmp"
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" "security_analysis"
           SECONDS=0
           SOFT_LIMIT=1080
           budget_ok() { [ "$SECONDS" -lt "$SOFT_LIMIT" ]; }
           INPUT="$RD/live/hostname_targets.txt"
           [ -s "$INPUT" ] || INPUT="$RD/live/expensive_targets.txt"
           [ -s "$INPUT" ] || INPUT="$RD/live/scan_order.txt"
-          [ -s "$INPUT" ] || { echo "https://${{ env.TARGET }}" > /tmp/fallback.txt; INPUT=/tmp/fallback.txt; }
+          [ -s "$INPUT" ] || { echo "${SCHEME:-https}://${{ env.TARGET }}" > $RD/.tmp/fallback.txt; INPUT=$RD/.tmp/fallback.txt; }
           : > "$RD/cors/vulnerable.txt"
           for origin in "https://evil.com" "null" "https://evil.${{ env.TARGET }}"; do
             while IFS= read -r host; do
@@ -3097,17 +3524,27 @@ jobs:
             done < "$INPUT"
           done
           echo "✅ CORS: $(wc -l < "$RD/cors/vulnerable.txt" 2>/dev/null || echo 0) | Sensitive: $(wc -l < "$RD/files/sensitive.txt" 2>/dev/null || echo 0)"
+          phase_statement "$RD" "security_analysis" "cors=$(wc -l <"$RD/cors/vulnerable.txt" 2>/dev/null || echo 0) sensitive=$(wc -l < "$RD/files/sensitive.txt" 2>/dev/null || echo 0)"
+          phase_require_statement "$RD" "security_analysis" "the step ended without stating its result"
       - name: "🔌 CMS Fingerprint (WordPress)"
         id: s_cms_fingerprint_wordpress
         continue-on-error: true
         timeout-minutes: 20
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
+          mkdir -p "$RD/.tmp"
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" "cms"
+          if ! require_tools "$RD" "cms" wpscan; then
+            echo "⏭️ cms not configured - no tool to run; the phase says so rather than reporting zero"
+            exit 0
+          fi
           : > "$RD/files/cms_findings.txt"
           if ! grep -qi 'wordpress' "$RD/live/tech.json" 2>/dev/null; then
             echo "ℹ️ No WordPress detected via tech-detect, skipping CMS checks"
           else
-            jq -r 'select((.tech!=null) or (.technologies!=null)) | . as $r | (($r.tech // $r.technologies) // []) | .[] | select(test("(?i)wordpress")) | $r.url' "$RD/live/tech.json" 2>/dev/null | sort -u > /tmp/wp_hosts.txt
+            jq -r 'select((.tech!=null) or (.technologies!=null)) | . as $r | (($r.tech // $r.technologies) // []) | .[] | select(test("(?i)wordpress")) | $r.url' "$RD/live/tech.json" 2>/dev/null | sort -u > $RD/.tmp/wp_hosts.txt
             while IFS= read -r host; do
               host="$(echo "$host" | tr -d '\r' | xargs)"; [ -z "$host" ] && continue
 
@@ -3129,7 +3566,7 @@ jobs:
 
               xr=$(proxychains4 -q curl -sk --max-time 6 "$host/xmlrpc.php" 2>/dev/null || echo "")
               echo "$xr" | grep -qi "XML-RPC server accepts POST" && echo "[WP-XMLRPC] ${host}/xmlrpc.php -> enabled (pingback SSRF/brute-force amplification risk)" >> "$RD/files/cms_findings.txt"
-            done < /tmp/wp_hosts.txt
+            done < $RD/.tmp/wp_hosts.txt
 
             # Best-effort WPScan pass for deeper plugin/theme/CVE enumeration, IF it's
             # installed. NOTE: this specific invocation could not be installed or
@@ -3142,17 +3579,17 @@ jobs:
             # exactly the kind of assumption that turned out wrong for Nikto's
             # -Format json/xml/csv earlier.
             if command -v wpscan >/dev/null 2>&1; then
-              first_wp_host="$(head -1 /tmp/wp_hosts.txt 2>/dev/null)"
+              first_wp_host="$(head -1 $RD/.tmp/wp_hosts.txt 2>/dev/null)"
               if [ -n "$first_wp_host" ]; then
                 token_args=()
                 [ -n "${WPSCAN_API_TOKEN:-}" ] && token_args=(--api-token "$WPSCAN_API_TOKEN")
                 timeout 180 proxychains4 -q wpscan --url "$first_wp_host" --enumerate vp,vt,u --random-user-agent \
-                  --format json --output /tmp/wpscan_out.json "${token_args[@]}" >/dev/null 2>>"$RD/logs/wpscan.log" || true
-                if [ -s /tmp/wpscan_out.json ]; then
+                  --format json --output $RD/.tmp/wpscan_out.json "${token_args[@]}" >/dev/null 2>>"$RD/logs/wpscan.log" || true
+                if [ -s $RD/.tmp/wpscan_out.json ]; then
                   python3 -c "
           import json
           try:
-              d = json.load(open('/tmp/wpscan_out.json'))
+              d = json.load(open(os.path.join(rd, ".tmp", "wpscan_out.json")))
               ver = (d.get('version') or {}).get('number')
               if ver: print(f'[WP-Version-Confirmed] {ver}')
               for name, p in (d.get('plugins') or {}).items():
@@ -3170,12 +3607,22 @@ jobs:
           fi
           echo "✅ CMS findings: $(wc -l < "$RD/files/cms_findings.txt" 2>/dev/null || echo 0)"
 
+          phase_statement "$RD" "cms" "findings=$(wc -l <"$RD/files/cms_findings.txt" 2>/dev/null || echo 0)"
+          phase_require_statement "$RD" "cms" "the step ended without stating its result"
       - name: "📸 Screenshots"
         id: s_screenshots
         continue-on-error: true
         timeout-minutes: 25
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
+          mkdir -p "$RD/.tmp"
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" "screenshots"
+          if ! require_tools "$RD" "screenshots" gowitness; then
+            echo "⏭️ screenshots not configured - no tool to run; the phase says so rather than reporting zero"
+            exit 0
+          fi
           mkdir -p "$RD/screenshots"
           SCREEN_LIST="$RD/live/hostname_targets.txt"; [ -s "$SCREEN_LIST" ] || SCREEN_LIST="$RD/live/scan_order.txt"; [ -s "$SCREEN_LIST" ] || SCREEN_LIST="$RD/live/live.txt"
           if [ -s "$SCREEN_LIST" ] && command -v gowitness >/dev/null; then
@@ -3183,7 +3630,7 @@ jobs:
             budget=$({ [ "$mode" = "light" ] && echo 240; } || { [ "$mode" = "aggressive" ] && echo 900; } || echo 500)
             total=$(wc -l < "$SCREEN_LIST")
             # Interesting hosts first so high-value panels appear early if budget cuts off
-            cp "$SCREEN_LIST" /tmp/screenshot_targets.txt
+            cp "$SCREEN_LIST" $RD/.tmp/screenshot_targets.txt
             # BUGFIX: this used to wrap gowitness in `proxychains4` (LD_PRELOAD-based
             # socket interception) - confirmed on a real run: 0 screenshots AND 0
             # bytes in logs/gowitness.log, the exact same "silent complete failure"
@@ -3196,7 +3643,7 @@ jobs:
             # exactly this (`--chrome-proxy`) that configures Chrome's own native
             # `--proxy-server` flag - the correct, Chromium-documented way to proxy
             # a browser - so use that instead of LD_PRELOAD interception.
-            timeout "$budget" gowitness scan file -f /tmp/screenshot_targets.txt \
+            timeout "$budget" gowitness scan file -f $RD/.tmp/screenshot_targets.txt \
               --chrome-proxy socks5://127.0.0.1:9050 \
               -s "$RD/screenshots" --write-csv --write-csv-file "$RD/screenshots/index.csv" \
               -t 15 --timeout 15 2>>"$RD/logs/gowitness.log" || true
@@ -3204,6 +3651,8 @@ jobs:
           fi
           echo "✅ Screenshots captured: $(find "$RD/screenshots" -iname '*.png' 2>/dev/null | wc -l)"
 
+          phase_statement "$RD" "screenshots" "png=$(find"$RD/screenshots" -iname '*.png' 2>/dev/null | wc -l)"
+          phase_require_statement "$RD" "screenshots" "the step ended without stating its result"
       - name: "☢️ Nuclei Vulnerability Scan"
         id: s_nuclei_vulnerability_scan
         continue-on-error: true
@@ -3214,6 +3663,9 @@ jobs:
           # Owner: Tawffik/VulnRadar — CVE-scoped `nuclei -id <CVE>` + scan_allowed opt-in.
           # Subdomain continuous monitor also migrates to VulnRadar.
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" nuclei
           mkdir -p "$RD/nuclei" "$RD/meta/phases" "$RD/logs"
           : > "$RD/nuclei/findings.jsonl"
           echo "MOVED_TO_VULNRADAR" > "$RD/nuclei/skipped.txt"
@@ -3233,6 +3685,8 @@ jobs:
           PY
           echo "ℹ️ Nuclei bulk scan skipped — owned by VulnRadar"
 
+          phase_require "$RD" nuclei "step ended without writing meta/phases/nuclei.json"
+
       - name: "🩹 Nikto Scan"
         id: s_nikto_scan
         continue-on-error: true
@@ -3243,6 +3697,14 @@ jobs:
             exit 0
           fi
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
+          mkdir -p "$RD/.tmp"
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" "nikto"
+          if ! require_tools "$RD" "nikto" nikto; then
+            echo "⏭️ nikto not configured - no tool to run; the phase says so rather than reporting zero"
+            exit 0
+          fi
           : > "$RD/nuclei/nikto_findings.txt"
           NIKTO_LIST="$RD/live/hostname_targets.txt"; [ -s "$NIKTO_LIST" ] || NIKTO_LIST="$RD/live/expensive_targets.txt"; [ -s "$NIKTO_LIST" ] || NIKTO_LIST="$RD/live/scan_order.txt"
           if ! command -v nikto >/dev/null 2>&1; then
@@ -3278,28 +3740,35 @@ jobs:
               # 20s above it as a ceiling: if nikto ignores -maxtime and has to be
               # killed, that is still a phase failure and still reds the run.
               rc=0
-              timeout "$((per_host + 20))" proxychains4 -q nikto -h "$host" -maxtime "${per_host}s" -Format txt -output /tmp/nikto_one.txt -ask no -nointeractive >/dev/null 2>>"$RD/logs/nikto.log" || rc=$?
-              if [ "$rc" -eq 124 ] || { [ "$rc" -ne 0 ] && [ ! -s /tmp/nikto_one.txt ]; }; then
+              timeout "$((per_host + 20))" proxychains4 -q nikto -h "$host" -maxtime "${per_host}s" -Format txt -output $RD/.tmp/nikto_one.txt -ask no -nointeractive >/dev/null 2>>"$RD/logs/nikto.log" || rc=$?
+              if [ "$rc" -eq 124 ] || { [ "$rc" -ne 0 ] && [ ! -s $RD/.tmp/nikto_one.txt ]; }; then
                 echo "phase nikto/nikto exit $rc on $host" >> "$RD/logs/phase_failures.txt"
               elif [ "$rc" -ne 0 ]; then
                 capped=$((capped+1))
                 echo "⏱️ nikto exit $rc on $host after writing its report (per-host -maxtime cap) - not a phase failure"
               fi
-              if [ -s /tmp/nikto_one.txt ]; then
-                grep -E '^\+ (GET|POST|HEAD) ' /tmp/nikto_one.txt > /tmp/nikto_lines.txt 2>>"$RD/logs/nikto.log" || { rc=$?; [ "$rc" -eq 1 ] || echo "phase nikto/grep exit $rc on $host" >> "$RD/logs/phase_failures.txt"; }
-                sed "s#^#[$host] #" /tmp/nikto_lines.txt >> "$RD/nuclei/nikto_findings.txt" 2>>"$RD/logs/nikto.log" || { rc=$?; echo "phase nikto/sed exit $rc on $host" >> "$RD/logs/phase_failures.txt"; }
+              if [ -s $RD/.tmp/nikto_one.txt ]; then
+                grep -E '^\+ (GET|POST|HEAD) ' $RD/.tmp/nikto_one.txt > $RD/.tmp/nikto_lines.txt 2>>"$RD/logs/nikto.log" || { rc=$?; [ "$rc" -eq 1 ] || echo "phase nikto/grep exit $rc on $host" >> "$RD/logs/phase_failures.txt"; }
+                sed "s#^#[$host] #" $RD/.tmp/nikto_lines.txt >> "$RD/nuclei/nikto_findings.txt" 2>>"$RD/logs/nikto.log" || { rc=$?; echo "phase nikto/sed exit $rc on $host" >> "$RD/logs/phase_failures.txt"; }
               fi
-              rm -f /tmp/nikto_one.txt
+              rm -f $RD/.tmp/nikto_one.txt
             done < "$NIKTO_LIST"
           fi
           NIKTO_HITS=$(wc -l < "$RD/nuclei/nikto_findings.txt" 2>/dev/null || echo 0)
           echo "✅ Nikto findings: $NIKTO_HITS (from $i/$total host(s) - time-budget driven, not a fixed count; ${capped:-0} host(s) ended at their ${per_host:-90}s -maxtime cap)"
 
+          phase_statement "$RD" "nikto" "findings=${NIKTO_HITS:-0} hosts=$i/$total tool=$(command -v nikto >/dev/null 2>&1 && echo present || echo missing)"
+          phase_require_statement "$RD" "nikto" "the step ended without stating its result"
       - name: "🔭 OOB Setup (Interactsh)"
         id: s_oob_setup_interactsh
         continue-on-error: true
         timeout-minutes: 2
         run: |
+          RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
+          mkdir -p "$RD/.tmp"
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" "oob_setup"
           # Out-of-band confirmation for BLIND vulnerabilities (blind SSRF, blind
           # XXE, blind command injection) - the one class of proof our payload
           # list genuinely could not provide before: those bugs cause zero visible
@@ -3317,28 +3786,34 @@ jobs:
             unzip -oq /tmp/oob/client.zip -d /tmp/oob 2>/dev/null || true
           fi
           if [ -x /tmp/oob/interactsh-client ]; then
-            nohup /tmp/oob/interactsh-client -ps -psf /tmp/oob/payload.txt -sf /tmp/oob/session.json \
-              -json -o /tmp/oob/interactions.jsonl -duc > /tmp/oob/client.log 2>&1 &
-            echo $! > /tmp/oob/pid
+            nohup /tmp/oob/interactsh-client -ps -psf $RD/.tmp/oob/payload.txt -sf $RD/.tmp/oob/session.json \
+              -json -o $RD/.tmp/oob/interactions.jsonl -duc > $RD/.tmp/oob/client.log 2>&1 &
+            echo $! > $RD/.tmp/oob/pid
             for _ in $(seq 1 10); do
-              [ -s /tmp/oob/payload.txt ] && break
+              [ -s $RD/.tmp/oob/payload.txt ] && break
               sleep 1
             done
           fi
-          if [ -s /tmp/oob/payload.txt ]; then
-            OOB_DOMAIN="$(head -1 /tmp/oob/payload.txt | tr -d '\r\n')"
+          if [ -s $RD/.tmp/oob/payload.txt ]; then
+            OOB_DOMAIN="$(head -1 $RD/.tmp/oob/payload.txt | tr -d '\r\n')"
             echo "OOB_DOMAIN=$OOB_DOMAIN" >> "$GITHUB_ENV"
             echo "✅ OOB listener ready: $OOB_DOMAIN"
           else
             echo "⚠️ Could not register an OOB session (public interactsh servers may be unreachable from this runner) - blind-vuln payloads will be skipped this run"
           fi
 
+          phase_statement "$RD" "oob_setup" "oob=${OOB_DOMAIN:-none}"
+          phase_require_statement "$RD" "oob_setup" "the step ended without stating its result"
       - name: "🧠 AI Agent Phase 1: Target Intelligence"
         id: s_ai_agent_phase_1_target_intelligence
         continue-on-error: true
         timeout-minutes: 25
         run: |
-          python3 << 'PYEOF'
+          RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" "ai_target_intel"
+          python3 << 'PYEOF' 2>&1 | tee "$RD/logs/ai_target_intel.log"
           import json, os, sys, urllib.request, urllib.error, re, time
           # This step never sends a request to the target - it only reads
           # already-collected local files (live.txt, secrets.txt, etc, all
@@ -3534,13 +4009,18 @@ jobs:
               with open(os.path.join(rd,"meta","ai_provider_used.txt"),"w") as f: f.write("NONE - all providers failed")
               print("❌ All providers failed")
           PYEOF
-
+          phase_statement "$RD" "ai_target_intel" "providers=$(grep -qE"No AI keys|All providers failed|no provider" "$RD/logs/ai_target_intel.log" 2>/dev/null && echo none || echo ok)"
+          phase_require_statement "$RD" "ai_target_intel" "the step ended without stating whether its provider answered"
       - name: "☢️ AI Agent Phase 2: Payload Injection"
         id: s_ai_agent_phase_2_payload_injection
         continue-on-error: true
         timeout-minutes: 35
         run: |
-          python3 << 'PYEOF'
+          RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" "ai_injection"
+          python3 << 'PYEOF' 2>&1 | tee "$RD/logs/ai_injection.log"
           # Route all urllib traffic through Tor SOCKS5 proxy
           import os, socket
           try:
@@ -3844,13 +4324,18 @@ jobs:
           print(f"✅ Injection findings: {len(fnd)} (from {succeeded}/{len(ts)} requests that got a real response)")
           for t,c in sorted(tp.items()): print(f"   {t}: {c}")
           PYEOF
-
+          phase_statement "$RD" "ai_injection" "providers=$(grep -qE"No AI keys|All providers failed|no provider" "$RD/logs/ai_injection.log" 2>/dev/null && echo none || echo ok)"
+          phase_require_statement "$RD" "ai_injection" "the step ended without stating whether its provider answered"
       - name: "🔍 AI Agent Phase 3: XXE Check"
         id: s_ai_agent_phase_3_xxe_check
         continue-on-error: true
         timeout-minutes: 20
         run: |
-          python3 << 'PYEOF'
+          RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" "ai_xxe"
+          python3 << 'PYEOF' 2>&1 | tee "$RD/logs/ai_xxe.log"
           import json, os, re, urllib.request, urllib.error, concurrent.futures, hashlib
           # Route all urllib traffic through Tor SOCKS5 proxy
           import os, socket
@@ -3940,13 +4425,18 @@ jobs:
           with open(os.path.join(rd,"ai_agent","xxe_findings.txt"),"w") as f: f.write("\n".join(fnd) if fnd else "No XXE findings\n")
           print(f"✅ XXE: {len(fnd)} findings")
           PYEOF
-
+          phase_statement "$RD" "ai_xxe" "providers=$(grep -qE"No AI keys|All providers failed|no provider" "$RD/logs/ai_xxe.log" 2>/dev/null && echo none || echo ok)"
+          phase_require_statement "$RD" "ai_xxe" "the step ended without stating whether its provider answered"
       - name: "🕷️ AI Agent Phase 4: GraphQL Attacks"
         id: s_ai_agent_phase_4_graphql_attacks
         continue-on-error: true
         timeout-minutes: 20
         run: |
-          python3 << 'PYEOF'
+          RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" "ai_graphql"
+          python3 << 'PYEOF' 2>&1 | tee "$RD/logs/ai_graphql.log"
           import json, os, urllib.request, urllib.error, concurrent.futures
           # Route all urllib traffic through Tor SOCKS5 proxy
           import os, socket
@@ -3991,13 +4481,18 @@ jobs:
           with open(os.path.join(rd,"ai_agent","graphql_findings.txt"),"w") as f: f.write("\n".join(fnd) if fnd else "No GraphQL findings\n")
           print(f"✅ GraphQL: {len(fnd)} findings")
           PYEOF
-
+          phase_statement "$RD" "ai_graphql" "providers=$(grep -qE"No AI keys|All providers failed|no provider" "$RD/logs/ai_graphql.log" 2>/dev/null && echo none || echo ok)"
+          phase_require_statement "$RD" "ai_graphql" "the step ended without stating whether its provider answered"
       - name: "🔄 AI Agent Phase 5: IDOR Testing"
         id: s_ai_agent_phase_5_idor_testing
         continue-on-error: true
         timeout-minutes: 25
         run: |
-          python3 << 'PYEOF'
+          RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" "ai_idor"
+          python3 << 'PYEOF' 2>&1 | tee "$RD/logs/ai_idor.log"
           # Route all urllib traffic through Tor SOCKS5 proxy — ONLY if
           # explicitly requested via IDOR_TOR_ONLY=true. Default is now
           # DIRECT (no proxy patch at all), matching the DIRECT-first
@@ -4104,13 +4599,17 @@ jobs:
           print(f"✅ IDOR: {len(fnd)} findings ({_fetch_stats['attempts']} fetch attempts, "
                 f"{_fetch_stats['failures']} failed)")
           PYEOF
-
+          phase_statement "$RD" "ai_idor" "providers=$(grep -qE"No AI keys|All providers failed|no provider" "$RD/logs/ai_idor.log" 2>/dev/null && echo none || echo ok)"
+          phase_require_statement "$RD" "ai_idor" "the step ended without stating whether its provider answered"
       - name: "🎯 SSRF Intelligence (V1)"
         id: s_ssrf_intelligence_v1
         continue-on-error: true
         timeout-minutes: 30
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" "ssrf"
           mkdir -p "$RD/detection" "$RD/ai_agent"
           # parameter_intelligence.json is generated after Content Discovery /
           # Smart Fuzzing and before Access-Control + Open-Redirect (Gap I order fix).
@@ -4133,6 +4632,8 @@ jobs:
             SSRF_USE_TOR=false OOB_DOMAIN="${OOB_DOMAIN:-}" \
             bash scripts/run_ssrf.sh 2>>"$RD/logs/ssrf.log" || true
 
+          phase_statement "$RD" "ssrf" "done"
+          phase_require_statement "$RD" "ssrf" "the step ended without stating its result"
       # The Hunter Queue is built only where its inputs already exist: the
       # "🔗 Historical Pivot Bounded Validation → Hunter" step, the
       # "🔀 Representation Differential" step, and the final rebuild in the export step
@@ -4145,6 +4646,9 @@ jobs:
         timeout-minutes: 2
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" metrics
           # Priority 1 roadmap item (docs/V2_ROADMAP.md §6.1). Computes
           # per-engine and overall Signal Precision, plus automated
           # near-duplicate cluster detection - motivated directly by a
@@ -4159,19 +4663,23 @@ jobs:
           # (and this metrics run) both reflect the same run's data —
           # see that step's comment for why it moved.
           python3 pipeline/detection/metrics_builder.py --results-dir "$RD" || true
-
+          phase_require_file "$RD" metrics detection/metrics.json "step ended without producing it"
       - name: "🔭 OOB Check (Interactsh)"
         id: s_oob_check_interactsh
         continue-on-error: true
         timeout-minutes: 2
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
+          mkdir -p "$RD/.tmp"
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" "oob_check"
           : > "$RD/ai_agent/oob_findings.txt"
-          if [ -f /tmp/oob/pid ]; then
-            kill "$(cat /tmp/oob/pid)" 2>/dev/null || true
+          if [ -f $RD/.tmp/oob/pid ]; then
+            kill "$(cat $RD/.tmp/oob/pid)" 2>/dev/null || true
             sleep 2  # let the client flush its last poll to the jsonl file
           fi
-          if [ -s /tmp/oob/interactions.jsonl ]; then
+          if [ -s $RD/.tmp/oob/interactions.jsonl ]; then
             python3 << 'PYEOF'
           import json, os, re
           rd = "results/" + os.environ.get("TIMESTAMP", "")
@@ -4197,7 +4705,7 @@ jobs:
               pass
           lines = []
           try:
-              with open("/tmp/oob/interactions.jsonl") as f:
+              with open("$RD/.tmp/oob/interactions.jsonl") as f:
                   for line in f:
                       line = line.strip()
                       if not line: continue
@@ -4229,12 +4737,18 @@ jobs:
           PYEOF
           fi
 
+          phase_statement "$RD" "oob_check" "done"
+          phase_require_statement "$RD" "oob_check" "the step ended without stating its result"
       - name: "🧬 AI Agent Phase 6: Chain Analysis"
         id: s_ai_agent_phase_6_chain_analysis
         continue-on-error: true
         timeout-minutes: 15
         run: |
-          python3 << 'PYEOF'
+          RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" "ai_chain"
+          python3 << 'PYEOF' 2>&1 | tee "$RD/logs/ai_chain.log"
           # This step only calls AI providers (Anthropic/OpenAI/Groq/Gemini/
           # etc) - it never touches the target itself, so routing through Tor
           # here only hurts reliability: LLM providers commonly block Tor
@@ -4386,13 +4900,28 @@ jobs:
                   continue
           if not ok: print("❌ All providers failed for chain")
           PYEOF
-
+          phase_statement "$RD" "ai_chain" "providers=$(grep -qE"No AI keys|All providers failed|no provider" "$RD/logs/ai_chain.log" 2>/dev/null && echo none || echo ok)"
+          phase_require_statement "$RD" "ai_chain" "the step ended without stating whether its provider answered"
       - name: "📋 AI Final Security Report"
         id: s_ai_final_security_report
         continue-on-error: true
         timeout-minutes: 15
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          # A run that cannot produce the section it exists to produce must not report
+          # success. Until 2026-12-13 this step exited 0 in 0.0s with no provider key and
+          # wrote nothing, so the report's findings section was empty and read as a clean
+          # negative to anyone who opened the file.
+          if [ -z "${ANTHROPIC_API_KEY}${OPENROUTER_API_KEY}${GROQ_API_KEY}${GEMINI_API_KEY}${OPENAI_API_KEY}${CEREBRAS_API_KEY}${TOKENROUTER_API_KEY}${EXPERIENTIAL_LABS_API_KEY}" ]; then
+            mkdir -p "$RD/meta/phases" "$RD/logs"
+            printf '{"phase":"ai_report","status":"not_configured","detail":"no AI provider key - the report has no findings section","ts":"%s"}\n' \
+              "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$RD/meta/phases/ai_report.json"
+            echo "phase ai-report/no-provider-key: report cannot carry a findings section" >> "$RD/logs/phase_failures.txt"
+            echo "::error::AI Final Security Report has no provider key. The report will not carry a findings section, so this run cannot report success."
+            exit 1
+          fi
           # Figure out how much of the scan traffic actually got through vs got
           # blocked/challenged by a WAF - a "0 findings" result is meaningless if
           # most requests never reached the real application in the first place.
@@ -4581,12 +5110,17 @@ jobs:
           if not ok: print("❌ All providers failed for report")
           PYEOF
 
+          phase_statement "$RD" "ai_report_statement" "done"
+          phase_require_statement "$RD" "ai_report_statement" "the step ended without stating its result"
       - name: "🔢 Count Total Findings"
         id: count_findings
         if: always()
         continue-on-error: true
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" "count_findings"
           # NOTE: "grep -c PATTERN file || echo 0" is broken when there are zero matches:
           # grep -c still prints "0" to stdout but exits with status 1 (its "no match"
           # convention), so the "|| echo 0" ALSO fires, producing two lines ("0\n0") and
@@ -4629,12 +5163,19 @@ jobs:
             echo "AI_SUPPLY=$AI_SUPPLY"
           } >> "$GITHUB_ENV"
 
+          phase_statement "$RD" "count_findings" "total=${TOTAL_FINDINGS:-0} critical=${CRITICAL_COUNT:-0} high=${HIGH_COUNT:-0}"
+          phase_require_statement "$RD" "count_findings" "the step ended without stating its result"
       - name: "🆚 Diff Against Previous Scan"
         id: s_diff_against_previous_scan
         continue-on-error: true
         timeout-minutes: 3
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          # witness by statement: diff.md is legitimately absent on a first run, so the
+          # step states what it compared and what it found, and the gate requires that.
+          phase_begin "$RD" diff
           mkdir -p "$RD/diff" .previous_snapshot
           diff_section() {
             label="$1"; old="$2"; new="$3"
@@ -4752,6 +5293,9 @@ jobs:
           with open(os.path.join(rd, "meta", "previous_run_counts.json"), "w") as f:
               json.dump(prev, f)
           PYEOF
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_statement "$RD" diff "present=$([ -s "$RD/diff/diff.md" ] && echo yes || echo no) lines=$(wc -l < "$RD/diff/diff.md" 2>/dev/null || echo 0)"
+          phase_require_statement "$RD" diff "the step ended without stating what it compared"
 
       - name: "💾 Save Current Scan Snapshot"
         id: s_save_current_scan_snapshot
@@ -4760,6 +5304,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" "snapshot"
           mkdir -p .previous_snapshot
           cp "$RD/subdomains/all_subs.txt" .previous_snapshot/subdomains.txt 2>/dev/null || touch .previous_snapshot/subdomains.txt
           cp "$RD/live/live.txt" .previous_snapshot/live.txt 2>/dev/null || touch .previous_snapshot/live.txt
@@ -4778,6 +5325,8 @@ jobs:
           # and future diffs would keep comparing against a stale, outdated baseline.
           gh cache delete "snapshot-${{ env.TARGET }}" 2>/dev/null || true
 
+          phase_statement "$RD" "snapshot" "done"
+          phase_require_statement "$RD" "snapshot" "the step ended without stating its result"
       - name: "💾 Save Snapshot Cache"
         id: s_save_snapshot_cache
         if: always()
@@ -4794,9 +5343,13 @@ jobs:
         timeout-minutes: 3
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" historical_pivot
           python3 scripts/historical_404_pivot.py --results-dir "$RD" --target "${{ env.TARGET }}" || true
+          phase_statement "$RD" historical_pivot "done"
           echo "historical_pivots=$(wc -l < "$RD/info_disclosure/historical_pivots.jsonl" 2>/dev/null || echo 0)"
-
+          phase_require_statement "$RD" historical_pivot "the step ended without stating its result"
       - name: "🔗 Historical Pivot Bounded Validation → Hunter"
         id: s_historical_pivot_bounded_validation_hunt
         if: always()
@@ -4804,6 +5357,9 @@ jobs:
         timeout-minutes: 20
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" hunter_queue
           # Close the loop: HISTORICAL_PATH_CURRENT_HOST → bounded GET → evidence
           # → re-run Hunter Queue so actionable validations appear in detection/hunter_queue.md
           # Budget keeps this from becoming a request amplifier.
@@ -4814,7 +5370,7 @@ jobs:
           fi
           python3 pipeline/detection/hunter_queue_builder.py --results-dir "$RD" --target "${{ env.TARGET }}" || true
           echo "hunter_queue_lines=$(wc -l < "$RD/detection/hunter_queue.md" 2>/dev/null || echo 0)"
-
+          phase_require_file "$RD" hunter_queue detection/hunter_queue.md "step ended without producing it"
       - name: "🔀 Representation Differential (Accept html vs json)"
         id: s_representation_differential_accept_html
         if: always()
@@ -4822,14 +5378,18 @@ jobs:
         timeout-minutes: 20
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" representation_differential
           # Intelligence-driven candidates only; bounded budget; not a second fuzz engine.
           python3 scripts/representation_differential.py --results-dir "$RD" --target "${{ env.TARGET }}" --budget 25 || true
           if [ -f "$RD/info_disclosure/representation_summary.json" ]; then
             cat "$RD/info_disclosure/representation_summary.json"
           fi
           # Rebuild hunter so meaningful representation diffs appear
+          phase_statement "$RD" representation_differential "done"
           python3 pipeline/detection/hunter_queue_builder.py --results-dir "$RD" --target "${{ env.TARGET }}" || true
-
+          phase_require_statement "$RD" representation_differential "the step ended without stating its result"
       - name: "🏥 Pipeline Health Report"
         id: s_pipeline_health_report
         if: always()
@@ -4838,6 +5398,9 @@ jobs:
         run: |
           # Phase status summary (quality gates / starvation — not tool blame)
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" pipeline_health
           if [ -d "$RD/meta/phases" ]; then
             echo "### Phase status"
             cat "$RD/meta/phases"/*.json 2>/dev/null || true
@@ -4860,6 +5423,7 @@ jobs:
           fi
 
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
           python3 << 'PYEOF'
           import json, os, re
 
@@ -4932,10 +5496,12 @@ jobs:
               "waf_fingerprint": count("waf_bypass/waf_fingerprint.txt"),
           }
           try:
-              with open("/tmp/raw_subs.txt") as f:
+              with open(os.path.join(rd, ".tmp", "raw_subs.txt")) as f:
                   counts["raw_candidates"] = sum(1 for l in f if l.strip())
           except Exception:
-              counts["raw_candidates"] = 0
+              # A missing enumeration file is not a zero. It used to print a green 0 for the
+              # first row of the funnel, on a run where subfinder was not installed at all.
+              counts["raw_candidates"] = None
 
           counts["asn_ips"] = count("subdomains/asn_ips.txt")
 
@@ -4999,6 +5565,92 @@ jobs:
           row("Path-encoding WAF bypass findings", counts["path_bypass"])
           row("Direct-origin WAF bypass findings", counts["origin_bypass"])
           row("IP-spoofing header bypass findings", counts["ip_spoof_bypass"])
+          # --- A stage whose tool is absent must not print a green zero ---
+          # The phases already say not_configured. The funnel table did not inherit it, so a
+          # run whose report listed "Missing tool(s): cariddi, trufflehog, mantra" still
+          # scored all three a green 0 in the same table. Two records of one fact, the
+          # flattering one winning - the exact defect this file exists to catch elsewhere.
+          ROW_TOOLS = {
+              "Amass raw candidates (passive)": ["amass"],
+              "Cariddi findings (endpoints/secrets/extensions)": ["cariddi"],
+              "TruffleHog findings (JS bodies)": ["trufflehog"],
+              "Mantra API-key findings (JS/HTML)": ["mantra"],
+              "Arjun hidden parameters": ["arjun"],
+              "Dalfox XSS findings": ["dalfox"],
+              "Corsy CORS findings": ["corsy"],
+              "Subzy takeover findings (2nd opinion)": ["subzy"],
+              "CRLFuzz findings": ["crlfuzz"],
+              "WAF fingerprint hits": ["wafw00f"],
+          }
+          # A phase that says NOT_RUN is not a zero either. Bulk nuclei is deliberately not run
+          # here - it moved to VulnRadar - and the table still scored "Nuclei findings 0", which
+          # is a clean result for a scan nobody performed. The row inherits the phase's state,
+          # and the report says out loud that no vulnerability scanner ran.
+          ROW_PHASE = {"Nuclei findings": "nuclei"}
+          phase_state = {}
+          _pdir = os.path.join(rd, "meta", "phases")
+          if os.path.isdir(_pdir):
+              for _f in sorted(os.listdir(_pdir)):
+                  if not _f.endswith(".json"):
+                      continue
+                  try:
+                      _p = json.load(open(os.path.join(_pdir, _f)))
+                  except Exception:
+                      continue
+                  phase_state[_p.get("phase") or _f[:-5]] = _p
+          not_run = {k: v for k, v in phase_state.items() if str(v.get("status", "")).upper() == "NOT_RUN"}
+          for _label, _phase in ROW_PHASE.items():
+              if _phase not in not_run:
+                  continue
+              try:
+                  _i = [i for i, r in enumerate(rows) if r[1] == _label][0]
+              except IndexError:
+                  continue
+              _st, _lb, _v = rows[_i]
+              if _st == "✅" and _v in (0, "0"):
+                  rows[_i] = ("⚪", _label, "NOT RUN")
+                  flags.append("⚪ **%s: NOT RUN** - %s. A zero here is not a clean target."
+                               % (_label, not_run[_phase].get("detail", "the phase did not run")))
+          if not_run:
+              flags.insert(0, "⚪ **No vulnerability scanner ran in this run**: %s. Every count below is "
+                              "recon and detection only - read a zero as 'not scanned', never as 'clean'."
+                              % ", ".join(sorted(not_run)))
+
+          # A stage that its own gate switched off is not a zero either. The two WAF-bypass
+          # rows wrote an empty file and nothing else, so "ran on 12 hosts and found nothing"
+          # and "never ran" read the same on the page. They say which one they are.
+          GATED_ROWS = {}
+          if os.environ.get("ENABLE_WAF_BYPASS", "false").lower() != "true":
+              GATED_ROWS["IP-spoofing header bypass findings"] = (
+                  "ENABLE_WAF_BYPASS is not 'true', so this stage never ran")
+              GATED_ROWS["Path-encoding WAF bypass findings"] = (
+                  "ENABLE_WAF_BYPASS is not 'true', so this stage never ran")
+          for _label, _why in GATED_ROWS.items():
+              try:
+                  _i = [i for i, r in enumerate(rows) if r[1] == _label][0]
+              except IndexError:
+                  continue
+              _st, _lb, _v = rows[_i]
+              if _st == "✅" and _v in (0, "0"):
+                  rows[_i] = ("⚪", _label, "ABSENT")
+                  flags.append("⚪ **%s: ABSENT** - %s. A zero here would be a clean result "
+                               "for a stage that was switched off." % (_label, _why))
+
+          absent_tools = [t for t in sorted({t for ts in ROW_TOOLS.values() for t in ts})
+                          if os.system("command -v %s >/dev/null 2>&1" % t) != 0]
+          inherited = []
+          for _status, _label, _val in rows:
+              _need = ROW_TOOLS.get(_label)
+              if _status == "✅" and _need and any(t in absent_tools for t in _need):
+                  _gone = ", ".join(t for t in _need if t in absent_tools)
+                  inherited.append(("⚪", _label, "ABSENT"))
+                  flags.append("⚪ **%s: ABSENT** - its tool is not installed in this run (%s), "
+                               "so a zero here would be a clean result for a stage that never ran."
+                               % (_label, _gone))
+              else:
+                  inherited.append((_status, _label, _val))
+          rows = inherited
+
           asn_source = text("meta/asn_source.txt").strip() or "none"
           row(f"ASN/CIDR-derived candidates (source: {asn_source})", counts["asn_ips"])
 
@@ -5006,6 +5658,16 @@ jobs:
           if asn_skip:
               flags.append(f"ℹ️ **ASN/CIDR discovery degraded**: {asn_skip}")
 
+          # Three numbers about one fact, and they disagreed on a real run: DNS-confirmed 0,
+          # total confirmed 6, live hosts 12, with resolved.txt empty. Say it, rather than
+          # letting the reader pick the one they prefer.
+          if counts["resolved"] == 0 and (counts["all_subs"] or 0) > 0:
+              flags.append("🔴 **Subdomain counts disagree**: `subdomains/resolved.txt` is empty "
+                           "while `subdomains/all_subs.txt` reports %d and `live/live.txt` %d. "
+                           "The resolved count comes from dnsx in this run; the other two come "
+                           "from files another stage wrote. Do not read any of the three as the "
+                           "surface of this target until they agree."
+                           % (counts["all_subs"], counts["live"] or 0))
           if s2 == "🔴":
               flags.append("🔴 **DNS resolution collapse**: candidates existed but none resolved. Historically caused by a dnsx `-l <file>` hang (fixed by switching to stdin piping) - if this fires again, check `logs/dnsx.log` for a NEW cause, don't assume it's the same one.")
           if s5 == "🔴":
@@ -5205,7 +5867,42 @@ jobs:
           # Authoritative health AFTER exports: fix MD Overall + append Step Summary note
           # (first health MD/summary is written before write_pipeline_exports — #167 drift)
           [ -f scripts/sync_pipeline_health_md.py ] && python3 scripts/sync_pipeline_health_md.py "results/${{ env.TIMESTAMP }}" || true
-
+          # The count of findings is only a measurement beside what ran: name the phases that
+          # never ran and put them in the artefact, so "0 findings" cannot be printed alone.
+          python3 - "$RD" <<'PYEOF' >> "$RD/meta/pipeline_health.md"
+          import glob, json, os, sys
+          rd = sys.argv[1]
+          nc = []
+          for f in sorted(glob.glob(os.path.join(rd, "meta", "phases", "*.json"))):
+              try:
+                  d = json.load(open(f))
+              except Exception:
+                  continue
+              if str(d.get("status", "")).lower() == "not_configured":
+                  nc.append(d.get("phase") or os.path.basename(f)[:-5])
+          print("")
+          tooling, config, other = [], [], []
+          for f in sorted(glob.glob(os.path.join(rd, "meta", "phases", "*.json"))):
+              try:
+                  d = json.load(open(f))
+              except Exception:
+                  continue
+              if str(d.get("status", "")).lower() != "not_configured":
+                  continue
+              detail = str(d.get("detail", "")).lower()
+              name = d.get("phase") or os.path.basename(f)[:-5]
+              if "tool(s)" in detail or "tools present" in detail:
+                  tooling.append(name)
+              elif "token" in detail or "key" in detail or "provider" in detail or "credential" in detail:
+                  config.append(name)
+              else:
+                  other.append(name)
+          print("**not_configured by cause: tooling %d**%s **configuration %d**%s **other %d**%s" % (
+              len(tooling), (" (" + ", ".join(tooling) + ")") if tooling else "",
+              len(config), (" (" + ", ".join(config) + ")") if config else "",
+              len(other), (" (" + ", ".join(other) + ")") if other else ""))
+          PYEOF
+          phase_require_file "$RD" pipeline_health meta/pipeline_health.md "step ended without producing it"
       - name: "📋 Triage & Prioritization"
         id: triage
         if: always()
@@ -5213,6 +5910,9 @@ jobs:
         timeout-minutes: 10
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" triage
           mkdir -p "$RD/triage"
           # Honest triage: never auto-CONFIRMED from file presence (Notion P0)
           python3 scripts/run_triage_prioritization.py --results-dir "$RD" || true
@@ -5227,13 +5927,16 @@ jobs:
           if [ -f "$RD/triage/triage_summary.json" ]; then
             cat "$RD/triage/triage_summary.json"
           fi
-
+          phase_require_file "$RD" triage triage/triage_summary.json "step ended without producing it"
       - name: "🔑 Manual Follow-up Commands (credential/SQLi candidates)"
         id: s_manual_follow_up_commands_credential_sql
         continue-on-error: true
         timeout-minutes: 10
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" "manual_followup"
           mkdir -p "$RD/manual_followup"
           OUT="$RD/manual_followup/commands.md"
           {
@@ -5319,12 +6022,18 @@ jobs:
           } > "$OUT"
           echo "✅ Manual follow-up commands written to manual_followup/commands.md"
 
+          phase_require_file "$RD" "manual_followup" "manual_followup/commands.md" "step ended without writing manual_followup/commands.md"
       - name: "📄 Professional Report Export"
         id: s_professional_report_export
         if: always()
         continue-on-error: true
         timeout-minutes: 10
         run: |
+          RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          # the report is the deliverable; a run that cannot write it must not look finished
+          phase_begin "$RD" report_export
           python3 << 'PYEOF'
           import os, datetime, html as html_mod
           try:
@@ -5347,7 +6056,16 @@ jobs:
 
           sections = []
           health = rf("meta/pipeline_health.md")
-          if health: sections.append(health)
+          if health:
+              sections.append(health)
+          else:
+              # The verdict and the not_configured count live in this file. A report that
+              # silently omits it cannot say what ran, and it still looks complete.
+              sections.append(
+                  "## Pipeline health\n\n**NOT AVAILABLE.** This run produced no "
+                  "`meta/pipeline_health.md`, so this report cannot state which stages ran, "
+                  "which were not configured, or how many findings the funnel contained. "
+                  "Treat every count below as unverified.")
           triage = rf("triage/triage.md")
           if triage: sections.append(triage)
           report = rf("ai/security_report.md")
@@ -5398,25 +6116,37 @@ jobs:
               f.write(html)
           print(f"✅ Professional HTML report -> report/final_report.html ({len(html)} bytes)")
           PYEOF
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_require_file "$RD" report_export report/final_report.html "the report file was not written"
 
       - name: "📏 Integration quality check (Q-bar)"
         id: s_integration_quality_check_q_bar
         continue-on-error: true
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" "qbar"
           python3 scripts/integration_quality_check.py --results-dir "$RD" || true
           if [ -f "$RD/meta/integration_quality.json" ]; then
             echo "integration_quality:"; cat "$RD/meta/integration_quality.json"
           fi
 
+          phase_statement "$RD" "qbar" "qbar=$( [ -f"$RD/meta/integration_quality.json" ] && echo present || echo missing)"
+          phase_require_statement "$RD" "qbar" "the step ended without stating its result"
       - name: "🔒 Redact secret-shaped values before artifact upload"
         id: s_redact_secret_shaped_values_before_artif
         if: always()
         continue-on-error: true
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" "redact"
           python3 scripts/redact_secrets_artifacts.py --results-dir "$RD" || true
 
+          phase_statement "$RD" "redact" "done"
+          phase_require_statement "$RD" "redact" "the step ended without stating its result"
       - name: "🧹 Prune heavy paths before artifact upload"
         id: s_prune_heavy_paths_before_artifact_upload
         if: always()
@@ -5424,6 +6154,9 @@ jobs:
         run: |
           # Keep triage/meta/disclosure; drop bulk that blows GitHub artifact quota
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" "prune"
           [ -d "$RD" ] || exit 0
           rm -rf "$RD/js/bodies" "$RD/screenshots" "$RD/gowitness" 2>/dev/null || true
           find "$RD" -type f -name "*.log" -size +5M -delete 2>/dev/null || true
@@ -5436,6 +6169,8 @@ jobs:
           done
           du -sh "$RD" 2>/dev/null || true
 
+          phase_statement "$RD" "prune" "size_mb=$(du -sm"$RD" 2>/dev/null | cut -f1)"
+          phase_require_statement "$RD" "prune" "the step ended without stating its result"
       # Toolchain artifact upload REMOVED — was consuming multi-GB artifact quota
       # and is not needed for operator triage (results artifact is sufficient).
 
@@ -5445,9 +6180,14 @@ jobs:
         continue-on-error: true
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" "artifact_preflight"
           if [ ! -d "$RD" ]; then
             echo "skip=true" >> "$GITHUB_OUTPUT"
             echo "No results directory — skipping artifact upload"
+          phase_statement "$RD" "artifact_preflight" "No results directory  skipping artifact upload"
+          phase_require_statement "$RD" "artifact_preflight" ""
             exit 0
           fi
           SIZE_KB=$(du -sk "$RD" 2>/dev/null | awk '{print $1}')
@@ -5463,6 +6203,8 @@ jobs:
             echo "skip=false" >> "$GITHUB_OUTPUT"
           fi
 
+          phase_statement "$RD" "artifact_preflight" "done"
+          phase_require_statement "$RD" "artifact_preflight" "the step ended without stating its result"
       - name: "🧬 Export Agent handoff"
         id: s_export_agent_handoff
         # Shared lifecycle contract (Agentic-Bug-Hunter schemas/lifecycle.schema.json).
@@ -5473,6 +6215,10 @@ jobs:
         env:
           RUN_URL: "https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}"
         run: |
+          RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" "export_handoff"
           python3 scripts/export_agent_handoff.py             --results "results/${TIMESTAMP}"             --target "${TARGET}"             --out "agent-handoff/${TARGET}"             --scope-file scope.txt             --run-url "$RUN_URL"             || echo "⚠️ handoff export skipped/failed"
           # One row per run, counts only. The artifact carries the detail and expires in five days;
           # this row is what survives it. No host, no URL, no lead title, no evidence body.
@@ -5488,6 +6234,8 @@ jobs:
             fi
           fi
 
+          phase_statement "$RD" "export_handoff" "done"
+          phase_require_statement "$RD" "export_handoff" "the step ended without stating its result"
       - name: "📤 Upload Results Artifact"
         id: s_upload_results_artifact
         if: always() && steps.artifact_preflight.outputs.skip != 'true'
@@ -5509,6 +6257,8 @@ jobs:
         timeout-minutes: 3
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
+          . scripts/pipeline_lib.sh 2>/dev/null || true
           SUBS=$(wc -l < "$RD/subdomains/all_subs.txt" 2>/dev/null || true); SUBS=${SUBS:-0}
           LIVE=$(wc -l < "$RD/live/live.txt" 2>/dev/null || true); LIVE=${LIVE:-0}
           INJECT=$(grep -cE '\[(XSS|SSTI|SQLi|LFI|SSRF|Command|Redirect)\]' "$RD/ai_agent/injection_findings.txt" 2>/dev/null || true); INJECT=${INJECT:-0}
@@ -5573,6 +6323,8 @@ jobs:
           }' | curl -s -X POST "${{ env.DISCORD_WEBHOOK }}" -H "Content-Type: application/json" -d @- || true
 
 
+          phase_statement "$RD" "discord" "done"
+          phase_require_statement "$RD" "discord" "the step ended without stating its result"
       - name: "🚦 Phase Failure Gate"
         id: s_phase_failure_gate
         if: always()
@@ -5586,9 +6338,11 @@ jobs:
           # the failure log actually existing, every critical phase reporting,
           # and the health verdict not being BROKEN.
           RD="results/${{ env.TIMESTAMP }}"
-          printf '%s' "${STEPS_JSON:-}" > /tmp/phase_gate_steps.json
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
+          mkdir -p "$RD/.tmp"
+          printf '%s' "${STEPS_JSON:-}" > $RD/.tmp/phase_gate_steps.json
           python3 scripts/phase_gate.py \
             --results-dir "$RD" \
-            --steps /tmp/phase_gate_steps.json \
+            --steps $RD/.tmp/phase_gate_steps.json \
             --allowlist .github/phase_gate_allowlist.txt
 

@@ -61,6 +61,7 @@ def main() -> int:
 
     urls: list[str] = []
     seen: set[str] = set()
+    feeds_present: list[str] = []
     for rel in (
         "urls/priority_high.txt",
         "urls/sensitive_files.txt",
@@ -70,6 +71,7 @@ def main() -> int:
         p = rd / rel
         if not p.is_file():
             continue
+        feeds_present.append(rel)
         for line in p.read_text(errors="replace").splitlines():
             u = line.strip()
             if not u.startswith("http") or u in seen:
@@ -118,11 +120,29 @@ def main() -> int:
             else:
                 leads += 1  # map/swagger still counted as probe lead
 
+    # A run with no feed has not measured anything. Printing candidates=0 for it is the same
+    # defect as a green zero for a missing tool: the reader cannot tell "nothing sensitive
+    # here" from "nothing was looked at". The two get different words and different exits.
+    if not feeds_present:
+        summary = {
+            "schema": "bugbountyci.priority_disclosure_probe.v1",
+            "candidates": None,
+            "probed": 0,
+            "content_leads": None,
+            "unmeasured": ("no priority feed: none of urls/priority_high.txt, "
+                           "urls/sensitive_files.txt, urls/juicy.txt, urls/wayback.txt exists "
+                           "in this run, so no URL was ever a candidate"),
+            "note": "LEAD only — not CONFIRMED. This run could not check.",
+        }
+        (out / "priority_disclosure_summary.json").write_text(json.dumps(summary, indent=2) + "\n")
+        print(json.dumps(summary))
+        return 3
     summary = {
         "schema": "bugbountyci.priority_disclosure_probe.v1",
         "candidates": len(urls),
         "probed": len(urls),
         "content_leads": leads,
+        "feeds": feeds_present,
         "note": "LEAD only — not CONFIRMED. Prefers priority_high sensitive URLs.",
     }
     (out / "priority_disclosure_summary.json").write_text(json.dumps(summary, indent=2) + "\n")

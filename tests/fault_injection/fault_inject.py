@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import argparse
 import json
+from datetime import datetime, timezone
 import re
 import shutil
 import subprocess
@@ -186,6 +187,13 @@ def seed_surface(sb: Path, n_hosts: int = 6, urls_per_host: int = 4) -> dict:
     (rd / "live/live.txt").write_text("\n".join(f"https://{h}" for h in hosts) + "\n")
     (rd / "urls/all.txt").write_text(
         "\n".join(f"https://{h}/p{j}" for h in hosts for j in range(urls_per_host)) + "\n")
+    # A real run states its own count before the gate reads it (scripts/pipeline_lib.sh writes
+    # this line). Without it the gate falls back to counting the file and records a phase
+    # failure - correct in production, but in the control scenario it would make an unfaulted
+    # run look like a failed one, and a suite whose clean case is red cannot prove anything.
+    url_count = len(hosts) * urls_per_host
+    (rd / "logs/statements.log").write_text(
+        "%s url_collection urls=%d\n" % (datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), url_count))
     # the stages this harness does not drive still reported ok, so the only thing
     # that can move the gate is the fault under test
     for name in CRITICAL_PHASES:

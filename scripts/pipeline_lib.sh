@@ -48,3 +48,137 @@ write_phase_not_configured() {
   # write_phase_not_configured <results_dir> <phase> <what was missing>
   write_phase_status "$1" "$2" "not_configured" "never invoked: $3"
 }
+
+# --- phase sentinels (added 2026-12-13) -------------------------------------------------
+# A step killed at its ceiling never reaches its phase writer, and the empty output it
+# leaves looks identical to a tool that ran and found nothing. A sentinel written before
+# the work, and a requirement after it, makes "started and never reported" a state the
+# gate can read instead of an absence that reads as a clean stage.
+#
+# THE RULE, and it is the whole of the discipline: the requirement must be the LAST
+# NON-BLANK LINE of its run block. Not "near the end", not "after the main command" -
+# the last one. Nine of the first thirty-one insertions were wrong, every one of them
+# invisibly: six sat inside an if/else, a line continuation or a heredoc and were skipped
+# on some paths, and three required an artefact BEFORE the command that writes it, so the
+# requirement could never pass and the step was guaranteed to fail. None of that is
+# visible in a diff; a reviewer reading the patch sees a plausible line in a plausible
+# place.
+#
+# So the rule is enforced by a check, not by care: scripts/check_phase_witness_placement.py
+# reads the workflow and fails when any phase_require is not the last non-blank line of its
+# block, or when a step begins a phase and never requires it. Run it before proposing a
+# witness and after editing one. It catches the next one somebody writes, which a count of
+# witnessed blocks never will.
+#
+# Two more clauses, both learned the same way. A step that sources the library is not
+# enough: a step that EXITS EARLY - the scope gate has ten refusal paths, the scanners
+# have skip paths - leaves through a door the closing requirement never covers. Every
+# exit after phase_begin must state its reason and require it before it leaves, so the
+# refusing path reports instead of vanishing. And a step that calls phase_* without
+# sourcing this file is `phase_begin: command not found`, exit 127 - a witness that
+# breaks a working step, which is worse than no witness.
+#
+# Then run the step and confirm the sentinel is gone or the statement is in
+# logs/statements.log. A witness that has never fired is a line of YAML.
+
+phase_begin() {
+  # phase_begin <results_dir> <phase>
+  local rd="$1" phase="$2"
+  mkdir -p "$rd/logs" "$rd/meta/phases"
+  rm -f "$rd/meta/phases/${phase}.json"
+  date -u +%Y-%m-%dT%H:%M:%SZ > "$rd/logs/.started-${phase}"
+}
+
+phase_require() {
+  # phase_require <results_dir> <phase> [message]
+  local rd="$1" phase="$2" msg="${3:-}"
+  local f="$rd/meta/phases/${phase}.json"
+  if [ ! -s "$f" ]; then
+    echo "phase ${phase} started at $(cat "$rd/logs/.started-${phase}" 2>/dev/null) and never reported${msg:+ ($msg)}" \
+      >> "$rd/logs/phase_failures.txt"
+    return 1
+  fi
+  rm -f "$rd/logs/.started-${phase}"
+  return 0
+}
+
+phase_require_file() {
+  # phase_require_file <results_dir> <phase> <artifact-relative-path> [message]
+  local rd="$1" phase="$2" artifact="$3" msg="${4:-}"
+  if [ ! -s "$rd/$artifact" ]; then
+    echo "phase ${phase} started at $(cat "$rd/logs/.started-${phase}" 2>/dev/null) and never wrote ${artifact}${msg:+ ($msg)}" \
+      >> "$rd/logs/phase_failures.txt"
+    return 1
+  fi
+  rm -f "$rd/logs/.started-${phase}"
+  return 0
+}
+
+phase_sweep() {
+  # phase_sweep <results_dir>: prints the number of sentinels that never reported
+  local rd="$1" n=0
+  for f in "$rd"/logs/.started-*; do
+    [ -e "$f" ] || continue
+    local phase="${f##*/.started-}"
+    if [ ! -s "$rd/meta/phases/${phase}.json" ]; then
+      echo "phase ${phase} started at $(cat "$f" 2>/dev/null) and never wrote meta/phases/${phase}.json" \
+        >> "$rd/logs/phase_failures.txt"
+      n=$((n + 1))
+    fi
+  done
+  echo "$n"
+}
+
+# A stage whose tool is not installed cannot report a zero. "0 findings" from a scanner
+# that was never on the box is indistinguishable from a clean target, and that is how a
+# run with nothing installed prints a green, empty funnel. These two helpers write
+# not_configured (the status main added for exactly this) before the stage can run, so the
+# absence is a state the gate reads instead of a number nobody can check.
+
+require_tools() {
+  # require_tools <results_dir> <phase> <tool>...  - every tool must be present
+  local rd="$1" phase="$2"; shift 2
+  local missing=() t
+  for t in "$@"; do command -v "$t" >/dev/null 2>&1 || missing+=("$t"); done
+  if [ "${#missing[@]}" -gt 0 ]; then
+    write_phase_not_configured "$rd" "$phase" "missing tool(s): ${missing[*]}"
+    echo "⚠️ ${phase}: not configured - missing ${missing[*]} (reporting not_configured, not zero)"
+    return 1
+  fi
+  return 0
+}
+
+require_any_tool() {
+  # require_any_tool <results_dir> <phase> <tool>... - at least one must be present
+  local rd="$1" phase="$2"; shift 2
+  local t
+  for t in "$@"; do
+    if command -v "$t" >/dev/null 2>&1; then return 0; fi
+  done
+  write_phase_not_configured "$rd" "$phase" "none of these tools present: $*"
+  echo "⚠️ ${phase}: not configured - none of $* is installed (reporting not_configured, not zero)"
+  return 1
+}
+
+# The second witness shape: a step whose artefact may legitimately be empty or absent
+# states its own result. "0 paths discovered" and "no changes since the last run" are
+# facts a step can write; the presence of a file can never carry that distinction.
+
+phase_statement() {
+  # phase_statement <results_dir> <phase> <message>
+  local rd="$1" phase="$2" msg="${3:-}"
+  mkdir -p "$rd/logs"
+  printf '%s %s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$phase" "$msg" >> "$rd/logs/statements.log"
+}
+
+phase_require_statement() {
+  # phase_require_statement <results_dir> <phase> [message]
+  local rd="$1" phase="$2" msg="${3:-}"
+  if ! grep -q " ${phase} " "$rd/logs/statements.log" 2>/dev/null; then
+    echo "phase ${phase} started at $(cat "$rd/logs/.started-${phase}" 2>/dev/null) and never stated a result${msg:+ ($msg)}" \
+      >> "$rd/logs/phase_failures.txt"
+    return 1
+  fi
+  rm -f "$rd/logs/.started-${phase}"
+  return 0
+}
