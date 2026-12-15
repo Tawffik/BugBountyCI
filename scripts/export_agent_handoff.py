@@ -120,6 +120,30 @@ def normalize_lead(row: dict, index: int) -> dict:
     }
 
 
+def refusal_summary(refused: list) -> str:
+    """The sentence that goes beside the lead count, so a smaller number is read as a better standard.
+
+    On 2026-12-15 all 296 leads were refused once host and evidence became required, and 0 is the true count of what
+    was reproducible. A number that falls for that reason must carry its reason or the next reader concludes the
+    pipeline broke.
+    """
+    if not refused:
+        return ""
+    total = len(refused)
+    no_host = sum(1 for r in refused if str(r.get("reason", "")).startswith("no host"))
+    out_of_scope = sum(1 for r in refused if str(r.get("reason", "")).startswith("host out of scope"))
+    no_evidence = sum(1 for r in refused if str(r.get("reason", "")).startswith("no evidence"))
+    parts = []
+    if no_host:
+        parts.append("none named a host" if no_host == total else f"{no_host} named no host")
+    if out_of_scope:
+        parts.append("every host was out of scope" if out_of_scope == total
+                     else f"{out_of_scope} named a host outside the scope")
+    if no_evidence:
+        parts.append("none carried evidence" if no_evidence == total else f"{no_evidence} carried no evidence")
+    return f"{total} lead(s) refused: " + ("; ".join(parts) if parts else "see leads-refused.jsonl")
+
+
 def build(results: Path, target: str, platform: str, program: str,
           scope_file: Path | None, technologies: list[dict], run_url: str,
           authorized: bool = False, refused_out: list | None = None) -> dict:
@@ -290,12 +314,16 @@ def main() -> int:
         f"# Agent handoff — {args.target}\n\n"
         f"- producer: BugBountyCI\n- run: {results.name}\n"
         f"- assets: {len(handoff['assets'])}\n- leads: {len(handoff['leads'])}\n"
-        f"- evidence: {len(handoff['evidence'])}\n\n"
+        f"- evidence: {len(handoff['evidence'])}\n"
+        + (f"- {refusal_summary(refused)}\n" if refused else "")
+        + "\n"
         "Consume with `bughunter/tools/handoff_ingest.py` in Agentic-Bug-Hunter.\n",
         encoding="utf-8",
     )
     print(f"[+] handoff: {out} (assets={len(handoff['assets'])}, leads={len(handoff['leads'])}, "
           f"refused={len(refused)})")
+    if refused:
+        print(f"[!] {refusal_summary(refused)} - a lead the hunt cannot reproduce is not shipped")
     return 0
 
 

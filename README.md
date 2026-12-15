@@ -6,6 +6,23 @@ Every workflow run in this repository since 2026-12-07T14:24:15Z has been create
 
 Cause, measured on 13 December: private repositories drew no runner while a public repository on the same account ran ten steps in the same minute. https://github.com/Tawffik/BugBountyCI/actions/runs/49160189137 (0 steps, no runner) beside https://github.com/Tawffik/hunter-runner-public/actions/runs/49160308861 (ten steps, success). It is the private-repository allowance, not the workflow and not the token.
 
+## The workflow yml is an output; the payload is the source
+
+`.github/workflows/zero-track-hunter.yml` is assembled from `.github/workflows/_payload/part_*.b64` by
+`scripts/assemble_workflow.py`. An edit made to the yml is thrown away at the next assembly - it happened on
+2026-12-15 and cost an evening's wiring - so the order is: patch the payload, then
+
+```bash
+python3 scripts/assemble_workflow.py --write-current          # yml from the payload
+python3 scripts/stage_io.py emit --workflow .github/workflows/zero-track-hunter.yml \
+    --contract docs/STAGE_IO_CONTRACT.json                     # the documents that read the yml
+python3 scripts/assemble_workflow.py --check                   # what CI runs: DRIFT means the payload is stale
+```
+
+The fault transcripts pin the workflow's step ids and the phase gate's body, so a change there needs
+`python3 tests/fault_injection/fault_inject.py --repo . --out /tmp/fi --transcripts tests/fault_transcripts`, and that
+needs `BB_SCOPE_DATA` to hold the scope records. A guard call added inside an existing step does not move the pin.
+
 ## Setting up `BB_SCOPE_DATA`
 
 The scope records are not in this repository. They name live programmes and the hosts a run may touch, so

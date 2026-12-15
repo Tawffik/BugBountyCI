@@ -67,3 +67,18 @@ def test_a_lead_with_nothing_to_check_it_against_is_refused(tmp_path):
     handoff, refused = _run(tmp_path, [{"id": "d", "dedupe_key": "d-d", "host": "example.com"}])
     assert handoff["leads"] == []
     assert refused and "no evidence" in refused[0]["reason"]
+
+
+def test_the_refused_count_carries_its_reason(tmp_path):
+    # 296 leads refused and 0 kept is the true count of what was reproducible. The number must travel with why, in the
+    # README the consumer reads and on stdout, or the next reader concludes the pipeline broke.
+    handoff, refused = _run(tmp_path, [{"id": "e", "dedupe_key": "d-e"},
+                                       {"id": "f", "dedupe_key": "d-f", "host": "outside.example.org",
+                                        "evidence": "meta/proof.txt"}])
+    assert handoff["leads"] == []
+    import export_agent_handoff as ex
+    sentence = ex.refusal_summary(refused)
+    assert sentence.startswith("2 lead(s) refused:")
+    assert "named no host" in sentence and "outside the scope" in sentence
+    readme = (tmp_path / "handoff" / "README.md").read_text()
+    assert sentence in readme, readme
