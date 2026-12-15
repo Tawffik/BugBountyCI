@@ -264,11 +264,25 @@ for _status, _label, _val in rows:
 rows = inherited
 
 asn_source = text("meta/asn_source.txt").strip() or "none"
-row(f"ASN/CIDR-derived candidates (source: {asn_source})", counts["asn_ips"])
-
 asn_skip = text("meta/asn_skipped_reason.txt").strip()
-if asn_skip:
-    flags.append(f"ℹ️ **ASN/CIDR discovery degraded**: {asn_skip}")
+_asn_phase = phase_state.get("asn_discovery") or {}
+_asn_unconfigured = (
+    str(_asn_phase.get("status", "")).lower() == "not_configured"
+    or "PDCP_API_KEY not set" in asn_skip
+)
+if _asn_unconfigured and not counts["asn_ips"]:
+    # UNCONFIGURED, never 0. The stage had no key, so it never looked; a 0 in this
+    # row is a clean result for a stage that did not run, and that is the one thing
+    # this table exists to prevent.
+    rows.append(("⚪", f"ASN/CIDR-derived candidates (source: {asn_source})", "UNCONFIGURED"))
+    flags.append("⚪ **ASN/CIDR discovery: UNCONFIGURED** - PDCP_API_KEY is not set, so "
+                 "asnmap never ran. This is not a target with no ASN ranges; add the key "
+                 "and re-run to measure it. The keyless BGPView fallback is best-effort "
+                 "and does not cover this.")
+else:
+    row(f"ASN/CIDR-derived candidates (source: {asn_source})", counts["asn_ips"])
+    if asn_skip:
+        flags.append(f"ℹ️ **ASN/CIDR discovery degraded**: {asn_skip}")
 
 # Two counts of the SAME population can disagree and that is a real defect: names the
 # scanner produced, against names DNS confirmed. That comparison stays red.
