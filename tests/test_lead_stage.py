@@ -221,3 +221,21 @@ def test_the_shape_of_run_49645843257(tmp_path):
     assert _codes(refused)["no_signal"] == 302
     assert summary["considered"] == len(leads) + len(refused)
     assert summary["considered"] == 306
+
+
+def test_a_host_the_prober_refused_is_not_marked_live(tmp_path):
+    """S2-live is one line per probed host with the verdict that decided it.
+
+    Reading its first column alone marked all 100 probed hosts live on run 49645843257, where httpx had answered 64.
+    The count is the one number a reader trusts, so it is checked against the file that produced it.
+    """
+    rd = _rd(tmp_path, hosts=("api.example.com", "dead.example.com"))
+    (rd / "recon" / "S2-live-2026-12-15.tsv").write_text(
+        "host\tverdict\ttechnique\tstatus\tdetail\n"
+        "api.example.com\tlive\thttpx\t200\tapplication/json\n"
+        "dead.example.com\trefused\tdnsx\t\tresolved, no HTTP answer\n", encoding="utf-8")
+    sys.path.insert(0, str(REPO / "scripts"))
+    import inventory
+    hosts = inventory.read(rd)["hosts"]
+    assert hosts["api.example.com"]["state"] == "live"
+    assert hosts["dead.example.com"]["state"] == "discovered"

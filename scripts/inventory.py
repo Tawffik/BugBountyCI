@@ -121,8 +121,15 @@ def read(results) -> dict:
                 value = _first_column(line)
                 if "://" in value:
                     note(host_of_url(value), "endpoint", rel)
-                else:
-                    note(value, state, rel)
+                    continue
+                # S2-live is one line per probed host with the verdict that decided it: `live` or `refused`. Reading
+                # the first column alone marked every host the prober refused as live - 100 of them on run
+                # 49645843257, where httpx had answered 64.
+                host_state = state
+                if "S2-live" in rel:
+                    verdict = line.split("\t")[1].strip().lower() if "\t" in line else ""
+                    host_state = "live" if verdict == "live" else "discovered"
+                note(value, host_state, rel)
     return {"hosts": hosts, "endpoints": endpoints, "files": files, "absent": absent}
 
 
