@@ -285,9 +285,14 @@ try:
                         % (_a["output_count"], _a["input"]))
             flags.append("🔴 **%s: broken** - %s" % (_entry["label"], _a["message"]))
         elif _a["status"] == "unanchored":
-            rows[_i] = ("⚪", _entry["label"], "absent (no declared input to anchor it to)")
-            flags.append("⚪ **%s: absent** - %s. No input is declared for this stage, so "
-                         "its count cannot be anchored to one." % (_entry["label"], _a["message"]))
+            # The registry DOES declare this stage's input; what is missing is the record
+            # of the stage reading it. Saying "no declared input" sent the operator to
+            # look for a missing declaration instead of a stage that never reported.
+            rows[_i] = ("⚪", _entry["label"],
+                        "absent (no record of reading %s)" % _entry["input"])
+            flags.append("⚪ **%s: absent** - %s. The stage declares %s as its input but left "
+                         "no record of reading it, so its count cannot be anchored to one."
+                         % (_entry["label"], _a["message"], _entry["input"]))
     if rs is not None:
         # The anchor check answers a different question (was this count over an input?)
         # in its own words. Same facts, one vocabulary: no input is absent, nothing
