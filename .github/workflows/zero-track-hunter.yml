@@ -267,6 +267,7 @@ jobs:
         continue-on-error: true
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
           mkdir -p "$RD/.tmp"
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" "toolchain"
@@ -320,6 +321,7 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" "scope_verify"
           set -euo pipefail
@@ -435,6 +437,7 @@ jobs:
           TARGET_INPUT: ${{ inputs.target }}
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" "env_validation"
           FAILED=0
@@ -477,6 +480,7 @@ jobs:
         timeout-minutes: 20
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" "tor_setup"
           set -uo pipefail
@@ -632,6 +636,7 @@ jobs:
         continue-on-error: true
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" "install_system"
           echo "Installing missing system dependencies..."
@@ -646,6 +651,7 @@ jobs:
         timeout-minutes: 2
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" "target_health"
           target="${{ env.TARGET }}"
@@ -679,6 +685,7 @@ jobs:
         continue-on-error: true
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" "install_go"
           mkdir -p /tmp/toolbin
@@ -780,6 +787,7 @@ jobs:
         continue-on-error: true
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" "install_python"
           # BUGFIX: ubuntu-latest is Ubuntu 24.04, which enforces PEP 668
@@ -830,6 +838,7 @@ jobs:
         continue-on-error: true
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
           mkdir -p "$RD/.tmp"
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" "verify_tools"
@@ -852,6 +861,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" "tool_versions"
           mkdir -p "$RD/meta"
@@ -982,6 +992,7 @@ jobs:
         timeout-minutes: 50
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" "subdomain_enum"
           TARGET="${{ env.TARGET }}"
@@ -1240,6 +1251,7 @@ jobs:
         timeout-minutes: 25
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
           mkdir -p "$RD/.tmp"
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" "asn_discovery"
@@ -1406,6 +1418,7 @@ jobs:
           # nuclei/takeover.jsonl so downstream readers never hit a missing-file
           # path.
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" takeover
           mkdir -p "$RD/nuclei" "$RD/logs"
@@ -1422,6 +1435,7 @@ jobs:
         continue-on-error: true
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
           . scripts/pipeline_lib.sh 2>/dev/null || true
           mkdir -p "$RD/meta/phases" "$RD/logs"
           BEFORE=0
@@ -1452,6 +1466,7 @@ jobs:
         timeout-minutes: 30
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" "live_probe"
           USE_TOR="${{ env.USE_TOR }}" NETWORK_MODE="${{ env.NETWORK_MODE }}" bash scripts/live_host_probing.sh
@@ -1463,6 +1478,7 @@ jobs:
         continue-on-error: true
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
           . scripts/pipeline_lib.sh 2>/dev/null || true
           mkdir -p "$RD/meta/phases"
           LIVE_N=0
@@ -1491,6 +1507,7 @@ jobs:
         timeout-minutes: 15
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
           mkdir -p "$RD/.tmp"
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" "waf_bypass"
@@ -1584,6 +1601,7 @@ jobs:
           SCAN_USER_AGENT: ${{ env.SCAN_USER_AGENT }}
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" port_scan
           chmod +x scripts/port_scan.sh
@@ -1599,6 +1617,7 @@ jobs:
           TARGET: ${{ env.TARGET }}
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" tls_absorb
           python3 scripts/absorb_tls_hosts.py --results-dir "$RD" --target "${{ env.TARGET }}" \
@@ -1611,6 +1630,7 @@ jobs:
         timeout-minutes: 120
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" url_collection
           bash scripts/url_collection.sh
@@ -1623,6 +1643,7 @@ jobs:
         continue-on-error: true
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
           . scripts/pipeline_lib.sh 2>/dev/null || true
           mkdir -p "$RD/meta/phases"
           # POINT OF USE (URL surface): historical sources (gau/wayback) return URLs for
@@ -1675,6 +1696,7 @@ jobs:
         continue-on-error: true
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" "url_surface_lanes"
           mkdir -p "$RD/meta/phases" "$RD/logs"
@@ -1695,6 +1717,7 @@ jobs:
         timeout-minutes: 30
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" wayback_ext
           mkdir -p "$RD/info_disclosure" "$RD/meta/phases" "$RD/logs" "$RD/urls"
@@ -1722,6 +1745,7 @@ jobs:
           # Run once early so derived/info-disc/Easy-Wins consumers in mid-run
           # can see archive leads; export step may refresh with a higher budget.
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" "archive_probe"
           mkdir -p "$RD/info_disclosure" "$RD/meta/phases" "$RD/logs"
@@ -1744,6 +1768,7 @@ jobs:
         timeout-minutes: 45
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
           mkdir -p "$RD/.tmp"
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" javascript_analysis
@@ -2049,6 +2074,7 @@ jobs:
           # engines entirely, so they catch things the regexes above miss -
           # this is additive, not a replacement for the step above.
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
           mkdir -p "$RD/.tmp"
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" js_deep
@@ -2182,6 +2208,7 @@ jobs:
           #   Arjun    → BEFORE Parameter Intelligence (feeds PI)
           # Dalfox/Corsy/CRLFuzz moved to "Late fed scanners" AFTER PI+API.
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
           mkdir -p "$RD/.tmp"
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" "early_scanners"
@@ -2267,6 +2294,7 @@ jobs:
           # Case study #142/#143: step burned full 28m (1681s) on expensive_targets
           # cross-product (hosts×paths×proxychains). Budget died with little signal.
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
           mkdir -p "$RD/.tmp"
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" information_disclosure
@@ -2460,6 +2488,7 @@ jobs:
         timeout-minutes: 35
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" "source_maps"
           # Stage-local outputs (do not wipe derived_disclosure prior map hits)
@@ -2507,6 +2536,7 @@ jobs:
         timeout-minutes: 30
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
           mkdir -p "$RD/.tmp"
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" "ai_infra"
@@ -2659,6 +2689,7 @@ jobs:
         timeout-minutes: 35
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
           mkdir -p "$RD/.tmp"
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" "extended_recon"
@@ -2808,6 +2839,7 @@ jobs:
         timeout-minutes: 25
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" "cloud_origin"
           : > "$RD/cloud/cloudfail.txt"
@@ -2865,6 +2897,7 @@ jobs:
           # reportable WAF-bypass finding on its own, independent of anything
           # else in this pipeline.
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
           mkdir -p "$RD/.tmp"
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" "origin_probe"
@@ -2941,6 +2974,7 @@ jobs:
           # touching the pipeline itself. If the file isn't present, this
           # step just skips cleanly.
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
           mkdir -p "$RD/.tmp"
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" "ip_spoof"
@@ -3021,6 +3055,7 @@ jobs:
         timeout-minutes: 45
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
           mkdir -p "$RD/.tmp"
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" "api_discovery"
@@ -3079,6 +3114,7 @@ jobs:
         timeout-minutes: 50
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
           mkdir -p "$RD/.tmp"
           mkdir -p "$RD/fuzzing" "$RD/smart-fuzzing" "$RD/logs"
           . scripts/pipeline_lib.sh 2>/dev/null || true
@@ -3189,6 +3225,7 @@ jobs:
         timeout-minutes: 20
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" parameter_intelligence
           mkdir -p "$RD/detection"
@@ -3214,6 +3251,7 @@ jobs:
           AUTH_COOKIE: ${{ env.AUTH_COOKIE }}
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" "late_scanners"
           if ! require_any_tool "$RD" "late_scanners" dalfox corsy crlfuzz; then
@@ -3243,6 +3281,7 @@ jobs:
         timeout-minutes: 20
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" "blocked_surface"
           TARGET="${{ env.TARGET }}"
@@ -3264,6 +3303,7 @@ jobs:
         timeout-minutes: 30
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" access_control
           mkdir -p "$RD/detection"
@@ -3293,6 +3333,7 @@ jobs:
           SMART_403_MAX_ENDPOINTS: "12"
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" smart_403
           export RD TARGET
@@ -3319,6 +3360,7 @@ jobs:
         timeout-minutes: 25
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" open_redirect
           mkdir -p "$RD/detection"
@@ -3346,6 +3388,7 @@ jobs:
           BBCI_LAB_PASS: ${{ secrets.BBCI_LAB_PASS }}
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" mass_assignment
           mkdir -p "$RD/detection" "$RD/logs"
@@ -3388,6 +3431,7 @@ jobs:
         timeout-minutes: 40
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
           mkdir -p "$RD/.tmp"
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" "security_analysis"
@@ -3448,6 +3492,7 @@ jobs:
         timeout-minutes: 20
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
           mkdir -p "$RD/.tmp"
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" "cms"
@@ -3530,6 +3575,7 @@ jobs:
         timeout-minutes: 25
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
           mkdir -p "$RD/.tmp"
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" "screenshots"
@@ -3577,6 +3623,7 @@ jobs:
           # Owner: Tawffik/VulnRadar — CVE-scoped `nuclei -id <CVE>` + scan_allowed opt-in.
           # Subdomain continuous monitor also migrates to VulnRadar.
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" nuclei
           mkdir -p "$RD/nuclei" "$RD/meta/phases" "$RD/logs"
@@ -3610,6 +3657,7 @@ jobs:
             exit 0
           fi
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
           mkdir -p "$RD/.tmp"
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" "nikto"
@@ -3677,6 +3725,7 @@ jobs:
         timeout-minutes: 2
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
           mkdir -p "$RD/.tmp"
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" "oob_setup"
@@ -3721,6 +3770,7 @@ jobs:
         timeout-minutes: 25
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" "ai_target_intel"
           python3 << 'PYEOF' 2>&1 | tee "$RD/logs/ai_target_intel.log"
@@ -3927,6 +3977,7 @@ jobs:
         timeout-minutes: 35
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" "ai_injection"
           python3 << 'PYEOF' 2>&1 | tee "$RD/logs/ai_injection.log"
@@ -4241,6 +4292,7 @@ jobs:
         timeout-minutes: 20
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" "ai_xxe"
           python3 << 'PYEOF' 2>&1 | tee "$RD/logs/ai_xxe.log"
@@ -4341,6 +4393,7 @@ jobs:
         timeout-minutes: 20
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" "ai_graphql"
           python3 << 'PYEOF' 2>&1 | tee "$RD/logs/ai_graphql.log"
@@ -4396,6 +4449,7 @@ jobs:
         timeout-minutes: 25
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" "ai_idor"
           python3 << 'PYEOF' 2>&1 | tee "$RD/logs/ai_idor.log"
@@ -4513,6 +4567,7 @@ jobs:
         timeout-minutes: 30
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" "ssrf"
           mkdir -p "$RD/detection" "$RD/ai_agent"
@@ -4551,6 +4606,7 @@ jobs:
         timeout-minutes: 2
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" metrics
           # Priority 1 roadmap item (docs/V2_ROADMAP.md §6.1). Computes
@@ -4574,6 +4630,7 @@ jobs:
         timeout-minutes: 2
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
           mkdir -p "$RD/.tmp"
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" "oob_check"
@@ -4648,6 +4705,7 @@ jobs:
         timeout-minutes: 15
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" "ai_chain"
           python3 << 'PYEOF' 2>&1 | tee "$RD/logs/ai_chain.log"
@@ -4810,6 +4868,7 @@ jobs:
         timeout-minutes: 15
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
           . scripts/pipeline_lib.sh 2>/dev/null || true
           # A run that cannot produce the section it exists to produce must not report
           # success. Until 2026-12-13 this step exited 0 in 0.0s with no provider key and
@@ -5019,6 +5078,7 @@ jobs:
         continue-on-error: true
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" "count_findings"
           # NOTE: "grep -c PATTERN file || echo 0" is broken when there are zero matches:
@@ -5071,6 +5131,7 @@ jobs:
         timeout-minutes: 3
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
           . scripts/pipeline_lib.sh 2>/dev/null || true
           # witness by statement: diff.md is legitimately absent on a first run, so the
           # step states what it compared and what it found, and the gate requires that.
@@ -5203,6 +5264,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" "snapshot"
           mkdir -p .previous_snapshot
@@ -5241,6 +5303,7 @@ jobs:
         timeout-minutes: 3
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" historical_pivot
           python3 scripts/historical_404_pivot.py --results-dir "$RD" --target "${{ env.TARGET }}" || true
@@ -5254,6 +5317,7 @@ jobs:
         timeout-minutes: 20
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" hunter_queue
           # Close the loop: HISTORICAL_PATH_CURRENT_HOST → bounded GET → evidence
@@ -5274,6 +5338,7 @@ jobs:
         timeout-minutes: 20
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" representation_differential
           # Intelligence-driven candidates only; bounded budget; not a second fuzz engine.
@@ -5293,6 +5358,7 @@ jobs:
         run: |
           # Phase status summary (quality gates / starvation — not tool blame)
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" pipeline_health
           if [ -d "$RD/meta/phases" ]; then
@@ -5317,6 +5383,7 @@ jobs:
           fi
 
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
           python3 << 'PYEOF'
           import json, os, re
 
@@ -5803,6 +5870,7 @@ jobs:
         timeout-minutes: 10
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" triage
           mkdir -p "$RD/triage"
@@ -5826,6 +5894,7 @@ jobs:
         timeout-minutes: 10
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" "manual_followup"
           mkdir -p "$RD/manual_followup"
@@ -5921,6 +5990,7 @@ jobs:
         timeout-minutes: 10
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
           . scripts/pipeline_lib.sh 2>/dev/null || true
           # the report is the deliverable; a run that cannot write it must not look finished
           phase_begin "$RD" report_export
@@ -6014,6 +6084,7 @@ jobs:
         continue-on-error: true
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" "qbar"
           python3 scripts/integration_quality_check.py --results-dir "$RD" || true
@@ -6029,6 +6100,7 @@ jobs:
         continue-on-error: true
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" "redact"
           python3 scripts/redact_secrets_artifacts.py --results-dir "$RD" || true
@@ -6042,6 +6114,7 @@ jobs:
         run: |
           # Keep triage/meta/disclosure; drop bulk that blows GitHub artifact quota
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" "prune"
           [ -d "$RD" ] || exit 0
@@ -6067,6 +6140,7 @@ jobs:
         continue-on-error: true
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" "artifact_preflight"
           if [ ! -d "$RD" ]; then
@@ -6102,6 +6176,7 @@ jobs:
           RUN_URL: "https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}"
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" "export_handoff"
           python3 scripts/export_agent_handoff.py             --results "results/${TIMESTAMP}"             --target "${TARGET}"             --out "agent-handoff/${TARGET}"             --scope-file scope.txt             --run-url "$RUN_URL"             || echo "⚠️ handoff export skipped/failed"
@@ -6142,6 +6217,7 @@ jobs:
         timeout-minutes: 3
         run: |
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
           . scripts/pipeline_lib.sh 2>/dev/null || true
           SUBS=$(wc -l < "$RD/subdomains/all_subs.txt" 2>/dev/null || true); SUBS=${SUBS:-0}
           LIVE=$(wc -l < "$RD/live/live.txt" 2>/dev/null || true); LIVE=${LIVE:-0}
@@ -6222,6 +6298,7 @@ jobs:
           # the failure log actually existing, every critical phase reporting,
           # and the health verdict not being BROKEN.
           RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
           mkdir -p "$RD/.tmp"
           printf '%s' "${STEPS_JSON:-}" > $RD/.tmp/phase_gate_steps.json
           python3 scripts/phase_gate.py \
