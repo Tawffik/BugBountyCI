@@ -5475,6 +5475,40 @@ jobs:
               "CRLFuzz findings": ["crlfuzz"],
               "WAF fingerprint hits": ["wafw00f"],
           }
+          # A phase that says NOT_RUN is not a zero either. Bulk nuclei is deliberately not run
+          # here - it moved to VulnRadar - and the table still scored "Nuclei findings 0", which
+          # is a clean result for a scan nobody performed. The row inherits the phase's state,
+          # and the report says out loud that no vulnerability scanner ran.
+          ROW_PHASE = {"Nuclei findings": "nuclei"}
+          phase_state = {}
+          _pdir = os.path.join(rd, "meta", "phases")
+          if os.path.isdir(_pdir):
+              for _f in sorted(os.listdir(_pdir)):
+                  if not _f.endswith(".json"):
+                      continue
+                  try:
+                      _p = json.load(open(os.path.join(_pdir, _f)))
+                  except Exception:
+                      continue
+                  phase_state[_p.get("phase") or _f[:-5]] = _p
+          not_run = {k: v for k, v in phase_state.items() if str(v.get("status", "")).upper() == "NOT_RUN"}
+          for _label, _phase in ROW_PHASE.items():
+              if _phase not in not_run:
+                  continue
+              try:
+                  _i = [i for i, r in enumerate(rows) if r[1] == _label][0]
+              except IndexError:
+                  continue
+              _st, _lb, _v = rows[_i]
+              if _st == "✅" and _v in (0, "0"):
+                  rows[_i] = ("⚪", _label, "NOT RUN")
+                  flags.append("⚪ **%s: NOT RUN** - %s. A zero here is not a clean target."
+                               % (_label, not_run[_phase].get("detail", "the phase did not run")))
+          if not_run:
+              flags.insert(0, "⚪ **No vulnerability scanner ran in this run**: %s. Every count below is "
+                              "recon and detection only - read a zero as 'not scanned', never as 'clean'."
+                              % ", ".join(sorted(not_run)))
+
           # A stage that its own gate switched off is not a zero either. The two WAF-bypass
           # rows wrote an empty file and nothing else, so "ran on 12 hosts and found nothing"
           # and "never ran" read the same on the page. They say which one they are.
