@@ -11,6 +11,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
 SCRIPT = REPO / "scripts" / "export_agent_handoff.py"
+sys.path.insert(0, str(REPO / "scripts"))
 
 
 def _run(tmp_path, leads):
@@ -22,8 +23,10 @@ def _run(tmp_path, leads):
     art.write_text("GET /x -> 200\n", encoding="utf-8")
     rows = []
     for lead in leads:
-        row = {"severity": "high", "confidence": "medium", "source": "takeover",
-               "status": "new", "class": "Takeover Fingerprint"}
+        # Not a takeover class: since 2026-12-16 a takeover lead also has to carry the DNS record, its target and a
+        # claimability proof (tests/test_takeover_leads.py). These cases are about host identity, not that rule.
+        row = {"severity": "high", "confidence": "medium", "source": "cors",
+               "status": "new", "class": "CORS Signal"}
         row.update(lead)
         rows.append(json.dumps(row))
     (results / "extracted" / "triage" / "leads.jsonl").write_text("\n".join(rows) + "\n", encoding="utf-8")

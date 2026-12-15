@@ -39,6 +39,13 @@ ASSET_CANDIDATES = (
     "urls/all.txt",
     "subdomains/all_subs.txt",
 )
+# The inventory a takeover lead is admitted on. Deliberately separate from ASSET_CANDIDATES: `assets` is meant to be
+# the surface that answered, and a takeover host is expected not to answer at all.
+SUBDOMAIN_CANDIDATES = (
+    "subdomains/all_subs.txt",
+    "subdomains/resolved.txt",
+    "subdomains/permutations_resolved.txt",
+)
 
 
 def read_jsonl(path: Path) -> list[dict]:
@@ -66,6 +73,28 @@ def find_first(results: Path, names: tuple[str, ...]) -> Path | None:
         if matches:
             return matches[0]
     return None
+
+
+def read_host_inventory(results: Path, names: tuple[str, ...]) -> set[str]:
+    """Every host the run discovered, answered or not."""
+    hosts: set[str] = set()
+    for name in names:
+        path = results / name
+        if not path.is_file():
+            continue
+        for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+            host = line.strip().split()[0].lower() if line.strip() else ""
+            if host:
+                hosts.add(host)
+    return hosts
+
+
+def is_takeover_lead(lead: dict) -> bool:
+    """A takeover is the one class whose host is expected not to answer."""
+    if str(lead.get("class") or "").lower().startswith("takeover"):
+        return True
+    facts = lead.get("takeover")
+    return isinstance(facts, dict) and bool(facts)
 
 
 def scope_hash(scope: list[str]) -> str:
@@ -118,6 +147,9 @@ def normalize_lead(row: dict, index: int) -> dict:
         # an evidence row and the handoff shipped nothing. An explicit path field wins; `evidence` is still
         # read for producers that put a real relative path there.
         "_evidence_path": str(row.get("_evidence_path") or row.get("evidence_path") or row.get("evidence") or ""),
+        # The three facts a takeover needs travel from the triage row to the handoff. They leave the lead for
+        # `x.takeover` before the schema sees it: the lead schema allows no other key.
+        "takeover": row.get("takeover") if isinstance(row.get("takeover"), dict) else {},
         "dedupe_key": key,
         "next_action": str(row.get("next_action") or "verify scope and reproduce"),
         "x": {"never_auto_confirmed": True, "producer_lead_id": str(raw_id)},
@@ -139,6 +171,7 @@ def refusal_summary(refused: list) -> str:
     no_host = sum(1 for r in refused if not r.get("had_host", True))
     out_of_scope = sum(1 for r in refused if str(r.get("reason", "")).startswith("host out of scope"))
     no_evidence = sum(1 for r in refused if not r.get("had_evidence", True))
+    takeover = sum(1 for r in refused if str(r.get("reason", "")).startswith("takeover lead cannot show"))
     parts = []
     if no_host:
         parts.append("none named a host" if no_host == total else f"{no_host} named no host")
@@ -147,6 +180,8 @@ def refusal_summary(refused: list) -> str:
                      else f"{out_of_scope} named a host outside the scope")
     if no_evidence:
         parts.append("none carried evidence" if no_evidence == total else f"{no_evidence} carried no evidence")
+    if takeover:
+        parts.append(f"{takeover} takeover lead(s) could not show the record, the target and the claimability")
     if not parts:
         return f"{total} lead(s) refused: see leads-refused.jsonl"
     return f"{total} lead(s) refused: " + " and ".join(parts)
@@ -156,7 +191,13 @@ def build(results: Path, target: str, platform: str, program: str,
           scope_file: Path | None, technologies: list[dict], run_url: str,
           authorized: bool = False, refused_out: list | None = None) -> dict:
     lead_path = find_first(results, LEAD_CANDIDATES)
-    leads = [normalize_lead(row, i) for i, row in enumerate(read_jsonl(lead_path) if lead_path else [])]
+    raw_rows = read_jsonl(lead_path) if lead_path else []
+    # Triage writes its `observed` rows into the same file as its leads. An observed row is the stage saying "I saw
+    # this and I am not claiming anything about it", so exporting it as a lead inflates the one number a reader
+    # trusts. Until 2026-12-16 every observed row that carried a live host and an artefact shipped as a lead.
+    observed_rows = sum(1 for r in raw_rows if str(r.get("status") or "").lower() == "observed")
+    leads = [normalize_lead(row, i) for i, row in enumerate(raw_rows)
+             if str(row.get("status") or "").lower() != "observed"]
     deduped = {}
     for lead in leads:
         deduped.setdefault(lead["dedupe_key"], lead)
@@ -187,24 +228,48 @@ def build(results: Path, target: str, platform: str, program: str,
 
     in_scope_hosts = {a["host"] for a in assets if a["scope_status"] == "in_scope"}
     known_hosts = {a["host"] for a in assets}
+    # A takeover's host is expected to be dead, so it can never appear in an asset list built from hosts that
+    # answered - and the shared validator refuses a lead whose host is not an in-scope asset. Admitting a takeover
+    # therefore needs the subdomain inventory as a second source of assets (owner's decision, 2026-12-16, recorded in
+    # `_shared/HARNESS-BOARD.md` of Tawffik/zero-track-harness). The host joins `assets` from that inventory with the
+    # same scope computation as every other asset, so UNKNOWN_ASSET_IN_LEAD keeps meaning what it says.
+    inventory = read_host_inventory(results, SUBDOMAIN_CANDIDATES)
+    for lead in leads:
+        if not is_takeover_lead(lead):
+            continue
+        host = str(lead.get("host") or "").strip()
+        if not host or host in known_hosts or host not in inventory:
+            continue
+        status = ("in_scope" if scope_file and scope_file.exists() and host_matches_scope(host, scope_file)
+                  else "unknown")
+        assets.append({"host": host, "source": "subdomain inventory",
+                       "first_seen": datetime.now(timezone.utc).date().isoformat(), "scope_status": status})
+        known_hosts.add(host)
+        if status == "in_scope":
+            in_scope_hosts.add(host)
     evidence = []
     kept: list = []
     refused: list = refused_out if refused_out is not None else []
     for lead in leads:
         rel = lead.pop("_evidence_path", "")
+        facts = lead.pop("takeover", None)
+        facts = facts if isinstance(facts, dict) else {}
+        takeover = bool(facts) or str(lead.get("class") or "").lower().startswith("takeover")
         lead["evidence_ref"] = []
         # A lead only gets an evidence row when a real artifact file is hashed.
         # The old exporter hashed the reference string itself, which proves nothing.
         art = (results / rel) if rel else None
+        pending = None
         if art is not None and art.is_file() and results.resolve() in art.resolve().parents:
             ev_id = f"ev-{lead['id']}"
-            evidence.append({
+            pending = {
                 "id": ev_id,
-                "type": "artifact",
+                # A takeover has no HTTP response to point at, so its artefact is the record capture, not a reply.
+                "type": "dns" if takeover else "artifact",
                 "ref": str(art.resolve().relative_to(results.resolve())),
                 "sha256": hashlib.sha256(art.read_bytes()).hexdigest(),
                 "status": "LEAD",
-            })
+            }
             lead["evidence_ref"] = [ev_id]
         # A lead that cannot name the host it came from is not a lead: the hunt's first move on it would be to
         # rediscover which asset it meant. On 2026-12-15 this loop popped the host off every lead whose host was not in
@@ -219,10 +284,33 @@ def build(results: Path, target: str, platform: str, program: str,
         # into a failed export: with no --scope-file every asset is `unknown`, so one such lead used to cost the
         # whole handoff. The rule is applied here instead, per lead, so the rest of the run still ships and the
         # refusal is named in leads-refused.jsonl.
+        # A takeover lead carries the three facts a takeover needs, or it is a fingerprint and not a lead: there is no
+        # status code to stand in for them. Refused by name, because "a CNAME to a dead service" and "a target nobody
+        # owns" are different claims and only the second one is a takeover.
+        if takeover:
+            missing = [name for name, value in (("the DNS record", facts.get("record")),
+                                                ("what the record points at", facts.get("points_at")),
+                                                ("proof the target is claimable", facts.get("claimable")))
+                       if not str(value or "").strip()]
+            if missing:
+                refused.append({"dedupe_key": lead.get("dedupe_key"), "class": lead.get("class"),
+                                "had_host": True, "had_evidence": bool(lead.get("evidence_ref")),
+                                "reason": "takeover lead cannot show " + " and ".join(missing)})
+                continue
+        # Scope before inventory, because the two refusals say different things: a host outside the programme is
+        # off-limits, while a host the run never saw is merely unusable. Until 2026-12-16 the inventory check ran
+        # first, so every out-of-scope lead was reported as "not an asset of this run" and the sentence a reader
+        # needs - that a lead pointed outside the scope - never appeared.
+        if scope_file and scope_file.exists() and not host_matches_scope(host, scope_file):
+            refused.append({"dedupe_key": lead.get("dedupe_key"), "class": lead.get("class"),
+                            "had_host": True, "had_evidence": bool(lead.get("evidence_ref")),
+                            "reason": f"host out of scope: {host}"})
+            continue
         if assets and host not in known_hosts:
             refused.append({"dedupe_key": lead.get("dedupe_key"), "class": lead.get("class"),
                             "had_host": True, "had_evidence": bool(lead.get("evidence_ref")),
-                            "reason": f"host is not an asset of this run: {host}"})
+                            "reason": (f"host is not in the subdomain inventory: {host}" if takeover
+                                       else f"host is not an asset of this run: {host}")})
             continue
         if in_scope_hosts and host not in in_scope_hosts:
             refused.append({"dedupe_key": lead.get("dedupe_key"), "class": lead.get("class"),
@@ -236,6 +324,14 @@ def build(results: Path, target: str, platform: str, program: str,
                             "had_host": True, "had_evidence": False,
                             "reason": "no evidence: nothing to check the lead against"})
             continue
+        # The hash goes in only for a lead that ships: evidence.json used to carry a row for every candidate the
+        # gate then refused, so the bundle's evidence list named artefacts no shipped lead referred to.
+        if pending is not None:
+            evidence.append(pending)
+        if takeover:
+            lead.setdefault("x", {})["takeover"] = {k: facts[k] for k in
+                                                    ("record", "points_at", "claimable", "claimable_source",
+                                                     "fingerprint") if facts.get(k)}
         kept.append(lead)
 
     leads = kept
@@ -262,6 +358,8 @@ def build(results: Path, target: str, platform: str, program: str,
             "producer_version": (os.environ.get("GITHUB_SHA") or "unknown")[:12],
             "scope_hash": scope_hash(scope),
             "phase_health": read_phase_health(results),
+            # run_meta allows no keys beyond the schema's own, so the count travels in `x`.
+            "x": {"observed_rows": observed_rows},
             "run_url": run_url,
             "artifact": str(results),
         },
@@ -336,13 +434,14 @@ def main() -> int:
         f"- producer: BugBountyCI\n- run: {results.name}\n"
         f"- assets: {len(handoff['assets'])}\n- leads: {len(handoff['leads'])}\n"
         f"- evidence: {len(handoff['evidence'])}\n"
+        f"- observed rows (recorded, not claimed): {handoff['run_meta']['x']['observed_rows']}\n"
         + (f"- {refusal_summary(refused)}\n" if refused else "")
         + "\n"
         "Consume with `bughunter/tools/handoff_ingest.py` in Agentic-Bug-Hunter.\n",
         encoding="utf-8",
     )
     print(f"[+] handoff: {out} (assets={len(handoff['assets'])}, leads={len(handoff['leads'])}, "
-          f"refused={len(refused)})")
+          f"refused={len(refused)}, observed_rows={handoff['run_meta']['x']['observed_rows']})")
     if refused:
         print(f"[!] {refusal_summary(refused)} - a lead the hunt cannot reproduce is not shipped")
     return 0

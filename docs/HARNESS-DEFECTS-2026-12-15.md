@@ -1,9 +1,13 @@
-# Harness defects, 2026-12-15: six instruments that were switched off
+# Harness defects, 2026-12-15: nine instruments that were switched off
 
 Written the night they were found, because the failure that has cost this project most is knowledge living in a
 chat instead of the repository. Every item below is a defect in the harness's own measurement path, not in a
 target. Each one made the pipeline report "nothing" about something it had actually found, and each was found
 by running the pipeline rather than by reading it.
+
+The first six were found while taking a run apart; 7 to 9 were found on the first cycle of the harness board, when a
+lane had to write down what it owns and what it last produced. The count is nine because the count is nine, not because
+nine is a rounder number than six.
 
 The target throughout was doctolib.fr (YesWeHack), admitted by `authoritative_scope.yaml` after the owner named
 it. The scope terms recorded for it: `rate_limit_rps 0.5` (the page publishes "Max 10 requests per second"; the
@@ -129,6 +133,61 @@ rule that has never refused anything is not known to be on.
 304 endpoints were the recon stage's own S3 inventory, and the run died at step 16, so Triage (78) and Export (85)
 were skipped. Had it reached them, defects 5 and 6 would have shipped nothing anyway.
 
+## 7. A takeover could never become a lead, so the class was measured and then discarded
+
+**Symptom.** Every takeover the pipeline fingerprinted was thrown away at the handoff, and the run still reported the
+takeover stage as green. Two rules did it, and each is reasonable on its own:
+
+- the handoff admits a lead only when its host is an asset of the run, and the asset list is built from hosts that
+  answered (`live/hostname_targets.txt`). A takeover's host is expected *not* to answer, so the one class whose signal
+  is non-liveness could never be an asset of the run.
+- a lead ships only with evidence that is a hashed artefact, and the triage row for a takeover carries a line of subzy
+  output: a host and a service fingerprint. Nothing in it says what the record points at, so nothing in it can show
+  that the target is claimable.
+
+**How it was measured.** On a planted case (`tests/test_takeover_leads.py`), a subzy `VULNERABLE` line with no record
+and no claimability proof became a high-severity `Takeover Fingerprint` in `triage/leads.jsonl`, and the exporter then
+refused it as "host is not an asset of this run". The fingerprint never reached a hunter. Reading the workflow says the
+same for every real run: `subdomains/resolved.txt` is built with `dnsx -resp -a | awk '{print $1}'`, which throws the
+CNAME target away at resolution time, so the record cannot be reconstructed later from the results directory.
+
+**Fix.** The owner's decision of 2026-12-16, recorded in `_shared/HARNESS-BOARD.md` of `Tawffik/zero-track-harness`:
+a takeover lead is admitted on the subdomain inventory rather than the live list, and its evidence is three facts - the
+DNS record, what that record points at, and proof the target is claimable. `scripts/build_takeover_leads.py` builds
+them, `run_triage_prioritization.py` refuses a candidate that cannot show all three and keeps it as an observed row
+carrying the missing fact, and `export_agent_handoff.py` refuses the same way at the gate, so the rule holds even for a
+hand-written lead. A CNAME to a dead service is a fingerprint; it is a takeover only when the target can be shown
+claimable.
+
+**What proves it fires.** `tests/test_takeover_leads.py` plants both cases: three facts present - the lead ships, with
+`x.takeover` and a `dns` evidence row, on a host that is in the inventory and not in the live list; each fact missing -
+the lead is refused by name, in the stage and again at the gate. `test_a_lead_on_a_host_that_is_nowhere_is_still_refused`
+keeps the widening to takeovers only.
+
+**The zero this explains, and the one it does not.** Nothing in the harness measures claimability yet, so tonight every
+fingerprint is refused for that named reason and the count of takeover leads is 0. That 0 is now a sentence with a
+reason attached - *nothing proved claimable* - rather than a silent zero that reads like a quiet target. The next
+instrument to build is the claimability check, and the contract for its output is
+`targeted/takeover_claimable.jsonl` (one row per host: `host`, `reason`, `source`, `observed_at`).
+
+## 8. Evidence was hashed for leads the gate then refused
+
+**Symptom.** `evidence.json` carried a hashed row for every candidate the exporter looked at, including the ones it
+refused a moment later, so the bundle's evidence list named artefacts no shipped lead referred to and a reader counting
+evidence rows was counting candidates.
+
+**Fix.** The hash is appended only after a lead passes every rule, so `evidence.json` describes the leads that shipped.
+Found while testing 7, because the takeover case made an orphan row visible.
+
+## 9. Triage's `observed` rows shipped as leads
+
+**Symptom.** Triage writes `observed` rows into the same `triage/leads.jsonl` as its leads. The exporter took every row
+in that file as a lead candidate and mapped the unknown status to `new`, so a row whose whole meaning is "I saw this and
+I am claiming nothing about it" counted as a lead whenever it carried a host and an artefact.
+
+**Fix.** Rows whose status is `observed` are counted in `run_meta.x.observed_rows` and kept out of the lead count, and
+the handoff's README states the number. A number a reader trusts must not include rows the stage declined to claim.
+
 ## What the funnel looked like while the defects were being removed
 
 All counts from run artifacts (`S2-hosts`, `S2-live`, `S3-endpoints`, `COVERAGE`) and from the step logs; the
@@ -153,3 +212,5 @@ instrument for each is named.
 3. A scope decision belongs in one file. Two files that can disagree will disagree.
 4. A tool that answers and a verdict of "no answer" cannot both be true; when they disagree, the parser is wrong
    until proven otherwise.
+5. A class whose signal is absence cannot be admitted by a liveness check. Ask what the finding *is* before choosing the
+   gate that admits it.

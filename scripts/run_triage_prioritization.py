@@ -14,6 +14,7 @@ import hashlib
 import json
 import os
 import re
+import sys
 from pathlib import Path
 from typing import Any, List, Tuple
 
@@ -131,14 +132,36 @@ def build(rd: Path) -> dict[str, Any]:
     for l in rl(rd, "waf_bypass/waf_fingerprint.txt"):
         add_observed("info", "WAF Fingerprint", l)
 
-    # CORS / takeover fingerprints → lead at best
+    # CORS signal → lead at best
     for l in rl(rd, "cors/vulnerable.txt"):
         add_lead("medium", "CORS Signal", l)
-    for l in rl(rd, "targeted/subzy_takeover.txt"):
-        add_lead("high", "Takeover Fingerprint", l)
-    for rel in ("nuclei/takeover.jsonl", "nuclei/takeover.txt"):
-        for l in rl(rd, rel)[:30]:
-            add_lead("high", "Takeover Fingerprint", l)
+
+    # Takeover: a fingerprint becomes a lead only when it carries the three facts a takeover needs - the DNS record,
+    # what that record points at, and proof the target is claimable. There is no HTTP response to attach, so a status
+    # code cannot stand in for them; and the host is expected to be dead, so liveness cannot admit it either
+    # (`_shared/HARNESS-BOARD.md`, decision of 2026-12-16). A fingerprint that cannot show all three is kept as
+    # `observed` with the missing fact written into its own line, because a silent zero here is what hid this class
+    # of finding from every run so far.
+    takeover_facts: dict[str, dict] = {}
+    try:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        from build_takeover_leads import build as _build_takeover_leads
+
+        _tk = _build_takeover_leads(rd)
+    except Exception as exc:  # noqa: BLE001 - a broken helper must not take the other leads with it
+        _tk = {"leads": [], "refused": []}
+        print(f"⚠️ takeover facts unavailable: {exc}", file=sys.stderr)
+    for _lead in _tk["leads"]:
+        line = Line(_lead["line"])
+        line.host = _lead["host"]
+        line.source = "targeted/takeover_dns.txt"
+        add_lead("high", "Takeover Fingerprint", line)
+        takeover_facts[str(line)] = _lead["takeover"]
+    for _row in _tk["refused"]:
+        line = Line(f"{_row['line']} — refused: {_row['reason']}")
+        line.host = _row["host"]
+        line.source = _row["source"]
+        add_observed("high", "Takeover Fingerprint (incomplete)", line)
 
     # Secrets already have SECRETS_REVIEW — mirror high only as validation_required
     for l in rl(rd, "js/secrets_high.txt")[:40]:
@@ -180,6 +203,9 @@ def build(rd: Path) -> dict[str, Any]:
                 "dedupe_key": dedupe,
                 "never_auto_confirmed": True,
             }
+            if str(detail) in takeover_facts:
+                # The three facts travel with the lead; the exporter refuses a takeover lead that lost them.
+                rec["takeover"] = takeover_facts[str(detail)]
             if status == "validation_required":
                 n_vr += 1
                 ff.write(json.dumps(rec, ensure_ascii=False) + "\n")

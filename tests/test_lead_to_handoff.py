@@ -21,6 +21,9 @@ TRIAGE = REPO / "scripts" / "run_triage_prioritization.py"
 EXPORT = REPO / "scripts" / "export_agent_handoff.py"
 
 SUBZY = "[ VULNERABLE ] -  0-0-cdncrm.developer-sg.example.com  [ Cargo Collective ]"
+# A fingerprint with nothing behind it. Since 2026-12-16 this is not a lead: a takeover lead carries the record, what
+# it points at, and proof the target is claimable, and this line carries none of the three (tests/test_takeover_leads.py).
+SUBZY_BARE = "[ VULNERABLE ] -  bare-fingerprint.example.com  [ GitHub Pages ]"
 CORS = "https://api.example.com/x -> ACAO: https://evil.example"
 
 
@@ -29,7 +32,13 @@ def _results(tmp_path, live_lines=("0-0-cdncrm.developer-sg.example.com", "api.e
     (rd / "targeted").mkdir(parents=True)
     (rd / "cors").mkdir(parents=True)
     (rd / "live").mkdir(parents=True)
-    (rd / "targeted" / "subzy_takeover.txt").write_text(SUBZY + "\n", encoding="utf-8")
+    (rd / "targeted" / "subzy_takeover.txt").write_text(SUBZY + "\n" + SUBZY_BARE + "\n", encoding="utf-8")
+    (rd / "targeted" / "takeover_dns.txt").write_text(
+        "0-0-cdncrm.developer-sg.example.com [ 0-0-cdncrm.s3.example.net ]\n", encoding="utf-8")
+    (rd / "targeted" / "takeover_claimable.jsonl").write_text(json.dumps({
+        "host": "0-0-cdncrm.developer-sg.example.com",
+        "reason": "the pointed-at bucket answers with the service's unclaimed-site page",
+        "source": "manual claim check", "observed_at": "2026-12-16T00:00:00Z"}) + "\n", encoding="utf-8")
     (rd / "cors" / "vulnerable.txt").write_text(CORS + "\n", encoding="utf-8")
     (rd / "live" / "live.txt").write_text("\n".join(live_lines) + "\n", encoding="utf-8")
     return rd
@@ -44,12 +53,16 @@ def test_a_planted_endpoint_produces_a_lead_that_names_its_host_and_its_artefact
     r = _run(str(TRIAGE), "--results-dir", str(rd))
     assert r.returncode == 0, r.stdout + r.stderr
     rows = [json.loads(l) for l in (rd / "triage" / "leads.jsonl").read_text().splitlines() if l.strip()]
-    assert len(rows) == 2, rows
+    assert len(rows) == 3, rows
     by_type = {row["type"]: row for row in rows}
     assert by_type["Takeover Fingerprint"]["host"] == "0-0-cdncrm.developer-sg.example.com"
-    assert by_type["Takeover Fingerprint"]["_evidence_path"] == "targeted/subzy_takeover.txt"
+    assert by_type["Takeover Fingerprint"]["_evidence_path"] == "targeted/takeover_dns.txt"
+    assert by_type["Takeover Fingerprint"]["takeover"]["claimable"], by_type["Takeover Fingerprint"]
     assert by_type["CORS Signal"]["host"] == "api.example.com"
     assert by_type["CORS Signal"]["_evidence_path"] == "cors/vulnerable.txt"
+    # The bare fingerprint is kept, and kept out of the leads, with the fact it is missing written on it.
+    assert by_type["Takeover Fingerprint (incomplete)"]["status"] == "observed"
+    assert "no proof the target is claimable" in by_type["Takeover Fingerprint (incomplete)"]["evidence"]
 
 
 def test_the_lead_ships_with_an_evidence_row_hashed_from_the_artefact(tmp_path):
@@ -67,7 +80,7 @@ def test_the_lead_ships_with_an_evidence_row_hashed_from_the_artefact(tmp_path):
         assert lead["host"], lead
         assert lead["evidence_ref"], lead
     evidence = json.loads((out / "evidence.json").read_text())
-    assert {e["ref"] for e in evidence} == {"targeted/subzy_takeover.txt", "cors/vulnerable.txt"}
+    assert {e["ref"] for e in evidence} == {"targeted/takeover_dns.txt", "cors/vulnerable.txt"}
     assert all(len(e["sha256"]) == 64 for e in evidence)
     assert "refused" not in r.stdout or "refused=0" in r.stdout, r.stdout
 
