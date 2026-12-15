@@ -85,6 +85,8 @@ counts = {
     "urls": count("urls/all.txt"),
     "js_files": count("js/files.txt"),
     "js_discovered": count("js/files_discovered.txt"),
+    "idor_candidates": count("js/idor_candidates.txt"),
+    "source_maps_found": count("source_maps/found.txt"),
     "nuclei_findings": count("nuclei/findings.jsonl"),
     "amass_raw": count("subdomains/amass.txt"),
     "linkfinder_endpoints": count("js_deep/linkfinder_endpoints.txt"),
@@ -151,6 +153,8 @@ s5 = row("Live hosts (httpx)", counts["live"], prior=counts["all_subs"])
 s6 = row("Collected URLs", counts["urls"], prior=counts["live"], ratio_warn=(0.05, 200))
 row("JS files analyzed (round 1, crawled)", counts["js_files"])
 row("JS files found via recursive discovery (round 2)", counts["js_discovered"])
+row("IDOR candidates (numeric-id URLs)", counts["idor_candidates"])
+row("Source maps found (from JS URLs)", counts["source_maps_found"])
 row("Amass raw candidates (passive)", counts["amass_raw"])
 row("LinkFinder endpoints (from JS bodies)", counts["linkfinder_endpoints"])
 # Prefer classified counts when normalizer ran (raw lines ≠ API routes)
@@ -166,6 +170,13 @@ except Exception:
 row("SecretFinder secrets (from JS bodies)", counts["secretfinder_secrets"])
 row("Cariddi findings (endpoints/secrets/extensions)", counts["cariddi_findings"])
 row("TruffleHog findings (JS bodies)", counts["trufflehog_findings"])
+try:
+    # gitleaks writes a JSON list; `wc -l` would score an empty report and a
+    # fifty-finding report the same, so it is counted by entries.
+    _gl = json.load(open(os.path.join(rd, "js_deep", "gitleaks_findings.json")))
+    row("Gitleaks findings (JS bodies)", len(_gl) if isinstance(_gl, list) else None)
+except Exception:
+    row("Gitleaks findings (JS bodies)", None)
 row("Mantra API-key findings (JS/HTML)", counts["mantra_findings"])
 row("Arjun hidden parameters", counts["arjun_params"])
 row("Dalfox XSS findings", counts["dalfox_xss"])
@@ -262,6 +273,56 @@ for _status, _label, _val in rows:
     else:
         inherited.append((_status, _label, _val))
 rows = inherited
+
+# --- THE ANCHOR CHECK: every count carries the count of its own input ----------------
+# urls/all.txt held 661 URLs when collection counted it and 0 when the stages below read
+# it, and six of them printed a clean 0 over nothing. A stage that reports 0 findings
+# over 0 URLs is not a clean stage. Each row that consumes a collected list now shows
+# the count of its own input, and a stage that never got one says NOT RUN instead of 0.
+anchor_result = None
+try:
+    import sys as _sys
+    _sys.path.insert(0, os.path.join(os.getcwd(), "scripts"))
+    import input_guard as _ig
+    anchor_result = _ig.anchor(rd)
+    _s = anchor_result["summary"]
+    flags.append("ℹ️ **Anchor check**: %d consuming stage(s) - %d not_run on an empty input, "
+                 "%d empty over a non-empty input, %d with findings, %d unanchored."
+                 % (_s["stages"], _s["not_run"], _s["empty"], _s["findings"], _s["unanchored"]))
+    for _entry in _ig.STAGE_REGISTRY:
+        _a = anchor_result["stages"].get(_entry["stage"])
+        _idx = [i for i, r in enumerate(rows) if r[1] == _entry["label"]]
+        if not _idx or _a is None:
+            continue
+        _i = _idx[0]
+        if _a["status"] == "not_run":
+            _msg = _a["message"]
+            if _msg.startswith("not_run: "):
+                _msg = "NOT RUN: " + _msg[len("not_run: "):]
+            rows[_i] = ("⚪", _entry["label"], _msg)
+            flags.append("⚪ **%s: NOT RUN** - %s. A zero here is not a clean target."
+                         % (_entry["label"], _a["message"]))
+        elif _a["status"] == "empty":
+            rows[_i] = ("✅", _entry["label"],
+                        "0 of %d %s (empty - real result)" % (_a["input_count"], _a["unit"]))
+        elif _a["status"] == "findings":
+            rows[_i] = ("✅", _entry["label"],
+                        "%d of %d %s" % (_a["output_count"], _a["input_count"], _a["unit"]))
+        elif _a["status"] == "input_lost_after_run":
+            rows[_i] = ("🔴", _entry["label"],
+                        "%d findings, input %s is empty now" % (_a["output_count"], _a["input"]))
+            flags.append("🔴 **%s**: %s" % (_entry["label"], _a["message"]))
+        elif _a["status"] == "unanchored":
+            rows[_i] = ("⚪", _entry["label"], "UNANCHORED")
+            flags.append("⚪ **%s: UNANCHORED** - %s." % (_entry["label"], _a["message"]))
+    try:
+        with open(os.path.join(rd, "meta", "anchor_check.json"), "w") as _fh:
+            _fh.write(json.dumps(anchor_result, indent=2) + "\n")
+    except Exception:
+        pass
+except Exception as _exc:
+    flags.append("🔴 **Anchor check did not run** (%s) - every count below is unanchored, "
+                 "so none of them can be read as a result over an input." % _exc)
 
 asn_source = text("meta/asn_source.txt").strip() or "none"
 asn_skip = text("meta/asn_skipped_reason.txt").strip()
@@ -496,6 +557,11 @@ if flags:
         lines.append(f"- {f}")
 else:
     lines.append("_No anomalies detected in the funnel._")
+if anchor_result:
+    try:
+        lines += ["", _ig.render_anchor_md(anchor_result)]
+    except Exception:
+        pass
 
 report = "\n".join(lines)
 os.makedirs(os.path.join(rd, "meta"), exist_ok=True)

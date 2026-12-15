@@ -5,7 +5,12 @@ set -euo pipefail
 RD="${1:?results dir}"
 TARGET="${2:-}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+. "$SCRIPT_DIR/pipeline_lib.sh" 2>/dev/null || true
 mkdir -p "$RD/targeted" "$RD/logs" "$RD/feed" "$RD/meta/phases"
+
+# A feed that is empty is not a scanner that found nothing. Each stage below asks the
+# shared guard before it runs, and prints its result anchored to the feed it read.
+LATE_NOT_RUN=""
 
 python3 "$SCRIPT_DIR/build_scanner_feeds.py" --results-dir "$RD" --target "$TARGET" \
   2>>"$RD/logs/scanner_feeds.log" || true
@@ -17,10 +22,13 @@ fi
 
 # --- Dalfox (feed-driven)
 : > "$RD/targeted/dalfox_xss.txt"
+_df_rc=0
+input_guard "$RD" late_scanners/dalfox "$RD/feed/dalfox_urls.txt" --output "$RD/targeted/dalfox_xss.txt" --unit "feed URLs" || _df_rc=$?
 if ! command -v dalfox >/dev/null 2>&1; then
   echo "ℹ️ Dalfox skip — binary not installed"
-elif [ ! -s "$RD/feed/dalfox_urls.txt" ]; then
-  echo "ℹ️ Dalfox skip — empty feed/dalfox_urls.txt"
+elif [ "$_df_rc" -ne 0 ]; then
+  echo "ℹ️ Dalfox skip — the guard refused its feed (see the not_run line above)"
+  LATE_NOT_RUN="$LATE_NOT_RUN dalfox"
 else
   N=$(wc -l < "$RD/feed/dalfox_urls.txt" | tr -d ' ')
   echo "🦊 Dalfox on feed/dalfox_urls.txt ($N URLs) — cycle = list complete"
@@ -28,14 +36,17 @@ else
     "${DALFOX_AUTH_ARGS[@]}" -o "$RD/targeted/dalfox_xss.txt" \
     2>>"$RD/logs/dalfox.log" || true
 fi
-echo "✅ Dalfox lines: $(wc -l < "$RD/targeted/dalfox_xss.txt" 2>/dev/null || echo 0)"
+stage_result "$RD" late_scanners/dalfox
 
 # --- Corsy (API feed)
 : > "$RD/targeted/corsy_findings.txt"
+_cy_rc=0
+input_guard "$RD" late_scanners/corsy "$RD/feed/corsy_urls.txt" --output "$RD/targeted/corsy_findings.txt" --unit "feed URLs" || _cy_rc=$?
 if [ ! -f /tmp/Corsy/corsy.py ]; then
   echo "ℹ️ Corsy skip — /tmp/Corsy not installed"
-elif [ ! -s "$RD/feed/corsy_urls.txt" ]; then
-  echo "ℹ️ Corsy skip — empty feed/corsy_urls.txt"
+elif [ "$_cy_rc" -ne 0 ]; then
+  echo "ℹ️ Corsy skip — the guard refused its feed (see the not_run line above)"
+  LATE_NOT_RUN="$LATE_NOT_RUN corsy"
 else
   N=$(wc -l < "$RD/feed/corsy_urls.txt" | tr -d ' ')
   echo "🌐 Corsy on feed/corsy_urls.txt ($N) — API/priority only"
@@ -63,21 +74,24 @@ open(dst,"w",encoding="utf-8").write("\n".join(lines)+("\n" if lines else ""))
       cp /tmp/corsy_out.json "$RD/targeted/corsy_findings.txt" 2>/dev/null || true
   fi
 fi
-echo "✅ Corsy lines: $(wc -l < "$RD/targeted/corsy_findings.txt" 2>/dev/null || echo 0)"
+stage_result "$RD" late_scanners/corsy
 
 # --- CRLFuzz (feed-driven)
 : > "$RD/targeted/crlfuzz_findings.txt"
+_cf_rc=0
+input_guard "$RD" late_scanners/crlfuzz "$RD/feed/crlf_urls.txt" --output "$RD/targeted/crlfuzz_findings.txt" --unit "feed URLs" || _cf_rc=$?
 if ! command -v crlfuzz >/dev/null 2>&1; then
   echo "ℹ️ CRLFuzz skip — binary not installed"
-elif [ ! -s "$RD/feed/crlf_urls.txt" ]; then
-  echo "ℹ️ CRLFuzz skip — empty feed/crlf_urls.txt"
+elif [ "$_cf_rc" -ne 0 ]; then
+  echo "ℹ️ CRLFuzz skip — the guard refused its feed (see the not_run line above)"
+  LATE_NOT_RUN="$LATE_NOT_RUN crlfuzz"
 else
   N=$(wc -l < "$RD/feed/crlf_urls.txt" | tr -d ' ')
   echo "✂️ CRLFuzz on feed/crlf_urls.txt ($N)"
   crlfuzz -l "$RD/feed/crlf_urls.txt" -o "$RD/targeted/crlfuzz_findings.txt" \
     2>>"$RD/logs/crlfuzz.log" || true
 fi
-echo "✅ CRLFuzz lines: $(wc -l < "$RD/targeted/crlfuzz_findings.txt" 2>/dev/null || echo 0)"
+stage_result "$RD" late_scanners/crlfuzz
 
 # Optional second Arjun pass on API endpoints only
 if command -v arjun >/dev/null 2>&1 && [ -s "$RD/feed/arjun_endpoints.txt" ]; then
@@ -98,23 +112,28 @@ else
   echo "ℹ️ Arjun late skip — no API feed or binary"
 fi
 
-python3 -c "
-import json, time
+LATE_NOT_RUN="$LATE_NOT_RUN" python3 -c "
+import json, os, time
 from pathlib import Path
 rd = Path(r'''$RD''')
-def nlines(p):
-    p = rd / p
+not_run = os.environ.get('LATE_NOT_RUN', '').split()
+def nlines(path, tool):
+    if tool in not_run:
+        return None
+    p = rd / path
     if not p.is_file():
-        return 0
+        return None
     return sum(1 for x in p.read_text(encoding='utf-8', errors='replace').splitlines() if x.strip())
 summary = {
   'phase': 'late_fed_scanners',
-  'status': 'ok',
+  # A stage whose feed was empty did not run; its count is null, not 0.
+  'status': 'not_run' if not_run else 'ok',
   'detail': {
-    'dalfox': nlines('targeted/dalfox_xss.txt'),
-    'corsy': nlines('targeted/corsy_findings.txt'),
-    'crlfuzz': nlines('targeted/crlfuzz_findings.txt'),
-    'arjun_params': nlines('targeted/arjun_params.txt'),
+    'dalfox': nlines('targeted/dalfox_xss.txt', 'dalfox'),
+    'corsy': nlines('targeted/corsy_findings.txt', 'corsy'),
+    'crlfuzz': nlines('targeted/crlfuzz_findings.txt', 'crlfuzz'),
+    'arjun_params': nlines('targeted/arjun_params.txt', 'arjun'),
+    'not_run': not_run,
   },
   'ts': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
 }
