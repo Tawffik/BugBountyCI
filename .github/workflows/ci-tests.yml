@@ -133,3 +133,48 @@ jobs:
         run: |
           set -euo pipefail
           docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.12 -color -shellcheck=
+
+  # The scope comparison, in the repository whose workflows actually start jobs.
+  #
+  # Why here. The check belongs to zero-track-harness (`bin/wiring_check.py --scope-check`),
+  # but no job has started in that repository since 2026-12-05: every run completes in about
+  # two seconds with zero steps, so a gate there is a file and not a gate. This repository's
+  # jobs start, it already carries a deploy key for scope-data, and the pipeline that reads
+  # the authority lives here - so the check runs beside the thing it checks.
+  #
+  # Three states, never a pass over nothing: CLEAN, NOT MEASURED, or the build did not
+  # compare. The first step refuses to run blind when the harness token is missing, because a
+  # job that cannot clone zero-track-harness would otherwise compare nothing.
+  scope-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Refuse to run blind
+        run: |
+          set -euo pipefail
+          if [ -z "${{ secrets.HARNESS_TOKEN }}" ]; then
+            echo "::error::scope check NOT MEASURED: HARNESS_TOKEN is not set, so zero-track-harness, bounty-targets and scope-data cannot be cloned and nothing would be compared. This is a failure, not a pass."
+            exit 1
+          fi
+
+      - name: Checkout this repository as a sibling
+        uses: actions/checkout@v7
+        with:
+          path: BugBountyCI
+
+      - name: Checkout the three repositories the comparison reads
+        env:
+          TOKEN: ${{ secrets.HARNESS_TOKEN }}
+        run: |
+          set -euo pipefail
+          for repo in zero-track-harness bounty-targets scope-data; do
+            git clone --depth 1 "https://x-access-token:${TOKEN}@github.com/Tawffik/${repo}.git" "${repo}"
+          done
+          test -f scope-data/approvals.yaml || { echo "::error::scope-data has no approvals.yaml; nothing can be compared"; exit 1; }
+          test -d bounty-targets/programmes || { echo "::error::bounty-targets has no programmes/; nothing can be compared"; exit 1; }
+          test -f zero-track-harness/bin/wiring_check.py || { echo "::error::zero-track-harness has no bin/wiring_check.py; nothing can be compared"; exit 1; }
+
+      - name: Compare the authority with the records
+        env:
+          BB_SCOPE_DATA: ${{ github.workspace }}/scope-data
+        run: python3 zero-track-harness/bin/wiring_check.py --scope-check
