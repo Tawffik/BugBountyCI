@@ -2888,6 +2888,17 @@ jobs:
 
           phase_statement "$RD" "extended_recon" "github=$(wc -l <"$RD/js/github_recon.txt" 2>/dev/null || echo 0) vhosts=$(wc -l < "$RD/live/vhosts.txt" 2>/dev/null || echo 0) cloud=$(wc -l < "$RD/live/cloud_buckets.txt" 2>/dev/null || echo 0)"
           phase_require_statement "$RD" "extended_recon" "the step ended without stating its result"
+      # PROPERTY OF THIS STAGE, not a note about lab mode alone: CloudFail and
+      # CloakQuest3r are internet-facing. They take TARGET as a string and query
+      # public CT logs and DNS for it, from this runner's IP, whether or not the
+      # target is reachable. Against 127.0.0.1 in lab mode that is wasted time -
+      # lab mode does not make them local, it makes them pointless. Against a real
+      # programme it is traffic we generate at infrastructure we do not control, and
+      # it has to sit inside that programme's rules and rate expectations: not
+      # because it is loud, but because generating traffic without checking the
+      # rules is how a researcher loses an account. Both calls are bounded
+      # (timeout 300 then timeout 120) and both end in || true, so the step cannot
+      # fail the run; what it can do is burn seven minutes finding nothing.
       - name: "🌩️ Cloud Origin Discovery (CloudFail + CloakQuest3r)"
         id: s_cloud_origin_discovery_cloudfail_cloakqu
         continue-on-error: true
