@@ -125,4 +125,6 @@ def test_the_workflow_is_still_a_workflow():
     assert isinstance(data["jobs"], dict), "jobs is a %s, not a mapping" % type(data["jobs"]).__name__
     assert list(data["jobs"]) == ["full_scan"], "jobs changed: %s" % list(data["jobs"])
     steps = data["jobs"]["full_scan"]["steps"]
-    assert len(steps) == 84, "step count changed: %d, expected 84" % len(steps)
+    # 84 at the time this test was written; 85 when Vulnerable Components became a stage.
+    # A change here is meant to be a decision someone makes in a diff, not a drift.
+    assert len(steps) == 85, "step count changed: %d, expected 85" % len(steps)
