@@ -17,6 +17,13 @@ on:
   schedule:
     - cron: "10 5 * * *"      # daily, 05:10 UTC = 07:10 Cairo
   workflow_dispatch:
+  # A change to the watcher or its workflow runs the watcher: the one moment its behaviour is in question is the moment
+  # it changed, and a scheduled-only workflow that is wrong sits wrong until tomorrow morning.
+  push:
+    paths:
+      - scripts/watch-new-programmes.py
+      - .github/workflows/watch-programmes.yml
+      - _state/programme-baseline.json
 
 permissions:
   contents: write
