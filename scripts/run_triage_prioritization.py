@@ -453,6 +453,8 @@ def _leads_md(summary: dict, leads: List[dict], refused: List[dict], absent: Lis
             "capped": "past the per-source cap, not read this run",
             "noise": "a line this source carries that asserts nothing",
             "evidence_unreadable": "the artefact could not be read",
+            "takeover_incomplete": "a takeover fingerprint missing one of its three facts; the missing one is "
+                                   "named in the row",
         }
         for code, n in summary["refused_by_reason"].items():
             out.append(f"| `{code}` | {n} | {meaning.get(code, '')} |")
