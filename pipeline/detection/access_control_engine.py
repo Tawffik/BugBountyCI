@@ -74,6 +74,33 @@ EDGE_ERROR_STATUSES = set(range(520, 528))  # Cloudflare 520-527
 REDIRECT_STATUSES = {301, 302, 303, 307, 308}
 
 
+# A Cloudflare challenge is an edge response, not an application one. Found on Doctolib (run 41235828335): seven
+# HIGH_SIGNAL access-control entries on partners-staging.doctolib.fr were a 429 carrying the 134,564-byte challenge page
+# against a 574-byte 401 baseline, with `cf-mitigated: challenge` on the response and the same body on a path that does
+# not exist. Status and length both move when a challenge is served, so the differential test fires on every
+# Cloudflare-fronted programme. The header is definitive; the size class is the fallback for a prober that does not
+# keep headers, because the interstitial is ~130 KB where an application block page is hundreds of bytes.
+CHALLENGE_HEADER = "cf-mitigated"
+CHALLENGE_SIZE_CLASS = (60_000, 250_000)
+CHALLENGE_MARKERS = ("just a moment", "__cf_chl", "cf-chl-", "checking your browser", "attention required")
+
+
+def _is_edge_challenge(result: dict) -> bool:
+    """True when this response is the CDN's own challenge, which is never a differential about the application."""
+    headers = {}
+    for k, v in (result.get("headers") or {}).items():
+        headers[str(k).lower()] = str(v).lower()
+    if "challenge" in headers.get(CHALLENGE_HEADER, ""):
+        return True
+    body = str(result.get("body") or "").lower()
+    if body and any(m in body for m in CHALLENGE_MARKERS):
+        return True
+    length = int(result.get("length") or 0)
+    if headers.get("server", "").startswith("cloudflare") and CHALLENGE_SIZE_CLASS[0] <= length <= CHALLENGE_SIZE_CLASS[1]:
+        return True
+    return False
+
+
 def _is_empty_or_tiny_body(result: dict, threshold: int = 64) -> bool:
     return int(result.get("length") or 0) <= threshold
 
@@ -192,6 +219,14 @@ class AccessControlEngine(DetectionEngine):
         if result is None:
             return None  # prober couldn't reach it — no signal, not a failure worth reporting
 
+        if _is_edge_challenge(result):
+            return Evidence(candidate=candidate, classification="NOISE",
+                             reason=(f"status {result.get('status')} with the CDN's own challenge "
+                                     f"({result.get('length')} bytes, cf-mitigated={((result.get('headers') or {}).get('cf-mitigated') or 'absent')}) "
+                                     "is an edge response, not an access-control differential — the status and the "
+                                     "length both change when a challenge is served, so this is not a signal"),
+                             details={"mutation_response": result})
+
         if result.get("status") in EDGE_ERROR_STATUSES:
             return Evidence(candidate=candidate, classification="NOISE",
                              reason=f"status {result.get('status')} is a CDN/edge infrastructure error "
@@ -267,6 +302,11 @@ class AccessControlEngine(DetectionEngine):
         if not stable:
             evidence.reason += "; unstable across replay — NOT promoted, confidence lowered"
             return evidence  # stays LEAD, not upgraded
+
+        if any(_is_edge_challenge(r) for r in replay_results):
+            evidence.classification = "NOISE"
+            evidence.reason += "; the replays are the CDN's challenge page, not the application — NOISE"
+            return evidence
 
         baseline = evidence.candidate.metadata.get("baseline", {})
         hit = replay_results[0] or {}
