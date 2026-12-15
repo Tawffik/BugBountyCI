@@ -409,6 +409,21 @@ jobs:
             phase_require_statement "$RD" "provision_scope" ""
             exit 1
           fi
+          # The authority outgrew the 48 KB secret cap on 2026-12-15: the committed file is 62,230 bytes raw,
+          # 82,976 base64, and GitHub refuses a secret value over 48 KB ("Value is too large"). The secret
+          # therefore carries gzip+base64. A plain base64 value still decodes, because the gzip test decides
+          # rather than a flag: an older or smaller secret keeps working and no caller has to know which form
+          # was used. Without this the run reads a stale authority and refuses targets the estate has approved.
+          if gzip -t "$BB_SCOPE_DATA/authoritative_scope.yaml" 2>/dev/null; then
+            if ! gunzip -c "$BB_SCOPE_DATA/authoritative_scope.yaml" > "$BB_SCOPE_DATA/authoritative_scope.yaml.tmp" 2>/tmp/auth-gunzip.err; then
+              echo "::error::the authority secret decoded but would not gunzip: $(cat /tmp/auth-gunzip.err)"
+              phase_statement "$RD" "provision_scope" "the authority secret decoded but would not gunzip"
+              phase_require_statement "$RD" "provision_scope" ""
+              exit 1
+            fi
+            mv "$BB_SCOPE_DATA/authoritative_scope.yaml.tmp" "$BB_SCOPE_DATA/authoritative_scope.yaml"
+            echo "authority secret: gzip+base64, unpacked to $(wc -c < "$BB_SCOPE_DATA/authoritative_scope.yaml") bytes"
+          fi
           if ! grep -q '^programs:' "$BB_SCOPE_DATA/authoritative_scope.yaml"; then
             echo "::error::the decoded authority has no programs: key. Refusing to authorise a run against it."
             phase_statement "$RD" "provision_scope" "the decoded authority has no programs: key"

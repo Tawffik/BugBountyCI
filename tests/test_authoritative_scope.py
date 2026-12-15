@@ -97,13 +97,19 @@ def test_apex_allowed_by_the_wildcard_is_not_reported_as_refused():
 
 
 def test_a_candidate_must_pass_through_this_programme_not_another_programmes_allow():
-    """bitwarden's record names github.com, but github.com passes through the github programme.
+    """A refusal must not send the next lane to a host it cannot use.
 
-    A host that would pass must match this programme's own pattern as well as the authority,
-    otherwise the refusal sends the next lane to a host it cannot use.
+    The example was bitwarden until 2026-12-15: its record names github.com, which passes through the
+    github programme, and this test pinned that github.com never appeared in would_pass. bitwarden is
+    approved now (approvals.yaml 2026-12-14, built into the authority 2026-12-15), so the example moved
+    to vercel, which is still not approved.
+
+    The filter it guards is in explain(): would_pass is the programme's own record hosts that match its
+    own enabled patterns and pass the authority. A programme with no enabled pattern has an empty set,
+    so today this holds the invariant rather than a populated list.
     """
     a, deny = c.load()
-    x = c.explain("api.bitwarden.com", a, deny)
+    x = c.explain("api.vercel.com", a, deny)
     assert x["kind"] == "not-approved", x
     assert "github.com" not in x["would_pass"], x
     for h in x["would_pass"]:
