@@ -255,6 +255,15 @@ def build(results_dir: Path) -> dict[str, Any]:
     }
 
 
+def _state(value, zero_word: str, nonzero_word: str) -> str:
+    """The word that says what a number is. A count with no state is read as progress."""
+    try:
+        n = int(value)
+    except (TypeError, ValueError):
+        return "not measured"
+    return nonzero_word if n > 0 else zero_word
+
+
 def render_md(report: dict[str, Any]) -> str:
     c = report["counts"]
     lines = [
@@ -268,25 +277,28 @@ def render_md(report: dict[str, Any]) -> str:
         "",
         "## Counts",
         "",
-        f"| Metric | Value |",
-        f"|--------|------:|",
-        f"| all_subs | {c['all_subs']} |",
-        f"| resolved | {c['resolved']} |",
-        f"| live.txt | {c['live_txt']} |",
-        f"| hostname_targets | {c['hostname_targets']} |",
-        f"| urls/all.txt lines | {c['urls_all_lines']} |",
-        f"| urls/all.txt bytes | {c['urls_all_bytes']} |",
-        f"| wayback lines | {c['wayback_lines']} |",
-        f"| gau lines | {c['gau_lines']} |",
-        f"| js/files | {c['js_files']} |",
-        f"| secrets_high | {c['secrets_high']} |",
-        f"| ports.txt | {c.get('ports_txt', 0)} |",
-        f"| fuel 403 | {c.get('fuel_403', 0)} |",
-        f"| fuel content_leads | {c.get('fuel_content_leads', 0)} |",
-        f"| fuel config_apis | {c.get('fuel_config_apis', 0)} |",
-        f"| smart_403 endpoints | {c.get('smart_403_endpoints', 0)} |",
-        f"| priority_high | {c.get('priority_high', 0)} |",
-        f"| priority_inventory | {c.get('priority_inventory', 0)} |",
+        "Every row carries what the number is as well as the number: a bare count is read as progress by "
+        "anyone in a hurry, and 15,356 URLs that nobody fetched is not the same fact as 15,356 URLs read.",
+        "",
+        f"| Metric | Value | State |",
+        f"|--------|------:|-------|",
+        f"| all_subs | {c['all_subs']} | {_state(c['all_subs'], 'none collected', 'collected, not resolved')} |",
+        f"| resolved | {c['resolved']} | {_state(c['resolved'], 'none resolved', 'resolved')} |",
+        f"| live.txt | {c['live_txt']} | {_state(c['live_txt'], 'no live hosts', 'live hosts recorded')} |",
+        f"| hostname_targets | {c['hostname_targets']} | {_state(c['hostname_targets'], 'no targets', 'targets recorded')} |",
+        f"| urls/all.txt lines | {c['urls_all_lines']} | {_state(c['urls_all_lines'], 'none collected', 'collected, not fetched')} |",
+        f"| urls/all.txt bytes | {c['urls_all_bytes']} | {_state(c['urls_all_bytes'], 'empty file', 'written, not fetched')} |",
+        f"| wayback lines | {c['wayback_lines']} | {_state(c['wayback_lines'], 'none returned', 'historical, not fetched')} |",
+        f"| gau lines | {c['gau_lines']} | {_state(c['gau_lines'], 'none returned', 'historical, not fetched')} |",
+        f"| js/files | {c['js_files']} | {_state(c['js_files'], 'none found', 'listed, not read')} |",
+        f"| secrets_high | {c['secrets_high']} | {_state(c['secrets_high'], 'none found', 'found')} |",
+        f"| ports.txt | {c.get('ports_txt', 0)} | {_state(c.get('ports_txt', 0), 'none open', 'open ports recorded')} |",
+        f"| fuel 403 | {c.get('fuel_403', 0)} | {_state(c.get('fuel_403', 0), 'none', 'recorded')} |",
+        f"| fuel content_leads | {c.get('fuel_content_leads', 0)} | {_state(c.get('fuel_content_leads', 0), 'none', 'recorded')} |",
+        f"| fuel config_apis | {c.get('fuel_config_apis', 0)} | {_state(c.get('fuel_config_apis', 0), 'none', 'recorded')} |",
+        f"| smart_403 endpoints | {c.get('smart_403_endpoints', 0)} | {_state(c.get('smart_403_endpoints', 0), 'none', 'recorded')} |",
+        f"| priority_high | {c.get('priority_high', 0)} | {_state(c.get('priority_high', 0), 'none', 'ranked, not tested')} |",
+        f"| priority_inventory | {c.get('priority_inventory', 0)} | {_state(c.get('priority_inventory', 0), 'none', 'ranked, not tested')} |",
         "",
         "## ASN / CIDR vs caps (not a failure if inventory >> live)",
         "",

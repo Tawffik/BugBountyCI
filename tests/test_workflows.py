@@ -126,6 +126,7 @@ def test_the_workflow_is_still_a_workflow():
     assert list(data["jobs"]) == ["full_scan"], "jobs changed: %s" % list(data["jobs"])
     steps = data["jobs"]["full_scan"]["steps"]
     # 84 at the time this test was written; 85 when Vulnerable Components became a stage; 86 when the
-    # recon stage (S2+S3) became one step instead of nine that each left a file behind.
+    # recon stage (S2+S3) became one step instead of nine that each left a file behind; 87 when the scope
+    # records became a provisioning step of their own, before scope verification.
     # A change here is meant to be a decision someone makes in a diff, not a drift.
-    assert len(steps) == 86, "step count changed: %d, expected 86" % len(steps)
+    assert len(steps) == 87, "step count changed: %d, expected 87" % len(steps)

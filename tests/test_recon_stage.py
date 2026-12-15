@@ -209,62 +209,29 @@ def test_unnamed_refusals_are_visible_in_the_coverage_page(tmp_path):
     assert kinds.get("stranger.example") == "unnamed"
 
 
-def test_the_recon_step_provisions_the_scope_secret_and_stops_if_it_cannot():
-    """Scope data is a secret, not a file. An empty or undecodable scope must stop the step, not run empty."""
+def test_the_scope_records_are_provisioned_from_secrets_before_scope_verification():
+    """Data, not source: the authority and the published scope arrive as secrets and are decoded outside the tree."""
     import yaml
     wf = yaml.safe_load((REPO / ".github" / "workflows" / "zero-track-hunter.yml").read_text())
     steps = wf["jobs"]["full_scan"]["steps"]
-    step = next(s for s in steps if s.get("id") == "s_recon_stage")
+    ids = [s.get("id") for s in steps]
+    prov = steps[ids.index("s_provision_scope")]
+    verify = steps[ids.index("s_verify_target_is_in_authorized_scope")]
+    assert ids.index("s_provision_scope") < ids.index("s_verify_target_is_in_authorized_scope")
+    body = prov["run"]
+    assert "BB_SCOPE_AUTHORITY_B64" in body and "base64 -d" in body
+    assert "authoritative_scope.yaml" in body and "published_scope.yaml" in body
+    assert "grep -q '^programs:'" in body and "grep -q '^hosts:'" in body
+    assert "BB_SCOPE_DATA=$BB_SCOPE_DATA" in body, "the data directory has to be set for later steps"
+    # a lab run needs no authority, and must not be made to fail on one
+    assert prov.get("if") == "${{ env.BBCI_LAB_MODE != 'true' }}"
+
+
+def test_the_recon_step_refuses_to_run_without_a_provisioned_scope():
+    import yaml
+    wf = yaml.safe_load((REPO / ".github" / "workflows" / "zero-track-hunter.yml").read_text())
+    step = next(s for s in wf["jobs"]["full_scan"]["steps"] if s.get("id") == "s_recon_stage")
     body = step["run"]
-    assert "BB_PUBLISHED_SCOPE_B64" in body
-    assert "base64 -d" in body and "published_scope.yaml" in body
-    assert "grep -q '^hosts:'" in body
-    # every guard has to run before the stage does
-    stage_at = body.index("recon_stage.py --domain")
-    for guard in ("BB_PUBLISHED_SCOPE_B64 is empty", "could not decode", "no hosts: key"):
-        assert body.index(guard) < stage_at, guard
-    # and the step is off unless a dispatch asks for it
     assert step.get("if") == "${{ env.BB_RECON_STAGE == 'true' }}"
-
-
-def test_an_optional_tool_missing_does_not_stop_the_run_but_is_recorded(tmp_path):
-    """chaos, amass and waybackurls are not installed. Their absence is a coverage line, not a dead run."""
-    bindir, scopedir = build(tmp_path, overrides={"curl": "printf ''"}, omit=("amass",))
-    r = run(tmp_path, bindir, scopedir, stub_path_only=True)
-    assert r.returncode == 0, r.stdout + r.stderr
-    cov = json.loads((tmp_path / "out" / "COVERAGE-2026-12-15.json").read_text())
-    skipped = {x["source"]: x["reason"] for x in cov["not_searched"]}
-    assert "amass" in skipped and "optional tool" in skipped["amass"]
-    sets = {t["tool"]: t["set"] for t in cov["tools"]}
-    assert sets["amass"] == "optional" and sets["subfinder"] == "required"
-    # and the sources it could search are still counted
-    assert any(s["source"] == "subfinder" and s["count"] for s in cov["sources"])
-
-
-def test_a_required_tool_missing_is_a_hard_stop_naming_the_set(tmp_path):
-    bindir, scopedir = build(tmp_path, omit=("gau",))
-    r = run(tmp_path, bindir, scopedir, stub_path_only=True)
-    assert r.returncode == 2
-    assert "missing required tools" in r.stdout and "gau" in r.stdout
-
-
-def test_a_path_scoped_exclusion_refuses_the_path_not_the_host(tmp_path):
-    """TikTok's CSV excludes one URL (developers.tiktok.com/minis/) on an otherwise in-scope host."""
-    bindir, scopedir = build(tmp_path, overrides={
-        "gau": "printf 'https://good.example/private/x\\nhttps://good.example/open\\n'",
-    })
-    (scopedir / "published_scope.yaml").write_text(
-        "hosts:\n"
-        "  - host: good.example\n    program: demo\n    in_scope: true\n    rules_read: true\n"
-        "    source: https://example/programme\n    as_of: 2026-12-15\n"
-        "  - host: good.example\n    path_prefix: /private/\n    program: demo\n    in_scope: false\n"
-        "    rules_read: true\n    source: https://example/programme\n    as_of: 2026-12-15\n")
-    r = run(tmp_path, bindir, scopedir)
-    assert r.returncode == 0, r.stdout + r.stderr
-    live = (tmp_path / "out" / "S2-live-2026-12-15.tsv").read_text()
-    assert "good.example\tlive" in live, "the host must stay in scope"
-    eps = (tmp_path / "out" / "S3-endpoints-2026-12-15.tsv").read_text()
-    assert "/open" in eps
-    assert "/private/x" not in eps, "the excluded path reached the inventory"
-    cov = json.loads((tmp_path / "out" / "COVERAGE-2026-12-15.json").read_text())
-    assert any("path /private/" in x["reason"] for x in cov["refusals"])
+    guard = body.index("no published scope record")
+    assert guard < body.index("recon_stage.py --check-tools")

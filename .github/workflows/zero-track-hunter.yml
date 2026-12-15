@@ -110,6 +110,9 @@ on:
       BB_PUBLISHED_SCOPE_B64:
         description: "The programme's published scope record, base64-encoded. Data, not source: it is a secret because it names live programmes and must never be in this tree, in the history or in an artifact. Decoded to $BB_SCOPE_DATA/published_scope.yaml by the recon step."
         required: false
+      BB_SCOPE_AUTHORITY_B64:
+        description: "The scope authority, base64-encoded: which programmes are approved and which patterns they cover. Data, not source, and a secret for the same reason as the published scope. Decoded to $BB_SCOPE_DATA/authoritative_scope.yaml before scope verification on every non-lab run."
+        required: false
       ANTHROPIC_API_KEY:
         description: "API key for Anthropic (Claude)"
         required: false
@@ -364,6 +367,67 @@ jobs:
         with:
           python-version: "3.11"
 
+
+      - name: "🗝️ Provision the scope records (data, from secrets, never from the tree)"
+        id: s_provision_scope
+        if: ${{ env.BBCI_LAB_MODE != 'true' }}
+        env:
+          SCOPE_AUTHORITY_B64: ${{ secrets.BB_SCOPE_AUTHORITY_B64 || '' }}
+        run: |
+          # The scope records are data: they name live programmes, so they are secrets, decoded here into a
+          # directory outside the tree, and never committed, never in an artifact. A lab run does not need
+          # them and skips this step, which is why it is gated rather than unconditional.
+          set -u
+          . scripts/pipeline_lib.sh
+          RD="results/${{ env.TIMESTAMP }}"
+          phase_begin "$RD" "provision_scope"
+
+          # Where the records live. A hosted runner has no such directory configured, and every real-target
+          # run until now died at the scope check because of it: an unset BB_SCOPE_DATA is not "no scope
+          # needed", it is "nowhere to put the authority".
+          if [[ -z "${BB_SCOPE_DATA:-}" ]]; then
+            BB_SCOPE_DATA="$RUNNER_TEMP/scope-data"
+            echo "BB_SCOPE_DATA=$BB_SCOPE_DATA" >> "$GITHUB_ENV"
+          fi
+          export BB_SCOPE_DATA
+          mkdir -p "$BB_SCOPE_DATA"
+
+          if [[ -z "${SCOPE_AUTHORITY_B64:-}" ]]; then
+            echo "::error::BB_SCOPE_AUTHORITY_B64 is empty. The scope authority is data and a secret; without it this run has nothing to authorise against, and an empty authority is not a narrower run, it is no run."
+            phase_statement "$RD" "provision_scope" "BB_SCOPE_AUTHORITY_B64 is empty"
+            phase_require_statement "$RD" "provision_scope" ""
+            exit 1
+          fi
+          if ! printf '%s' "$SCOPE_AUTHORITY_B64" | base64 -d > "$BB_SCOPE_DATA/authoritative_scope.yaml" 2>/tmp/auth-decode.err; then
+            echo "::error::could not decode BB_SCOPE_AUTHORITY_B64: $(cat /tmp/auth-decode.err)"
+            phase_statement "$RD" "provision_scope" "the authority secret did not decode"
+            phase_require_statement "$RD" "provision_scope" ""
+            exit 1
+          fi
+          if ! grep -q '^programs:' "$BB_SCOPE_DATA/authoritative_scope.yaml"; then
+            echo "::error::the decoded authority has no programs: key. Refusing to authorise a run against it."
+            phase_statement "$RD" "provision_scope" "the decoded authority has no programs: key"
+            phase_require_statement "$RD" "provision_scope" ""
+            exit 1
+          fi
+          if [[ -n "${BB_PUBLISHED_SCOPE_B64:-}" ]]; then
+            if ! printf '%s' "$BB_PUBLISHED_SCOPE_B64" | base64 -d > "$BB_SCOPE_DATA/published_scope.yaml" 2>/tmp/pub-decode.err; then
+              echo "::error::could not decode BB_PUBLISHED_SCOPE_B64: $(cat /tmp/pub-decode.err)"
+              phase_statement "$RD" "provision_scope" "the published scope secret did not decode"
+              phase_require_statement "$RD" "provision_scope" ""
+              exit 1
+            fi
+            if ! grep -q '^hosts:' "$BB_SCOPE_DATA/published_scope.yaml"; then
+              echo "::error::the decoded published scope carries no hosts: key."
+              phase_statement "$RD" "provision_scope" "the decoded published scope has no hosts: key"
+              phase_require_statement "$RD" "provision_scope" ""
+              exit 1
+            fi
+          else
+            echo "::warning::BB_PUBLISHED_SCOPE_B64 is empty: the programme's own published scope is not provisioned, so the deny list and the recon stage's scope rows will be missing."
+          fi
+          phase_statement "$RD" "provision_scope" "authority patterns=$(grep -c 'pattern:' "$BB_SCOPE_DATA/authoritative_scope.yaml" || true) published_rows=$(grep -c '^  - asset:' "$BB_SCOPE_DATA/published_scope.yaml" 2>/dev/null || echo 0) dir=$BB_SCOPE_DATA"
+          phase_require_statement "$RD" "provision_scope" "the step ended without stating its result"
 
       - name: "🔒 Verify Target Is In Authorized Scope"
         id: s_verify_target_is_in_authorized_scope
@@ -925,30 +989,12 @@ jobs:
           RD="results/${{ env.TIMESTAMP }}"
           phase_begin "$RD" "recon_stage"
 
-          # Provision the published scope record before anything runs. It is a secret because it is data:
-          # it names live programmes and must not be in this tree, in the history, or in an artifact.
-          if [[ -z "${BB_PUBLISHED_SCOPE_B64:-}" ]]; then
-            echo "::error::BB_PUBLISHED_SCOPE_B64 is empty. The published scope record is a secret; without it the stage would run against an empty scope, refuse every host, and write a coverage file that reads like a completed run."
-            phase_statement "$RD" "recon_stage" "BB_PUBLISHED_SCOPE_B64 is empty: refusing to run against an empty scope"
-            phase_require_statement "$RD" "recon_stage" ""
-            exit 1
-          fi
-          if [[ -z "${BB_SCOPE_DATA:-}" ]]; then
-            echo "::error::BB_SCOPE_DATA is unset; there is nowhere to put the decoded scope record."
-            phase_statement "$RD" "recon_stage" "BB_SCOPE_DATA is unset"
-            phase_require_statement "$RD" "recon_stage" ""
-            exit 1
-          fi
-          mkdir -p "$BB_SCOPE_DATA"
-          if ! printf '%s' "$BB_PUBLISHED_SCOPE_B64" | base64 -d > "$BB_SCOPE_DATA/published_scope.yaml" 2>/tmp/scope-decode.err; then
-            echo "::error::could not decode BB_PUBLISHED_SCOPE_B64: $(cat /tmp/scope-decode.err)"
-            phase_statement "$RD" "recon_stage" "the scope secret did not decode: refusing to run"
-            phase_require_statement "$RD" "recon_stage" ""
-            exit 1
-          fi
-          if ! grep -q '^hosts:' "$BB_SCOPE_DATA/published_scope.yaml"; then
-            echo "::error::the decoded published scope carries no hosts: key. An empty scope refuses every host and looks like a completed run, so this stops here."
-            phase_statement "$RD" "recon_stage" "the decoded scope has no hosts: key: refusing to run"
+          # The scope records were provisioned by the step before scope verification. This step only checks
+          # they are there: a stage that runs against an empty scope refuses every host and writes a coverage
+          # file full of reasons that reads like a completed run.
+          if [[ -z "${BB_SCOPE_DATA:-}" || ! -s "$BB_SCOPE_DATA/published_scope.yaml" ]]; then
+            echo "::error::no published scope record at $BB_SCOPE_DATA/published_scope.yaml. Refusing to run the stage against an empty scope."
+            phase_statement "$RD" "recon_stage" "no published scope record provisioned"
             phase_require_statement "$RD" "recon_stage" ""
             exit 1
           fi

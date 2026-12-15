@@ -37,3 +37,22 @@ def test_partial_thin_surface(tmp_path: Path) -> None:
     # no live, no urls, no subs → PARTIAL thin
     report = build(tmp_path)
     assert report["verdict"] in {"PARTIAL", "FUNNEL_OK"}
+
+
+def test_every_count_row_carries_what_the_number_is(tmp_path: Path) -> None:
+    """A bare 15,356 is read as progress. The row has to say the URLs were collected and not fetched."""
+    (tmp_path / "urls").mkdir()
+    (tmp_path / "urls" / "all.txt").write_text("http://a.example/1\n" * 7)
+    (tmp_path / "urls" / "wayback.txt").write_text("")
+    (tmp_path / "urls" / "gau.txt").write_text("")
+    (tmp_path / "live").mkdir()
+    (tmp_path / "live" / "live.txt").write_text("http://a.example\n")
+    md = render_md(build(tmp_path))
+    assert "| Metric | Value | State |" in md
+    assert "| urls/all.txt lines | 7 | collected, not fetched |" in md
+    assert "| gau lines | 0 | none returned |" in md
+    assert "| wayback lines | 0 | none returned |" in md
+    # no row may be a bare number in the third column
+    for line in md.splitlines():
+        if line.startswith("| ") and line.count("|") == 4 and "Metric" not in line:
+            assert line.split("|")[3].strip(), line

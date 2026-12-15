@@ -15,7 +15,21 @@ re-check. Drops are reported on stderr as `scope_drop <host>`.
 import argparse, fnmatch, importlib.util, os, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-AUTH = os.path.join(HERE, "..", "scope", "authoritative_scope.yaml")
+# The authority is data and lives outside this repository, behind BB_SCOPE_DATA (scope/scope_paths.py).
+# It used to be resolved as `../scope/authoritative_scope.yaml` inside the tree, which is a path no
+# checkout has: the point-of-write step in the workflow could not read the authority at all, and the
+# only way it ever worked was when someone had dropped a copy into the tree. Resolve it where it lives.
+AUTH = None
+
+
+def _authority():
+    """The authority's path: $BB_SCOPE_DATA/authoritative_scope.yaml, failing closed when unset."""
+    if AUTH:
+        return AUTH
+    spec = importlib.util.spec_from_file_location("scope_paths", os.path.join(HERE, "..", "scope", "scope_paths.py"))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod.authority()
 
 
 def _check_lanes():
@@ -26,7 +40,8 @@ def _check_lanes():
     return mod
 
 
-def patterns_for(host, authority=AUTH):
+def patterns_for(host, authority=None):
+    authority = authority or _authority()
     cl = _check_lanes()
     allow, deny = cl.load(authority)
     out = []
@@ -44,7 +59,8 @@ def patterns_for(host, authority=AUTH):
     return out
 
 
-def allowed(host, authority=AUTH):
+def allowed(host, authority=None):
+    authority = authority or _authority()
     return bool(patterns_for(host, authority)) and _check_lanes().allowed(host, *_check_lanes().load(authority))
 
 

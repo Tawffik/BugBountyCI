@@ -324,52 +324,21 @@ echo "ℹ️ OTX URLs (${OTX_INDICATOR}, http=${OTX_HTTP:-000}): $(wc -l < "$RD/
 # Gap: JS list was only URLs ending in .js from archives. Real apps load
 # bundles via <script src> on HTML pages — scrape those from top hosts.
 echo "🔍 HTML endpoint/JS extraction from prioritized hosts..."
-: > "$RD/urls/html_extract.txt"
-# The list matters as much as the scrape: hostname_targets.txt carries a scheme and a
-# host but NO PORT, so on a lab serving http on 127.0.0.1:<port> every fetch went to
-# https://host/ and failed, and the stage reported "0" as if the pages had no links.
-# scan_order.txt and live.txt are the probing stage's own URLs, scheme and port intact.
+# The fetch lives in scripts/html_extract.sh so it can be tested against a local server, and so a
+# failure says refused / tls / timeout instead of one undifferentiated zero. The list matters as
+# much as the scrape: hostname_targets.txt carries no port, and inventing an https://127.0.0.1/
+# root is how a plain-http lab read as "the pages were never read".
 HTML_LIST="$RD/live/scan_order.txt"; [ -s "$HTML_LIST" ] || HTML_LIST="$RD/live/live.txt"
 [ -s "$HTML_LIST" ] || HTML_LIST="$RD/live/hostname_targets.txt"
 [ -s "$HTML_LIST" ] || HTML_LIST="$RD/live/expensive_targets.txt"
-html_attempted=0
-html_fetched=0
-html_failed=0
 if [ -s "$HTML_LIST" ]; then
-  head -20 "$HTML_LIST" > /tmp/html_scrape_hosts.txt
-  # Always include apex roots
-  echo "https://$TARGET/" >> /tmp/html_scrape_hosts.txt
-  echo "https://www.$TARGET/" >> /tmp/html_scrape_hosts.txt
-  sort -u -o /tmp/html_scrape_hosts.txt /tmp/html_scrape_hosts.txt
-  while IFS= read -r host; do
-    host="$(echo "$host" | tr -d '\r' | xargs)"; [ -z "$host" ] && continue
-    # normalize to URL with path
-    case "$host" in
-      http://*|https://*) page="$host" ;;
-      *) page="https://$host/" ;;
-    esac
-    case "$page" in
-      */) ;;
-      *) page="${page}/" ;;
-    esac
-    html_attempted=$((html_attempted + 1))
-    body=$(proxychains4 -q curl -sk --max-time 12 -H "User-Agent: $SCAN_USER_AGENT" "$page" 2>/dev/null || true)
-    [ -n "$body" ] || body=$(curl -sk --max-time 10 -H "User-Agent: $SCAN_USER_AGENT" "$page" 2>/dev/null || true)
-    if [ -n "$body" ]; then html_fetched=$((html_fetched + 1)); else html_failed=$((html_failed + 1)); continue; fi
-    # Safe extract (run#14: nested quotes caused exit 2 syntax error)
-    printf '%s\n' "$body" | grep -oE 'https?://[^ ]+' >> "$RD/urls/html_extract.txt" 2>/dev/null || true
-    printf '%s\n' "$body" | grep -oiE 'src=/[^ >]+' | sed 's/^[Ss][Rr][Cc]=//' | while IFS= read -r ref; do
-      [ -z "$ref" ] && continue
-      echo "${page%/}$ref"
-    done >> "$RD/urls/html_extract.txt" 2>/dev/null || true
-  done < /tmp/html_scrape_hosts.txt
-  sort -u -o "$RD/urls/html_extract.txt" "$RD/urls/html_extract.txt" 2>/dev/null || true
+  bash "$(dirname "$0")/html_extract.sh" --list "$HTML_LIST" --out "$RD/urls/html_extract.txt" \
+    --status "$RD/meta/html_extract_status.txt" --ua "${SCAN_USER_AGENT:-bounty-recon/1.0}" --max-hosts 20 \
+    || true
+else
+  printf 'attempted=0 fetched=0 urls=0 list=none\n' > "$RD/meta/html_extract_status.txt" 2>/dev/null || true
 fi
-printf 'attempted=%s fetched=%s failed=%s urls=%s list=%s\n' \
-  "${html_attempted:-0}" "${html_fetched:-0}" "${html_failed:-0}" \
-  "$(wc -l < "$RD/urls/html_extract.txt" 2>/dev/null || echo 0)" \
-  "$(basename "${HTML_LIST:-none}")" > "$RD/meta/html_extract_status.txt" 2>/dev/null || true
-echo "ℹ️ HTML-extracted URLs: $(wc -l < "$RD/urls/html_extract.txt" 2>/dev/null || echo 0) (attempted=${html_attempted:-0} fetched=${html_fetched:-0} failed=${html_failed:-0} list=$(basename "${HTML_LIST:-none}"))"
+echo "ℹ️ HTML-extracted URLs: $(wc -l < "$RD/urls/html_extract.txt" 2>/dev/null || echo 0) ($(cat "$RD/meta/html_extract_status.txt" 2>/dev/null || echo 'no status'))"
 
 echo "🔍 robots.txt / sitemap.xml (cheap, often lists paths the owner didn't want indexed)..."
 : > "$RD/urls/robots_sitemap.txt"
@@ -734,8 +703,11 @@ for name, rec in sources.items():
         if attempted == 0:
             rec["state"], rec["missing"], rec["reason"] = "absent", [], "there was no live host list to scrape"
         elif fetched == 0:
+            kinds = [(kv.get(k, "0"), k) for k in ("refused", "tls", "timeout", "empty", "other")]
+            detail = ", ".join("%s %s" % (n, k) for n, k in kinds if n not in ("", "0"))
             rec["state"], rec["missing"], rec["reason"] = "broken", [], (
-                "all %d host(s) failed to fetch - the pages were never read" % attempted)
+                "all %d host(s) failed to fetch (%s) - the pages were never read"
+                % (attempted, detail or "no failure detail recorded"))
         else:
             rec["state"], rec["missing"], rec["reason"] = "empty", [], (
                 "%d of %d host(s) fetched and their pages carried no extractable link" % (fetched, attempted))
