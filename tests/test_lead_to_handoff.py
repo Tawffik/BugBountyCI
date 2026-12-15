@@ -53,16 +53,22 @@ def test_a_planted_endpoint_produces_a_lead_that_names_its_host_and_its_artefact
     r = _run(str(TRIAGE), "--results-dir", str(rd))
     assert r.returncode == 0, r.stdout + r.stderr
     rows = [json.loads(l) for l in (rd / "triage" / "leads.jsonl").read_text().splitlines() if l.strip()]
-    assert len(rows) == 3, rows
+    assert len(rows) == 2, rows
     by_type = {row["type"]: row for row in rows}
     assert by_type["Takeover Fingerprint"]["host"] == "0-0-cdncrm.developer-sg.example.com"
-    assert by_type["Takeover Fingerprint"]["_evidence_path"] == "targeted/takeover_dns.txt"
+    # The artefact is the row that carries all three facts, not the DNS capture alone: hashing only the record
+    # would leave the claimability proof unhashed, and a reader could not tell whether it changed.
+    assert by_type["Takeover Fingerprint"]["_evidence_path"] == "targeted/takeover_leads.jsonl"
     assert by_type["Takeover Fingerprint"]["takeover"]["claimable"], by_type["Takeover Fingerprint"]
     assert by_type["CORS Signal"]["host"] == "api.example.com"
     assert by_type["CORS Signal"]["_evidence_path"] == "cors/vulnerable.txt"
-    # The bare fingerprint is kept, and kept out of the leads, with the fact it is missing written on it.
-    assert by_type["Takeover Fingerprint (incomplete)"]["status"] == "observed"
-    assert "no proof the target is claimable" in by_type["Takeover Fingerprint (incomplete)"]["evidence"]
+    # The bare fingerprint is kept, and kept out of the leads, with the fact it is missing written on it. It is in
+    # the refusal ledger rather than in a file whose name says lead: a row that claims nothing is not a lead.
+    refused = [json.loads(l) for l in (rd / "triage" / "leads-refused.jsonl").read_text().splitlines() if l.strip()]
+    incomplete = [r for r in refused if r.get("klass") == "Takeover Fingerprint (incomplete)"]
+    assert len(incomplete) == 1, refused
+    assert incomplete[0]["reason_code"] == "takeover_incomplete"
+    assert "no proof the target is claimable" in incomplete[0]["reason"]
 
 
 def test_the_lead_ships_with_an_evidence_row_hashed_from_the_artefact(tmp_path):
@@ -80,7 +86,7 @@ def test_the_lead_ships_with_an_evidence_row_hashed_from_the_artefact(tmp_path):
         assert lead["host"], lead
         assert lead["evidence_ref"], lead
     evidence = json.loads((out / "evidence.json").read_text())
-    assert {e["ref"] for e in evidence} == {"targeted/takeover_dns.txt", "cors/vulnerable.txt"}
+    assert {e["ref"] for e in evidence} == {"targeted/takeover_leads.jsonl", "cors/vulnerable.txt"}
     assert all(len(e["sha256"]) == 64 for e in evidence)
     assert "refused" not in r.stdout or "refused=0" in r.stdout, r.stdout
 

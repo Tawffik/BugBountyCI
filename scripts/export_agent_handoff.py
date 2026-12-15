@@ -19,6 +19,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import inventory  # noqa: E402  (one reader for what the run discovered)
 SCHEMA_VERSION = "1.1"
 SEVERITIES = {"info", "low", "medium", "high", "critical"}
 CONFIDENCES = {"low", "medium", "high"}
@@ -28,26 +29,12 @@ PHASE_MAP = {"OK": "OK", "SUCCESS": "OK", "PASS": "OK", "PASSED": "OK", "EMPTY_V
              "PARTIAL": "PARTIAL", "ERROR": "ERROR", "FAILED": "ERROR", "FAIL": "ERROR",
              "NOT_RUN": "NOT_RUN", "SKIPPED": "NOT_RUN"}
 
+ASSET_LIMIT = 2000
 LEAD_CANDIDATES = (
     "extracted/triage/leads.jsonl",
     "triage/leads.jsonl",
     "extracted/findings.jsonl",
 )
-ASSET_CANDIDATES = (
-    "live/hostname_targets.txt",
-    "live/live.txt",
-    "urls/all.txt",
-    "subdomains/all_subs.txt",
-)
-# The inventory a takeover lead is admitted on. Deliberately separate from ASSET_CANDIDATES: `assets` is meant to be
-# the surface that answered, and a takeover host is expected not to answer at all.
-SUBDOMAIN_CANDIDATES = (
-    "subdomains/all_subs.txt",
-    "subdomains/resolved.txt",
-    "subdomains/permutations_resolved.txt",
-)
-
-
 def read_jsonl(path: Path) -> list[dict]:
     if not path.exists():
         return []
@@ -75,20 +62,6 @@ def find_first(results: Path, names: tuple[str, ...]) -> Path | None:
     return None
 
 
-def read_host_inventory(results: Path, names: tuple[str, ...]) -> set[str]:
-    """Every host the run discovered, answered or not."""
-    hosts: set[str] = set()
-    for name in names:
-        path = results / name
-        if not path.is_file():
-            continue
-        for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
-            host = line.strip().split()[0].lower() if line.strip() else ""
-            if host:
-                hosts.add(host)
-    return hosts
-
-
 def is_takeover_lead(lead: dict) -> bool:
     """A takeover is the one class whose host is expected not to answer."""
     if str(lead.get("class") or "").lower().startswith("takeover"):
@@ -105,6 +78,22 @@ def scope_hash(scope: list[str]) -> str:
 
 def lead_id(dedupe_key: str) -> str:
     return hashlib.sha256(dedupe_key.encode()).hexdigest()[:16]
+
+
+def read_triage_summary(results: Path) -> dict:
+    """The lead stage's own count, carried into the handoff so a reader sees what was looked at.
+
+    A handoff that shows only the leads says nothing about the population they were drawn from, and 0 leads from 304
+    endpoints and 0 leads from 0 endpoints look identical on the page.
+    """
+    for rel in ("triage/triage_summary.json", "extracted/triage/triage_summary.json"):
+        path = results / rel
+        if path.is_file():
+            try:
+                return json.loads(path.read_text(encoding="utf-8", errors="replace"))
+            except json.JSONDecodeError:
+                return {"error": f"{rel} is not valid JSON"}
+    return {}
 
 
 def read_phase_health(results: Path) -> dict:
@@ -151,6 +140,7 @@ def normalize_lead(row: dict, index: int) -> dict:
         # `x.takeover` before the schema sees it: the lead schema allows no other key.
         "takeover": row.get("takeover") if isinstance(row.get("takeover"), dict) else {},
         "dedupe_key": key,
+        "evidence_sha256": str(row.get("evidence_sha256") or "").strip().lower(),
         "next_action": str(row.get("next_action") or "verify scope and reproduce"),
         "x": {"never_auto_confirmed": True, "producer_lead_id": str(raw_id)},
     }
@@ -172,6 +162,7 @@ def refusal_summary(refused: list) -> str:
     out_of_scope = sum(1 for r in refused if str(r.get("reason", "")).startswith("host out of scope"))
     no_evidence = sum(1 for r in refused if not r.get("had_evidence", True))
     takeover = sum(1 for r in refused if str(r.get("reason", "")).startswith("takeover lead cannot show"))
+    changed = sum(1 for r in refused if str(r.get("reason", "")).startswith("the artefact changed"))
     parts = []
     if no_host:
         parts.append("none named a host" if no_host == total else f"{no_host} named no host")
@@ -180,6 +171,8 @@ def refusal_summary(refused: list) -> str:
                      else f"{out_of_scope} named a host outside the scope")
     if no_evidence:
         parts.append("none carried evidence" if no_evidence == total else f"{no_evidence} carried no evidence")
+    if changed:
+        parts.append(f"{changed} pointed at an artefact that changed after the lead was written")
     if takeover:
         parts.append(f"{takeover} takeover lead(s) could not show the record, the target and the claimability")
     if not parts:
@@ -203,55 +196,40 @@ def build(results: Path, target: str, platform: str, program: str,
         deduped.setdefault(lead["dedupe_key"], lead)
     leads = list(deduped.values())
 
-    asset_path = find_first(results, ASSET_CANDIDATES)
-    assets = []
-    seen = set()
-    if asset_path:
-        for line in asset_path.read_text(encoding="utf-8", errors="replace").splitlines():
-            host = line.strip().split()[0] if line.strip() else ""
-            if not host or host in seen:
-                continue
-            seen.add(host)
-            assets.append({
-                "host": host,
-                "source": str(asset_path.name),
-                "first_seen": datetime.now(timezone.utc).date().isoformat(),
-                "scope_status": "in_scope" if scope_file and host_matches_scope(host, scope_file) else "unknown",
-            })
-            if len(assets) >= 500:
-                break
-
     scope = []
     if scope_file and scope_file.exists():
         scope = [line.strip() for line in scope_file.read_text(encoding="utf-8", errors="replace").splitlines()
                  if line.strip() and not line.strip().startswith("#")]
 
-    in_scope_hosts = {a["host"] for a in assets if a["scope_status"] == "in_scope"}
+    # The run's inventory, not the live-host list. A takeover lead points at a host that by definition does not
+    # answer, so an asset list built from what answered makes exactly that class unshippable - the run reports a
+    # takeover stage as green while discarding every takeover it found (owner's decision, 2026-12-16, recorded in
+    # `_shared/HARNESS-BOARD.md` of Tawffik/zero-track-harness). Whether a host answered is a state on the asset;
+    # scope is still decided by the programme's written scope, and an empty scope file is no scope data rather than
+    # a verdict of out-of-scope.
+    inv = inventory.read(results)
+    assets = []
+    for host in sorted(inv["hosts"]):
+        row = inv["hosts"][host]
+        assets.append({
+            "host": host,
+            "source": row["sources"][0],
+            "first_seen": datetime.now(timezone.utc).date().isoformat(),
+            "scope_status": ("in_scope" if host_matches_scope(host, scope_file)
+                             else "out_of_scope") if scope else "unknown",
+            "x": {"state": row["state"], "inventory": row["sources"]},
+        })
+        if len(assets) >= ASSET_LIMIT:
+            break
+    assets_truncated = len(inv["hosts"]) > len(assets)
     known_hosts = {a["host"] for a in assets}
-    # A takeover's host is expected to be dead, so it can never appear in an asset list built from hosts that
-    # answered - and the shared validator refuses a lead whose host is not an in-scope asset. Admitting a takeover
-    # therefore needs the subdomain inventory as a second source of assets (owner's decision, 2026-12-16, recorded in
-    # `_shared/HARNESS-BOARD.md` of Tawffik/zero-track-harness). The host joins `assets` from that inventory with the
-    # same scope computation as every other asset, so UNKNOWN_ASSET_IN_LEAD keeps meaning what it says.
-    inventory = read_host_inventory(results, SUBDOMAIN_CANDIDATES)
-    for lead in leads:
-        if not is_takeover_lead(lead):
-            continue
-        host = str(lead.get("host") or "").strip()
-        if not host or host in known_hosts or host not in inventory:
-            continue
-        status = ("in_scope" if scope_file and scope_file.exists() and host_matches_scope(host, scope_file)
-                  else "unknown")
-        assets.append({"host": host, "source": "subdomain inventory",
-                       "first_seen": datetime.now(timezone.utc).date().isoformat(), "scope_status": status})
-        known_hosts.add(host)
-        if status == "in_scope":
-            in_scope_hosts.add(host)
+    has_scope = bool(scope)
     evidence = []
     kept: list = []
     refused: list = refused_out if refused_out is not None else []
     for lead in leads:
         rel = lead.pop("_evidence_path", "")
+        stated_sha = str(lead.pop("evidence_sha256", "") or "").strip().lower()
         facts = lead.pop("takeover", None)
         facts = facts if isinstance(facts, dict) else {}
         takeover = bool(facts) or str(lead.get("class") or "").lower().startswith("takeover")
@@ -271,12 +249,22 @@ def build(results: Path, target: str, platform: str, program: str,
                 "status": "LEAD",
             }
             lead["evidence_ref"] = [ev_id]
+        # The lead stage states the sha256 of the artefact it read. If the bytes moved since, the sentence in the lead
+        # describes a file that is no longer there, and shipping it would send a hunt to check the wrong thing. A
+        # lead that states no sha256 is hashed here and not judged, as before.
+        if stated_sha and pending is not None and stated_sha != pending["sha256"]:
+            refused.append({"stage": "handoff", "code": "evidence_changed",
+                            "dedupe_key": lead.get("dedupe_key"), "class": lead.get("class"),
+                            "had_host": True, "had_evidence": False,
+                            "reason": f"the artefact changed after the lead was written: {rel}"})
+            continue
         # A lead that cannot name the host it came from is not a lead: the hunt's first move on it would be to
         # rediscover which asset it meant. On 2026-12-15 this loop popped the host off every lead whose host was not in
         # the in-scope asset set and kept the lead, so the handoff carried 296 leads and not one of them named a host.
         host = str(lead.get("host") or "").strip()
         if not host:
-            refused.append({"dedupe_key": lead.get("dedupe_key"), "class": lead.get("class"),
+            refused.append({"stage": "handoff", "code": "no_host",
+                            "dedupe_key": lead.get("dedupe_key"), "class": lead.get("class"),
                             "had_host": False, "had_evidence": bool(lead.get("evidence_ref")),
                             "reason": "no host: the lead cannot name the asset it came from"})
             continue
@@ -293,7 +281,8 @@ def build(results: Path, target: str, platform: str, program: str,
                                                 ("proof the target is claimable", facts.get("claimable")))
                        if not str(value or "").strip()]
             if missing:
-                refused.append({"dedupe_key": lead.get("dedupe_key"), "class": lead.get("class"),
+                refused.append({"stage": "handoff", "code": "takeover_incomplete",
+                                "dedupe_key": lead.get("dedupe_key"), "class": lead.get("class"),
                                 "had_host": True, "had_evidence": bool(lead.get("evidence_ref")),
                                 "reason": "takeover lead cannot show " + " and ".join(missing)})
                 continue
@@ -301,26 +290,24 @@ def build(results: Path, target: str, platform: str, program: str,
         # off-limits, while a host the run never saw is merely unusable. Until 2026-12-16 the inventory check ran
         # first, so every out-of-scope lead was reported as "not an asset of this run" and the sentence a reader
         # needs - that a lead pointed outside the scope - never appeared.
-        if scope_file and scope_file.exists() and not host_matches_scope(host, scope_file):
-            refused.append({"dedupe_key": lead.get("dedupe_key"), "class": lead.get("class"),
+        if has_scope and not host_matches_scope(host, scope_file):
+            refused.append({"stage": "handoff", "code": "out_of_scope",
+                            "dedupe_key": lead.get("dedupe_key"), "class": lead.get("class"),
                             "had_host": True, "had_evidence": bool(lead.get("evidence_ref")),
                             "reason": f"host out of scope: {host}"})
             continue
         if assets and host not in known_hosts:
-            refused.append({"dedupe_key": lead.get("dedupe_key"), "class": lead.get("class"),
+            refused.append({"stage": "handoff", "code": "not_an_asset",
+                            "dedupe_key": lead.get("dedupe_key"), "class": lead.get("class"),
                             "had_host": True, "had_evidence": bool(lead.get("evidence_ref")),
                             "reason": (f"host is not in the subdomain inventory: {host}" if takeover
                                        else f"host is not an asset of this run: {host}")})
             continue
-        if in_scope_hosts and host not in in_scope_hosts:
-            refused.append({"dedupe_key": lead.get("dedupe_key"), "class": lead.get("class"),
-                            "had_host": True, "had_evidence": bool(lead.get("evidence_ref")),
-                            "reason": f"host out of scope: {host}"})
-            continue
         # A lead with nothing to check it against is a conclusion without a proof. On 2026-12-15 all 296 leads went
         # out with `evidence_ref: []` and `evidence.json: []`, so the next stage had nothing to reproduce from.
         if not lead.get("evidence_ref"):
-            refused.append({"dedupe_key": lead.get("dedupe_key"), "class": lead.get("class"),
+            refused.append({"stage": "handoff", "code": "no_evidence",
+                            "dedupe_key": lead.get("dedupe_key"), "class": lead.get("class"),
                             "had_host": True, "had_evidence": False,
                             "reason": "no evidence: nothing to check the lead against"})
             continue
@@ -335,6 +322,16 @@ def build(results: Path, target: str, platform: str, program: str,
         kept.append(lead)
 
     leads = kept
+    triage = read_triage_summary(results)
+    refused_by_reason: dict = {}
+    for r in refused:
+        code = r.get("code") or "other"
+        refused_by_reason[code] = refused_by_reason.get(code, 0) + 1
+    phase_health = read_phase_health(results)
+    if assets_truncated:
+        # A truncated inventory would refuse leads as "not an asset of this run" for a reason that is ours, not
+        # theirs. The phase says so rather than letting the refusal read as a fact about the target.
+        phase_health["inventory"] = "PARTIAL"
     return {
         "schema_version": SCHEMA_VERSION,
         "target_profile": {
@@ -357,9 +354,10 @@ def build(results: Path, target: str, platform: str, program: str,
             "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "producer_version": (os.environ.get("GITHUB_SHA") or "unknown")[:12],
             "scope_hash": scope_hash(scope),
-            "phase_health": read_phase_health(results),
-            # run_meta allows no keys beyond the schema's own, so the count travels in `x`.
-            "x": {"observed_rows": observed_rows},
+            "phase_health": phase_health,
+            # run_meta allows no keys beyond the schema's own, so the counts travel in `x`.
+            "x": {"observed_rows": observed_rows, "lead_stage": triage,
+                  "assets_truncated": assets_truncated, "refused_by_reason": refused_by_reason},
             "run_url": run_url,
             "artifact": str(results),
         },
@@ -419,6 +417,7 @@ def main() -> int:
                     technologies, args.run_url, args.authorized, refused_out=refused)
     validate(handoff, Path(args.scope_file) if args.scope_file else None)
 
+    triage = handoff["run_meta"]["x"].get("lead_stage") or {}
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     (out / "handoff.json").write_text(json.dumps(handoff, indent=2) + "\n", encoding="utf-8")
@@ -435,6 +434,12 @@ def main() -> int:
         f"- assets: {len(handoff['assets'])}\n- leads: {len(handoff['leads'])}\n"
         f"- evidence: {len(handoff['evidence'])}\n"
         f"- observed rows (recorded, not claimed): {handoff['run_meta']['x']['observed_rows']}\n"
+        + (f"- considered by the lead stage: {triage.get('considered')} "
+           f"(leads {triage.get('leads')}, refused {triage.get('refused')})\n"
+           if triage.get("considered") is not None else "")
+        + (f"- refused before it reached the handoff, by reason: "
+           f"{json.dumps(triage.get('refused_by_reason') or {}, sort_keys=True)}\n"
+           if triage.get("refused_by_reason") else "")
         + (f"- {refusal_summary(refused)}\n" if refused else "")
         + "\n"
         "Consume with `bughunter/tools/handoff_ingest.py` in Agentic-Bug-Hunter.\n",

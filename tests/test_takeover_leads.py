@@ -58,16 +58,22 @@ def _triage_rows(rd):
     return [json.loads(l) for l in (rd / "triage" / "leads.jsonl").read_text().splitlines() if l.strip()]
 
 
+def _triage_refused(rd):
+    """The stage's refusal ledger. An incomplete fingerprint is not a lead, so it is here rather than in
+    leads.jsonl - a file whose name says lead and whose rows say 'I claim nothing' is how the count got inflated."""
+    return [json.loads(l) for l in (rd / "triage" / "leads-refused.jsonl").read_text().splitlines() if l.strip()]
+
+
 def test_a_fingerprint_alone_is_not_a_takeover_lead(tmp_path):
     rd = _results(tmp_path, dns=False, claim=False)
     assert _run(str(TRIAGE), "--results-dir", str(rd)).returncode == 0
-    rows = _triage_rows(rd)
-    takeover = [r for r in rows if r["type"].startswith("Takeover")]
-    assert [r["type"] for r in takeover] == ["Takeover Fingerprint (incomplete)"] * 2, takeover
+    assert not [r for r in _triage_rows(rd) if r["type"].startswith("Takeover")], "a fingerprint is not a lead"
+    takeover = [r for r in _triage_refused(rd) if r["klass"] == "Takeover Fingerprint (incomplete)"]
+    assert len(takeover) == 2, takeover
     for row in takeover:
-        assert row["status"] == "observed", row
-        assert "refused:" in row["evidence"], row
-    assert "proof the target is claimable" in takeover[0]["evidence"], takeover[0]
+        assert row["reason_code"] == "takeover_incomplete", row
+    assert "no DNS record" in takeover[0]["reason"], takeover[0]
+    assert "proof the target is claimable" in takeover[0]["reason"], takeover[0]
     refused = [json.loads(l) for l in (rd / "targeted" / "takeover_refused.jsonl").read_text().splitlines() if l.strip()]
     assert {r["host"] for r in refused} == {HOST, DEAD}
     assert all("no DNS record" in r["reason"] for r in refused), refused
@@ -108,7 +114,8 @@ def test_all_three_facts_make_a_lead_that_ships_on_the_inventory(tmp_path):
     # The host is not in the live list, and it is an asset anyway - because the inventory says it exists.
     assets = [json.loads(l) for l in (out / "assets.jsonl").read_text().splitlines() if l.strip()]
     asset = {a["host"]: a for a in assets}[HOST]
-    assert asset["source"] == "subdomain inventory", asset
+    assert asset["x"]["state"] == "discovered", asset
+    assert asset["source"].startswith("subdomains/"), asset
     assert asset["scope_status"] == "in_scope", asset
     evidence = json.loads((out / "evidence.json").read_text())
     assert by_host[HOST]["evidence_ref"], by_host[HOST]
