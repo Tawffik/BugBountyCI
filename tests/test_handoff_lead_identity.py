@@ -80,5 +80,6 @@ def test_the_refused_count_carries_its_reason(tmp_path):
     sentence = ex.refusal_summary(refused)
     assert sentence.startswith("2 lead(s) refused:")
     assert "named no host" in sentence and "outside the scope" in sentence
+    assert "carried no evidence" in sentence, sentence
     readme = (tmp_path / "handoff" / "README.md").read_text()
     assert sentence in readme, readme

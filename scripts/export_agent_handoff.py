@@ -130,9 +130,11 @@ def refusal_summary(refused: list) -> str:
     if not refused:
         return ""
     total = len(refused)
-    no_host = sum(1 for r in refused if str(r.get("reason", "")).startswith("no host"))
+    # The two facts are read from the lead itself, not from whichever gate refused it first: a lead refused for naming
+    # no host usually carried no evidence either, and a sentence that mentions only the first reason understates it.
+    no_host = sum(1 for r in refused if not r.get("had_host", True))
     out_of_scope = sum(1 for r in refused if str(r.get("reason", "")).startswith("host out of scope"))
-    no_evidence = sum(1 for r in refused if str(r.get("reason", "")).startswith("no evidence"))
+    no_evidence = sum(1 for r in refused if not r.get("had_evidence", True))
     parts = []
     if no_host:
         parts.append("none named a host" if no_host == total else f"{no_host} named no host")
@@ -141,7 +143,9 @@ def refusal_summary(refused: list) -> str:
                      else f"{out_of_scope} named a host outside the scope")
     if no_evidence:
         parts.append("none carried evidence" if no_evidence == total else f"{no_evidence} carried no evidence")
-    return f"{total} lead(s) refused: " + ("; ".join(parts) if parts else "see leads-refused.jsonl")
+    if not parts:
+        return f"{total} lead(s) refused: see leads-refused.jsonl"
+    return f"{total} lead(s) refused: " + " and ".join(parts)
 
 
 def build(results: Path, target: str, platform: str, program: str,
@@ -203,16 +207,19 @@ def build(results: Path, target: str, platform: str, program: str,
         host = str(lead.get("host") or "").strip()
         if not host:
             refused.append({"dedupe_key": lead.get("dedupe_key"), "class": lead.get("class"),
+                            "had_host": False, "had_evidence": bool(lead.get("evidence_ref")),
                             "reason": "no host: the lead cannot name the asset it came from"})
             continue
         if in_scope_hosts and host not in in_scope_hosts:
             refused.append({"dedupe_key": lead.get("dedupe_key"), "class": lead.get("class"),
+                            "had_host": True, "had_evidence": bool(lead.get("evidence_ref")),
                             "reason": f"host out of scope: {host}"})
             continue
         # A lead with nothing to check it against is a conclusion without a proof. On 2026-12-15 all 296 leads went
         # out with `evidence_ref: []` and `evidence.json: []`, so the next stage had nothing to reproduce from.
         if not lead.get("evidence_ref"):
             refused.append({"dedupe_key": lead.get("dedupe_key"), "class": lead.get("class"),
+                            "had_host": True, "had_evidence": False,
                             "reason": "no evidence: nothing to check the lead against"})
             continue
         kept.append(lead)
