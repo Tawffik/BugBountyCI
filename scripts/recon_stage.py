@@ -14,7 +14,7 @@ the last out-of-scope recon came from leaving it to whoever ran the tools.
 The three artefacts it writes, named for the stage that owns them:
 
   S2-hosts-<date>.tsv      one line per discovered name, with the source that produced it
-  S2-live-<date>.tsv       one line per host, live or refused, with the technique that decided it
+  S2-live-<date>.tsv       one line per host: live, no_answer or dead, with the technique that decided it
   S3-endpoints-<date>.tsv  one line per endpoint, what it takes and what it returns
 
 And the record of what it did not do:
@@ -360,6 +360,7 @@ def main(argv=None) -> int:
     live_file = os.path.join(out, f"S2-live-{date}.tsv")
     endpoints_file = os.path.join(out, f"S3-endpoints-{date}.tsv")
     live_hosts: list[str] = []
+    probe: dict = {}
     with open(live_file, "w", encoding="utf-8") as fh:
         fh.write("host\tverdict\ttechnique\tstatus\tdetail\n")
         if capped:
@@ -409,29 +410,75 @@ def main(argv=None) -> int:
                         seen[key] = obj
                 raw_seen.append(line[:300])
             matched = [h for h in capped if _host_key(h) in seen]
+            unattributed = sorted(k for k in seen if k not in {_host_key(h) for h in capped})
             if seen and not matched:
                 # A prober that answered and matched nothing is not a target with no live hosts: it is a
                 # parser that cannot read the answer. Say so where the coverage record will be read.
                 coverage["notes"].append(
                     "httpx returned %d row(s) and none matched a host that was probed; the first row is %r. "
                     "Read this as a parser defect, not as 'no host answered'." % (len(seen), (raw_seen[0] if raw_seen else "")))
+            if unattributed:
+                # A partial mismatch is the same defect as a total one: rows the prober printed that name no
+                # host that was probed. On 2026-12-15 this was 21 rows on doctolib (85 printed, 64 matched) and
+                # nothing recorded them, because the note above only fires when nothing matches.
+                coverage["notes"].append(
+                    "httpx printed %d row(s) that name no host that was probed (%s%s); they are listed in "
+                    "coverage.probe.prober_unattributed and none of them was counted as live."
+                    % (len(unattributed), ", ".join(unattributed[:5]),
+                       ", ..." if len(unattributed) > 5 else ""))
             coverage["sources"].append({"stage": "S2", "source": "httpx",
                                         "command": " ".join(cmd),
                                         "status": ("unmatched" if (seen and not matched) else
                                                    _status_for(code, ok, produced=len(seen), had_input=bool(capped))),
                                         "exit": code,
                                         "count": len(seen), "matched": len(matched),
+                                        "unattributed": len(unattributed),
                                         "stderr": (stderr or "").strip()[:400]})
+
+            # A host that did not answer was asked once. Re-resolve before calling it dead: on 2026-12-15 five
+            # of the 36 in-scope hosts a run recorded as having no resolution answered a lookup 90 minutes
+            # later, and the record had no word for them other than `refused`, the same word as a scope refusal.
+            unanswered = [h for h in capped if _host_key(h) not in seen and h not in resolved]
+            second_lookup: set[str] = set()
+            if unanswered:
+                retry_path = os.path.join(out, f".retry-{date}.txt")
+                with open(retry_path, "w", encoding="utf-8") as rf:
+                    rf.write("\n".join(unanswered) + "\n")
+                ok2, out2, err2, code2 = run([PROBE[0], "-silent", "-a", "-resp", "-l", retry_path],
+                                             timeout=args.tool_timeout)
+                second_lookup = {ln.split()[0].lower() for ln in out2.splitlines() if ln.strip()}
+                coverage["sources"].append({"stage": "S2", "source": "dnsx (second lookup)",
+                                            "command": f"dnsx -silent -a -resp -l {retry_path}",
+                                            "status": _status_for(code2, ok2, produced=len(second_lookup),
+                                                                  had_input=True),
+                                            "exit": code2, "count": len(second_lookup),
+                                            "stderr": (err2 or "").strip()[:400]})
+                os.unlink(retry_path)
+
+            # Three verdicts, three facts. `live` is an HTTP answer; `no_answer` is a name that resolves and
+            # returned nothing; `dead` is a name that did not resolve in two lookups. None of them is a
+            # refusal, which belongs to the programme's deny list and is counted there.
+            probe = {"probed": len(capped), "live": 0, "no_answer": 0, "dead": 0,
+                     "resolved_on_second_lookup": [], "prober_rows": len(seen),
+                     "prober_unattributed": unattributed}
             for host in capped:
                 obj = seen.get(_host_key(host))
                 if obj:
+                    probe["live"] += 1
                     live_hosts.append(host)
                     fh.write(f"{host}\tlive\thttpx\t{obj.get('status_code', '')}\t"
                              f"{obj.get('content_type', '')} {obj.get('title', '')}".rstrip() + "\n")
-                elif host in resolved:
-                    fh.write(f"{host}\trefused\tdnsx+httpx\t\tresolved, no HTTP answer\n")
+                elif host in resolved or host in second_lookup:
+                    probe["no_answer"] += 1
+                    if host not in resolved:
+                        probe["resolved_on_second_lookup"].append(host)
+                    fh.write(f"{host}\tno_answer\t"
+                             f"{'dnsx+httpx' if host in resolved else 'dnsx (second lookup)'}\t\t"
+                             f"resolved, no HTTP answer\n")
                 else:
-                    fh.write(f"{host}\trefused\tdnsx\t\tno resolution\n")
+                    probe["dead"] += 1
+                    fh.write(f"{host}\tdead\tdnsx (twice)\t\tno resolution in two lookups\n")
+            coverage["probe"] = probe
             os.unlink(list_path)
         else:
             coverage["not_searched"].append(
@@ -518,6 +565,8 @@ def main(argv=None) -> int:
     hosts_count = sum(s["count"] for s in coverage["sources"]
                       if s["stage"] == "S2" and s["source"] in discovery_names)
     detail = (f"hosts={hosts_count} live={len(live_hosts)} refused={len(coverage['refusals'])} "
+              f"no_answer={probe.get('no_answer', 0)} dead={probe.get('dead', 0)} "
+              f"unattributed={len(probe.get('prober_unattributed', []))} "
               f"not_searched={len(coverage['not_searched'])} failed_sources={len(failed)} "
               f"aborted_at_cap={len(aborted)} empty_sources={len(empty)}")
     status, code = _phase_verdict(coverage["sources"])
@@ -599,7 +648,7 @@ def _write_coverage_md(path: str, cov: dict, hosts_file: str, live_file: str, en
              f"lines a tool printed, not an estimate.", "",
              "## Files this stage wrote", "",
              f"- `{os.path.basename(hosts_file)}` - one line per discovered name, with the source that found it",
-             f"- `{os.path.basename(live_file)}` - one line per probed host: live or refused, and the technique",
+             f"- `{os.path.basename(live_file)}` - one line per probed host: live, no_answer or dead, and the technique",
              f"- `{os.path.basename(endpoints_file)}` - one line per endpoint: what it takes, what it returns", "",
              "## What was searched", ""]
     lines += rows(cov["sources"], ["stage", "source", "status", "count", "exit"]) if cov["sources"] else ["Nothing."]
@@ -614,6 +663,20 @@ def _write_coverage_md(path: str, cov: dict, hosts_file: str, live_file: str, en
                   "A collector listed here ran, had something to work on, and produced no rows. That is a collection "
                   "failure, not a finding that there is nothing there."]
         lines += [""] + rows(silent, ["source", "reason"])
+    p = cov.get("probe") or {}
+    if p:
+        lines += ["", "## The probe, in three verdicts", "",
+                  f"- probed: {p.get('probed', 0)}",
+                  f"- live, an HTTP answer: {p.get('live', 0)}",
+                  f"- no_answer, the name resolves and returned nothing: {p.get('no_answer', 0)}",
+                  f"- dead, no resolution in two lookups: {p.get('dead', 0)}",
+                  f"- resolved on the second lookup and not counted dead: {len(p.get('resolved_on_second_lookup') or [])}",
+                  f"- prober rows that named no probed host: {len(p.get('prober_unattributed') or [])}",
+                  ""]
+        if p.get("resolved_on_second_lookup"):
+            lines += ["Second lookup answered for: " + ", ".join(p["resolved_on_second_lookup"]), ""]
+        if p.get("prober_unattributed"):
+            lines += ["Rows naming no probed host: " + ", ".join(p["prober_unattributed"]), ""]
     lines += ["", "## Hosts refused before anything was sent", ""]
     unnamed = [r for r in cov["refusals"] if r.get("kind") == "unnamed"]
     if unnamed:

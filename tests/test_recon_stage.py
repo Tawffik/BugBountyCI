@@ -340,3 +340,64 @@ def test_an_empty_source_degrades_the_run_without_erasing_it(tmp_path):
     assert "empty_sources=2" in verdict["detail"], verdict
     # and the live surface is still there
     assert "good.example\tlive" in (tmp_path / "out" / "S2-live-2026-12-15.tsv").read_text()
+
+
+def test_a_host_that_answers_a_second_lookup_is_not_recorded_as_dead(tmp_path):
+    """A host asked once is not a host that refused.
+
+    On 2026-12-15 run 49645843257 recorded 36 in-scope hosts as `refused`: 31 with no resolution and 5 that
+    resolved without an HTTP answer. Five of the 36 resolved on a plain lookup ninety minutes later. The stage
+    now asks a second time before it says dead, and keeps the answer apart from a scope refusal.
+    """
+    marker = Path("/tmp/pytest-recon-second-lookup.marker")
+    marker.unlink(missing_ok=True)
+    bindir, scopedir = build(tmp_path, overrides={
+        # -version is the tool-report probe, not a lookup: it must not consume the first answer.
+        "dnsx": (f'case "$1" in -version) exit 0;; esac; f={marker}; '
+                 'if [ -f "$f" ]; then printf "good.example [1.2.3.4]\\n"; else : > "$f"; fi'),
+        "httpx": "exit 0",
+    })
+    r = run(tmp_path, bindir, scopedir)
+    assert r.returncode == 0, r.stdout + r.stderr
+    live = (tmp_path / "out" / "S2-live-2026-12-15.tsv").read_text()
+    assert "good.example\tno_answer\tdnsx (second lookup)" in live, live
+    cov = json.loads((tmp_path / "out" / "COVERAGE-2026-12-15.json").read_text())
+    assert cov["probe"]["resolved_on_second_lookup"] == ["good.example"], cov["probe"]
+    assert cov["probe"]["dead"] == 0, cov["probe"]
+    verdict = json.loads(r.stdout.strip().splitlines()[-1])
+    assert "no_answer=1" in verdict["detail"] and "dead=0" in verdict["detail"], verdict
+
+
+def test_a_dead_host_is_not_written_as_a_refusal(tmp_path):
+    """`refused` belongs to the programme's deny list. A name that does not resolve is `dead`."""
+    bindir, scopedir = build(tmp_path, overrides={"dnsx": "exit 0", "httpx": "exit 0"})
+    r = run(tmp_path, bindir, scopedir)
+    assert r.returncode == 0, r.stdout + r.stderr
+    live = (tmp_path / "out" / "S2-live-2026-12-15.tsv").read_text()
+    assert "good.example\tdead" in live, live
+    assert "\trefused\t" not in live, live
+    cov = json.loads((tmp_path / "out" / "COVERAGE-2026-12-15.json").read_text())
+    assert [r["host"] for r in cov["refusals"]] == ["bad.example"], cov["refusals"]
+    assert all(r["kind"] == "excluded" for r in cov["refusals"]), cov["refusals"]
+    assert cov["probe"]["dead"] == 1 and cov["probe"]["live"] == 0, cov["probe"]
+    verdict = json.loads(r.stdout.strip().splitlines()[-1])
+    assert "dead=1" in verdict["detail"], verdict
+
+
+def test_a_prober_row_naming_no_probed_host_is_listed_not_dropped(tmp_path):
+    """85 rows printed, 64 attributed, 21 dropped in silence on doctolib. The 21 now have a line."""
+    bindir, scopedir = build(tmp_path, overrides={
+        "httpx": ("printf '{\"host\":\"good.example\",\"status_code\":200,\"content_type\":\"text/html\"}\\n';\n"
+                  "printf '{\"host\":\"phantom.example\",\"status_code\":200,\"content_type\":\"text/html\"}\\n'"),
+    })
+    r = run(tmp_path, bindir, scopedir)
+    assert r.returncode == 0, r.stdout + r.stderr
+    cov = json.loads((tmp_path / "out" / "COVERAGE-2026-12-15.json").read_text())
+    assert cov["probe"]["prober_rows"] == 2, cov["probe"]
+    assert cov["probe"]["live"] == 1, cov["probe"]
+    assert cov["probe"]["prober_unattributed"] == ["phantom.example"], cov["probe"]
+    assert any("phantom.example" in n for n in cov["notes"]), cov["notes"]
+    httpx = [s for s in cov["sources"] if s["source"] == "httpx"][0]
+    assert httpx["unattributed"] == 1 and httpx["matched"] == 1, httpx
+    verdict = json.loads(r.stdout.strip().splitlines()[-1])
+    assert "unattributed=1" in verdict["detail"], verdict
