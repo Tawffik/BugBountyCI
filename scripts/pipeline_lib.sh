@@ -207,6 +207,37 @@ phase_require_statement() {
 # ABORTED number, so a green run with four killed tools cannot read as a clean sweep.
 # Tolerating a failure still means `|| true`; what changes is that the tolerance no
 # longer erases the difference between empty and aborted.
+# A stage that reads a collected list can report a number that means nothing. On run
+# 49539146847 `urls/all.txt` held 661 URLs when collection counted it and 0 bytes when
+# the stages below read it; six stages then ran zero iterations and each printed a clean
+# 0 - JS files, LinkFinder, SecretFinder, Cariddi, TruffleHog, Mantra - and a reader
+# concludes the target has no JavaScript and no secrets.
+#
+# So no stage consumes an absent or empty input and reports a result. These two helpers
+# are call sites over scripts/input_guard.py, which is the one implementation: it counts
+# the input, looks up what the producer recorded for it, and writes a ledger row the
+# report's anchor check reads back.
+#
+#   input_guard  "$RD" js_deep/linkfinder "$RD/js/bodies"   -> 0 to run, 3 to stop
+#   stage_result "$RD" js_deep/linkfinder                   -> "0 of 40 JS bodies"
+#
+# A stage that cannot prove its input was there does not get to print a count.
+input_guard() {
+  # input_guard <results_dir> <stage> <input-path>... [--output P] [--unit U] [--min N]
+  local rd="$1" stage="$2"; shift 2
+  local args=()
+  while [ "$#" -gt 0 ] && [ "${1#--}" = "$1" ]; do
+    args+=(--input "$1"); shift
+  done
+  python3 scripts/input_guard.py check --results-dir "$rd" --stage "$stage" "${args[@]}" "$@"
+}
+
+stage_result() {
+  # stage_result <results_dir> <stage> [--output P]
+  local rd="$1" stage="$2"; shift 2
+  python3 scripts/input_guard.py result --results-dir "$rd" --stage "$stage" "$@"
+}
+
 bb_timeout() {
   # bb_timeout <seconds> <command>...
   local secs="$1"; shift

@@ -1857,7 +1857,13 @@ jobs:
           INPUT="$RD/urls/all.txt"
           mode="${HUNTING_MODE:-normal}"
           cap=$({ [ "$mode" = "light" ] && echo 100; } || { [ "$mode" = "aggressive" ] && echo 500; } || echo 200)
-          if [ -s "$INPUT" ]; then
+          # The guard, not `[ -s ]`. An input that was emptied after its producer counted it
+          # is not an input this stage may report a result over: on run 49539146847 this
+          # file held 661 URLs at collection and 0 bytes here, and the block below
+          # reported "JS files found: 0" as if the target had no JavaScript.
+          _ja_rc=0
+          input_guard "$RD" js_analysis "$INPUT" --output "$RD/js/files.txt" --unit URLs || _ja_rc=$?
+          if [ "$_ja_rc" -eq 0 ]; then
             # Raise caps: more JS = more endpoints/secrets signal (recon depth)
             cap=$({ [ "$mode" = "light" ] && echo 150; } || { [ "$mode" = "aggressive" ] && echo 800; } || echo 400)
             # Collect .js from ALL URL sources (all + wayback_js + html_extract + katana)
@@ -2132,6 +2138,10 @@ jobs:
               # Re-merge after extras
               cat "$RD/js/secrets_high.txt" "$RD/js/secrets_low.txt" 2>/dev/null | sort -u > "$RD/js/secrets.txt" || true
             fi
+            # The producer records what it wrote. Without this, a stage that later finds
+            # js/bodies empty can only say "empty"; with it, the report says how many
+            # bodies the directory held when this step finished downloading them.
+            python3 scripts/input_guard.py record --results-dir "$RD" --stage javascript_analysis --path js/bodies 2>/dev/null || true
             echo "✅ API endpoints (from JS content): $(wc -l < "$RD/js/api_endpoints.txt" 2>/dev/null || echo 0) | Secrets: $(wc -l < "$RD/js/secrets.txt" 2>/dev/null || echo 0) | Total JS files analyzed: $(sort -u "$RD/js/files.txt" 2>/dev/null | wc -l || echo 0)"
 
           # JS discover → URL priority analyze (refresh filter with in-scope JS paths)
@@ -2141,9 +2151,19 @@ jobs:
             python3 scripts/url_priority_filter.py "$RD" 2>>"$RD/logs/url_priority_filter.log" || true
           fi
           fi
-          phase_statement "$RD" javascript_analysis "files=$(wc -l < "$RD/js/files.txt" 2>/dev/null || echo 0)"
-          grep -iEo '/[0-9]+([/?][^ ]*)?$|[?&](id|user_id|uid|account_id|profile_id|order_id)=[0-9]+' "$INPUT" 2>/dev/null | sort -u > "$RD/js/idor_candidates.txt" || true
-          echo "✅ IDOR candidates: $(wc -l < "$RD/js/idor_candidates.txt" 2>/dev/null || echo 0)"
+          _ja_line=$(stage_result "$RD" js_analysis)
+          echo "$_ja_line"
+          if [ "$_ja_rc" -eq 0 ]; then
+            phase_statement "$RD" javascript_analysis "files=$(wc -l < "$RD/js/files.txt" 2>/dev/null || echo 0) input_urls=$(wc -l < "$INPUT" 2>/dev/null || echo 0)"
+          else
+            phase_statement "$RD" javascript_analysis "${_ja_line#*: }"
+          fi
+          _idor_rc=0
+          input_guard "$RD" js_analysis/idor "$INPUT" --output "$RD/js/idor_candidates.txt" --unit URLs || _idor_rc=$?
+          if [ "$_idor_rc" -eq 0 ]; then
+            grep -iEo '/[0-9]+([/?][^ ]*)?$|[?&](id|user_id|uid|account_id|profile_id|order_id)=[0-9]+' "$INPUT" 2>/dev/null | sort -u > "$RD/js/idor_candidates.txt" || true
+          fi
+          stage_result "$RD" js_analysis/idor
           phase_require_statement "$RD" javascript_analysis "the step ended without stating its result"
       - name: "📦 Vulnerable Components (served manifest → OSV)"
         id: s_vulnerable_components
@@ -2189,7 +2209,9 @@ jobs:
           # (often minified/bundled) JavaScript, run once per downloaded file
           # so results stay attributable to their source file.
           : > "$RD/js_deep/linkfinder_endpoints.txt"
-          if [ -f /tmp/LinkFinder/linkfinder.py ] && [ -d "$BODIES_DIR" ]; then
+          _lf_rc=0
+          input_guard "$RD" js_deep/linkfinder "$BODIES_DIR" --output "$RD/js_deep/linkfinder_endpoints.txt" --unit "JS bodies" || _lf_rc=$?
+          if [ "$_lf_rc" -eq 0 ] && [ -f /tmp/LinkFinder/linkfinder.py ]; then
             # Cap bodies — unbounded LinkFinder on large SPA bundles times out the whole step
             mapfile -t _JS_FILES < <(find "$BODIES_DIR" -type f -size -2M 2>/dev/null | head -n 40)
             echo "🔗 Running LinkFinder across ${#_JS_FILES[@]} JS bodies (cap 40, skip >2MB)..."
@@ -2200,7 +2222,7 @@ jobs:
           else
             echo "⚠️ LinkFinder not installed or no JS bodies present - skipping (see logs/tool_install.log)"
           fi
-          echo "✅ LinkFinder endpoints: $(wc -l < "$RD/js_deep/linkfinder_endpoints.txt" 2>/dev/null || echo 0)"
+          stage_result "$RD" js_deep/linkfinder
           # Classify raw LinkFinder lines (chunk.js ≠ API endpoint)
           python3 scripts/normalize_linkfinder.py --results-dir "$RD" --target "${{ env.TARGET }}" || true
           if [ -f "$RD/js_deep/linkfinder_summary.json" ]; then
@@ -2211,7 +2233,9 @@ jobs:
           # in JS, complementing (not duplicating 1:1) the hand-written regex
           # patterns above - it has its own independently-maintained rule set.
           : > "$RD/js_deep/secretfinder_secrets.txt"
-          if [ -f /tmp/SecretFinder/SecretFinder.py ] && [ -d "$BODIES_DIR" ]; then
+          _sf_rc=0
+          input_guard "$RD" js_deep/secretfinder "$BODIES_DIR" --output "$RD/js_deep/secretfinder_secrets.txt" --unit "JS bodies" || _sf_rc=$?
+          if [ "$_sf_rc" -eq 0 ] && [ -f /tmp/SecretFinder/SecretFinder.py ]; then
             echo "🔑 Running SecretFinder across capped JS bodies..."
             mapfile -t _SF_FILES < <(find "$BODIES_DIR" -type f -size -2M 2>/dev/null | head -n 40)
             for jsfile in "${_SF_FILES[@]}"; do
@@ -2221,7 +2245,7 @@ jobs:
           else
             echo "⚠️ SecretFinder not installed or no JS bodies present - skipping"
           fi
-          echo "✅ SecretFinder secrets: $(wc -l < "$RD/js_deep/secretfinder_secrets.txt" 2>/dev/null || echo 0)"
+          stage_result "$RD" js_deep/secretfinder
 
           # --- Cariddi: does its own crawl + extraction (endpoints, secrets,
           # api keys, file extensions, tokens) directly against live hosts -
@@ -2234,7 +2258,9 @@ jobs:
           [ -s "$CARIDDI_LIST" ] || CARIDDI_LIST="$RD/live/expensive_targets.txt"
           [ -s "$CARIDDI_LIST" ] || CARIDDI_LIST="$RD/live/scan_order.txt"
           [ -s "$CARIDDI_LIST" ] || CARIDDI_LIST="$RD/live/live.txt"
-          if command -v cariddi >/dev/null 2>&1 && [ -s "$CARIDDI_LIST" ]; then
+          _cd_rc=0
+          input_guard "$RD" js_deep/cariddi "$CARIDDI_LIST" --output "$RD/js_deep/cariddi_findings.txt" --unit "live hosts" || _cd_rc=$?
+          if [ "$_cd_rc" -eq 0 ] && command -v cariddi >/dev/null 2>&1; then
             echo "🕷️ Running Cariddi against prioritized hosts ($(wc -l < "$CARIDDI_LIST"))..."
             # Valid flags: -e endpoints -s secrets -info -err -plain -ua -t timeout
             bb_timeout 180 proxychains4 -q bash -c "cat '$CARIDDI_LIST' | cariddi -e -s -info -err -ua '$SCAN_USER_AGENT' -t 10 -ot $RD/.tmp/cariddi_out" 2>>"$RD/logs/cariddi.log" || true
@@ -2250,7 +2276,7 @@ jobs:
             echo "⚠️ cariddi not installed or no live hosts - skipping"
             touch "$RD/js_deep/cariddi_findings.txt"
           fi
-          echo "✅ Cariddi findings: $(wc -l < "$RD/js_deep/cariddi_findings.txt" 2>/dev/null || echo 0)"
+          stage_result "$RD" js_deep/cariddi
 
           # --- TruffleHog + Gitleaks: real secret-detection engines (entropy
           # analysis + verified-credential checks for TruffleHog, curated
@@ -2258,28 +2284,35 @@ jobs:
           # downloaded JS body - this is the layer most likely to catch a
           # genuinely live, working credential rather than just a
           # plausible-looking string.
-          if command -v trufflehog >/dev/null 2>&1 && [ -d "$BODIES_DIR" ]; then
+          _th_rc=0
+          input_guard "$RD" js_deep/trufflehog "$BODIES_DIR" --output "$RD/js_deep/trufflehog_findings.jsonl" --unit "JS bodies" || _th_rc=$?
+          if [ "$_th_rc" -eq 0 ] && command -v trufflehog >/dev/null 2>&1; then
             echo "🐷 Running TruffleHog filesystem scan on JS bodies..."
             bb_timeout 180 trufflehog filesystem "$BODIES_DIR" --json > "$RD/js_deep/trufflehog_findings.jsonl" 2>>"$RD/logs/trufflehog.log" || true
           else
             echo "⚠️ trufflehog not installed or no JS bodies present - skipping"
             : > "$RD/js_deep/trufflehog_findings.jsonl"
           fi
-          echo "✅ TruffleHog findings: $(wc -l < "$RD/js_deep/trufflehog_findings.jsonl" 2>/dev/null || echo 0)"
+          stage_result "$RD" js_deep/trufflehog
 
-          if command -v gitleaks >/dev/null 2>&1 && [ -d "$BODIES_DIR" ]; then
+          _gl_rc=0
+          input_guard "$RD" js_deep/gitleaks "$BODIES_DIR" --output "$RD/js_deep/gitleaks_findings.json" --unit "JS bodies" || _gl_rc=$?
+          if [ "$_gl_rc" -eq 0 ] && command -v gitleaks >/dev/null 2>&1; then
             echo "🐛 Running Gitleaks filesystem scan on JS bodies..."
             bb_timeout 120 gitleaks detect --no-git --source "$BODIES_DIR" --report-format json --report-path "$RD/js_deep/gitleaks_findings.json" --exit-code 0 2>>"$RD/logs/gitleaks.log" || true
           else
             echo "⚠️ gitleaks not installed or no JS bodies present - skipping"
             echo "[]" > "$RD/js_deep/gitleaks_findings.json"
           fi
+          stage_result "$RD" js_deep/gitleaks
           # --- Mantra: purpose-built API-key leak hunter for JS/HTML, reads a
           # list of URLs on stdin and does its own fetch+crawl+match - a third
           # independent detection engine alongside SecretFinder/TruffleHog/
           # Gitleaks, specifically tuned for the "API key sitting in plain JS"
           # pattern that keeps showing up in real disclosed reports.
-          if command -v mantra >/dev/null 2>&1 && [ -s "$RD/js/files.txt" ]; then
+          _mn_rc=0
+          input_guard "$RD" js_deep/mantra "$RD/js/files.txt" --output "$RD/js_deep/mantra_findings.txt" --unit "JS URLs" || _mn_rc=$?
+          if [ "$_mn_rc" -eq 0 ] && command -v mantra >/dev/null 2>&1; then
             echo "🔑 Running Mantra against $(wc -l < "$RD/js/files.txt") JS URL(s)..."
             head -n 40 "$RD/js/files.txt" > $RD/.tmp/mantra_urls.txt
             bb_timeout 120 proxychains4 -q bash -c "cat $RD/.tmp/mantra_urls.txt | mantra" 2>>"$RD/logs/mantra.log" | sed -E 's/\x1b\[[0-9;]*m//g' | grep -vE '^[[:space:]█║╗╝╚╔╣╠▓▒░═╦╩╬\\/_|─-]*$' > "$RD/js_deep/mantra_findings.txt" || true
@@ -2287,7 +2320,7 @@ jobs:
             echo "⚠️ mantra not installed or no JS URLs present - skipping"
             : > "$RD/js_deep/mantra_findings.txt"
           fi
-          echo "✅ Mantra findings: $(wc -l < "$RD/js_deep/mantra_findings.txt" 2>/dev/null || echo 0)"
+          stage_result "$RD" js_deep/mantra
           # SI-2: canonicalize js_deep secret detectors → meta/secret_candidates.json (no Hunter)
           python3 scripts/si2_from_js_deep.py --results-dir "$RD" --out "$RD/meta/secret_candidates.json" || true
           if [ -f "$RD/meta/secret_candidates.json" ]; then
@@ -2334,7 +2367,9 @@ jobs:
 
           # --- Subzy (takeover second opinion on all_subs)
           : > "$RD/targeted/subzy_takeover.txt"
-          if command -v subzy >/dev/null 2>&1 && [ -s "$RD/subdomains/all_subs.txt" ]; then
+          _sz_rc=0
+          input_guard "$RD" early_scanners/subzy "$RD/subdomains/all_subs.txt" --output "$RD/targeted/subzy_takeover.txt" --unit subdomains || _sz_rc=$?
+          if [ "$_sz_rc" -eq 0 ] && command -v subzy >/dev/null 2>&1; then
             echo "🏚️ Subzy on all_subs (cycle = list complete)..."
             subzy run --targets "$RD/subdomains/all_subs.txt" --hide_fails --concurrency 20 \
               2>>"$RD/logs/subzy.log" | tee $RD/.tmp/subzy_raw.txt >/dev/null || true
@@ -2342,7 +2377,7 @@ jobs:
           else
             echo "ℹ️ Subzy skip — no all_subs or binary"
           fi
-          echo "✅ Subzy hits: $(wc -l < "$RD/targeted/subzy_takeover.txt" 2>/dev/null || echo 0)"
+          stage_result "$RD" early_scanners/subzy
 
           # --- Arjun (hidden params → PI / late dalfox feed)
           : > "$RD/targeted/arjun_params.txt"
@@ -2351,7 +2386,9 @@ jobs:
             2>>"$RD/logs/arjun.log" || true
           [ -s "$ARJUN_INPUT" ] || ARJUN_INPUT="$RD/live/hostname_targets.txt"
           [ -s "$ARJUN_INPUT" ] || ARJUN_INPUT="$RD/live/expensive_targets.txt"
-          if command -v arjun >/dev/null 2>&1 && [ -s "$ARJUN_INPUT" ]; then
+          _aj_rc=0
+          input_guard "$RD" early_scanners/arjun "$ARJUN_INPUT" --output "$RD/targeted/arjun_params.txt" --unit hosts || _aj_rc=$?
+          if [ "$_aj_rc" -eq 0 ] && command -v arjun >/dev/null 2>&1; then
             ARJUN_LIST=$RD/.tmp/arjun_targets.txt
             python3 scripts/filter_arjun_targets.py --src "$ARJUN_INPUT" --dst "$ARJUN_LIST" --cap 10 --target "${{ env.TARGET }}" \
               2>>"$RD/logs/arjun.log" || true
@@ -2379,8 +2416,13 @@ jobs:
               2>>"$RD/logs/passive_params.log" || true
           fi
           arjun_n=$(wc -l < "$RD/targeted/arjun_params.txt" 2>/dev/null | tr -d ' ' || echo 0)
-          echo "✅ Arjun hidden parameters: ${arjun_n:-0}"
-          echo "{\"phase\":\"arjun\",\"status\":\"OK\",\"detail\":\"params=${arjun_n:-0}\"}" > "$RD/meta/phases/arjun.json" || { rc=$?; echo "phase arjun/write exit $rc" >> "$RD/logs/phase_failures.txt"; exit $rc; }
+          _aj_line=$(stage_result "$RD" early_scanners/arjun)
+          echo "$_aj_line"
+          if [ "$_aj_rc" -eq 0 ]; then
+            echo "{\"phase\":\"arjun\",\"status\":\"OK\",\"detail\":\"params=${arjun_n:-0}\"}" > "$RD/meta/phases/arjun.json" || { rc=$?; echo "phase arjun/write exit $rc" >> "$RD/logs/phase_failures.txt"; exit $rc; }
+          else
+            echo "{\"phase\":\"arjun\",\"status\":\"NOT_RUN\",\"detail\":\"${_aj_line#*: }\"}" > "$RD/meta/phases/arjun.json" || { rc=$?; echo "phase arjun/write exit $rc" >> "$RD/logs/phase_failures.txt"; exit $rc; }
+          fi
           # Placeholder files so late step / health never miss paths
           : >> "$RD/targeted/dalfox_xss.txt"
           : >> "$RD/targeted/corsy_findings.txt"
@@ -2610,7 +2652,9 @@ jobs:
           : > "$RD/source_maps/analysis/found.txt"
           : > "$RD/source_maps/analysis/endpoints.txt"
           : > "$RD/source_maps/analysis/secrets.txt"
-          if [ -s "$RD/js/files.txt" ]; then
+          _sm_rc=0
+          input_guard "$RD" source_maps "$RD/js/files.txt" --output "$RD/source_maps/analysis/found.txt" --unit "JS URLs" || _sm_rc=$?
+          if [ "$_sm_rc" -eq 0 ]; then
             while IFS= read -r jsurl; do
               [ -z "$jsurl" ] && continue
               mapurl="${jsurl}.map"
@@ -2629,7 +2673,7 @@ jobs:
               fi
             done < "$RD/js/files.txt"
             sort -u -o "$RD/source_maps/analysis/endpoints.txt" "$RD/source_maps/analysis/endpoints.txt" 2>/dev/null || true
-            echo "✅ Source maps: $(wc -l < "$RD/source_maps/analysis/found.txt" 2>/dev/null || echo 0)"
+            stage_result "$RD" source_maps
             echo "✅ Endpoints from maps: $(wc -l < "$RD/source_maps/analysis/endpoints.txt" 2>/dev/null || echo 0)"
             echo "✅ Secrets from maps (analysis): $(wc -l < "$RD/source_maps/analysis/secrets.txt" 2>/dev/null || echo 0)"
             # Merge without wiping prior derived writers
@@ -2640,6 +2684,8 @@ jobs:
             sort -u -o "$RD/source_maps/found.txt" "$RD/source_maps/found.txt" 2>/dev/null || true
             sort -u -o "$RD/source_maps/endpoints.txt" "$RD/source_maps/endpoints.txt" 2>/dev/null || true
             sort -u -o "$RD/source_maps/secrets.txt" "$RD/source_maps/secrets.txt" 2>/dev/null || true
+          else
+            stage_result "$RD" source_maps
           fi
 
           phase_statement "$RD" "source_maps" "found=$(wc -l <"$RD/source_maps/analysis/found.txt" 2>/dev/null || echo 0) endpoints=$(wc -l < "$RD/source_maps/analysis/endpoints.txt" 2>/dev/null || echo 0)"
