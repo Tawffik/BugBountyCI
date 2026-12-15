@@ -430,21 +430,66 @@ jobs:
             phase_require_statement "$RD" "provision_scope" ""
             exit 1
           fi
+          # published_scope.yaml is GENERATED from the authority, not carried as a second document.
+          #
+          # Until 2026-12-15 there were two scope files and a run could be admitted by one and refused by the
+          # other: the target gate and scope_guard read authoritative_scope.yaml, the recon stage read
+          # published_scope.yaml, and on the Doctolib run the second one carried no row for the programme at
+          # all. All 50 discovered hosts were refused "not named in the programme's published scope", the
+          # stage exited 1, and 76 steps never ran. Two files that can disagree will disagree, so this step
+          # derives the published file from the authority and never reads a hand-maintained copy.
+          pub_gen="python3 scripts/published_scope_from_authority.py"
+          if [[ -n "${{ inputs.programme }}" ]]; then
+            if ! $pub_gen --out "$BB_SCOPE_DATA/published_scope.yaml" --require-programme "${{ inputs.programme }}"; then
+              echo "::error::the authority yields no in_scope row for '${{ inputs.programme }}', so the recon stage would refuse every host it discovers. Refusing before any request."
+              phase_statement "$RD" "provision_scope" "no published row for ${{ inputs.programme }}"
+              phase_require_statement "$RD" "provision_scope" ""
+              exit 1
+            fi
+          else
+            if ! $pub_gen --out "$BB_SCOPE_DATA/published_scope.yaml"; then
+              echo "::error::could not derive published_scope.yaml from the authority."
+              phase_statement "$RD" "provision_scope" "could not derive the published scope from the authority"
+              phase_require_statement "$RD" "provision_scope" ""
+              exit 1
+            fi
+          fi
+          if ! grep -q '^hosts:' "$BB_SCOPE_DATA/published_scope.yaml"; then
+            echo "::error::the derived published scope carries no hosts: key, which is the schema recon_stage reads."
+            phase_statement "$RD" "provision_scope" "the derived published scope has no hosts: key"
+            phase_require_statement "$RD" "provision_scope" ""
+            exit 1
+          fi
+          # The secret is a cross-check now, not a source. If it disagrees with the authority, the run stops:
+          # a secret carrying a different document in a different schema is how the 49 `- asset:` rows went
+          # unnoticed against the 6 `- host:` rows in the repository.
           if [[ -n "${BB_PUBLISHED_SCOPE_B64:-}" ]]; then
-            if ! printf '%s' "$BB_PUBLISHED_SCOPE_B64" | base64 -d > "$BB_SCOPE_DATA/published_scope.yaml" 2>/tmp/pub-decode.err; then
+            if ! printf '%s' "$BB_PUBLISHED_SCOPE_B64" | base64 -d > /tmp/published-from-secret.yaml 2>/tmp/pub-decode.err; then
               echo "::error::could not decode BB_PUBLISHED_SCOPE_B64: $(cat /tmp/pub-decode.err)"
               phase_statement "$RD" "provision_scope" "the published scope secret did not decode"
               phase_require_statement "$RD" "provision_scope" ""
               exit 1
             fi
-            if ! grep -q '^hosts:' "$BB_SCOPE_DATA/published_scope.yaml"; then
-              echo "::error::the decoded published scope carries no hosts: key."
-              phase_statement "$RD" "provision_scope" "the decoded published scope has no hosts: key"
+            # Same 48 KB secret cap that the authority hit: the derived file is 42,774 bytes raw and 57,032
+            # base64, so the secret carries gzip+base64. A plain value still decodes; the gzip test decides.
+            if gzip -t /tmp/published-from-secret.yaml 2>/dev/null; then
+              if ! gunzip -c /tmp/published-from-secret.yaml > /tmp/published-from-secret.unpacked 2>/tmp/pub-gunzip.err; then
+                echo "::error::the published scope secret decoded but would not gunzip: $(cat /tmp/pub-gunzip.err)"
+                phase_statement "$RD" "provision_scope" "the published scope secret would not gunzip"
+                phase_require_statement "$RD" "provision_scope" ""
+                exit 1
+              fi
+              mv /tmp/published-from-secret.unpacked /tmp/published-from-secret.yaml
+            fi
+            if ! $pub_gen --check /tmp/published-from-secret.yaml; then
+              echo "::error::BB_PUBLISHED_SCOPE_B64 does not match the authority. Re-provision it from scripts/published_scope_from_authority.py; refusing to run against two different scope documents."
+              phase_statement "$RD" "provision_scope" "the published scope secret disagrees with the authority"
               phase_require_statement "$RD" "provision_scope" ""
               exit 1
             fi
+            echo "published scope: derived from the authority, and the secret matches it"
           else
-            echo "::warning::BB_PUBLISHED_SCOPE_B64 is empty: the programme's own published scope is not provisioned, so the deny list and the recon stage's scope rows will be missing."
+            echo "::warning::BB_PUBLISHED_SCOPE_B64 is empty: the published scope is derived from the authority only, so there is no cross-check against the copy the estate holds."
           fi
           phase_statement "$RD" "provision_scope" "authority patterns=$(grep -c 'pattern:' "$BB_SCOPE_DATA/authoritative_scope.yaml" || true) published_rows=$(grep -c '^  - asset:' "$BB_SCOPE_DATA/published_scope.yaml" 2>/dev/null || echo 0) dir=$BB_SCOPE_DATA"
           phase_require_statement "$RD" "provision_scope" "the step ended without stating its result"
