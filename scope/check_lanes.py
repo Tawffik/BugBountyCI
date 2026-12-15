@@ -14,7 +14,7 @@ Rules match ScopeGuard: excluded beats allowed, no implicit wildcards.
 A wildcard in a lane (*.x.com) passes only if that exact pattern is in scope (no widening).
 Exit 0 all allowed, 1 violations, 2 bad input.
 """
-import argparse, fnmatch, glob, os, re, sys
+import argparse, fnmatch, glob, json, os, re, sys
 import yaml
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -142,6 +142,100 @@ def allowed(entry, allow, deny):
     return any(fnmatch.fnmatch(e, p) for p in allow)
 
 
+_PROGRAMS_CACHE = {}
+
+
+def _programs(path):
+    """The authority's programs, parsed once per (path, mtime): a lane checks hundreds of hosts."""
+    try:
+        key = (path, os.path.getmtime(path))
+    except OSError:
+        return []
+    if key not in _PROGRAMS_CACHE:
+        try:
+            _PROGRAMS_CACHE[key] = yaml.safe_load(open(path, encoding="utf-8")).get("programs") or []
+        except (OSError, yaml.YAMLError):
+            _PROGRAMS_CACHE[key] = []
+    return _PROGRAMS_CACHE[key]
+
+
+def explain(host, allow, deny, path=DEFAULT):
+    """Why a host is refused, and the hosts that would pass.
+
+    "not in authoritative_scope.yaml" is true and it is useless to the next lane: a wildcard does
+    not cover its own apex, a subdomain is not covered by an apex, and a programme the authority
+    carries may simply not be approved. Each has a different next step, so the refusal names which
+    one it is, the pattern responsible, and the hosts the programme's own record already names that
+    would pass. Nothing here widens: it says which door is open, it does not open one.
+    """
+    path = path or default_path()
+    e = host.strip().lower().rstrip(".")
+    out = {"host": e, "kind": None, "reason": "", "pattern": None, "programme": None, "would_pass": []}
+    if not e:
+        out.update(kind="empty", reason="empty host")
+        return out
+    if allowed(e, allow, deny):
+        out.update(kind="allowed", reason="allowed by the authority")
+        return out
+    for p in deny:
+        if fnmatch.fnmatch(e, p):
+            out.update(kind="excluded", pattern=p,
+                       reason=f"named by the programme's own deny list ({p}), which beats the allow list")
+            return out
+    programs = _programs(path)
+    labels = e.split(".")
+    parents = [".".join(labels[i:]) for i in range(1, len(labels))]
+    if e in [p[2:] for p in allow if p.startswith("*.")]:
+        w = "*." + e
+        owners = [p for p in programs if p.get("live")
+                  and any(x["pattern"].lower() == w for x in p.get("in_scope", []))]
+        cands = sorted({h.lower() for p in owners for h in (p.get("record_hosts") or [])
+                        if h.lower() != e and fnmatch.fnmatch(h.lower(), w) and allowed(h.lower(), allow, deny)})
+        out.update(kind="wildcard-apex", pattern=w, programme=(owners[0]["id"] if owners else None),
+                   reason=(f"the enabled pattern is the wildcard {w}, and a wildcard does not cover its own "
+                           f"apex {e} (no implicit wildcards)"),
+                   would_pass=cands)
+        if not cands:
+            missing = [p for p in owners if p.get("records_missing")]
+            if missing:
+                out["reason"] += ("; the programme's record is missing (records_missing: "
+                                  + ", ".join(missing[0]["records_missing"])
+                                  + "), so the gate can name no host to start from - read the record before probing")
+            else:
+                out["reason"] += ("; the record names no host that passes, so read the record before picking a "
+                                  f"subdomain - any subdomain of {e} matches the wildcard")
+        return out
+    for par in parents:
+        if par in allow:
+            out.update(kind="apex-only", pattern=par,
+                       reason=(f"only the apex {par} is enabled; the subdomain {e} is not covered, because no "
+                               f"wildcard is implicit"),
+                       would_pass=[par])
+            return out
+    for p in programs:
+        hosts = [h.lower() for h in (p.get("record_hosts") or [])]
+        if any(h == e or (h.startswith("*.") and fnmatch.fnmatch(e, h)) for h in hosts):
+            out.update(kind="not-approved", programme=p["id"],
+                       reason=(f"programme {p['id']} is in the authority as live: {bool(p.get('live'))} with "
+                               f"{len(p.get('in_scope') or [])} pattern(s) enabled; the record is not an approval"),
+                       would_pass=sorted({h for h in hosts
+                                          if any(fnmatch.fnmatch(h, x["pattern"].lower())
+                                                 for x in (p.get("in_scope") or []))
+                                          and allowed(h, allow, deny)}))
+            return out
+    out.update(kind="uncovered", reason="no programme in the authority names this host or a parent of it")
+    return out
+
+
+def describe(host, allow, deny, path=DEFAULT):
+    """One line a lane can act on: the kind of refusal, and the hosts that would pass."""
+    x = explain(host, allow, deny, path)
+    line = x["reason"]
+    if x["would_pass"]:
+        line += "; hosts that would pass: " + ", ".join(x["would_pass"])
+    return line
+
+
 def read_lane(spec):
     fmt, _, path = spec.partition(":")
     if fmt == "txt":
@@ -165,6 +259,8 @@ def main(argv=None):
     ap.add_argument("--host", action="append", default=[])
     ap.add_argument("--self-check", action="store_true")
     ap.add_argument("--rate", help="print JSON rate limit and required headers for HOST")
+    ap.add_argument("--explain", action="append", default=[],
+                    help="JSON: why HOST is refused, the pattern responsible, and the hosts that would pass")
     ap.add_argument("--provenance", action="store_true",
                     help="list hosts a programme's page calls in scope that the authority does not allow; "
                          "printed, never honoured")
@@ -178,7 +274,6 @@ def main(argv=None):
         if not errs:
             print("self-check ok")
     if a.rate:
-        import json
         print(json.dumps(limits_for(a.rate, a.scope)))
         return rc
     if a.provenance:
@@ -188,15 +283,17 @@ def main(argv=None):
         print(f"{len(rows)} host(s) named by provenance and not by the authority")
         return rc
     allow, deny = load(a.scope)
+    for h in a.explain:
+        print(json.dumps(explain(h, allow, deny, a.scope)))
     bad = 0
     for h in a.host:
         if not allowed(h, allow, deny):
-            print(f"DENY host {h}"); bad += 1
+            print(f"DENY host {h}: {describe(h, allow, deny, a.scope)}"); bad += 1
     for spec in a.lane:
         try:
             for h in read_lane(spec):
                 if not allowed(h, allow, deny):
-                    print(f"DENY lane {spec}: {h}"); bad += 1
+                    print(f"DENY lane {spec}: {h}: {describe(h, allow, deny, a.scope)}"); bad += 1
         except (OSError, yaml.YAMLError) as ex:
             print(f"ERROR reading {spec}: {ex}"); return 2
     if bad:
