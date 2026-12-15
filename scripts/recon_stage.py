@@ -188,6 +188,8 @@ def main(argv=None) -> int:
     ap.add_argument("--max-hosts", type=int, default=200, help="cap on hosts probed, recorded in coverage")
     ap.add_argument("--max-bundles", type=int, default=20,
                     help="cap on client bundles read, recorded in coverage")
+    ap.add_argument("--default-rps", type=float, default=1.0,
+                    help="pacing used when the scope record carries no rate limit (default 1/s)")
     ap.add_argument("--note", action="append", default=[],
                     help="a caveat to record in coverage, repeatable (e.g. an oracle not to be trusted)")
     ap.add_argument("--date", default=None, help="date stamped on the artefacts (default: today)")
@@ -291,6 +293,13 @@ def main(argv=None) -> int:
                 rps = row[1].get("rate_limit_rps")
                 if isinstance(rps, (int, float)) and rps:
                     rate = min(rate, rps) if rate else rps
+            if rate is None:
+                # An empty field is not "no limit": the stage paces at a conservative default and says so,
+                # because a probe that runs unpaced because nothing was recorded is the defect scope_guard exists for.
+                rate = args.default_rps
+                coverage["notes"].append(
+                    f"no rate limit is recorded for this programme; the stage paced at {rate} request(s) "
+                    f"per second by default rather than running unpaced")
             cmd = [PROBE[1], "-silent", "-json", "-l", list_path, "-status-code", "-content-type"]
             if rate:
                 cmd += ["-rate-limit", str(int(rate))]
