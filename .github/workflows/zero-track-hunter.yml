@@ -107,6 +107,9 @@ on:
       DISCORD_WEBHOOK:
         description: "Discord webhook URL"
         required: false
+      BB_PUBLISHED_SCOPE_B64:
+        description: "The programme's published scope record, base64-encoded. Data, not source: it is a secret because it names live programmes and must never be in this tree, in the history or in an artifact. Decoded to $BB_SCOPE_DATA/published_scope.yaml by the recon step."
+        required: false
       ANTHROPIC_API_KEY:
         description: "API key for Anthropic (Claude)"
         required: false
@@ -206,6 +209,10 @@ env:
   # The recon stage the owner asked for: the tools run, the files S2 and S3 ask for are written, and the
   # run records what it could not cover. Off by default; the switch is reachable from a dispatch.
   BB_RECON_STAGE:     ${{ github.event.inputs.bb_recon_stage || 'false' }}
+  # The published scope record is data, so it is a secret and never a file in this tree: base64 in this
+  # secret, decoded into the data directory by the recon step. A repository cannot hold it and an artifact
+  # must not carry it; a secret is not in the tree, not in the history, and readable by the step that needs it.
+  BB_PUBLISHED_SCOPE_B64: ${{ secrets.BB_PUBLISHED_SCOPE_B64 || '' }}
   HUNTING_MODE:       ${{ github.event.inputs.hunting_mode || 'normal' }}
   TIMESTAMP:          ${{ github.run_id }}-${{ github.run_number }}
   DISCORD_WEBHOOK:    ${{ secrets.DISCORD_WEBHOOK || '' }}
@@ -489,6 +496,36 @@ jobs:
           . scripts/pipeline_lib.sh
           RD="results/${{ env.TIMESTAMP }}"
           phase_begin "$RD" "recon_stage"
+
+          # Provision the published scope record before anything runs. It is a secret because it is data:
+          # it names live programmes and must not be in this tree, in the history, or in an artifact.
+          if [[ -z "${BB_PUBLISHED_SCOPE_B64:-}" ]]; then
+            echo "::error::BB_PUBLISHED_SCOPE_B64 is empty. The published scope record is a secret; without it the stage would run against an empty scope, refuse every host, and write a coverage file that reads like a completed run."
+            phase_statement "$RD" "recon_stage" "BB_PUBLISHED_SCOPE_B64 is empty: refusing to run against an empty scope"
+            phase_require_statement "$RD" "recon_stage" ""
+            exit 1
+          fi
+          if [[ -z "${BB_SCOPE_DATA:-}" ]]; then
+            echo "::error::BB_SCOPE_DATA is unset; there is nowhere to put the decoded scope record."
+            phase_statement "$RD" "recon_stage" "BB_SCOPE_DATA is unset"
+            phase_require_statement "$RD" "recon_stage" ""
+            exit 1
+          fi
+          mkdir -p "$BB_SCOPE_DATA"
+          if ! printf '%s' "$BB_PUBLISHED_SCOPE_B64" | base64 -d > "$BB_SCOPE_DATA/published_scope.yaml" 2>/tmp/scope-decode.err; then
+            echo "::error::could not decode BB_PUBLISHED_SCOPE_B64: $(cat /tmp/scope-decode.err)"
+            phase_statement "$RD" "recon_stage" "the scope secret did not decode: refusing to run"
+            phase_require_statement "$RD" "recon_stage" ""
+            exit 1
+          fi
+          if ! grep -q '^hosts:' "$BB_SCOPE_DATA/published_scope.yaml"; then
+            echo "::error::the decoded published scope carries no hosts: key. An empty scope refuses every host and looks like a completed run, so this stops here."
+            phase_statement "$RD" "recon_stage" "the decoded scope has no hosts: key: refusing to run"
+            phase_require_statement "$RD" "recon_stage" ""
+            exit 1
+          fi
+          echo "published scope rows: $(grep -c '^  - asset:' "$BB_SCOPE_DATA/published_scope.yaml" || true)"
+
           python3 scripts/recon_stage.py --check-tools
           tools_rc=$?
           if [ "$tools_rc" -ne 0 ]; then

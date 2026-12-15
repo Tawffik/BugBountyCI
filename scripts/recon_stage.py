@@ -483,6 +483,12 @@ def _write_coverage_md(path: str, cov: dict, hosts_file: str, live_file: str, en
     lines += ["", "## What could not be searched, and why", ""]
     lines += rows(cov["not_searched"], ["source", "reason"]) if cov["not_searched"] else ["Nothing was skipped."]
     lines += ["", "## Hosts refused before anything was sent", ""]
+    unnamed = [r for r in cov["refusals"] if r.get("kind") == "unnamed"]
+    if unnamed:
+        lines += [f"**{len(unnamed)} host(s) were refused because the programme's published scope does not name "
+                  f"them**, and none of them was resolved: resolving is contact and the refusal comes first. They "
+                  f"are listed below with the source that found them, so a host we left on the table is visible "
+                  f"rather than silent.", ""]
     if cov["refusals"]:
         for r in cov["refusals"]:
             r["sources"] = ", ".join(r["sources"]) if isinstance(r["sources"], list) else r["sources"]

@@ -195,3 +195,33 @@ def test_a_client_bundle_is_read_hashed_dated_and_its_paths_become_rows(tmp_path
     cov = json.loads((tmp_path / "out" / "COVERAGE-2026-12-15.json").read_text())
     assert cov["bundles"] and len(cov["bundles"][0]["sha256"]) == 64
     assert cov["bundles"][0]["read_on"] == "2026-12-15"
+
+
+def test_unnamed_refusals_are_visible_in_the_coverage_page(tmp_path):
+    """A host refused for not being named has to be readable at a glance, not only as a table row."""
+    bindir, scopedir = build(tmp_path, overrides={"subfinder": "printf 'good.example\\nstranger.example\\n'"})
+    assert run(tmp_path, bindir, scopedir).returncode == 0
+    md = (tmp_path / "out" / "COVERAGE-2026-12-15.md").read_text()
+    assert "refused because the programme's published scope does not name them" in md
+    assert "stranger.example" in md
+    cov = json.loads((tmp_path / "out" / "COVERAGE-2026-12-15.json").read_text())
+    kinds = {x["host"]: x["kind"] for x in cov["refusals"]}
+    assert kinds.get("stranger.example") == "unnamed"
+
+
+def test_the_recon_step_provisions_the_scope_secret_and_stops_if_it_cannot():
+    """Scope data is a secret, not a file. An empty or undecodable scope must stop the step, not run empty."""
+    import yaml
+    wf = yaml.safe_load((REPO / ".github" / "workflows" / "zero-track-hunter.yml").read_text())
+    steps = wf["jobs"]["full_scan"]["steps"]
+    step = next(s for s in steps if s.get("id") == "s_recon_stage")
+    body = step["run"]
+    assert "BB_PUBLISHED_SCOPE_B64" in body
+    assert "base64 -d" in body and "published_scope.yaml" in body
+    assert "grep -q '^hosts:'" in body
+    # every guard has to run before the stage does
+    stage_at = body.index("recon_stage.py --domain")
+    for guard in ("BB_PUBLISHED_SCOPE_B64 is empty", "could not decode", "no hosts: key"):
+        assert body.index(guard) < stage_at, guard
+    # and the step is off unless a dispatch asks for it
+    assert step.get("if") == "${{ env.BB_RECON_STAGE == 'true' }}"
