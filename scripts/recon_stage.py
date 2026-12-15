@@ -159,6 +159,18 @@ def _phase_verdict(sources) -> tuple:
     return ("error" if bad else "ok"), (1 if bad else 0)
 
 
+def _host_key(value) -> str:
+    """The host part of whatever a tool called it: a bare name, a URL, a name with a port."""
+    v = str(value or "").strip().lower()
+    if not v:
+        return ""
+    v = re.sub(r"^[a-z][a-z0-9+.-]*://", "", v)
+    v = v.split("/")[0].split("?")[0]
+    if v.startswith("["):  # [::1]:8080
+        return v.split("]")[0].lstrip("[")
+    return v.rsplit(":", 1)[0] if v.count(":") == 1 else v
+
+
 def _pattern_matches(host: str, pattern: str) -> bool:
     """A programme's own pattern: an exact host, or one carrying `*` anywhere (Uber's `*.scaledsolutions*.uber.com`)."""
     p = (pattern or "").lower().strip().strip(".")
@@ -367,22 +379,38 @@ def main(argv=None) -> int:
                 cmd += ["-rate-limit", str(int(rate))]
             ok, stdout, stderr, code = run(cmd, timeout=args.tool_timeout)
             seen: dict[str, dict] = {}
+            raw_seen: list[str] = []
             for line in stdout.splitlines():
                 try:
                     obj = json.loads(line)
                 except json.JSONDecodeError:
                     continue
-                host = str(obj.get("host") or obj.get("input") or "").lower()
-                if host:
-                    seen[host] = obj
+                # httpx keys its JSON by the URL it was given, so an input of `a.example` comes back as
+                # `https://a.example/` and a bare-key lookup misses it. Two runs read that miss as "resolved,
+                # no HTTP answer" for every host (tiktok 71/71, doctolib 69/69) while the same tool answered
+                # 20-41 of them, and the stage then failed the run for having no live host. Normalise the key
+                # rather than trusting the shape of one field.
+                for field in ("host", "input", "url"):
+                    key = _host_key(obj.get(field))
+                    if key:
+                        seen[key] = obj
+                raw_seen.append(line[:300])
+            matched = [h for h in capped if _host_key(h) in seen]
+            if seen and not matched:
+                # A prober that answered and matched nothing is not a target with no live hosts: it is a
+                # parser that cannot read the answer. Say so where the coverage record will be read.
+                coverage["notes"].append(
+                    "httpx returned %d row(s) and none matched a host that was probed; the first row is %r. "
+                    "Read this as a parser defect, not as 'no host answered'." % (len(seen), (raw_seen[0] if raw_seen else "")))
             coverage["sources"].append({"stage": "S2", "source": "httpx",
                                         "command": " ".join(cmd),
-                                        "status": _status_for(code, ok, produced=len(seen),
-                                                              had_input=bool(capped)),
+                                        "status": ("unmatched" if (seen and not matched) else
+                                                   _status_for(code, ok, produced=len(seen), had_input=bool(capped))),
                                         "exit": code,
-                                        "count": len(seen), "stderr": (stderr or "").strip()[:400]})
+                                        "count": len(seen), "matched": len(matched),
+                                        "stderr": (stderr or "").strip()[:400]})
             for host in capped:
-                obj = seen.get(host)
+                obj = seen.get(_host_key(host))
                 if obj:
                     live_hosts.append(host)
                     fh.write(f"{host}\tlive\thttpx\t{obj.get('status_code', '')}\t"

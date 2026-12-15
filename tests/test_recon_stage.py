@@ -287,3 +287,35 @@ def test_a_tool_killed_at_its_cap_is_aborted_not_failed(tmp_path):
     assert gau["status"] == "aborted" and gau["exit"] == 124, gau
     assert "aborted_at_cap=1" in r.stdout
     assert r.returncode == 0, "an aborted source must not fail a stage that still wrote its artefacts"
+
+
+def test_an_httpx_answer_keyed_by_url_still_counts_as_live(tmp_path):
+    """httpx keys its JSON by the URL it was given, not the bare host.
+
+    On 2026-12-15 two real runs recorded every resolved host as "resolved, no HTTP answer" while httpx itself
+    had answered 20 (doctolib) and 41 (tiktok) of them: the parser looked the bare host up in a dict keyed by
+    `https://host/`, missed, and the stage failed the run for having no live host. The stage now normalises the
+    key, and when a prober answers and matches nothing it records that as a parser defect instead of a zero.
+    """
+    bindir, scopedir = build(tmp_path, overrides={
+        "httpx": "printf '{\"input\":\"https://good.example/\",\"status_code\":200,"
+                 "\"content_type\":\"text/html\",\"title\":\"ok\"}\\n'",
+    })
+    r = run(tmp_path, bindir, scopedir)
+    assert r.returncode == 0, r.stdout + r.stderr
+    live = (tmp_path / "out" / "S2-live-2026-12-15.tsv").read_text()
+    assert "good.example\tlive\thttpx\t200" in live, live
+    assert "no HTTP answer" not in live, live
+
+
+def test_a_prober_that_matches_nothing_is_recorded_as_a_parser_defect(tmp_path):
+    bindir, scopedir = build(tmp_path, overrides={
+        "httpx": "printf '{\"input\":\"https://something-else.example/\",\"status_code\":200}\\n'",
+    })
+    r = run(tmp_path, bindir, scopedir)
+    cov = json.loads((tmp_path / "out" / "COVERAGE-2026-12-15.json").read_text())
+    httpx = [s for s in cov["sources"] if s["source"] == "httpx"][0]
+    assert httpx["status"] == "unmatched", httpx
+    assert httpx["matched"] == 0
+    assert any("parser defect" in n for n in cov["notes"]), cov["notes"]
+    assert "resolved, no HTTP answer" in (tmp_path / "out" / "S2-live-2026-12-15.tsv").read_text()
