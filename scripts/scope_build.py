@@ -391,6 +391,35 @@ def drift_against_committed(doc, path=None):
     return out
 
 
+def widening_against(out_path, doc):
+    """Every (programme, host) a write would make live that the file on disk does not have live.
+
+    The drift check answers "does the authority match the records". It cannot answer "did this rebuild make
+    something live that was not live a minute ago", because both questions are about the same new file. On
+    2026-12-15 a rebuild took okx from 0 enabled patterns to 6 and bitwarden from 0 to 5 - inside a commit whose
+    stated purpose was a third programme - and no check in the estate looked at the difference between the
+    authority before the rebuild and after it. The eleven hosts were reverted by hand the same night.
+
+    So a write compares itself with what it is about to overwrite, and a host that appears for the first time is
+    a refusal rather than a line in a diff nobody reads. Narrowing is never refused: taking a host out of scope
+    is the direction that cannot hurt anyone.
+    """
+    import yaml
+    if not os.path.isfile(out_path):
+        return []
+    with open(out_path, encoding="utf-8") as fh:
+        old = yaml.safe_load(fh) or {}
+    before = {p.get("id"): {e.get("pattern") for e in (p.get("in_scope") or [])}
+              for p in old.get("programs") or []}
+    added = []
+    for prog in doc.get("programs") or []:
+        pid = prog.get("id")
+        now = {e.get("pattern") for e in (prog.get("in_scope") or [])}
+        for host in sorted(now - before.get(pid, set())):
+            added.append((pid, host))
+    return added
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--records", default=os.path.join(os.path.dirname(ROOT), "bounty-targets", "programmes"))
@@ -400,6 +429,9 @@ def main(argv=None):
     ap.add_argument("--migrate", action="store_true", help="write approvals.yaml from the current authority")
     ap.add_argument("--check", action="store_true", help="do not write; exit 1 on drift")
     ap.add_argument("--strict", action="store_true", help="with --check, also fail on an unverifiable record")
+    ap.add_argument("--accept-widening", action="append", default=[], metavar="PROGRAMME",
+                    help="name a programme whose new live hosts are a decision that was taken, not a side effect "
+                         "of the rebuild; the write is refused for every programme not named here")
     args = ap.parse_args(argv)
 
     if args.migrate:
@@ -452,6 +484,23 @@ def main(argv=None):
         if unverifiable:
             print("  unverifiable from record: %s" % ", ".join(unverifiable))
         return 0
+
+    widened = widening_against(args.out, doc)
+    accepted = set(args.accept_widening)
+    blocked = [(pid, host) for pid, host in widened if pid not in accepted]
+    if blocked:
+        print("\nREFUSED: this rebuild would make %d host(s) live that the authority on disk does not have live:"
+              % len(blocked))
+        for pid, host in blocked:
+            print("  - %s: %s" % (pid, host))
+        print("  A rebuild may not widen scope as a side effect. If the owner approved these hosts, record the "
+              "approval in approvals.yaml with a message id and name the programme here: "
+              "--accept-widening <id> (once per programme). Nothing was written.")
+        return 1
+    if widened:
+        print("\nwidening accepted on the command line for: %s"
+              % ", ".join("%s (%d host(s))" % (pid, sum(1 for p, _ in widened if p == pid))
+                          for pid in sorted(accepted & {p for p, _ in widened})))
 
     with open(args.out, "w", encoding="utf-8") as fh:
         fh.write(text)

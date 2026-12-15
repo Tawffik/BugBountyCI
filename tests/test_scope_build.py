@@ -247,3 +247,47 @@ def test_the_authority_carries_no_path_from_the_box_that_built_it():
     for prog in doc["programs"]:
         for detail in (prog.get("record_detail") or {}).values():
             assert not detail["path"].startswith("/"), "%s: absolute path in the authority" % prog["id"]
+
+
+# The rebuild may not widen scope as a side effect. 2026-12-15: a rebuild whose stated purpose was one programme
+# took okx from 0 enabled patterns to 6 and bitwarden from 0 to 5, and nothing compared the authority before the
+# write with the authority after it. These three cases are that defect in both directions.
+
+def _write_authority(path, hosts):
+    doc = {"generated": {"by": "test"}, "programs": [
+        {"id": "demo", "approved": True, "live": True, "status": "approved",
+         "in_scope": [{"pattern": h, "note": ""} for h in hosts]}]}
+    path.write_text(yaml.safe_dump(doc, sort_keys=False), encoding="utf-8")
+    return path
+
+
+@needs_data
+def test_a_rebuild_that_widens_is_refused_and_writes_nothing(tmp_path):
+    approvals, records = _fixture(tmp_path, "demo.example")
+    out = _write_authority(tmp_path / "authoritative_scope.yaml", [])
+    before = out.read_text(encoding="utf-8")
+    rc = scope_build.main(["--approvals", str(approvals), "--records", str(records),
+                           "--records-ref", "test", "--out", str(out)])
+    assert rc == 1, "a rebuild that makes a host live for the first time must refuse"
+    assert out.read_text(encoding="utf-8") == before, "the refusal must write nothing"
+
+
+@needs_data
+def test_the_same_widening_is_written_when_the_programme_is_named(tmp_path):
+    approvals, records = _fixture(tmp_path, "demo.example")
+    out = _write_authority(tmp_path / "authoritative_scope.yaml", [])
+    rc = scope_build.main(["--approvals", str(approvals), "--records", str(records),
+                           "--records-ref", "test", "--out", str(out),
+                           "--accept-widening", "demo"])
+    assert rc == 0, "a named decision is written"
+    doc = yaml.safe_load(out.read_text(encoding="utf-8"))
+    assert [e["pattern"] for e in doc["programs"][0]["in_scope"]] == ["demo.example"]
+
+
+@needs_data
+def test_a_rebuild_that_narrows_is_not_refused(tmp_path):
+    approvals, records = _fixture(tmp_path, "demo.example")
+    out = _write_authority(tmp_path / "authoritative_scope.yaml", ["demo.example", "gone.example"])
+    rc = scope_build.main(["--approvals", str(approvals), "--records", str(records),
+                           "--records-ref", "test", "--out", str(out)])
+    assert rc == 0, "taking a host out of scope cannot hurt anyone and must not be refused"
