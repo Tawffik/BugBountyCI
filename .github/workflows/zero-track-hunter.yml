@@ -150,12 +150,12 @@ permissions:
 concurrency:
   # Serialize runs per target. Never cancel an in-flight scan (it may have spent
   # 1-4 hours and is writing evidence). A second dispatch queues instead.
-  group: zero-track-${{ inputs.target || github.ref }}
+  group: zero-track-${{ github.event.inputs.target || github.ref }}
   cancel-in-progress: false
 
 env:
-  TARGET:             ${{ inputs.target }}
-  HUNTING_MODE:       ${{ inputs.hunting_mode || 'normal' }}
+  TARGET:             ${{ github.event.inputs.target }}
+  HUNTING_MODE:       ${{ github.event.inputs.hunting_mode || 'normal' }}
   TIMESTAMP:          ${{ github.run_id }}-${{ github.run_number }}
   DISCORD_WEBHOOK:    ${{ secrets.DISCORD_WEBHOOK || '' }}
   ANTHROPIC_API_KEY:  ${{ secrets.ANTHROPIC_API_KEY || '' }}
@@ -218,9 +218,9 @@ env:
   # Tor proxy is handled by proxychains4 (explicit prefix) for Go tools/curl,
   # and pysocks monkey-patch for Python urllib inside each AI Agent phase.
 
-  ENABLE_WAF_BYPASS:  ${{ inputs.enable_waf_bypass || 'false' }}
-  ENABLE_GIT_EXPOSURE: ${{ inputs.enable_git_exposure || 'true' }}
-  ENABLE_SOURCE_MAPS:  ${{ inputs.enable_source_maps || 'true' }}
+  ENABLE_WAF_BYPASS:  ${{ github.event.inputs.enable_waf_bypass || 'false' }}
+  ENABLE_GIT_EXPOSURE: ${{ github.event.inputs.enable_git_exposure || 'true' }}
+  ENABLE_SOURCE_MAPS:  ${{ github.event.inputs.enable_source_maps || 'true' }}
   # Network policy (sengi / self-hosted): DIRECT is primary. Tor is optional fallback
   # only when a step sets USE_TOR and DIRECT failed — never Tor-first on this runner.
   # Values: direct | direct_then_tor
@@ -233,11 +233,11 @@ defaults:
 
 jobs:
   full_scan:
-    name: "🛡️ Full Autonomous Scan - ${{ inputs.target }}"
+    name: "🛡️ Full Autonomous Scan - ${{ github.event.inputs.target }}"
     # TEMP interim: Sengi free minutes exhausted — ubuntu-latest (public free).
     # Sengi (3k free min/mo) when GitHub App connected; else pick ubuntu-latest in workflow_dispatch.
     # Jobs with sengi label stay QUEUED forever if App is not installed on this repo.
-    runs-on: ${{ inputs.runner_label || 'ubuntu-latest' }}
+    runs-on: ${{ github.event.inputs.runner_label || 'ubuntu-latest' }}
     timeout-minutes: 360  # job ceiling only; phase completion is budget/cap driven, not step clocks
     # Step timeout-minutes are SAFETY CEILINGS only. Real stop conditions are:
     #   budgets/caps (archive/derived/wayback), fuel queues, max endpoints, tool exit.
