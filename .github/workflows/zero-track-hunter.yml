@@ -51,6 +51,11 @@ on:
         required: false
         type: boolean
         default: false
+      programme:
+        description: "The programme this run works, named. A non-lab run that cannot say whose written scope it is using is refused before any request, and the handoff records the answer instead of sending an empty program."
+        required: false
+        default: ""
+        type: string
       bb_recon_stage:
         description: "Run the recon stage (scripts/recon_stage.py): the nine tools, the scope refusal before any request, the S2 and S3 artefacts and the coverage record. Off by default, because it reaches the target and it stops by name if a tool is missing."
         required: false
@@ -443,6 +448,11 @@ jobs:
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" "scope_verify"
           set -euo pipefail
+          # The authorisation basis, before any request: run 49587074035's handoff carries authorization UNKNOWN and
+          # program "" beside a pinned scope hash, so it could say what its scope was and not on what authority.
+          auth_scope="${BB_SCOPE_DATA:-}/published_scope.yaml"
+          [ -s "$auth_scope" ] || auth_scope="scope.txt"
+          python3 scripts/authorization_basis.py --scope-file "$auth_scope" --program "${{ inputs.programme }}" --authorized
           target="$(echo "${TARGET_INPUT}" | xargs)"
           target="${target%/}"
           # --- lab mode: an explicit fixture path for a local, known-vulnerable target -----------
@@ -6000,7 +6010,7 @@ jobs:
           mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" "export_handoff"
-          python3 scripts/export_agent_handoff.py             --results "results/${TIMESTAMP}"             --target "${TARGET}"             --out "agent-handoff/${TARGET}"             --scope-file scope.txt             --run-url "$RUN_URL"             || echo "⚠️ handoff export skipped/failed"
+          python3 scripts/export_agent_handoff.py             --results "results/${TIMESTAMP}"             --target "${TARGET}"             --out "agent-handoff/${TARGET}"             --scope-file scope.txt             --program "${{ inputs.programme }}"             --authorized             --run-url "$RUN_URL"             || echo "⚠️ handoff export skipped/failed"
           # One row per run, counts only. The artifact carries the detail and expires in five days;
           # this row is what survives it. No host, no URL, no lead title, no evidence body.
           if [ -d "agent-handoff/${TARGET}" ]; then
