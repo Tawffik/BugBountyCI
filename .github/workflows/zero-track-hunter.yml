@@ -1356,7 +1356,10 @@ jobs:
           except Exception as e:
               os.makedirs(os.path.join(rd, "logs"), exist_ok=True)
               open(os.path.join(rd, "logs", "bgpview.log"), "w").write("BGPView lookup failed: %s" % e)
-          open("$RD/.tmp/bgpview_cidrs.txt", "w").write("\n".join(prefixes))
+          # A quoted heredoc ('PYEOF') never expands "$RD" - the shell hands the
+          # Python the literal characters, and the write failed with
+          # FileNotFoundError on run 49539146847, taking the whole ASN step with it.
+          open(os.path.join(rd, ".tmp", "bgpview_cidrs.txt"), "w").write("\n".join(prefixes))
           print("BGPView: %d CIDR(s)" % len(prefixes) if prefixes else "BGPView: no usable data")
           PYEOF
               if [ -s $RD/.tmp/bgpview_cidrs.txt ]; then
@@ -1373,6 +1376,9 @@ jobs:
               reason="asnmap failed to install this run - check the tool-install log."
             fi
             echo "$reason" > "$RD/meta/asn_skipped_reason.txt"
+            # UNCONFIGURED, not zero. A missing key is not a target with no ASN, and the
+            # row that prints 0 for it cannot be told apart from a clean result.
+            write_phase_not_configured "$RD" "asn_discovery" "PDCP_API_KEY not set (asnmap needs a free ProjectDiscovery Cloud key)" || true
             echo "ℹ️ $reason"
             echo "   Falling back to BGPView's free public API (keyless, no signup needed) for basic coverage..."
             python3 << 'PYEOF'
@@ -1406,7 +1412,8 @@ jobs:
               with open(os.path.join(rd, "logs", "bgpview.log"), "w") as f:
                   f.write(f"BGPView lookup failed: {e}")
 
-          with open("$RD/.tmp/bgpview_cidrs.txt", "w") as f:
+          # Same quoted-heredoc trap as above: build the path in Python.
+          with open(os.path.join(rd, ".tmp", "bgpview_cidrs.txt"), "w") as f:
               f.write("\n".join(prefixes))
           print(f"BGPView: {len(prefixes)} CIDR range(s) found" if prefixes else "BGPView: no usable data")
           PYEOF

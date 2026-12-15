@@ -11,8 +11,14 @@ each one a fact the pipeline can verify about itself:
      cannot claim "every core tool invocation exited 0".
   3. every critical phase wrote its status file, and none says ERROR/PARTIAL.
   4. the pipeline health verdict is not BROKEN.
+  5. every stage's DECLARED outputs are on disk at the end of the run, and no
+     stage reads a file that no earlier stage writes. This is the general form of
+     the `urls/all.txt` defect on run 49539146847: the file was declared, it had
+     661 URLs at collection (the stage's own phase record says `urls=661`), and it
+     was 0 bytes when the report read it. Nothing compared the declaration with
+     the disk. scripts/stage_io.py does, against docs/STAGE_IO_CONTRACT.json.
 
-Exit 0 only when all four hold. Exit 1 prints one `::error::` per reason.
+Exit 0 only when all five hold. Exit 1 prints one `::error::` per reason.
 
   python3 scripts/phase_gate.py --results-dir results/123-4 \
       --steps /tmp/steps.json --allowlist .github/phase_gate_allowlist.txt
@@ -152,11 +158,42 @@ def bounded_call_report(rd: Path) -> tuple[list[str], str]:
     return warnings, line
 
 
+def stage_io_errors(rd: Path, contract: str | None) -> list[str]:
+    """Check 5: what each stage declares against what is on disk.
+
+    A missing contract is itself a failure: without it the declared IO of every
+    stage is unchecked, and "unchecked" has to be louder than "checked and clean".
+    """
+    if not contract:
+        # Opt-in on purpose. A caller that does not pass a contract (a fault-injection
+        # replay, a script that only wants the phase checks) is not failed for it; the
+        # workflow always passes one, so a run always has check 5. A contract that is
+        # named but missing IS a failure: that is a broken wiring, not a choice.
+        return []
+    cpath = Path(contract)
+    if not cpath.exists():
+        return [f"stage_io: contract {contract} does not exist - no stage's declared outputs "
+                f"were compared with the disk"]
+    try:
+        data = json.loads(cpath.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        return [f"stage_io: contract {contract} is unreadable ({exc})"]
+    try:
+        from stage_io import check_stage_io
+    except Exception as exc:  # pragma: no cover - import is local to the repo
+        return [f"stage_io: checker unavailable ({exc})"]
+    failures, _warnings, _summary = check_stage_io(rd, data)
+    return [f"stage_io: {f}" for f in failures]
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Fail the run when a stage did not report.")
     ap.add_argument("--results-dir", required=True)
     ap.add_argument("--steps", help="JSON of the GitHub steps context (toJSON(steps))")
     ap.add_argument("--allowlist", help="one step id per line; failures are advisory")
+    ap.add_argument("--stage-io-contract", default="docs/STAGE_IO_CONTRACT.json",
+                    help="declared stage inputs/outputs to compare against the results tree "
+                         "(the workflow passes docs/STAGE_IO_CONTRACT.json)")
     a = ap.parse_args(argv)
 
     rd = Path(a.results_dir)
@@ -164,7 +201,8 @@ def main(argv: list[str] | None = None) -> int:
     errors = (step_errors(a.steps, allow)
               + failure_log_errors(rd)
               + phase_integrity_errors(rd)
-              + health_errors(rd))
+              + health_errors(rd)
+              + stage_io_errors(rd, a.stage_io_contract))
 
     warnings, bounded_line = bounded_call_report(rd)
     print(bounded_line)
@@ -182,7 +220,7 @@ def main(argv: list[str] | None = None) -> int:
 
     if not errors:
         print("phase failure gate: every step outcome clean, every critical phase "
-              "reported, health not BROKEN")
+              "reported, health not BROKEN, every declared stage output on disk")
         return 0
     print("::error::this run did not measure what it reports:")
     for err in errors:

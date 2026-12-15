@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 from pathlib import Path
 
 
@@ -25,11 +26,20 @@ def main() -> int:
     if sp.is_file():
         src = sp.read_text(encoding="utf-8", errors="replace").strip()
     status = "ok" if (cidrs or ips) else "empty"
+    detail_extra = ""
+    # A stage that never had its key is not a stage that looked and found nothing.
+    # `not_configured` is the state the health table and the funnel row inherit, so
+    # the row prints UNCONFIGURED instead of a 0 that reads as a clean result.
+    rp = rd / "meta" / "asn_skipped_reason.txt"
+    reason = rp.read_text(encoding="utf-8", errors="replace").strip() if rp.is_file() else ""
+    if not (cidrs or ips) and ("PDCP_API_KEY not set" in reason or not reason and not os.environ.get("PDCP_API_KEY")):
+        status = "not_configured"
+        detail_extra = " - PDCP_API_KEY not set (asnmap needs a free ProjectDiscovery Cloud key)"
     phase = {
         "schema": "bugbountyci.phase.v1",
         "phase": "asn_discovery",
         "status": status,
-        "detail": f"cidrs={cidrs} asn_ips={ips} source={src or 'none'}",
+        "detail": f"cidrs={cidrs} asn_ips={ips} source={src or 'none'}{detail_extra}",
         "counts": {"asn_cidrs": cidrs, "asn_ips": ips},
         "note": (
             "Full ASN/CIDR inventory is retained here. Live host and port "

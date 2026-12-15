@@ -282,22 +282,44 @@ sort -u -o "$RD/urls/wayback_js.txt" "$RD/urls/wayback_js.txt" 2>/dev/null || tr
 echo "ℹ️ CDX JS URLs: $(wc -l < "$RD/urls/wayback_js.txt" 2>/dev/null || echo 0)"
 
 # --- AlienVault OTX (always, additive — not only when wayback empty) ---
+# OTX keeps a SEPARATE indicator namespace per type: asking /indicators/domain/
+# for 127.0.0.1 can only ever answer "no data", which is indistinguishable from a
+# target OTX has never seen. On run 49539146847 the stage printed 0 for that reason.
+# The indicator type is chosen from the target, and the HTTP status is recorded so a
+# refused request is not reported as an empty source.
 echo "🔍 AlienVault OTX URL list..."
 : > "$RD/urls/otx.txt"
-curl -sL --max-time 35 \
-  "https://otx.alienvault.com/api/v1/indicators/domain/$TARGET/url_list?limit=500" \
-  2>>"$RD/logs/urlscan.log" | jq -r '.url_list[]?.url // empty' 2>/dev/null \
+mkdir -p "$RD/logs"
+OTX_INDICATOR="domain"
+case "$TARGET" in
+  *:*) OTX_INDICATOR="IPv6" ;;
+  *[0-9].[0-9]*)
+    if printf '%s' "$TARGET" | grep -Eq '^[0-9]{1,3}(\.[0-9]{1,3}){3}$'; then OTX_INDICATOR="IPv4"; fi
+    ;;
+esac
+OTX_HTTP=$(curl -sL --max-time 35 -o "$RD/.tmp/otx_response.json" -w '%{http_code}' \
+  "https://otx.alienvault.com/api/v1/indicators/${OTX_INDICATOR}/$TARGET/url_list?limit=500" \
+  2>>"$RD/logs/otx.log" || echo 000)
+jq -r '.url_list[]?.url // empty' "$RD/.tmp/otx_response.json" 2>/dev/null \
   | grep -Eo 'https?://[^[:space:]"]+' | sort -u > "$RD/urls/otx.txt" || true
-echo "ℹ️ OTX URLs: $(wc -l < "$RD/urls/otx.txt" 2>/dev/null || echo 0)"
+echo "otx indicator=${OTX_INDICATOR} http=${OTX_HTTP:-000} urls=$(wc -l < "$RD/urls/otx.txt" 2>/dev/null || echo 0)" >> "$RD/logs/otx.log"
+echo "ℹ️ OTX URLs (${OTX_INDICATOR}, http=${OTX_HTTP:-000}): $(wc -l < "$RD/urls/otx.txt" 2>/dev/null || echo 0)"
 
 # --- HTML page scrape: extract script/link/src/href from interesting hosts ---
 # Gap: JS list was only URLs ending in .js from archives. Real apps load
 # bundles via <script src> on HTML pages — scrape those from top hosts.
 echo "🔍 HTML endpoint/JS extraction from prioritized hosts..."
 : > "$RD/urls/html_extract.txt"
-HTML_LIST="$RD/live/hostname_targets.txt"; [ -s "$HTML_LIST" ] || HTML_LIST="$RD/live/expensive_targets.txt"
-[ -s "$HTML_LIST" ] || HTML_LIST="$RD/live/scan_order.txt"
-[ -s "$HTML_LIST" ] || HTML_LIST="$RD/live/live.txt"
+# The list matters as much as the scrape: hostname_targets.txt carries a scheme and a
+# host but NO PORT, so on a lab serving http on 127.0.0.1:<port> every fetch went to
+# https://host/ and failed, and the stage reported "0" as if the pages had no links.
+# scan_order.txt and live.txt are the probing stage's own URLs, scheme and port intact.
+HTML_LIST="$RD/live/scan_order.txt"; [ -s "$HTML_LIST" ] || HTML_LIST="$RD/live/live.txt"
+[ -s "$HTML_LIST" ] || HTML_LIST="$RD/live/hostname_targets.txt"
+[ -s "$HTML_LIST" ] || HTML_LIST="$RD/live/expensive_targets.txt"
+html_attempted=0
+html_fetched=0
+html_failed=0
 if [ -s "$HTML_LIST" ]; then
   head -20 "$HTML_LIST" > /tmp/html_scrape_hosts.txt
   # Always include apex roots
@@ -315,9 +337,10 @@ if [ -s "$HTML_LIST" ]; then
       */) ;;
       *) page="${page}/" ;;
     esac
+    html_attempted=$((html_attempted + 1))
     body=$(proxychains4 -q curl -sk --max-time 12 -H "User-Agent: $SCAN_USER_AGENT" "$page" 2>/dev/null || true)
     [ -n "$body" ] || body=$(curl -sk --max-time 10 -H "User-Agent: $SCAN_USER_AGENT" "$page" 2>/dev/null || true)
-    [ -n "$body" ] || continue
+    if [ -n "$body" ]; then html_fetched=$((html_fetched + 1)); else html_failed=$((html_failed + 1)); continue; fi
     # Safe extract (run#14: nested quotes caused exit 2 syntax error)
     printf '%s\n' "$body" | grep -oE 'https?://[^ ]+' >> "$RD/urls/html_extract.txt" 2>/dev/null || true
     printf '%s\n' "$body" | grep -oiE 'src=/[^ >]+' | sed 's/^[Ss][Rr][Cc]=//' | while IFS= read -r ref; do
@@ -327,7 +350,11 @@ if [ -s "$HTML_LIST" ]; then
   done < /tmp/html_scrape_hosts.txt
   sort -u -o "$RD/urls/html_extract.txt" "$RD/urls/html_extract.txt" 2>/dev/null || true
 fi
-echo "ℹ️ HTML-extracted URLs: $(wc -l < "$RD/urls/html_extract.txt" 2>/dev/null || echo 0)"
+printf 'attempted=%s fetched=%s failed=%s urls=%s list=%s\n' \
+  "${html_attempted:-0}" "${html_fetched:-0}" "${html_failed:-0}" \
+  "$(wc -l < "$RD/urls/html_extract.txt" 2>/dev/null || echo 0)" \
+  "$(basename "${HTML_LIST:-none}")" > "$RD/meta/html_extract_status.txt" 2>/dev/null || true
+echo "ℹ️ HTML-extracted URLs: $(wc -l < "$RD/urls/html_extract.txt" 2>/dev/null || echo 0) (attempted=${html_attempted:-0} fetched=${html_fetched:-0} failed=${html_failed:-0} list=$(basename "${HTML_LIST:-none}"))"
 
 echo "🔍 robots.txt / sitemap.xml (cheap, often lists paths the owner didn't want indexed)..."
 : > "$RD/urls/robots_sitemap.txt"
@@ -526,6 +553,10 @@ def classify(name, n, logname):
     return "OK", f"count={n}"
 
 sources = {}
+# otx, js_cdx (wayback_js), html_extract and urlscan produce a count the run reports,
+# so they belong in this table. Leaving them out meant a zero from any of them could
+# not be told apart from a source that was never asked - the same defect the note at
+# the bottom of this file exists to prevent.
 for fname, logname in (
     ("gau.txt", "gau.log"),
     ("waymore.txt", "waymore.log"),
@@ -533,9 +564,33 @@ for fname, logname in (
     ("wayback_js.txt", "wayback.log"),
     ("gospider.txt", "gospider.log"),
     ("katana.txt", "katana.log"),
+    ("otx.txt", "otx.log"),
+    ("html_extract.txt", "html_extract.log"),
+    ("urlscan.txt", "urlscan.log"),
+    ("hakrawler.txt", "hakrawler.log"),
 ):
     n = count(fname)
     st, detail = classify(fname.replace(".txt", ""), n, logname)
+    # OTX: the HTTP status decides between "asked and got nothing" and "refused".
+    if fname == "otx.txt":
+        m = re.search(r"http=(\d{3})", log_blob("otx.log"))
+        code = m.group(1) if m else "000"
+        if n == 0 and code != "200":
+            st, detail = "SOURCE_FAILED", f"http_{code}"
+        elif n == 0:
+            st, detail = "SOURCE_EMPTY", f"no_urls_for_indicator_http_{code}"
+    # html_extract: a page that never loaded is not a page with no links in it.
+    if fname == "html_extract.txt":
+        try:
+            stxt = open(os.path.join(rd, "meta", "html_extract_status.txt")).read().strip()
+        except Exception:
+            stxt = ""
+        if stxt:
+            kv = dict(p.split("=", 1) for p in stxt.split() if "=" in p)
+            if n == 0 and int(kv.get("attempted", "0") or 0) > 0 and int(kv.get("fetched", "0") or 0) == 0:
+                st, detail = "SOURCE_FAILED", "no_page_fetched_" + stxt.replace(" ", "_")
+            elif n == 0:
+                st, detail = "SOURCE_EMPTY", stxt.replace(" ", "_")
     # active crawlers empty is different from passive archive empty
     if fname in ("gospider.txt", "katana.txt") and n > 0:
         st, detail = "OK", f"count={n}"
