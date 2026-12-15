@@ -89,3 +89,23 @@ request each) and the answer decides the state:
 
 A phase status this module does not recognise falls through to the artefact: a file
 with lines is `ok`, a file with none is `empty`, no file is `absent`.
+
+## Checks that cannot fail
+
+A check whose two sides come from the same producer is a mirror: it compares a
+value with itself, so it goes green forever and its pass means nothing. One of
+those is in this pipeline and it is worth naming here so nobody reads it as a
+verified number.
+
+- **The three subdomain counts.** `subdomains/all_subs.txt` is assembled as
+  `sort -u(subdomains/resolved.txt + subdomains/permutations_resolved.txt)` with
+  the ASN IPs appended (workflow, the subdomain step). "all_subs is at least
+  resolved" is therefore true by construction: the same step that writes
+  `resolved.txt` feeds it into `all_subs.txt`. A reader who sees the inequality
+  hold has learned nothing about the target. What the report *can* catch is the
+  case where the file is emptied after it was assembled - `resolved.txt` empty
+  while `all_subs.txt` reports a number is flagged, and that is a real
+  contradiction, not a mirror.
+
+The test for the next one: name the two producers of the two sides. If they are
+the same file, function or build step, it is a mirror.

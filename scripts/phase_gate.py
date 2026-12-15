@@ -182,7 +182,11 @@ def stage_io_errors(rd: Path, contract: str | None) -> list[str]:
         from stage_io import check_stage_io
     except Exception as exc:  # pragma: no cover - import is local to the repo
         return [f"stage_io: checker unavailable ({exc})"]
-    failures, _warnings, _summary = check_stage_io(rd, data)
+    # Handoff edges are fatal only when asked for. They stay opt-in until the contract
+    # has no unattributed reads left, because a gate that is red on its own blind spots
+    # is a gate people switch off - and that is how the all.txt defect survived.
+    strict = str(os.environ.get("BB_STRICT_HANDOFFS", "")).strip().lower() in ("1", "true", "yes", "on")
+    failures, _warnings, _summary = check_stage_io(rd, data, strict_handoffs=strict)
     return [f"stage_io: {f}" for f in failures]
 
 

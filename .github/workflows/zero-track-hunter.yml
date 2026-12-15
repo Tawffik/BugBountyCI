@@ -2696,6 +2696,15 @@ jobs:
             stage_result "$RD" source_maps
           fi
 
+          # The exposure feed is built inside the Information Disclosure step, which runs
+          # BEFORE this one, so its source_maps/found.txt contribution was always empty:
+          # the file did not exist yet. Rebuild it now that the maps are on disk, so the
+          # later readers of urls/juicy.txt and urls/sensitive_files.txt get them.
+          if [ -f scripts/build_exposure_feed.py ]; then
+            python3 scripts/build_exposure_feed.py --results-dir "$RD" --target "${{ env.TARGET }}" --cap 5000 \
+              2>>"$RD/logs/exposure_feed.log" || true
+          fi
+
           phase_statement "$RD" "source_maps" "found=$(wc -l <"$RD/source_maps/analysis/found.txt" 2>/dev/null || echo 0) endpoints=$(wc -l < "$RD/source_maps/analysis/endpoints.txt" 2>/dev/null || echo 0)"
           phase_require_statement "$RD" "source_maps" "the step ended without stating its result"
       - name: "🤖 AI Infrastructure Reconnaissance (Strix Methodology)"

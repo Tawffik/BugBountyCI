@@ -265,3 +265,33 @@ def test_every_anchor_label_is_a_row_the_report_actually_prints():
         assert entry["label"] in report, (
             f'the anchor joins on "{entry["label"]}" but the report has no such row'
         )
+
+
+def test_an_unanchored_row_names_the_input_it_did_not_read(tmp_path):
+    """The cell said "no declared input" while the registry declares one.
+
+    That sentence sent the operator looking for a missing declaration instead of a
+    stage that never recorded what it read. The row has to name the input.
+    """
+    import os
+    import shutil
+    import uuid
+
+    name = f"pytest-{uuid.uuid4().hex[:8]}"
+    rd = REPO / "results" / name
+    try:
+        (rd / "urls").mkdir(parents=True)
+        (rd / "meta" / "phases").mkdir(parents=True)
+        (rd / "urls" / "all.txt").write_text("https://a.example/1\n")
+        out = subprocess.run(
+            ["bash", str(REPORT)],
+            cwd=str(REPO),
+            capture_output=True,
+            text=True,
+            env={**os.environ, "TIMESTAMP": name},
+        )
+        text = out.stdout + out.stderr
+        assert "no record of reading urls/all.txt" in text, text[-2000:]
+        assert "no declared input to anchor it to" not in text, text[-2000:]
+    finally:
+        shutil.rmtree(rd, ignore_errors=True)
