@@ -20,6 +20,7 @@ Exit 0 only when all four hold. Exit 1 prints one `::error::` per reason.
 from __future__ import annotations
 
 import argparse
+import os
 import json
 import sys
 from pathlib import Path
@@ -126,6 +127,31 @@ def health_errors(rd: Path) -> list[str]:
     return []
 
 
+def bounded_call_report(rd: Path) -> tuple[list[str], str]:
+    """How many bounded tool calls ran, and how many were killed at their cap.
+
+    Returns (warnings, summary_line). An ABORTED call is not an error here - a stage
+    is allowed to tolerate a tool that hangs - but it must never be invisible: a green
+    run with four killed tools reads as a clean sweep unless the number is printed.
+    A missing logs/timeouts.tsv is reported too, because a run with bounded calls and
+    no record of them is a run whose aborts nobody can count.
+    """
+    f = rd / "logs" / "timeouts.tsv"
+    if not f.exists():
+        return ([], "bounded tool calls: no record (logs/timeouts.tsv missing)")
+    rows = [line.split("\t") for line in f.read_text(errors="replace").splitlines() if line.strip()]
+    aborted = [r for r in rows if len(r) >= 5 and r[4] == "ABORTED"]
+    failed = [r for r in rows if len(r) >= 5 and r[4] == "FAILED"]
+    line = (f"bounded tool calls: {len(rows)} recorded, {len(aborted)} ABORTED at timeout, "
+            f"{len(failed)} FAILED, {len(rows) - len(aborted) - len(failed)} OK")
+    warnings = []
+    for r in aborted:
+        phase, secs = (r[0], r[1]) if len(r) > 1 else ("unknown", "?")
+        cmd = r[5] if len(r) > 5 else ""
+        warnings.append(f"ABORTED at timeout: {phase} killed after {secs}s - {cmd.strip()[:80]}")
+    return warnings, line
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Fail the run when a stage did not report.")
     ap.add_argument("--results-dir", required=True)
@@ -139,6 +165,20 @@ def main(argv: list[str] | None = None) -> int:
               + failure_log_errors(rd)
               + phase_integrity_errors(rd)
               + health_errors(rd))
+
+    warnings, bounded_line = bounded_call_report(rd)
+    print(bounded_line)
+    summary = os.environ.get("GITHUB_STEP_SUMMARY")
+    if summary:
+        try:
+            with open(summary, "a", encoding="utf-8") as fh:
+                fh.write("### " + bounded_line + "\n")
+                for w in warnings:
+                    fh.write("- " + w + "\n")
+        except OSError:
+            pass
+    for w in warnings:
+        print("::warning::" + w)
 
     if not errors:
         print("phase failure gate: every step outcome clean, every critical phase "
