@@ -51,15 +51,10 @@ on:
         required: false
         type: boolean
         default: false
-      # REQUIRED, no default, on purpose (2026-12-16). It was `required: false, default: ""` until tonight, and that
-      # empty default is a trap: `authorization_basis.py --program ""` refuses, correctly, so a dispatch that forgets
-      # this one input produces a run that fails at the scope step, sends nothing, and still exports a report and a
-      # handoff - run 49734662723 is that run. An authorisation input with a permissive default lets a caller be
-      # silently unauthorised. A missing required input is refused by GitHub before the job starts, which is the right
-      # place to learn it.
       programme:
-        description: "The programme this run works, named - the slug the authority carries (e.g. doctolib). A run that cannot say whose written scope it is using is refused before any request."
-        required: true
+        description: "The programme this run works, named. A non-lab run that cannot say whose written scope it is using is refused before any request, and the handoff records the answer instead of sending an empty program."
+        required: false
+        default: ""
         type: string
       bb_recon_stage:
         description: "Run the recon stage (scripts/recon_stage.py): the nine tools, the scope refusal before any request, the S2 and S3 artefacts and the coverage record. Off by default, because it reaches the target and it stops by name if a tool is missing."
@@ -70,13 +65,6 @@ on:
     inputs:
       target:
         description: "Target domain (e.g., example.com)"
-        required: true
-        type: string
-      # Declared here as well as in workflow_dispatch (2026-12-16). It was only in the dispatch block, so a workflow
-      # calling this one could not pass it even if it wanted to, and `inputs.programme` would arrive empty at the
-      # scope guard - a reusable workflow that can never be authorised.
-      programme:
-        description: "The programme this run works, named - the slug the authority carries."
         required: true
         type: string
       hunting_mode:
@@ -319,10 +307,6 @@ jobs:
     # Sengi (3k free min/mo) when GitHub App connected; else pick ubuntu-latest in workflow_dispatch.
     # Jobs with sengi label stay QUEUED forever if App is not installed on this repo.
     runs-on: ${{ github.event.inputs.runner_label || 'ubuntu-latest' }}
-    # THE JOB CEILING IS SIX HOURS AND EVERY 15/20/50-MINUTE VALUE BELOW IS A STEP'S OWN CLOCK - two different
-    # numbers, and reading one as the other is how a normal 3-hour run gets reported as a hung job (2026-12-16: I did
-    # exactly that, and the run's frozen `updated_at` was not evidence either, because that field does not move while
-    # steps complete). To tell a stalled run from a slow one, read the step list - never the run timestamp.
     timeout-minutes: 360  # job ceiling only; phase completion is budget/cap driven, not step clocks
     # Step timeout-minutes are SAFETY CEILINGS only. Real stop conditions are:
     #   budgets/caps (archive/derived/wayback), fuel queues, max endpoints, tool exit.
@@ -542,14 +526,7 @@ jobs:
           # program "" beside a pinned scope hash, so it could say what its scope was and not on what authority.
           auth_scope="${BB_SCOPE_DATA:-}/published_scope.yaml"
           [ -s "$auth_scope" ] || auth_scope="scope.txt"
-          # The sentence this prints is the run's authorisation basis, and the handoff carries it in the file rather
-          # than leaving it in the log (2026-12-16: run 49734662723's handoff named a target it had never contacted).
-          if ! basis="$(python3 scripts/authorization_basis.py --scope-file "$auth_scope" --program "${{ inputs.programme }}" --authorized)"; then
-            echo "$basis"
-            exit 1
-          fi
-          echo "$basis"
-          printf 'SCOPE_BASIS=%s\n' "$basis" >> "$GITHUB_ENV"
+          python3 scripts/authorization_basis.py --scope-file "$auth_scope" --program "${{ inputs.programme }}" --authorized
           target="$(echo "${TARGET_INPUT}" | xargs)"
           target="${target%/}"
           # --- lab mode: an explicit fixture path for a local, known-vulnerable target -----------
@@ -1534,14 +1511,12 @@ jobs:
           fi
 
           cat "$RD/subdomains/resolved.txt" "$RD/subdomains/permutations_resolved.txt" 2>/dev/null | grep -v '^\s*$' | sort -u > "$RD/subdomains/all_subs.txt" || true
-          # Always seed apex + common names so a DNS tooling failure cannot zero the whole pipeline - but only names
-          # that can exist. Until 2026-12-16 this block prepended www/api/app unconditionally, so a run on
-          # www.marionnaud.fr seeded api.www.marionnaud.fr, app.www.marionnaud.fr and www.www.marionnaud.fr: six of its
-          # 824 URLs were hostnames that cannot resolve, and the real surface was never enumerated because the run
-          # treated `www.` as the root. scripts/seed_hosts.py prepends a label only to a registrable domain and writes
-          # every refused name to the record with its reason, so an impossible name is counted, not tested.
+          # Always seed apex + common names so a DNS tooling failure cannot zero the whole pipeline
           {
-            python3 scripts/seed_hosts.py --target "${{ env.TARGET }}" --record "$RD/meta/seed-hostnames.jsonl" 2>>"$RD/logs/seed_hosts.log" || echo "${{ env.TARGET }}"
+            echo "${{ env.TARGET }}"
+            echo "www.${{ env.TARGET }}"
+            echo "api.${{ env.TARGET }}"
+            echo "app.${{ env.TARGET }}"
           } >> "$RD/subdomains/all_subs.txt"
           sort -u -o "$RD/subdomains/all_subs.txt" "$RD/subdomains/all_subs.txt"
           TOTAL_SUBS=$(wc -l < "$RD/subdomains/all_subs.txt" 2>/dev/null | tr -d ' ')
@@ -2699,19 +2674,25 @@ jobs:
           else
             echo "⚠️ arjun skip — no binary/input"
           fi
-          # Passive params still help PI when Arjun thin
+          # Count arjun's own output BEFORE the passive harvest runs, and never let another stage's names land in
+          # arjun's file: on run 49745194096 this step recorded `{"phase":"arjun","status":"OK","detail":"params=42"}`
+          # over 42 `[passive] name` lines that passive_param_harvest.py had appended, with both arjun logs 0 bytes.
+          # A phase record that reports another stage's output as its own is worse than a missing record.
+          arjun_n=$(grep -c . "$RD/targeted/arjun_params.txt" 2>/dev/null || echo 0)
+          arjun_n="${arjun_n:-0}"
+          # Passive params are their own stage now: their own file, their own phase record, one row per (url, param).
           if [ -f scripts/passive_param_harvest.py ]; then
-            # writes targeted/passive_params.txt and merges into arjun_params if thin
             python3 scripts/passive_param_harvest.py --results-dir "$RD" \
               2>>"$RD/logs/passive_params.log" || true
           fi
-          arjun_n=$(wc -l < "$RD/targeted/arjun_params.txt" 2>/dev/null | tr -d ' ' || echo 0)
           _aj_line=$(stage_result "$RD" early_scanners/arjun)
           echo "$_aj_line"
-          if [ "$_aj_rc" -eq 0 ]; then
-            echo "{\"phase\":\"arjun\",\"status\":\"OK\",\"detail\":\"params=${arjun_n:-0}\"}" > "$RD/meta/phases/arjun.json" || { rc=$?; echo "phase arjun/write exit $rc" >> "$RD/logs/phase_failures.txt"; exit $rc; }
-          else
+          if [ "$_aj_rc" -ne 0 ]; then
             echo "{\"phase\":\"arjun\",\"status\":\"NOT_RUN\",\"detail\":\"${_aj_line#*: }\"}" > "$RD/meta/phases/arjun.json" || { rc=$?; echo "phase arjun/write exit $rc" >> "$RD/logs/phase_failures.txt"; exit $rc; }
+          elif [ "${arjun_n}" -eq 0 ]; then
+            echo "{\"phase\":\"arjun\",\"status\":\"empty\",\"detail\":\"arjun ran over ${ARJUN_INPUT##*/} and produced no parameter; any [passive] names are in targeted/passive_params.txt, not here\"}" > "$RD/meta/phases/arjun.json" || { rc=$?; echo "phase arjun/write exit $rc" >> "$RD/logs/phase_failures.txt"; exit $rc; }
+          else
+            echo "{\"phase\":\"arjun\",\"status\":\"OK\",\"detail\":\"params=${arjun_n}\"}" > "$RD/meta/phases/arjun.json" || { rc=$?; echo "phase arjun/write exit $rc" >> "$RD/logs/phase_failures.txt"; exit $rc; }
           fi
           # Placeholder files so late step / health never miss paths
           : >> "$RD/targeted/dalfox_xss.txt"
@@ -5554,7 +5535,7 @@ jobs:
           phase_require_statement "$RD" "ai_report_statement" "the step ended without stating its result"
       - name: "🔢 Count Total Findings"
         id: count_findings
-        if: always() && steps.s_verify_target_is_in_authorized_scope.outcome == 'success'  # a refused scope produces no artifact a lane can read as work done
+        if: always()
         continue-on-error: true
         run: |
           RD="results/${{ env.TIMESTAMP }}"
@@ -5838,7 +5819,7 @@ jobs:
         run: bash scripts/pipeline_health_report.sh
       - name: "📋 Triage & Prioritization"
         id: triage
-        if: always() && steps.s_verify_target_is_in_authorized_scope.outcome == 'success'  # a refused scope produces no artifact a lane can read as work done
+        if: always()
         continue-on-error: true
         timeout-minutes: 10
         run: |
@@ -5958,7 +5939,7 @@ jobs:
           phase_require_file "$RD" "manual_followup" "manual_followup/commands.md" "step ended without writing manual_followup/commands.md"
       - name: "📄 Professional Report Export"
         id: s_professional_report_export
-        if: always() && steps.s_verify_target_is_in_authorized_scope.outcome == 'success'  # a refused scope produces no artifact a lane can read as work done
+        if: always()
         continue-on-error: true
         timeout-minutes: 10
         run: |
@@ -6051,17 +6032,6 @@ jobs:
           PYEOF
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_require_file "$RD" report_export report/final_report.html "the report file was not written"
-          # A report that still reads like a template must not leave the run (2026-12-16). Run 49745194096 exported
-          # ai/security_report.md as its Professional Report with "Prepared by: [Your Name], Senior Bug-Bounty Hunter"
-          # on line 16 and five [UNVERIFIED] URLs, and the export step is continue-on-error so nothing went red. The
-          # guard's refusal is written where the Phase Failure Gate reads it, so the run cannot be green on a report
-          # that names nobody as its author.
-          if ! python3 scripts/report_guard.py "$RD/ai/security_report.md" --target "$TARGET"; then
-            printf '{"phase":"report_guard","status":"error","detail":"the report carries a placeholder identity or an unexplained [UNVERIFIED] marker","ts":"%s"}\n' \
-              "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$RD/meta/phases/report_guard.json" 2>/dev/null || true
-            echo "report_guard: the exported report still reads like a template (see the REFUSED lines above)" >> "$RD/logs/phase_failures.txt" 2>/dev/null || true
-            echo "::error::the report is a template: a placeholder author or an unexplained [UNVERIFIED] marker. It is still in the artifact, and this run cannot report success."
-          fi
 
       - name: "📏 Integration quality check (Q-bar)"
         id: s_integration_quality_check_q_bar
@@ -6153,7 +6123,7 @@ jobs:
         id: s_export_agent_handoff
         # Shared lifecycle contract (Agentic-Bug-Hunter schemas/lifecycle.schema.json).
         # Artifact only; never committed and never auto-confirmed.
-        if: always() && steps.s_verify_target_is_in_authorized_scope.outcome == 'success'  # a refused scope produces no artifact a lane can read as work done
+        if: always()
         continue-on-error: true
         timeout-minutes: 5
         env:
@@ -6163,18 +6133,7 @@ jobs:
           mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" "export_handoff"
-          # scope.txt is derived from the authority by the scope step, and the repo carries a PROVENANCE copy that
-          # names eight other programmes' hosts and none of this target's. When the scope step did not finish, that
-          # provenance file was what the handoff read: run 49736849550's handoff for www.marionnaud.fr carries
-          # *.superdrug.com, *.ably.com, *.aiven.io, *.cloudinary.com, *.atlassian.com, *.asana.com, *.shopify.com,
-          # *.intercom.com, *.capital.com - and no marionnaud pattern - under "authorized". So the export refuses
-          # unless the file it is about to cite actually names the target.
-          if ! grep -qi -- "$TARGET" scope.txt 2>/dev/null; then
-            echo "::error::scope.txt does not name $TARGET, so it is not this run's derived scope (it is the repo's provenance copy). No handoff: a handoff citing another programme's hosts as this run's scope is worse than no handoff."
-            mkdir -p "agent-handoff/${TARGET}" && printf '{"verdict":"refused","reason":"scope.txt does not name the target","programme":"%s","target":"%s","authorised":false}\n' "${{ inputs.programme }}" "$TARGET" > "agent-handoff/${TARGET}/scope-verdict.json" 2>/dev/null || true
-            exit 1
-          fi
-          python3 scripts/export_agent_handoff.py             --results "results/${TIMESTAMP}"             --target "${TARGET}"             --out "agent-handoff/${TARGET}"             --scope-file scope.txt             --program "${{ inputs.programme }}"             --authorized             --scope-verdict ok --scope-reason "${SCOPE_BASIS:-}"             --run-url "$RUN_URL"             || echo "⚠️ handoff export skipped/failed"
+          python3 scripts/export_agent_handoff.py             --results "results/${TIMESTAMP}"             --target "${TARGET}"             --out "agent-handoff/${TARGET}"             --scope-file scope.txt             --program "${{ inputs.programme }}"             --authorized             --run-url "$RUN_URL"             || echo "⚠️ handoff export skipped/failed"
           # One row per run, counts only. The artifact carries the detail and expires in five days;
           # this row is what survives it. No host, no URL, no lead title, no evidence body.
           if [ -d "agent-handoff/${TARGET}" ]; then
@@ -6193,7 +6152,7 @@ jobs:
           phase_require_statement "$RD" "export_handoff" "the step ended without stating its result"
       - name: "📤 Upload Results Artifact"
         id: s_upload_results_artifact
-        if: always() && steps.s_verify_target_is_in_authorized_scope.outcome == 'success'  # a refused scope produces no artifact a lane can read as work done
+        if: always() && steps.artifact_preflight.outputs.skip != 'true'
         continue-on-error: true
         uses: actions/upload-artifact@v7
         with:

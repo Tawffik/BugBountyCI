@@ -1,12 +1,21 @@
 #!/usr/bin/env python3
-"""Harvest parameter names from priority_params / gf / params.txt when Arjun is down.
+"""Harvest parameter names from the URLs the run already collected, with the asset each one came from.
 
-Writes targeted/passive_params.txt and optionally merges into arjun_params.txt
-so Parameter Intelligence still gets param signal (LEAD only).
+Two files, because a name and a request are different facts:
+
+  targeted/passive_params.txt    one parameter name per line - the shape the scanner feeds already read
+  targeted/passive_params.jsonl  one row per (url, parameter): {url, host, route, param, source_file}
+
+And one rule this stage learned the hard way: it does not write into another stage's file. Until 2026-12-16 this script
+appended `[passive] <name>` lines to `targeted/arjun_params.txt` whenever arjun's own output was thin, and the arjun
+step then recorded `{"phase":"arjun","status":"OK","detail":"params=42"}` over a file arjun never wrote and two empty
+arjun logs. A phase record that reports another stage's output as its own is worse than a missing record, because it is
+trusted. The harvest now writes its own file and its own phase record, and arjun's record says what arjun did.
 """
 from __future__ import annotations
 
 import argparse
+import json
 import re
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
@@ -24,6 +33,7 @@ def main() -> int:
     targeted.mkdir(parents=True, exist_ok=True)
     names: list[str] = []
     seen: set[str] = set()
+    rows: list[dict] = []
 
     def add(n: str) -> None:
         n = n.strip()
@@ -54,11 +64,18 @@ def main() -> int:
             if "://" not in u:
                 u = "https://x/?" + u if "=" in u else u
             try:
-                q = urlparse(u).query
+                parts = urlparse(u)
+                q = parts.query
             except Exception:
                 continue
             for k in parse_qs(q, keep_blank_values=True):
+                before = len(names)
                 add(k)
+                # One row per (url, parameter), so a parameter is never a name with no request behind it.
+                if len(names) > before and len(rows) < args.cap:
+                    rows.append({"url": u[:2000], "host": (parts.hostname or "").lower(),
+                                 "route": (parts.path or "/")[:500], "param": k,
+                                 "source_file": rel})
             if len(names) >= args.cap:
                 break
         if len(names) >= args.cap:
@@ -66,17 +83,20 @@ def main() -> int:
 
     out = targeted / "passive_params.txt"
     out.write_text("\n".join(names[: args.cap]) + ("\n" if names else ""), encoding="utf-8")
-    # merge into arjun_params if empty or thin
-    arj = targeted / "arjun_params.txt"
-    arj_n = 0
-    if arj.is_file():
-        arj_n = sum(1 for x in arj.read_text(errors="replace").splitlines() if x.strip())
-    if arj_n < 5 and names:
-        # format similar to arjun host tags for PI parser flexibility
-        with arj.open("a", encoding="utf-8") as fh:
-            for n in names[: args.cap]:
-                fh.write(f"[passive] {n}\n")
-    print(f"passive_params={len(names[:args.cap])} arjun_was={arj_n}")
+    rows_out = targeted / "passive_params.jsonl"
+    rows_out.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), encoding="utf-8")
+
+    # Its own phase record. It is not arjun, and it does not get to look like arjun.
+    phases = rd / "meta" / "phases"
+    phases.mkdir(parents=True, exist_ok=True)
+    (phases / "passive_params.json").write_text(json.dumps({
+        "phase": "passive_params",
+        "status": "ok" if names else "empty",
+        "detail": f"names={len(names[:args.cap])} rows={len(rows)} with_asset={sum(1 for r in rows if r['host'])}",
+    }) + "\n", encoding="utf-8")
+
+    print(f"passive_params={len(names[:args.cap])} rows={len(rows)} "
+          f"with_asset={sum(1 for r in rows if r['host'])}")
     return 0
 
 

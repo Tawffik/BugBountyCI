@@ -1,4 +1,4 @@
-# Harness defects, 2026-12-15: fifteen instruments that were switched off
+# Harness defects, 2026-12-15: sixteen instruments that were switched off
 
 Written the night they were found, because the failure that has cost this project most is knowledge living in a
 chat instead of the repository. Every item below is a defect in the harness's own measurement path, not in a
@@ -293,6 +293,29 @@ at".
 
 **What proves it fires.** `tests/test_empty_source_is_not_an_absent_source.py` plants both cases and checks the summary
 and the funnel sentence for each.
+
+## 16. A stage reported another stage's output as its own, with an empty log behind it
+
+**Symptom.** Run 49745194096's `targeted/arjun_params.txt` held 42 lines of the form `[passive] fields` - a bare
+parameter name, no host, no route, no value - and `meta/phases/arjun.json` read
+`{"phase":"arjun","status":"OK","detail":"params=42"}`. Arjun's own two logs were **0 bytes each**. The 42 lines were
+written by `passive_param_harvest.py`, which appended them to arjun's file whenever arjun's output was thin.
+
+**Two defects in one file.** A parameter name with no request behind it can never become a finding, so the file was a
+measurement nothing could consume. And the green tick was attributed to a tool that produced nothing, which is worse
+than a missing record: a missing record invites a question, a wrong one ends it.
+
+**Fix.** The harvest writes its own file and its own phase record: `targeted/passive_params.txt` keeps the names-only
+shape the scanner feeds already read, `targeted/passive_params.jsonl` carries one row per (url, parameter) with `url`,
+`host`, `route`, `param` and `source_file`, and `meta/phases/passive_params.json` says what the harvest did. It no longer
+writes into arjun's file at all. Arjun's record is arjun's own line count, taken before the harvest runs, and a run in
+which arjun produced nothing now records `status: empty` with the sentence "arjun ran over <input> and produced no
+parameter; any [passive] names are in targeted/passive_params.txt, not here".
+
+**What proves it fires.** `tests/test_passive_params_carry_their_asset.py`: every harvested parameter carries its host
+and route; the harvest does not touch arjun's file; it writes its own phase record; and the workflow takes arjun's count
+before the harvest and records `empty` rather than OK. Re-measured on the same artifact: **42 rows, 42 with a host, 42
+with a route**, where before there were 42 names and no asset on any of them.
 
 ## What the funnel looked like while the defects were being removed
 
