@@ -140,3 +140,51 @@ target. Both rules are reasonable alone and they cannot both be right. This is t
 "two records disagree" class the night kept producing, and it is not fixed here: the
 guidance needs to say "write the file and record the skip in the phase record", which is
 what the gate can then check. Recorded, not repaired.
+
+## Pass 3 — the tenth check, and the sweep across the account
+
+### The tenth check: a step allowed to fail must leave a record
+
+`continue-on-error: true` means the step's failure does not fail the job. Measured: **79 steps
+carry it, 9 write `phase_failures.txt`, 70 can fail with nothing in the record.**
+`scripts/continue_on_error_ledger.py` generates `docs/CONTINUE-ON-ERROR.md` and publishes
+`unrecorded: 70`; `tests/test_continue_on_error.py` refuses a stale ledger and refuses a silent
+step, a bare `# allowed-failure:` marker, and a step that records nothing. Proved by mutation:
+append an unjustified `continue-on-error` step to the workflow and `--check` goes red with
+`docs/CONTINUE-ON-ERROR.md is stale against .github/workflows/zero-track-hunter.yml`.
+Commits: 18caf53, 16c8e12, 8430cfa. **PROVED BY MUTATION.**
+
+That makes **10 checks: 9 proved, 0 not proved, 1 cannot-mutate.**
+
+### The workflow sweep: 101 repositories
+
+Measured through the GitHub contents API (no clone): **34 repositories have
+`.github/workflows`; 67 have none.** "No workflow" is a result — those 67 cannot be part of
+any claim that the estate's CI runs anything.
+
+Run history, measured for 13 of the 34 before the unauthenticated API budget (60 requests an
+hour) ran out:
+
+| repo | runs | last run |
+|---|---|---|
+| BugBountyCI | 525 | 2026-12-16 success |
+| Tawffik.github.io | 80 | failure |
+| security-research-agent-lite | 41 | 2026-11-29 success |
+| llm-security-guard | 10 | 2026-12-15 success |
+| ARTEX | 7 | failure |
+| evidence-bench | 6 | 2026-12-15 success |
+| Agentic-Bug-Hunter-claim-grounding | 6 | failure |
+| predeploy-security-checks | 5 | 2026-12-02 success |
+| hunter-runner-public | 3 | 2026-12-13 success |
+| zero-track-harness-public | 2 | 2026-12-16 failure |
+| **pocketpal-ai** | **0** | **never ran, 4 workflows** |
+| **ARTEX-Ultra** | **0** | **never ran, 6 workflows** |
+| **shannon** | **0** | **never ran, 5 workflows** |
+
+Three repositories carry workflows that have never executed once, and four more have a failing
+latest run. The 21 unmeasured repositories are not clean: the API budget ran out, and the
+authenticated path has no tool in this box.
+
+**Not measured at all:** the third question — does a repository commit something that no other
+repository or job reads. That needs a cross-repo read of what each workflow writes, which the
+contents API does not give; it is the next pass's work, not a result.
