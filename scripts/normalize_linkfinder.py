@@ -36,6 +36,25 @@ STATIC_EXT = re.compile(
 STATIC_PREFIX = re.compile(r"^(?:\./|\.\./|assets/|static/|chunks?/|dist/)", re.I)
 
 
+def origin_of(url: str | None) -> str | None:
+    """The absolute origin a bundle or path was observed against, or None when the input carries none.
+
+    A relative path lifted out of a bundle is only a path: it says nothing about which host serves it, and the
+    normaliser used to leave that for the next stage to guess (it guessed the target's apex). The bundle's own URL
+    is the one piece of evidence that answers it, so it is recorded here as `base` and a bundle named without a
+    scheme records `base: None` rather than a guess.
+    """
+    if not url:
+        return None
+    try:
+        p = urlparse(str(url).strip())
+    except Exception:
+        return None
+    if p.scheme in ("http", "https") and p.netloc:
+        return "%s://%s" % (p.scheme, p.netloc)
+    return None
+
+
 def in_scope_host(host: str, allowed: set[str]) -> bool:
     if not host:
         return False
@@ -150,10 +169,18 @@ def normalize_file(
                     cls, resolved, note = classify_path(raw, allowed)
                     counts[cls] += 1
                     rows += 1
+                    base = origin_of(source_js)
+                    base_from = "source_js" if base else None
+                    if not base:
+                        # An absolute URL carries its own origin; a bare path carries none at all.
+                        base = origin_of(raw)
+                        base_from = "raw_value" if base else None
                     rec = {
                         "schema": "bugbountyci.linkfinder_normalized.v1",
                         "raw_value": raw,
                         "source_js": source_js,
+                        "base": base,
+                        "base_from": base_from,
                         "classification": cls,
                         "resolved_url": resolved,
                         "scope_result": (
