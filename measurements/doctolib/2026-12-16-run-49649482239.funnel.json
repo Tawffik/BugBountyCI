@@ -1,0 +1,196 @@
+{
+  "run": {
+    "id": "49649482239",
+    "status": "completed",
+    "conclusion": "failure",
+    "head_sha": "7a1895e34",
+    "created_at": "2026-12-15T21:16:45Z",
+    "updated_at": "2026-12-15T23:56:48Z"
+  },
+  "steps": {
+    "total": 93,
+    "failed": [
+      "\ud83d\udea6 Phase Failure Gate"
+    ],
+    "skipped": 9
+  },
+  "stages": {
+    "subdomains_total": {
+      "value": [
+        "132"
+      ],
+      "step": "0_\ud83d\udee1\ufe0f Full Autonomous Scan - doctolib.fr.txt"
+    },
+    "dnsx_resolved": {
+      "value": [
+        "131",
+        "871"
+      ],
+      "step": "0_\ud83d\udee1\ufe0f Full Autonomous Scan - doctolib.fr.txt"
+    },
+    "scope_recheck": {
+      "value": [
+        "263",
+        "247",
+        "16"
+      ],
+      "step": "0_\ud83d\udee1\ufe0f Full Autonomous Scan - doctolib.fr.txt"
+    },
+    "live_hosts": {
+      "value": [
+        "117"
+      ],
+      "step": "0_\ud83d\udee1\ufe0f Full Autonomous Scan - doctolib.fr.txt"
+    },
+    "url_breakdown": {
+      "value": [
+        "wayback=25000 js_cdx=3 otx=0 urlscan=49 katana=7637 html=297 all=350493"
+      ],
+      "step": "0_\ud83d\udee1\ufe0f Full Autonomous Scan - doctolib.fr.txt"
+    },
+    "js_files": {
+      "value": [
+        "150"
+      ],
+      "step": "0_\ud83d\udee1\ufe0f Full Autonomous Scan - doctolib.fr.txt"
+    },
+    "js_endpoints": {
+      "value": [
+        "6",
+        "1"
+      ],
+      "step": "0_\ud83d\udee1\ufe0f Full Autonomous Scan - doctolib.fr.txt"
+    },
+    "triage": {
+      "value": [
+        "0",
+        "0",
+        "2",
+        "0"
+      ],
+      "step": "0_\ud83d\udee1\ufe0f Full Autonomous Scan - doctolib.fr.txt"
+    },
+    "recon_coverage": {
+      "value": "{\"phase\": \"recon_stage\", \"status\": \"degraded\", \"detail\": \"hosts=107 live=64 refused=7 not_searched=1 failed_sources=0 aborted_at_cap=1 empty_sources=2\"}",
+      "step": "0_\ud83d\udee1\ufe0f Full Autonomous Scan - doctolib.fr.txt"
+    }
+  },
+  "collectors": {
+    "Initialized": {
+      "status": "empty",
+      "count": "0"
+    },
+    "gau": {
+      "status": "broken",
+      "count": "0"
+    },
+    "gospider": {
+      "status": "ok",
+      "count": "523"
+    },
+    "hakrawler": {
+      "status": "ok",
+      "count": "175"
+    },
+    "html_extract": {
+      "status": "ok",
+      "count": "297"
+    },
+    "katana": {
+      "status": "ok",
+      "count": "7637"
+    },
+    "otx": {
+      "status": "not_configured",
+      "count": "0"
+    },
+    "urlscan": {
+      "status": "ok",
+      "count": "49"
+    },
+    "wayback": {
+      "status": "ok",
+      "count": "25000"
+    },
+    "wayback_js": {
+      "status": "ok",
+      "count": "3"
+    },
+    "waymore": {
+      "status": "ok",
+      "count": "481610"
+    },
+    "input": {
+      "status": "ok",
+      "count": "0"
+    }
+  },
+  "artifact": {
+    "id": 16945106046,
+    "name": "results-49649482239-52-doctolib.fr",
+    "bytes": 15094750,
+    "results": "/tmp/funnel-49649482239-tvihf3rg/art/results/49649482239-52"
+  },
+  "gate": [
+    "this run did not measure what it reports:",
+    "step s_cms_fingerprint_wordpress outcome=failure - the step did not finish, so do not read its stage as clean",
+    "step s_oob_setup_interactsh outcome=failure - the step did not finish, so do not read its stage as clean",
+    "step s_vulnerable_components outcome=failure - the step did not finish, so do not read its stage as clean",
+    "phase failure: phase subdomain-enum/amass exit 124",
+    "critical phase: \u26a0\ufe0f **github_recon phase=PARTIAL** \u2014 status=PARTIAL kept=4 queries_planned=8. Do not treat this stage as EMPTY_VALID or complete.",
+    "critical phase: \u26a0\ufe0f **information_disclosure phase file absent** \u2014 this stage did not report, so do not read the stage as EMPTY_VALID. A missing file means the step either never ran or died before it could write one; check the step log for that name.",
+    "critical phase: \u2139\ufe0f **asn_discovery phase=not_configured** \u2014 cidrs=0 asn_ips=0 source=none - PDCP_API_KEY not set (asnmap needs a free ProjectDiscovery Cloud key). This stage was never invoked, which is not the same fact as a stage that ran and found nothing.",
+    "critical phase: \u2139\ufe0f **vulnerable_components phase=not_configured** \u2014 no dependency manifest served by any live host: looked for /package.json, /composer.json, /package-lock.json, /npm-shrinkwrap.json on up to 25 hosts. This stage was never invoked, which is not the same fact as a stage that ran and found nothing.",
+    "pipeline health verdict: \ud83d\udd34 BROKEN \u2014 critical stage failure",
+    "Process completed with exit code 1."
+  ],
+  "leads": {
+    "rows": 2,
+    "with_host": 0,
+    "with_evidence_ref": 0,
+    "by_type": {
+      "Takeover Fingerprint": 2
+    }
+  },
+  "triage": {
+    "final_report.json": {
+      "total_candidates": 460,
+      "total_evidence": 436,
+      "raw_signal_count": 52,
+      "effective_signal_count_after_clustering": 0,
+      "duplicate_clusters": 15,
+      "classification_counts": {
+        "NOISE": 144,
+        "LEAD": 41,
+        "INTERESTING": 11,
+        "DUPLICATE": 240
+      },
+      "signal_precision": 0.119
+    },
+    "triage_summary.json": {
+      "schema": "bugbountyci.triage_summary.v1",
+      "auto_confirmed": 0,
+      "validation_required": 0,
+      "leads": 2,
+      "observed": 0,
+      "note": "CONFIRMED is reserved for human verification \u2014 not emitted by this script"
+    }
+  },
+  "recon": {
+    "refusals": 7,
+    "refusal_kinds": {
+      "excluded": 7
+    },
+    "not_searched": [
+      "chaos"
+    ],
+    "notes": [
+      "no programme-supplied domain-ownership oracle is consulted: the published scope rows and each host's own answer are the only authorities this stage uses"
+    ]
+  },
+  "exporter": {
+    "exit": 0,
+    "last_line": "[!] 2 lead(s) refused: none named a host and none carried evidence - a lead the hunt cannot reproduce is not shipped"
+  },
+  "work_dir": "/tmp/funnel-49649482239-tvihf3rg"
+}
