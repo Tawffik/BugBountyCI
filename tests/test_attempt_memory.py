@@ -103,3 +103,54 @@ def test_the_hunt_records_its_own_attempt_when_it_plans_one(tmp_path):
     assert res.returncode == 0, res.stdout + res.stderr
     rows = am.load(store)
     assert len(rows) == 1 and rows[0]["class"] == CLASS and rows[0]["verdict"] == "unmeasured"
+
+
+def test_the_verdict_source_is_the_validation_artifact_with_its_hash(tmp_path):
+    import hashlib
+    store = str(tmp_path / "store.jsonl")
+    am.record(store, PLAN)
+    validation = tmp_path / "historical_validations.jsonl"
+    validation.write_text('{"outcome": "CURRENTLY_UNREACHABLE"}\n')
+    am.set_verdict(store, URL, CLASS, "negative", str(validation))
+    ans = am.ask(am.load(store), URL, CLASS)
+    src = ans["record"]["verdict_source"]
+    assert src["kind"] == "validation" and src["path"] == str(validation)
+    assert src["sha256"] == hashlib.sha256(validation.read_bytes()).hexdigest()
+    assert src["sha256"][:12] in ans["reads"]
+
+
+def test_a_report_that_disagrees_is_an_exception_not_a_new_verdict(tmp_path):
+    store = str(tmp_path / "store.jsonl")
+    am.record(store, PLAN)
+    validation = tmp_path / "historical_validations.jsonl"
+    validation.write_text("{}\n")
+    am.set_verdict(store, URL, CLASS, "negative", str(validation))
+    report = tmp_path / "submission.md"
+    report.write_text("# we submitted it as a finding\n")
+    am.add_exception(store, URL, CLASS, str(report), "the report argues the path is live")
+    ans = am.ask(am.load(store), URL, CLASS)
+    assert ans["state"] == "duplicate"
+    assert ans["record"]["verdict"] == "negative", "a report must not overwrite the measurement"
+    assert len(ans["exceptions"]) == 1
+    assert "1 report(s) disagree" in ans["reads"]
+
+
+def test_a_validation_with_no_plan_still_lands_in_the_store(tmp_path):
+    store = str(tmp_path / "store.jsonl")
+    validation = tmp_path / "v.jsonl"
+    validation.write_text("{}\n")
+    row = am.set_verdict(store, URL, CLASS, "positive", str(validation))
+    assert row is not None and row["verdict"] == "positive"
+    assert am.ask(am.load(store), URL, CLASS)["state"] == "duplicate"
+
+
+def test_only_two_validation_outcomes_are_verdicts():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("vhp", ROOT / "scripts" / "validate_historical_pivots.py")
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    assert m.verdict_for("VALIDATED_SUBSTANTIVE") == "positive"
+    assert m.verdict_for("CURRENTLY_UNREACHABLE") == "negative"
+    for not_a_verdict in ("NOT_RUN", "REDIRECTED", "BLOCKED_OR_RATE_LIMITED", "VALIDATION_ERROR",
+                          "CURRENTLY_REACHABLE", ""):
+        assert m.verdict_for(not_a_verdict) == "", "%r must leave the surface unmeasured" % not_a_verdict

@@ -21,6 +21,7 @@ Exit: ask returns 0 when the surface is free or unmeasured, 3 when a verdict alr
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import sys
@@ -75,13 +76,17 @@ def ask(rows, url, cls):
     if not mine:
         return {"state": "clean", "record": None,
                 "reads": "no attempt on %s%s for class %s in this store" % (host, path, cls or "(none)")}
-    decided = [r for r in mine if r.get("verdict") in ("positive", "negative")]
+    exceptions = [r for r in mine if r.get("kind") == "exception"]
+    decided = [r for r in mine if r.get("verdict") in ("positive", "negative") and r.get("kind") != "exception"]
     if decided:
         rec = decided[-1]
-        return {"state": "duplicate", "record": rec,
-                "reads": "this surface was tried for %s on %s and reached a %s verdict (%s)"
-                         % (cls, rec.get("when") or "an earlier run", rec.get("verdict"),
-                            rec.get("verdict_source") or rec.get("artifact") or "no source recorded")}
+        src = rec.get("verdict_source") or {}
+        where = ("%s %s" % (src.get("path"), (src.get("sha256") or "")[:12])) if isinstance(src, dict) and src.get("path") \
+            else (rec.get("artifact") or "no source recorded")
+        extra = ("; %d report(s) disagree with it, recorded as exceptions" % len(exceptions)) if exceptions else ""
+        return {"state": "duplicate", "record": rec, "exceptions": exceptions,
+                "reads": "this surface was tried for %s on %s and reached a %s verdict (%s)%s"
+                         % (cls, rec.get("when") or "an earlier run", rec.get("verdict"), where, extra)}
     rec = mine[-1]
     return {"state": "unmeasured", "record": rec,
             "reads": "tried on %s for %s and no verdict was recorded: an attempt without a verdict is not a clean "
@@ -104,7 +109,27 @@ def record(store, plan, when=None):
     return row
 
 
-def set_verdict(store, url, cls, verdict, source):
+def _source(source, kind="validation"):
+    """The validation artifact's identity and hash, never a sentence about it.
+
+    The verdict's source is the validation output and not the lead or the report: the validation output is the only
+    one of the three that carries a control and a falsifier verdict, so it is the only one that can say what was
+    measured. A lead is a candidate by definition; a report is written to persuade and is rewritable after the fact.
+    Recording the hash is what makes a later disagreement checkable instead of arguable.
+    """
+    if not source:
+        return {"kind": kind, "path": "", "sha256": ""}
+    path = str(source)
+    sha = ""
+    try:
+        with open(path, "rb") as fh:
+            sha = hashlib.sha256(fh.read()).hexdigest()
+    except OSError:
+        sha = ""
+    return {"kind": kind, "path": path, "sha256": sha}
+
+
+def set_verdict(store, url, cls, verdict, source, kind="validation"):
     """Write the verdict onto the newest attempt on that surface and class. Nothing else is touched."""
     host, path = split(url)
     cls = str(cls or "").strip().lower()
@@ -112,17 +137,43 @@ def set_verdict(store, url, cls, verdict, source):
     hit = None
     for r in reversed(rows):
         if (str(r.get("host") or "").lower() == host and str(r.get("path") or "/") == path
-                and str(r.get("class") or "").lower() == cls):
+                and str(r.get("class") or "").lower() == cls and r.get("kind") != "exception"):
             hit = r
             break
     if hit is None:
-        return None
+        # A validation can settle a surface the hunt never planned here (another lane's run, an earlier week).
+        # Recording it is the point of a memory: refusing to learn it because the plan is missing would leave the
+        # store blind to exactly the duplicates it exists to catch.
+        hit = {"schema": SCHEMA, "when": time.strftime("%Y-%m-%dT%H:%M:%S"), "host": host, "path": path,
+               "method": "GET", "class": cls, "falsifier": "", "source": "", "verdict": "unmeasured",
+               "verdict_source": {}, "artifact": ""}
+        rows.append(hit)
     hit["verdict"] = _norm(verdict)
-    hit["verdict_source"] = source or ""
+    hit["verdict_source"] = _source(source, kind)
     with open(store, "w", encoding="utf-8") as fh:
         for r in rows:
             fh.write(json.dumps(r, ensure_ascii=False) + "\n")
     return hit
+
+
+def add_exception(store, url, cls, report, note=""):
+    """A report that disagrees with a validation verdict is recorded against it, never written over it."""
+    host, path = split(url)
+    cls = str(cls or "").strip().lower()
+    rows = load(store)
+    verdict = None
+    for r in reversed(rows):
+        if (str(r.get("host") or "").lower() == host and str(r.get("path") or "/") == path
+                and str(r.get("class") or "").lower() == cls and r.get("verdict") in ("positive", "negative")):
+            verdict = r
+            break
+    row = {"schema": SCHEMA, "kind": "exception", "when": time.strftime("%Y-%m-%dT%H:%M:%S"),
+           "host": host, "path": path, "class": cls,
+           "against": (verdict or {}).get("verdict_source") or {},
+           "report": _source(report, "report"), "note": note}
+    with open(store, "a", encoding="utf-8") as fh:
+        fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+    return row
 
 
 def summary(rows):
@@ -149,7 +200,14 @@ def main(argv=None):
     a3.add_argument("--url", required=True)
     a3.add_argument("--class", dest="cls", required=True)
     a3.add_argument("--verdict", required=True)
-    a3.add_argument("--source", default="")
+    a3.add_argument("--source", default="", help="path of the validation artifact the verdict came from")
+    a3.add_argument("--source-kind", default="validation")
+    a5 = sub.add_parser("exception")
+    a5.add_argument("--store", required=True)
+    a5.add_argument("--url", required=True)
+    a5.add_argument("--class", dest="cls", required=True)
+    a5.add_argument("--report", required=True)
+    a5.add_argument("--note", default="")
     a4 = sub.add_parser("summary")
     a4.add_argument("--store", required=True)
     a = ap.parse_args(argv)
@@ -167,11 +225,16 @@ def main(argv=None):
         print("recorded %s %s%s for class %s" % (row["method"], row["host"], row["path"], row["class"]))
         return 0
     if a.cmd == "verdict":
-        hit = set_verdict(a.store, a.url, a.cls, a.verdict, a.source)
+        hit = set_verdict(a.store, a.url, a.cls, a.verdict, a.source, getattr(a, "source_kind", "validation"))
         if hit is None:
             print("no attempt on %s for class %s to put a verdict on" % (a.url, a.cls), file=sys.stderr)
             return 1
         print("verdict %s on %s%s for class %s" % (hit["verdict"], hit["host"], hit["path"], hit["class"]))
+        return 0
+    if a.cmd == "exception":
+        row = add_exception(a.store, a.url, a.cls, a.report, a.note)
+        print("exception recorded against %s on %s%s for class %s"
+              % (row["against"].get("path") or "no verdict", row["host"], row["path"], row["class"]))
         return 0
     s = summary(load(a.store))
     print("%d attempt(s) over %d surface(s): %d positive, %d negative, %d unmeasured"

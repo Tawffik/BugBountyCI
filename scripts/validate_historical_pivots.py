@@ -310,12 +310,29 @@ def is_scheme_only_redirect(request_url: str, location: str) -> bool:
     return False
 
 
+def verdict_for(outcome):
+    """Which validation outcomes are verdicts. Two are; the rest leave the surface unmeasured, which is what it is."""
+    outcome = str(outcome or "").upper()
+    # `VALIDATED`, not `VALIDAT`: the first version of this matched the prefix, so VALIDATION_ERROR - an error, not
+    # a finding - would have been recorded as a positive verdict on the surface, and the memory would have refused
+    # to look at it again. A test caught it before it wrote anything.
+    if outcome.startswith("VALIDATED"):
+        return "positive"
+    if outcome == "CURRENTLY_UNREACHABLE":
+        return "negative"
+    return ""
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--results-dir", required=True)
     ap.add_argument("--target", default="")
     ap.add_argument("--budget", type=int, default=DEFAULT_BUDGET)
     ap.add_argument("--dry-run", action="store_true", help="classify without HTTP")
+    ap.add_argument("--attempt-memory", default="",
+                    help="JSONL store to write verdicts into. The validation output is the verdict's source: it is "
+                         "the only record that carries a control and a falsifier verdict, so the store records this "
+                         "file's identity and hash beside the verdict it produced.")
     args = ap.parse_args()
     rd = args.results_dir
     out_dir = os.path.join(rd, "info_disclosure")
@@ -533,6 +550,29 @@ def main():
     with open(out_path, "w") as f:
         for row in results:
             f.write(json.dumps(row) + "\n")
+
+    # The hunt's memory of what it already tried, written from the one artifact that can say what was measured.
+    # Only two outcomes are verdicts: a validation that proved something, and a path that answered nothing when
+    # asked. Everything else (not run, error, redirect) leaves the surface unmeasured, which is what it is.
+    if args.attempt_memory:
+        try:
+            import sys as _sys
+            _sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+            import attempt_memory as _am
+            written = 0
+            for row in results:
+                verdict = verdict_for(row.get("outcome"))
+                if not verdict:
+                    continue
+                url = row.get("validation_url") or row.get("historical_url") or ""
+                if not url:
+                    continue
+                if _am.set_verdict(args.attempt_memory, url, "historical pivot", verdict, out_path):
+                    written += 1
+            print("attempt memory: %d verdict(s) written to %s from %s"
+                  % (written, args.attempt_memory, os.path.basename(out_path)))
+        except Exception as exc:  # a memory that cannot be written must not lose the validation it describes
+            print("attempt memory: NOT WRITTEN (%s); the validation above stands and is unaffected" % exc)
 
     summary = {
         "schema": "bugbountyci.historical_validation_summary.v1",
