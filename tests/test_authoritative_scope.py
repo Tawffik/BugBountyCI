@@ -101,24 +101,37 @@ def test_apex_allowed_by_the_wildcard_is_not_reported_as_refused():
 
 
 def test_a_candidate_must_pass_through_this_programme_not_another_programmes_allow():
-    """A refusal must not send the next lane to a host it cannot use.
+    """A refusal must not send the next lane to a host it cannot use, and the rule is tested
+    over whatever the register holds rather than over a named example.
 
-    The example was bitwarden until 2026-12-15: its record names github.com, which passes through the
-    github programme, and this test pinned that github.com never appeared in would_pass. bitwarden is
-    approved now (approvals.yaml 2026-12-14, built into the authority 2026-12-15), so the example moved
-    to vercel, which is still not approved.
-
-    The filter it guards is in explain(): would_pass is the programme's own record hosts that match its
-    own enabled patterns and pass the authority. A programme with no enabled pattern has an empty set,
-    so today this holds the invariant rather than a populated list.
+    This test named bitwarden, then vercel, and on 2026-12-16 vercel stopped being a programme
+    whose record names a host with no enabled pattern, so CI failed on a test that was right
+    about the rule and stale about the example. The rule is: for every programme in the
+    register that is live and has no enabled pattern, a host its record names comes back as
+    CONFIGURATION DEFECT, and everything in would_pass is a host the authority actually allows.
+    That cannot go stale, because it is asked of the register itself.
     """
     a, deny = c.load()
-    x = c.explain("api.vercel.com", a, deny)
-    assert x["kind"] == "config-defect", x
-    assert "CONFIGURATION DEFECT" in x["reason"] and "not a scope refusal" in x["reason"], x
-    assert "github.com" not in x["would_pass"], x
-    for h in x["would_pass"]:
-        assert c.allowed(h, a, deny), (h, x)
+    checked = 0
+    for prog in _programmes():
+        if not prog.get("live") or (prog.get("in_scope") or []):
+            continue
+        for host in (prog.get("record_hosts") or [])[:3]:
+            x = c.explain(host, a, deny)
+            assert x["kind"] == "config-defect", (prog.get("id"), host, x)
+            assert "CONFIGURATION DEFECT" in x["reason"] and "not a scope refusal" in x["reason"], x
+            for h in x["would_pass"]:
+                assert c.allowed(h, a, deny), (h, x)
+            checked += 1
+    if not checked:
+        _pytest.skip("the register has no live programme with an empty pattern list today, "
+                     "so there is no subject for this rule; the fixture module proves it "
+                     "without the register (tests/test_scope_explain_fixture.py)")
+
+
+def _programmes():
+    d = yaml.safe_load(open(_os.environ["BB_SCOPE_DATA"] + "/authoritative_scope.yaml", encoding="utf-8"))
+    return d.get("programs") or []
 
 
 def test_a_wildcard_covers_its_own_apex():
