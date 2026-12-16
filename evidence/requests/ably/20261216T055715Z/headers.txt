@@ -1,0 +1,19 @@
+HTTP/2 302 
+date: Wed, 16 Dec 2026 05:57:15 GMT
+content-type: text/html; charset=utf-8
+location: https://ably.com/admin/login
+cache-control: private, no-store
+nel: {"report_to":"heroku-nel","response_headers":["Via"],"max_age":3600,"success_fraction":0.01,"failure_fraction":0.1}
+permissions-policy: accelerometer=(), camera=(), geolocation=(), gyroscope=(), hid=(), magnetometer=(), microphone=(), midi=(), serial=(), usb=()
+report-to: {"group":"heroku-nel","endpoints":[{"url":"https://nel.heroku.com/reports?s=dByOhS61hfeLlNHqOQLoMOhfvP7i1twznCdyKwmqiDE%3D\u0026sid=c46efe9b-d3d2-4a0c-8c76-bfafa16c5add\u0026ts=1797400635"}],"max_age":3600}
+reporting-endpoints: heroku-nel="https://nel.heroku.com/reports?s=dByOhS61hfeLlNHqOQLoMOhfvP7i1twznCdyKwmqiDE%3D&sid=c46efe9b-d3d2-4a0c-8c76-bfafa16c5add&ts=1797400635"
+server: cloudflare
+set-cookie: _ably_session=DePoa60jdZ%2BZcnBCBm4B05H6spU%2FEJxkzRlJ6KE44zrPnWxIbycKDuqKY9bdfYhm52bzdupOt7lovdYbcRDRJcmSFUfkwwInaSXDz1jfkbaGa4dIgO67jn%2FgzM%2BNdwm7Ib1tuZIvVhNl0doMloLunTx%2Fg1JBE%2BhbbEyTtbq5Uu9KSbGOtTiBahj1WQPedr65f4H0gcNdbEJfruSlHX6KabTw0df22I6GNqRdm5hCc%2BavcwkH3i%2BcYVRJRJzoIP03Lni21UOxNVQaxHBj2PuXMMGQoIgkYV4GEK4MHhs0iZb1oNIQCaMknU5jzOooDKVoGZH7soB8iATI%2FVPoUFE9zSW5Z66VrJKP364f0hcF%2FXpsQR9kNQHYCEpi%2FtIESlWQT6P2qx%2BBTa6jOw4GUUxmCVe5G3iyzOT25vWnlgTKzXivr4hIC%2BsdD0X3KD0tt%2F5pYiql--aJjI2vDOSPbRKpg7--gIPKScjqRO4lF148vGQxaA%3D%3D; path=/; expires=Wed, 16 Dec 2026 07:57:15 GMT; secure; HttpOnly; SameSite=Lax
+strict-transport-security: max-age=15552000; preload
+vary: Origin,Accept-Encoding
+via: 2.0 heroku-router
+x-request-id: 797c84b4-b1a5-42a3-8b01-4170ac881b6b
+x-runtime: 0.008969
+cf-cache-status: BYPASS
+cf-ray: a6ab7314cdfcfb43-MSP
+

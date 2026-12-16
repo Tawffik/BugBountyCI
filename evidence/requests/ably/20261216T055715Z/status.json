@@ -1,0 +1,12 @@
+{
+  "schema": "bounty-targets.request-receipt.v1",
+  "url": "https://ably.com/admin",
+  "method": "GET",
+  "http_code": "302",
+  "duration_s": 0.261,
+  "body_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "body_bytes": 0,
+  "sent_at": "2026-12-16T05:57:15+00:00",
+  "note": "admin-panel follow-up: the only route in 80 hosts that behaves like a panel. Question: does anything behind the login answer before authenticating",
+  "run_url": "https://github.com/Tawffik/BugBountyCI/actions/runs/49730597643"
+}
