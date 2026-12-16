@@ -1,0 +1,12 @@
+{
+  "schema": "bounty-targets.request-receipt.v1",
+  "url": "https://api.marionnaud.fr/",
+  "method": "GET",
+  "http_code": "404",
+  "duration_s": 0.131,
+  "body_sha256": "e3ebaa16dd9d9b9fc107c42183fb6cf9d22927e1af03dbbdfa0ccc38e4e4ac31",
+  "body_bytes": 9,
+  "sent_at": "2026-12-16T08:28:06+00:00",
+  "note": "Scope-of-block control: is the 403 host-wide or path-specific? If the root answers, the block is on the OCC path and the API may be reachable; if the root 403s too, this client is refused at the host and no OCC test can run from here.",
+  "run_url": "https://github.com/Tawffik/BugBountyCI/actions/runs/49753520920"
+}
