@@ -1,0 +1,27 @@
+HTTP/2 200 
+date: Wed, 16 Dec 2026 19:31:37 GMT
+content-type: text/html; charset=utf-8
+server: cloudflare
+vary: Accept-Encoding
+vary: Accept, X-Requested-With
+x-frame-options: SAMEORIGIN
+x-xss-protection: 0
+x-content-type-options: nosniff
+x-permitted-cross-domain-policies: none
+referrer-policy: strict-origin-when-cross-origin
+x-discourse-route: list/latest
+x-discourse-crawler-view: true
+link: <https://community.doctolib.fr/latest.md>; rel="alternate"; type="text/markdown"
+cross-origin-opener-policy: same-origin-allow-popups
+cache-control: no-cache, no-store
+content-security-policy: upgrade-insecure-requests; base-uri 'self'; object-src 'none'; script-src 'nonce-Xwr0CATPeaisdYmsX0TbvaFuW' 'strict-dynamic' 'wasm-unsafe-eval'; worker-src 'self' blob: https://europe1.discourse-cdn.com/doctolib/assets/; frame-ancestors 'self'; manifest-src 'self'
+x-discourse-cached: skip
+x-request-id: bfee1f43-f419-40c6-8812-db0cc6c1aef8
+x-discourse-trackview: 1
+set-cookie: __cf_bm=_EYOn2GBFKN0Sko66V7UEMWJrIKc35SZJSQIzn__V8I-1797449497.422646-1.0.1.1-V_hfz.zU8LTY57o_VauziRG0pmXMkBU4Hn6fOY4Ymr933uKmUq5TC6NrPmkdtB_GUShGZ9OwMWAtFib5Vs9gdlfOUzMvy8GJQlxQU77_0XOjI6JsWz3TwBau6ip68MfxmR.WSNuJUh2O4h4VTrkbzA; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=doctolib.fr; Expires=Wed, 16 Dec 2026 20:01:37 GMT
+cdck-proxy-id: app-router-tieadvanced01.dub1
+cdck-proxy-id: app-balancer-tieinterceptor1b.dub1
+strict-transport-security: max-age=31536000
+cf-cache-status: DYNAMIC
+cf-ray: a6b01bfee8e6a6be-IAD
+

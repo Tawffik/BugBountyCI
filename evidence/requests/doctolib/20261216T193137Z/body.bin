@@ -1,0 +1,1477 @@
+<!DOCTYPE html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8">
+    <title>Doctolib Communauté - Construisons ensemble la santé de demain</title>
+    <meta name="description" content="La Communauté Doctolib est un espace dédié aux professionnels de santé pour échanger, s&#39;entraider, innover et contribuer à améliorer le système de santé.">
+    <meta name="generator" content="Discourse 2026.12.0-latest - https://github.com/discourse/discourse version fb0e8d6dd794677a4a6b47ebbdce299aa5cbc6a2">
+<link rel="icon" type="image/svg+xml" href="https://europe1.discourse-cdn.com/doctolib/optimized/3X/e/8/e82c1152575cdf499f4a96e12fabe3697ad8baa7_2_32x32.svg">
+<link rel="apple-touch-icon" type="image/png" href="https://europe1.discourse-cdn.com/doctolib/optimized/3X/d/7/d7ac3694a8a19905e06f4bd874d91d8ca6f60512_2_180x180.png">
+<meta name="theme-color" media="all" content="#00264c">
+
+<meta name="color-scheme" content="light">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, viewport-fit=cover">
+<link rel="canonical" href="https://community.doctolib.fr/" />
+<script type="application/ld+json">{"@context":"http://schema.org","@type":"WebSite","url":"https://community.doctolib.fr","name":"Doctolib Communauté","potentialAction":{"@type":"SearchAction","target":"https://community.doctolib.fr/search?q={search_term_string}","query-input":"required name=search_term_string"}}</script>
+<meta name="discourse-track-view-session-id" content="J9fM8xC2vb9ts8WDdQhlQYgqKMi1eh2f">
+  <link rel="search" type="application/opensearchdescription+xml" href="https://community.doctolib.fr/opensearch.xml" title="Doctolib Communauté Search">
+
+    
+    <link href="https://dub1.discourse-cdn.com/doctolib/stylesheets/color_definitions_doctolib-light_24_10_18508e125271bab3b879e6f445f99e4c6e6321f0.css?__ws=community.doctolib.fr" media="all" rel="stylesheet" class="light-scheme" data-scheme-id="24"/>
+
+<link href="https://dub1.discourse-cdn.com/doctolib/stylesheets/common_3ad54319d3244f3723e22ccb17db7b2b9caa0dba.css?__ws=community.doctolib.fr" media="all" rel="stylesheet" data-target="common"  />
+
+
+
+  <link href="https://dub1.discourse-cdn.com/doctolib/stylesheets/automation_3ad54319d3244f3723e22ccb17db7b2b9caa0dba.css?__ws=community.doctolib.fr" media="all" rel="stylesheet" data-target="automation"  />
+  <link href="https://dub1.discourse-cdn.com/doctolib/stylesheets/boards_3ad54319d3244f3723e22ccb17db7b2b9caa0dba.css?__ws=community.doctolib.fr" media="all" rel="stylesheet" data-target="boards"  />
+  <link href="https://dub1.discourse-cdn.com/doctolib/stylesheets/checklist_3ad54319d3244f3723e22ccb17db7b2b9caa0dba.css?__ws=community.doctolib.fr" media="all" rel="stylesheet" data-target="checklist"  />
+  <link href="https://dub1.discourse-cdn.com/doctolib/stylesheets/discourse-ai_3ad54319d3244f3723e22ccb17db7b2b9caa0dba.css?__ws=community.doctolib.fr" media="all" rel="stylesheet" data-target="discourse-ai"  />
+  <link href="https://dub1.discourse-cdn.com/doctolib/stylesheets/discourse-akismet_3ad54319d3244f3723e22ccb17db7b2b9caa0dba.css?__ws=community.doctolib.fr" media="all" rel="stylesheet" data-target="discourse-akismet"  />
+  <link href="https://dub1.discourse-cdn.com/doctolib/stylesheets/discourse-bbcode_3ad54319d3244f3723e22ccb17db7b2b9caa0dba.css?__ws=community.doctolib.fr" media="all" rel="stylesheet" data-target="discourse-bbcode"  />
+  <link href="https://dub1.discourse-cdn.com/doctolib/stylesheets/discourse-cakeday_3ad54319d3244f3723e22ccb17db7b2b9caa0dba.css?__ws=community.doctolib.fr" media="all" rel="stylesheet" data-target="discourse-cakeday"  />
+  <link href="https://dub1.discourse-cdn.com/doctolib/stylesheets/discourse-chat-integration_3ad54319d3244f3723e22ccb17db7b2b9caa0dba.css?__ws=community.doctolib.fr" media="all" rel="stylesheet" data-target="discourse-chat-integration"  />
+  <link href="https://dub1.discourse-cdn.com/doctolib/stylesheets/discourse-data-explorer_3ad54319d3244f3723e22ccb17db7b2b9caa0dba.css?__ws=community.doctolib.fr" media="all" rel="stylesheet" data-target="discourse-data-explorer"  />
+  <link href="https://dub1.discourse-cdn.com/doctolib/stylesheets/discourse-details_3ad54319d3244f3723e22ccb17db7b2b9caa0dba.css?__ws=community.doctolib.fr" media="all" rel="stylesheet" data-target="discourse-details"  />
+  <link href="https://dub1.discourse-cdn.com/doctolib/stylesheets/discourse-github_3ad54319d3244f3723e22ccb17db7b2b9caa0dba.css?__ws=community.doctolib.fr" media="all" rel="stylesheet" data-target="discourse-github"  />
+  <link href="https://dub1.discourse-cdn.com/doctolib/stylesheets/discourse-lazy-videos_3ad54319d3244f3723e22ccb17db7b2b9caa0dba.css?__ws=community.doctolib.fr" media="all" rel="stylesheet" data-target="discourse-lazy-videos"  />
+  <link href="https://dub1.discourse-cdn.com/doctolib/stylesheets/discourse-local-dates_3ad54319d3244f3723e22ccb17db7b2b9caa0dba.css?__ws=community.doctolib.fr" media="all" rel="stylesheet" data-target="discourse-local-dates"  />
+  <link href="https://dub1.discourse-cdn.com/doctolib/stylesheets/discourse-narrative-bot_3ad54319d3244f3723e22ccb17db7b2b9caa0dba.css?__ws=community.doctolib.fr" media="all" rel="stylesheet" data-target="discourse-narrative-bot"  />
+  <link href="https://dub1.discourse-cdn.com/doctolib/stylesheets/discourse-policy_3ad54319d3244f3723e22ccb17db7b2b9caa0dba.css?__ws=community.doctolib.fr" media="all" rel="stylesheet" data-target="discourse-policy"  />
+  <link href="https://dub1.discourse-cdn.com/doctolib/stylesheets/discourse-presence_3ad54319d3244f3723e22ccb17db7b2b9caa0dba.css?__ws=community.doctolib.fr" media="all" rel="stylesheet" data-target="discourse-presence"  />
+  <link href="https://dub1.discourse-cdn.com/doctolib/stylesheets/discourse-reactions_3ad54319d3244f3723e22ccb17db7b2b9caa0dba.css?__ws=community.doctolib.fr" media="all" rel="stylesheet" data-target="discourse-reactions"  />
+  <link href="https://dub1.discourse-cdn.com/doctolib/stylesheets/discourse-solved_3ad54319d3244f3723e22ccb17db7b2b9caa0dba.css?__ws=community.doctolib.fr" media="all" rel="stylesheet" data-target="discourse-solved"  />
+  <link href="https://dub1.discourse-cdn.com/doctolib/stylesheets/discourse-templates_3ad54319d3244f3723e22ccb17db7b2b9caa0dba.css?__ws=community.doctolib.fr" media="all" rel="stylesheet" data-target="discourse-templates"  />
+  <link href="https://dub1.discourse-cdn.com/doctolib/stylesheets/discourse-topic-voting_3ad54319d3244f3723e22ccb17db7b2b9caa0dba.css?__ws=community.doctolib.fr" media="all" rel="stylesheet" data-target="discourse-topic-voting"  />
+  <link href="https://dub1.discourse-cdn.com/doctolib/stylesheets/footnote_3ad54319d3244f3723e22ccb17db7b2b9caa0dba.css?__ws=community.doctolib.fr" media="all" rel="stylesheet" data-target="footnote"  />
+  <link href="https://dub1.discourse-cdn.com/doctolib/stylesheets/hosted-site_3ad54319d3244f3723e22ccb17db7b2b9caa0dba.css?__ws=community.doctolib.fr" media="all" rel="stylesheet" data-target="hosted-site"  />
+  <link href="https://dub1.discourse-cdn.com/doctolib/stylesheets/poll_3ad54319d3244f3723e22ccb17db7b2b9caa0dba.css?__ws=community.doctolib.fr" media="all" rel="stylesheet" data-target="poll"  />
+  <link href="https://dub1.discourse-cdn.com/doctolib/stylesheets/spoiler-alert_3ad54319d3244f3723e22ccb17db7b2b9caa0dba.css?__ws=community.doctolib.fr" media="all" rel="stylesheet" data-target="spoiler-alert"  />
+  <link href="https://dub1.discourse-cdn.com/doctolib/stylesheets/discourse-ai_mobile_3ad54319d3244f3723e22ccb17db7b2b9caa0dba.css?__ws=community.doctolib.fr" media="(width < 40rem)" rel="stylesheet" data-target="discourse-ai_mobile"  />
+  <link href="https://dub1.discourse-cdn.com/doctolib/stylesheets/discourse-reactions_mobile_3ad54319d3244f3723e22ccb17db7b2b9caa0dba.css?__ws=community.doctolib.fr" media="(width < 40rem)" rel="stylesheet" data-target="discourse-reactions_mobile"  />
+  <link href="https://dub1.discourse-cdn.com/doctolib/stylesheets/discourse-ai_desktop_3ad54319d3244f3723e22ccb17db7b2b9caa0dba.css?__ws=community.doctolib.fr" media="(width >= 40rem)" rel="stylesheet" data-target="discourse-ai_desktop"  />
+  <link href="https://dub1.discourse-cdn.com/doctolib/stylesheets/discourse-reactions_desktop_3ad54319d3244f3723e22ccb17db7b2b9caa0dba.css?__ws=community.doctolib.fr" media="(width >= 40rem)" rel="stylesheet" data-target="discourse-reactions_desktop"  />
+  <link href="https://dub1.discourse-cdn.com/doctolib/stylesheets/poll_desktop_3ad54319d3244f3723e22ccb17db7b2b9caa0dba.css?__ws=community.doctolib.fr" media="(width >= 40rem)" rel="stylesheet" data-target="poll_desktop"  />
+
+  <link href="https://dub1.discourse-cdn.com/doctolib/stylesheets/common_theme_36_c705892e23a0a1114464b4c3c7804c76343d6d05.css?__ws=community.doctolib.fr" media="all" rel="stylesheet" data-target="common_theme" data-theme-id="36" data-theme-name="category icons"/>
+<link href="https://dub1.discourse-cdn.com/doctolib/stylesheets/common_theme_17_69f0c31ffe0520b2cb81f6b3103ffe47fb5aa62e.css?__ws=community.doctolib.fr" media="all" rel="stylesheet" data-target="common_theme" data-theme-id="17" data-theme-name="discourse docs card filter"/>
+<link href="https://dub1.discourse-cdn.com/doctolib/stylesheets/common_theme_5_7c84ac88946344acf3cd8cdfa49da09821fb3dc1.css?__ws=community.doctolib.fr" media="all" rel="stylesheet" data-target="common_theme" data-theme-id="5" data-theme-name="discourse-compact-nav"/>
+<link href="https://dub1.discourse-cdn.com/doctolib/stylesheets/common_theme_11_c2716f7e339add451f820461859e58bc5be16007.css?__ws=community.doctolib.fr" media="all" rel="stylesheet" data-target="common_theme" data-theme-id="11" data-theme-name="discourse-social-share"/>
+<link href="https://dub1.discourse-cdn.com/doctolib/stylesheets/common_theme_38_4ee0c0b6f9b5f4a761b8dd5dbc94a7e4aa73f183.css?__ws=community.doctolib.fr" media="all" rel="stylesheet" data-target="common_theme" data-theme-id="38" data-theme-name="full width"/>
+<link href="https://dub1.discourse-cdn.com/doctolib/stylesheets/common_theme_47_639aea2de415820ea78c3d6ecbb1893805c40f45.css?__ws=community.doctolib.fr" media="all" rel="stylesheet" data-target="common_theme" data-theme-id="47" data-theme-name="legacy topic voting style"/>
+<link href="https://dub1.discourse-cdn.com/doctolib/stylesheets/common_theme_14_cf4ee53dc78af0bbc6cb56d18d93077947b49166.css?__ws=community.doctolib.fr" media="all" rel="stylesheet" data-target="common_theme" data-theme-id="14" data-theme-name="topic excerpts"/>
+<link href="https://dub1.discourse-cdn.com/doctolib/stylesheets/common_theme_7_faac495321985c15b4f9412c990b9e91c1c8a385.css?__ws=community.doctolib.fr" media="all" rel="stylesheet" data-target="common_theme" data-theme-id="7" data-theme-name="topic thumbnails"/>
+<link href="https://dub1.discourse-cdn.com/doctolib/stylesheets/common_theme_10_cce393a5427a3b964368d5e2d444fc29ab94657a.css?__ws=community.doctolib.fr" media="all" rel="stylesheet" data-target="common_theme" data-theme-id="10" data-theme-name="discourse-doctolib-theme"/>
+<link href="https://dub1.discourse-cdn.com/doctolib/stylesheets/common_theme_53_857a67531bfc94613f5724e790154b496c940b8e.css?__ws=community.doctolib.fr" media="all" rel="stylesheet" data-target="common_theme" data-theme-id="53" data-theme-name="articles: wrap components"/>
+<link href="https://dub1.discourse-cdn.com/doctolib/stylesheets/common_theme_41_913213874e171327623ecd38892105f982d59960.css?__ws=community.doctolib.fr" media="all" rel="stylesheet" data-target="common_theme" data-theme-id="41" data-theme-name="box-shaow"/>
+<link href="https://dub1.discourse-cdn.com/doctolib/stylesheets/common_theme_15_354daa9951bcd5ea3651e66ac6a96fbc2b1d36c4.css?__ws=community.doctolib.fr" media="all" rel="stylesheet" data-target="common_theme" data-theme-id="15" data-theme-name="cookie-banner"/>
+<link href="https://dub1.discourse-cdn.com/doctolib/stylesheets/common_theme_42_5a1c87300d4aa4fba6247836bea3395736e06d09.css?__ws=community.doctolib.fr" media="all" rel="stylesheet" data-target="common_theme" data-theme-id="42" data-theme-name="custom tag color"/>
+<link href="https://dub1.discourse-cdn.com/doctolib/stylesheets/common_theme_50_f2ba4f18ede54f31cb0ace2f6a41225218361626.css?__ws=community.doctolib.fr" media="all" rel="stylesheet" data-target="common_theme" data-theme-id="50" data-theme-name="data wrap bbcode"/>
+<link href="https://dub1.discourse-cdn.com/doctolib/stylesheets/common_theme_39_4b2b1893dc63971944955199881ccf3e02ed24fa.css?__ws=community.doctolib.fr" media="all" rel="stylesheet" data-target="common_theme" data-theme-id="39" data-theme-name="theme variables"/>
+<link href="https://dub1.discourse-cdn.com/doctolib/stylesheets/common_theme_43_2af8e00f9cb16d5213ad7f60a78647ae1d61b965.css?__ws=community.doctolib.fr" media="all" rel="stylesheet" data-target="common_theme" data-theme-id="43" data-theme-name="ux: fixes (temp)"/>
+<link href="https://dub1.discourse-cdn.com/doctolib/stylesheets/common_theme_51_602ee71cbb8d77ed33d01f03c7319068e4a0bb00.css?__ws=community.doctolib.fr" media="all" rel="stylesheet" data-target="common_theme" data-theme-id="51" data-theme-name="webinar button wrap"/>
+  <link href="https://dub1.discourse-cdn.com/doctolib/stylesheets/mobile_theme_37_dfa7348fef5d117acef971f43fba70d4bf3805a6.css?__ws=community.doctolib.fr" media="(width < 40rem)" rel="stylesheet" data-target="mobile_theme" data-theme-id="37" data-theme-name="discourse topic list author"/>
+<link href="https://dub1.discourse-cdn.com/doctolib/stylesheets/mobile_theme_7_a55902530668417fec920bcbb5f9e3b1d806e2ff.css?__ws=community.doctolib.fr" media="(width < 40rem)" rel="stylesheet" data-target="mobile_theme" data-theme-id="7" data-theme-name="topic thumbnails"/>
+<link href="https://dub1.discourse-cdn.com/doctolib/stylesheets/mobile_theme_10_1fe142413a5b82edcea14d15137f4857835d0654.css?__ws=community.doctolib.fr" media="(width < 40rem)" rel="stylesheet" data-target="mobile_theme" data-theme-id="10" data-theme-name="discourse-doctolib-theme"/>
+  <link href="https://dub1.discourse-cdn.com/doctolib/stylesheets/desktop_theme_17_33ed5f8485fe762f5aa119adea87d51b20c6bd7f.css?__ws=community.doctolib.fr" media="(width >= 40rem)" rel="stylesheet" data-target="desktop_theme" data-theme-id="17" data-theme-name="discourse docs card filter"/>
+<link href="https://dub1.discourse-cdn.com/doctolib/stylesheets/desktop_theme_37_8c4d60d1aa684054d4d30a60144571c0f33f5e21.css?__ws=community.doctolib.fr" media="(width >= 40rem)" rel="stylesheet" data-target="desktop_theme" data-theme-id="37" data-theme-name="discourse topic list author"/>
+
+
+
+
+    <script defer="" src="https://dub1.discourse-cdn.com/doctolib/theme-javascripts/d4a3eeed9c8a1dd2bbce7233b2ec449ac0b6742f.js?__ws=community.doctolib.fr" data-theme-id="15" nonce="Xwr0CATPeaisdYmsX0TbvaFuW"></script>
+    
+        <link rel="next" href="/latest?no_definitions=true&amp;page=1">
+    <link rel="alternate" type="application/rss+xml" title="Messages récents" href="https://community.doctolib.fr/posts.rss" />
+      <link rel="alternate" type="application/rss+xml" title="Sujets récents" href="https://community.doctolib.fr/latest.rss" />
+    <meta property="og:site_name" content="Doctolib Communauté" />
+<meta property="og:type" content="website" />
+<meta name="twitter:card" content="summary" />
+<meta name="twitter:image" content="https://europe1.discourse-cdn.com/doctolib/original/3X/d/7/d7ac3694a8a19905e06f4bd874d91d8ca6f60512.png" />
+<meta property="og:image" content="https://europe1.discourse-cdn.com/doctolib/original/3X/d/7/d7ac3694a8a19905e06f4bd874d91d8ca6f60512.png" />
+<meta property="og:url" content="https://community.doctolib.fr/" />
+<meta name="twitter:url" content="https://community.doctolib.fr/" />
+<meta property="og:title" content="Doctolib Communauté" />
+<meta name="twitter:title" content="Doctolib Communauté" />
+<meta property="og:description" content="La Communauté Doctolib est un espace dédié aux professionnels de santé pour échanger, s&#39;entraider, innover et contribuer à améliorer le système de santé." />
+<meta name="twitter:description" content="La Communauté Doctolib est un espace dédié aux professionnels de santé pour échanger, s&#39;entraider, innover et contribuer à améliorer le système de santé." />
+
+    <link rel="alternate" type="text/markdown" href="https://community.doctolib.fr/latest.md">
+    
+
+  </head>
+  <body class="crawler ">
+    
+    <header>
+  <a href="/">Doctolib Communauté</a>
+    <p>La Communauté Doctolib est un espace dédié aux professionnels de santé pour échanger, s&#39;entraider, innover et contribuer à améliorer le système de santé.</p>
+</header>
+
+    <div id="main-outlet" class="wrap" role="main">
+      
+
+
+
+
+<div class="topic-list-container" itemscope itemtype='http://schema.org/ItemList'>
+  <meta itemprop='itemListOrder' content='http://schema.org/ItemListOrderDescending'>
+
+  <table class='topic-list'>
+
+    <thead>
+      <tr>
+        <th>Sujet</th>
+        <th></th>
+        <th class="replies">Réponses</th>
+        <th class="views">Vues</th>
+        <th>Activité</th>
+      </tr>
+    </thead>
+
+    <tbody>
+        <tr class="topic-list-item">
+          <td class="main-link" itemprop='itemListElement' itemscope itemtype='http://schema.org/ListItem'>
+            <meta itemprop='position' content='1'>
+            <span class="link-top-line">
+              <a itemprop='url' href='https://community.doctolib.fr/t/la-nouvelle-version-mobile-desormais-disponible-a-tous/214082' class='title raw-link raw-topic-link'>La nouvelle version mobile, désormais disponible à tous !</a>
+            </span>
+            <div class="link-bottom-line">
+                <a href='/c/articles/107' class='badge-wrapper bullet'>
+                  <span class='badge-category-bg' style='background-color: #FFABB0'></span>
+                  <span class='badge-category clear-badge'>
+                    <span class='category-name'>Actualités</span>
+                  </span>
+                </a>
+                <div class="discourse-tags">
+                    <a href='https://community.doctolib.fr/tag/featured/5' class='discourse-tag'>featured</a>
+                    
+                </div>
+            </div>
+          </td>
+          <td class='posters'>
+              <a rel='nofollow' href="https://community.doctolib.fr/u/Arielle_Valerino" class="">
+                <img width="25" height="25" src="/user_avatar/community.doctolib.fr/arielle_valerino/25/339114_2.png" class="avatar" title='Arielle_Valerino - Créateur du sujet' aria-label='Arielle_Valerino - Créateur du sujet'>
+              </a>
+              <a rel='nofollow' href="https://community.doctolib.fr/u/Lauriane_Amathieu_Aqar" class="">
+                <img width="25" height="25" src="/user_avatar/community.doctolib.fr/lauriane_amathieu_aqar/25/494249_2.png" class="avatar" title='Lauriane_Amathieu_Aqar - Auteur fréquent' aria-label='Lauriane_Amathieu_Aqar - Auteur fréquent'>
+              </a>
+              <a rel='nofollow' href="https://community.doctolib.fr/u/Flore_Jobic" class="">
+                <img width="25" height="25" src="/user_avatar/community.doctolib.fr/flore_jobic/25/244147_2.png" class="avatar" title='Flore_Jobic - Auteur fréquent' aria-label='Flore_Jobic - Auteur fréquent'>
+              </a>
+              <a rel='nofollow' href="https://community.doctolib.fr/u/_Bihouis_Aurore" class="">
+                <img width="25" height="25" src="/user_avatar/community.doctolib.fr/_bihouis_aurore/25/162164_2.png" class="avatar" title='_Bihouis_Aurore - Auteur récent' aria-label='_Bihouis_Aurore - Auteur récent'>
+              </a>
+              <a rel='nofollow' href="https://community.doctolib.fr/u/ELEUTHERIA" class="latest">
+                <img width="25" height="25" src="/user_avatar/community.doctolib.fr/eleutheria/25/130003_2.png" class="avatar" title='ELEUTHERIA - Auteur le plus récent' aria-label='ELEUTHERIA - Auteur le plus récent'>
+              </a>
+          </td>
+          <td class="replies">
+            <span class='posts' title='messages'>58</span>
+          </td>
+          <td class="views">
+            <span class='views' title='vues'>8655</span>
+          </td>
+          <td>
+            Décembre 16, 2026
+          </td>
+        </tr>
+        <tr class="topic-list-item">
+          <td class="main-link" itemprop='itemListElement' itemscope itemtype='http://schema.org/ListItem'>
+            <meta itemprop='position' content='2'>
+            <span class="link-top-line">
+              <a itemprop='url' href='https://community.doctolib.fr/t/les-communications-groupees-passent-en-texte-libre/216651' class='title raw-link raw-topic-link'>Les communications groupées passent en texte libre 🎉</a>
+            </span>
+            <div class="link-bottom-line">
+                <a href='/c/articles/nouvelles-fonctionnalites/124' class='badge-wrapper bullet'>
+                  <span class='badge-category-bg' style='background-color: #808281'></span>
+                  <span class='badge-category clear-badge'>
+                    <span class='category-name'>Nouvelles fonctionnalités</span>
+                  </span>
+                </a>
+                <div class="discourse-tags">
+                    <a href='https://community.doctolib.fr/tag/featured/5' class='discourse-tag'>featured</a>
+                    ,&nbsp;
+                    <a href='https://community.doctolib.fr/tag/blog/288' class='discourse-tag'>blog</a>
+                    ,&nbsp;
+                    <a href='https://community.doctolib.fr/tag/msp/321' class='discourse-tag'>msp</a>
+                    ,&nbsp;
+                    <a href='https://community.doctolib.fr/tag/messagerie-et-communications-aux-patients/364' class='discourse-tag'>messagerie-et-communications-aux-patients</a>
+                    
+                </div>
+            </div>
+          </td>
+          <td class='posters'>
+              <a rel='nofollow' href="https://community.doctolib.fr/u/Flore_Jobic" class="">
+                <img width="25" height="25" src="/user_avatar/community.doctolib.fr/flore_jobic/25/244147_2.png" class="avatar" title='Flore_Jobic - Créateur du sujet' aria-label='Flore_Jobic - Créateur du sujet'>
+              </a>
+              <a rel='nofollow' href="https://community.doctolib.fr/u/_heidrich_gilles" class="latest">
+                <img width="25" height="25" src="/user_avatar/community.doctolib.fr/_heidrich_gilles/25/7842_2.png" class="avatar" title='_heidrich_gilles - Auteur le plus récent' aria-label='_heidrich_gilles - Auteur le plus récent'>
+              </a>
+          </td>
+          <td class="replies">
+            <span class='posts' title='messages'>1</span>
+          </td>
+          <td class="views">
+            <span class='views' title='vues'>19</span>
+          </td>
+          <td>
+            Décembre 16, 2026
+          </td>
+        </tr>
+        <tr class="topic-list-item">
+          <td class="main-link" itemprop='itemListElement' itemscope itemtype='http://schema.org/ListItem'>
+            <meta itemprop='position' content='3'>
+            <span class="link-top-line">
+              <a itemprop='url' href='https://community.doctolib.fr/t/messagerie-patients-4-nouveautes-pour-garder-la-main-sur-vos-reponses/216208' class='title raw-link raw-topic-link'>Messagerie patients : 4 nouveautés pour garder la main sur vos réponses</a>
+            </span>
+            <div class="link-bottom-line">
+                <a href='/c/articles/nouvelles-fonctionnalites/124' class='badge-wrapper bullet'>
+                  <span class='badge-category-bg' style='background-color: #808281'></span>
+                  <span class='badge-category clear-badge'>
+                    <span class='category-name'>Nouvelles fonctionnalités</span>
+                  </span>
+                </a>
+                <div class="discourse-tags">
+                    <a href='https://community.doctolib.fr/tag/featured/5' class='discourse-tag'>featured</a>
+                    ,&nbsp;
+                    <a href='https://community.doctolib.fr/tag/blog/288' class='discourse-tag'>blog</a>
+                    
+                </div>
+            </div>
+          </td>
+          <td class='posters'>
+              <a rel='nofollow' href="https://community.doctolib.fr/u/Flore_Jobic" class="latest">
+                <img width="25" height="25" src="/user_avatar/community.doctolib.fr/flore_jobic/25/244147_2.png" class="avatar" title='Flore_Jobic - Créateur du sujet, Auteur le plus récent' aria-label='Flore_Jobic - Créateur du sujet, Auteur le plus récent'>
+              </a>
+              <a rel='nofollow' href="https://community.doctolib.fr/u/_JEAN_Nathalie" class="">
+                <img width="25" height="25" src="/user_avatar/community.doctolib.fr/_jean_nathalie/25/177124_2.png" class="avatar" title='_JEAN_Nathalie - Auteur récent' aria-label='_JEAN_Nathalie - Auteur récent'>
+              </a>
+              <a rel='nofollow' href="https://community.doctolib.fr/u/_Secretariat_Dini.Po" class="">
+                <img width="25" height="25" src="/user_avatar/community.doctolib.fr/_secretariat_dini.po/25/9121_2.png" class="avatar" title='_Secretariat_Dini.Po - Auteur récent' aria-label='_Secretariat_Dini.Po - Auteur récent'>
+              </a>
+          </td>
+          <td class="replies">
+            <span class='posts' title='messages'>5</span>
+          </td>
+          <td class="views">
+            <span class='views' title='vues'>65</span>
+          </td>
+          <td>
+            Décembre 16, 2026
+          </td>
+        </tr>
+        <tr class="topic-list-item">
+          <td class="main-link" itemprop='itemListElement' itemscope itemtype='http://schema.org/ListItem'>
+            <meta itemprop='position' content='4'>
+            <span class="link-top-line">
+              <a itemprop='url' href='https://community.doctolib.fr/t/accedez-plus-rapidement-aux-champs-note-avec-la-touche-tab/213304' class='title raw-link raw-topic-link'>Accédez plus rapidement aux champs Note avec la touche Tab</a>
+            </span>
+            <div class="link-bottom-line">
+                <a href='/c/articles/nouvelles-fonctionnalites/124' class='badge-wrapper bullet'>
+                  <span class='badge-category-bg' style='background-color: #808281'></span>
+                  <span class='badge-category clear-badge'>
+                    <span class='category-name'>Nouvelles fonctionnalités</span>
+                  </span>
+                </a>
+                <div class="discourse-tags">
+                    <a href='https://community.doctolib.fr/tag/featured/5' class='discourse-tag'>featured</a>
+                    ,&nbsp;
+                    <a href='https://community.doctolib.fr/tag/blog/288' class='discourse-tag'>blog</a>
+                    
+                </div>
+            </div>
+          </td>
+          <td class='posters'>
+              <a rel='nofollow' href="https://community.doctolib.fr/u/Flore_Jobic" class="">
+                <img width="25" height="25" src="/user_avatar/community.doctolib.fr/flore_jobic/25/244147_2.png" class="avatar" title='Flore_Jobic - Créateur du sujet' aria-label='Flore_Jobic - Créateur du sujet'>
+              </a>
+              <a rel='nofollow' href="https://community.doctolib.fr/u/Marine_Diot" class="">
+                <img width="25" height="25" src="/user_avatar/community.doctolib.fr/marine_diot/25/148809_2.png" class="avatar" title='Marine_Diot - Auteur fréquent' aria-label='Marine_Diot - Auteur fréquent'>
+              </a>
+              <a rel='nofollow' href="https://community.doctolib.fr/u/CD29" class="">
+                <img width="25" height="25" src="/user_avatar/community.doctolib.fr/cd29/25/29769_2.png" class="avatar" title='CD29 - Auteur fréquent' aria-label='CD29 - Auteur fréquent'>
+              </a>
+              <a rel='nofollow' href="https://community.doctolib.fr/u/Dr_SEMERIA_Florent" class="">
+                <img width="25" height="25" src="/user_avatar/community.doctolib.fr/dr_semeria_florent/25/356771_2.png" class="avatar" title='Dr_SEMERIA_Florent - Auteur récent' aria-label='Dr_SEMERIA_Florent - Auteur récent'>
+              </a>
+              <a rel='nofollow' href="https://community.doctolib.fr/u/Dr_COURCO_Benoit" class="latest">
+                <img width="25" height="25" src="/user_avatar/community.doctolib.fr/dr_courco_benoit/25/479940_2.png" class="avatar" title='Dr_COURCO_Benoit - Auteur le plus récent' aria-label='Dr_COURCO_Benoit - Auteur le plus récent'>
+              </a>
+          </td>
+          <td class="replies">
+            <span class='posts' title='messages'>6</span>
+          </td>
+          <td class="views">
+            <span class='views' title='vues'>139</span>
+          </td>
+          <td>
+            Décembre 15, 2026
+          </td>
+        </tr>
+        <tr class="topic-list-item">
+          <td class="main-link" itemprop='itemListElement' itemscope itemtype='http://schema.org/ListItem'>
+            <meta itemprop='position' content='5'>
+            <span class="link-top-line">
+              <a itemprop='url' href='https://community.doctolib.fr/t/donum-ce-quil-faut-savoir-sur-la-dotation-numerique/211585' class='title raw-link raw-topic-link'>DONUM : ce qu&#39;il faut savoir sur la dotation numérique</a>
+            </span>
+            <div class="link-bottom-line">
+                <a href='/c/articles/actualites/55' class='badge-wrapper bullet'>
+                  <span class='badge-category-bg' style='background-color: #D3424B'></span>
+                  <span class='badge-category clear-badge'>
+                    <span class='category-name'>A la une</span>
+                  </span>
+                </a>
+                <div class="discourse-tags">
+                    <a href='https://community.doctolib.fr/tag/featured/5' class='discourse-tag'>featured</a>
+                    
+                </div>
+            </div>
+          </td>
+          <td class='posters'>
+              <a rel='nofollow' href="https://community.doctolib.fr/u/Flore_Jobic" class="">
+                <img width="25" height="25" src="/user_avatar/community.doctolib.fr/flore_jobic/25/244147_2.png" class="avatar" title='Flore_Jobic - Créateur du sujet' aria-label='Flore_Jobic - Créateur du sujet'>
+              </a>
+              <a rel='nofollow' href="https://community.doctolib.fr/u/DrAllaniIyadh" class="">
+                <img width="25" height="25" src="/user_avatar/community.doctolib.fr/drallaniiyadh/25/161266_2.png" class="avatar" title='DrAllaniIyadh - Auteur fréquent' aria-label='DrAllaniIyadh - Auteur fréquent'>
+              </a>
+              <a rel='nofollow' href="https://community.doctolib.fr/u/Dorothée1" class="">
+                <img width="25" height="25" src="/user_avatar/community.doctolib.fr/dorothée1/25/69764_2.png" class="avatar" title='Dorothée1 - Auteur fréquent' aria-label='Dorothée1 - Auteur fréquent'>
+              </a>
+              <a rel='nofollow' href="https://community.doctolib.fr/u/Lauriane_Amathieu_Aqar" class="">
+                <img width="25" height="25" src="/user_avatar/community.doctolib.fr/lauriane_amathieu_aqar/25/494249_2.png" class="avatar" title='Lauriane_Amathieu_Aqar - Auteur récent' aria-label='Lauriane_Amathieu_Aqar - Auteur récent'>
+              </a>
+              <a rel='nofollow' href="https://community.doctolib.fr/u/Dr_LE_FLAO-BERTHO_GA" class="latest">
+                <img width="25" height="25" src="/user_avatar/community.doctolib.fr/dr_le_flao-bertho_ga/25/208555_2.png" class="avatar" title='Dr_LE_FLAO-BERTHO_GA - Auteur le plus récent' aria-label='Dr_LE_FLAO-BERTHO_GA - Auteur le plus récent'>
+              </a>
+          </td>
+          <td class="replies">
+            <span class='posts' title='messages'>11</span>
+          </td>
+          <td class="views">
+            <span class='views' title='vues'>1175</span>
+          </td>
+          <td>
+            Décembre 15, 2026
+          </td>
+        </tr>
+        <tr class="topic-list-item">
+          <td class="main-link" itemprop='itemListElement' itemscope itemtype='http://schema.org/ListItem'>
+            <meta itemprop='position' content='6'>
+            <span class="link-top-line">
+              <a itemprop='url' href='https://community.doctolib.fr/t/assistant-de-sante-ia-pour-les-patients-testez-le-en-avant-premiere/214029' class='title raw-link raw-topic-link'>Assistant de santé IA pour les patients : testez-le en avant-première</a>
+            </span>
+            <div class="link-bottom-line">
+                <a href='/c/articles/nouvelles-fonctionnalites/124' class='badge-wrapper bullet'>
+                  <span class='badge-category-bg' style='background-color: #808281'></span>
+                  <span class='badge-category clear-badge'>
+                    <span class='category-name'>Nouvelles fonctionnalités</span>
+                  </span>
+                </a>
+                <div class="discourse-tags">
+                    <a href='https://community.doctolib.fr/tag/featured/5' class='discourse-tag'>featured</a>
+                    ,&nbsp;
+                    <a href='https://community.doctolib.fr/tag/blog/288' class='discourse-tag'>blog</a>
+                    
+                </div>
+            </div>
+          </td>
+          <td class='posters'>
+              <a rel='nofollow' href="https://community.doctolib.fr/u/Flore_Jobic" class="">
+                <img width="25" height="25" src="/user_avatar/community.doctolib.fr/flore_jobic/25/244147_2.png" class="avatar" title='Flore_Jobic - Créateur du sujet' aria-label='Flore_Jobic - Créateur du sujet'>
+              </a>
+              <a rel='nofollow' href="https://community.doctolib.fr/u/Robin_Guilaine" class="">
+                <img width="25" height="25" src="/user_avatar/community.doctolib.fr/robin_guilaine/25/482560_2.png" class="avatar" title='Robin_Guilaine - Auteur fréquent' aria-label='Robin_Guilaine - Auteur fréquent'>
+              </a>
+              <a rel='nofollow' href="https://community.doctolib.fr/u/DrChamarauxBen" class="">
+                <img width="25" height="25" src="/user_avatar/community.doctolib.fr/drchamarauxben/25/34530_2.png" class="avatar" title='DrChamarauxBen - Auteur fréquent' aria-label='DrChamarauxBen - Auteur fréquent'>
+              </a>
+              <a rel='nofollow' href="https://community.doctolib.fr/u/_heidrich_gilles" class="">
+                <img width="25" height="25" src="/user_avatar/community.doctolib.fr/_heidrich_gilles/25/7842_2.png" class="avatar" title='_heidrich_gilles - Auteur récent' aria-label='_heidrich_gilles - Auteur récent'>
+              </a>
+              <a rel='nofollow' href="https://community.doctolib.fr/u/Dr_COURCO_Benoit" class="latest">
+                <img width="25" height="25" src="/user_avatar/community.doctolib.fr/dr_courco_benoit/25/479940_2.png" class="avatar" title='Dr_COURCO_Benoit - Auteur le plus récent' aria-label='Dr_COURCO_Benoit - Auteur le plus récent'>
+              </a>
+          </td>
+          <td class="replies">
+            <span class='posts' title='messages'>18</span>
+          </td>
+          <td class="views">
+            <span class='views' title='vues'>2310</span>
+          </td>
+          <td>
+            Décembre 15, 2026
+          </td>
+        </tr>
+        <tr class="topic-list-item">
+          <td class="main-link" itemprop='itemListElement' itemscope itemtype='http://schema.org/ListItem'>
+            <meta itemprop='position' content='7'>
+            <span class="link-top-line">
+              <a itemprop='url' href='https://community.doctolib.fr/t/nouveau-decouvrez-les-ameliorations-de-linterface-du-dossier-patient/216250' class='title raw-link raw-topic-link'>Nouveau : Découvrez les améliorations de l&#39;interface du dossier patient</a>
+            </span>
+            <div class="link-bottom-line">
+                <a href='/c/articles/nouvelles-fonctionnalites/124' class='badge-wrapper bullet'>
+                  <span class='badge-category-bg' style='background-color: #808281'></span>
+                  <span class='badge-category clear-badge'>
+                    <span class='category-name'>Nouvelles fonctionnalités</span>
+                  </span>
+                </a>
+                <div class="discourse-tags">
+                    <a href='https://community.doctolib.fr/tag/blog/288' class='discourse-tag'>blog</a>
+                    
+                </div>
+            </div>
+          </td>
+          <td class='posters'>
+              <a rel='nofollow' href="https://community.doctolib.fr/u/Flore_Jobic" class="">
+                <img width="25" height="25" src="/user_avatar/community.doctolib.fr/flore_jobic/25/244147_2.png" class="avatar" title='Flore_Jobic - Créateur du sujet' aria-label='Flore_Jobic - Créateur du sujet'>
+              </a>
+              <a rel='nofollow' href="https://community.doctolib.fr/u/_JEAN_Nathalie" class="latest">
+                <img width="25" height="25" src="/user_avatar/community.doctolib.fr/_jean_nathalie/25/177124_2.png" class="avatar" title='_JEAN_Nathalie - Auteur le plus récent' aria-label='_JEAN_Nathalie - Auteur le plus récent'>
+              </a>
+          </td>
+          <td class="replies">
+            <span class='posts' title='messages'>1</span>
+          </td>
+          <td class="views">
+            <span class='views' title='vues'>58</span>
+          </td>
+          <td>
+            Décembre 15, 2026
+          </td>
+        </tr>
+        <tr class="topic-list-item">
+          <td class="main-link" itemprop='itemListElement' itemscope itemtype='http://schema.org/ListItem'>
+            <meta itemprop='position' content='8'>
+            <span class="link-top-line">
+              <a itemprop='url' href='https://community.doctolib.fr/t/messagerie-mssante-connectez-vous-a-mailiz-avec-pro-sante-connect/213853' class='title raw-link raw-topic-link'>Messagerie MSSanté : connectez-vous à Mailiz avec Pro Santé Connect</a>
+            </span>
+            <div class="link-bottom-line">
+                <a href='/c/articles/actualites/55' class='badge-wrapper bullet'>
+                  <span class='badge-category-bg' style='background-color: #D3424B'></span>
+                  <span class='badge-category clear-badge'>
+                    <span class='category-name'>A la une</span>
+                  </span>
+                </a>
+                <div class="discourse-tags">
+                </div>
+            </div>
+          </td>
+          <td class='posters'>
+              <a rel='nofollow' href="https://community.doctolib.fr/u/julie_massard" class="latest">
+                <img width="25" height="25" src="/user_avatar/community.doctolib.fr/julie_massard/25/14292_2.png" class="avatar" title='julie_massard - Créateur du sujet, Auteur le plus récent' aria-label='julie_massard - Créateur du sujet, Auteur le plus récent'>
+              </a>
+              <a rel='nofollow' href="https://community.doctolib.fr/u/DrBEHMALEXANDRE" class="">
+                <img width="25" height="25" src="/user_avatar/community.doctolib.fr/drbehmalexandre/25/105472_2.png" class="avatar" title='DrBEHMALEXANDRE - Auteur récent' aria-label='DrBEHMALEXANDRE - Auteur récent'>
+              </a>
+              <a rel='nofollow' href="https://community.doctolib.fr/u/DrClevyCéline" class="">
+                <img width="25" height="25" src="/user_avatar/community.doctolib.fr/drclevycéline/25/166664_2.png" class="avatar" title='DrClevyCéline - Auteur récent' aria-label='DrClevyCéline - Auteur récent'>
+              </a>
+          </td>
+          <td class="replies">
+            <span class='posts' title='messages'>4</span>
+          </td>
+          <td class="views">
+            <span class='views' title='vues'>114</span>
+          </td>
+          <td>
+            Décembre 14, 2026
+          </td>
+        </tr>
+        <tr class="topic-list-item">
+          <td class="main-link" itemprop='itemListElement' itemscope itemtype='http://schema.org/ListItem'>
+            <meta itemprop='position' content='9'>
+            <span class="link-top-line">
+              <a itemprop='url' href='https://community.doctolib.fr/t/votre-application-mobile-repensee/185267' class='title raw-link raw-topic-link'>Votre application mobile repensée</a>
+            </span>
+            <div class="link-bottom-line">
+                <a href='/c/articles/nouvelles-fonctionnalites/124' class='badge-wrapper bullet'>
+                  <span class='badge-category-bg' style='background-color: #808281'></span>
+                  <span class='badge-category clear-badge'>
+                    <span class='category-name'>Nouvelles fonctionnalités</span>
+                  </span>
+                </a>
+                <div class="discourse-tags">
+                    <a href='https://community.doctolib.fr/tag/featured/5' class='discourse-tag'>featured</a>
+                    ,&nbsp;
+                    <a href='https://community.doctolib.fr/tag/blog/288' class='discourse-tag'>blog</a>
+                    
+                </div>
+            </div>
+          </td>
+          <td class='posters'>
+              <a rel='nofollow' href="https://community.doctolib.fr/u/Nidal_Regragui" class="">
+                <img width="25" height="25" src="/user_avatar/community.doctolib.fr/nidal_regragui/25/350414_2.png" class="avatar" title='Nidal_Regragui - Créateur du sujet' aria-label='Nidal_Regragui - Créateur du sujet'>
+              </a>
+              <a rel='nofollow' href="https://community.doctolib.fr/u/Flore_Jobic" class="">
+                <img width="25" height="25" src="/user_avatar/community.doctolib.fr/flore_jobic/25/244147_2.png" class="avatar" title='Flore_Jobic - Auteur fréquent' aria-label='Flore_Jobic - Auteur fréquent'>
+              </a>
+              <a rel='nofollow' href="https://community.doctolib.fr/u/DrGALMICHEChloé" class="">
+                <img width="25" height="25" src="/user_avatar/community.doctolib.fr/drgalmichechloé/25/10146_2.png" class="avatar" title='DrGALMICHEChloé - Auteur fréquent' aria-label='DrGALMICHEChloé - Auteur fréquent'>
+              </a>
+              <a rel='nofollow' href="https://community.doctolib.fr/u/LachMarie" class="">
+                <img width="25" height="25" src="/user_avatar/community.doctolib.fr/lachmarie/25/48853_2.png" class="avatar" title='LachMarie - Auteur récent' aria-label='LachMarie - Auteur récent'>
+              </a>
+              <a rel='nofollow' href="https://community.doctolib.fr/u/Dr_REBOIS_Julie" class="latest">
+                <img width="25" height="25" src="/user_avatar/community.doctolib.fr/dr_rebois_julie/25/196576_2.png" class="avatar" title='Dr_REBOIS_Julie - Auteur le plus récent' aria-label='Dr_REBOIS_Julie - Auteur le plus récent'>
+              </a>
+          </td>
+          <td class="replies">
+            <span class='posts' title='messages'>54</span>
+          </td>
+          <td class="views">
+            <span class='views' title='vues'>2600</span>
+          </td>
+          <td>
+            Décembre 12, 2026
+          </td>
+        </tr>
+        <tr class="topic-list-item">
+          <td class="main-link" itemprop='itemListElement' itemscope itemtype='http://schema.org/ListItem'>
+            <meta itemprop='position' content='10'>
+            <span class="link-top-line">
+              <a itemprop='url' href='https://community.doctolib.fr/t/nouveau-le-clic-droit-arrive-dans-votre-agenda-pour-gerer-vos-rendez-vous/2405' class='title raw-link raw-topic-link'>Nouveau - Le clic droit arrive dans votre agenda pour gérer vos rendez-vous</a>
+            </span>
+            <div class="link-bottom-line">
+                <a href='/c/articles/actualites/55' class='badge-wrapper bullet'>
+                  <span class='badge-category-bg' style='background-color: #D3424B'></span>
+                  <span class='badge-category clear-badge'>
+                    <span class='category-name'>A la une</span>
+                  </span>
+                </a>
+                <div class="discourse-tags">
+                </div>
+            </div>
+          </td>
+          <td class='posters'>
+              <a rel='nofollow' href="https://community.doctolib.fr/u/ClementPouget" class="">
+                <img width="25" height="25" src="/user_avatar/community.doctolib.fr/clementpouget/25/1128_2.png" class="avatar" title='ClementPouget - Créateur du sujet' aria-label='ClementPouget - Créateur du sujet'>
+              </a>
+              <a rel='nofollow' href="https://community.doctolib.fr/u/DrRaederstoerffer" class="">
+                <img width="25" height="25" src="/user_avatar/community.doctolib.fr/drraederstoerffer/25/146553_2.png" class="avatar" title='DrRaederstoerffer - Auteur fréquent' aria-label='DrRaederstoerffer - Auteur fréquent'>
+              </a>
+              <a rel='nofollow' href="https://community.doctolib.fr/u/JulienCOMBES" class="">
+                <img width="25" height="25" src="/user_avatar/community.doctolib.fr/juliencombes/25/4636_2.png" class="avatar" title='JulienCOMBES - Auteur fréquent' aria-label='JulienCOMBES - Auteur fréquent'>
+              </a>
+              <a rel='nofollow' href="https://community.doctolib.fr/u/Flore_Jobic" class="">
+                <img width="25" height="25" src="/user_avatar/community.doctolib.fr/flore_jobic/25/244147_2.png" class="avatar" title='Flore_Jobic - Auteur récent' aria-label='Flore_Jobic - Auteur récent'>
+              </a>
+              <a rel='nofollow' href="https://community.doctolib.fr/u/DrMONGUILLOTPA" class="latest">
+                <img width="25" height="25" src="/user_avatar/community.doctolib.fr/drmonguillotpa/25/62829_2.png" class="avatar" title='DrMONGUILLOTPA - Auteur le plus récent' aria-label='DrMONGUILLOTPA - Auteur le plus récent'>
+              </a>
+          </td>
+          <td class="replies">
+            <span class='posts' title='messages'>88</span>
+          </td>
+          <td class="views">
+            <span class='views' title='vues'>19148</span>
+          </td>
+          <td>
+            Décembre 11, 2026
+          </td>
+        </tr>
+        <tr class="topic-list-item">
+          <td class="main-link" itemprop='itemListElement' itemscope itemtype='http://schema.org/ListItem'>
+            <meta itemprop='position' content='11'>
+            <span class="link-top-line">
+              <a itemprop='url' href='https://community.doctolib.fr/t/assistant-telephonique-les-nouveautes-de-novembre/213702' class='title raw-link raw-topic-link'>[Assistant Téléphonique] Les nouveautés de Novembre</a>
+            </span>
+            <div class="link-bottom-line">
+                <a href='/c/articles/nouvelles-fonctionnalites/124' class='badge-wrapper bullet'>
+                  <span class='badge-category-bg' style='background-color: #808281'></span>
+                  <span class='badge-category clear-badge'>
+                    <span class='category-name'>Nouvelles fonctionnalités</span>
+                  </span>
+                </a>
+                <div class="discourse-tags">
+                    <a href='https://community.doctolib.fr/tag/featured/5' class='discourse-tag'>featured</a>
+                    ,&nbsp;
+                    <a href='https://community.doctolib.fr/tag/blog/288' class='discourse-tag'>blog</a>
+                    
+                </div>
+            </div>
+          </td>
+          <td class='posters'>
+              <a rel='nofollow' href="https://community.doctolib.fr/u/Lauriane_Amathieu_Aqar" class="">
+                <img width="25" height="25" src="/user_avatar/community.doctolib.fr/lauriane_amathieu_aqar/25/494249_2.png" class="avatar" title='Lauriane_Amathieu_Aqar - Créateur du sujet' aria-label='Lauriane_Amathieu_Aqar - Créateur du sujet'>
+              </a>
+              <a rel='nofollow' href="https://community.doctolib.fr/u/Dr_Lagrenade_Herant_Isabelle" class="latest">
+                <img width="25" height="25" src="/user_avatar/community.doctolib.fr/dr_lagrenade_herant_isabelle/25/499161_2.png" class="avatar" title='Dr_Lagrenade_Herant_Isabelle - Auteur le plus récent' aria-label='Dr_Lagrenade_Herant_Isabelle - Auteur le plus récent'>
+              </a>
+          </td>
+          <td class="replies">
+            <span class='posts' title='messages'>1</span>
+          </td>
+          <td class="views">
+            <span class='views' title='vues'>80</span>
+          </td>
+          <td>
+            Décembre 11, 2026
+          </td>
+        </tr>
+        <tr class="topic-list-item">
+          <td class="main-link" itemprop='itemListElement' itemscope itemtype='http://schema.org/ListItem'>
+            <meta itemprop='position' content='12'>
+            <span class="link-top-line">
+              <a itemprop='url' href='https://community.doctolib.fr/t/menez-des-campagnes-de-prevention-aupres-de-vos-patients/49749' class='title raw-link raw-topic-link'>Menez des campagnes de prévention auprès de vos patients</a>
+            </span>
+            <div class="link-bottom-line">
+                <a href='/c/articles/actualites/55' class='badge-wrapper bullet'>
+                  <span class='badge-category-bg' style='background-color: #D3424B'></span>
+                  <span class='badge-category clear-badge'>
+                    <span class='category-name'>A la une</span>
+                  </span>
+                </a>
+                <div class="discourse-tags">
+                    <a href='https://community.doctolib.fr/tag/featured/5' class='discourse-tag'>featured</a>
+                    ,&nbsp;
+                    <a href='https://community.doctolib.fr/tag/blog/288' class='discourse-tag'>blog</a>
+                    
+                </div>
+            </div>
+          </td>
+          <td class='posters'>
+              <a rel='nofollow' href="https://community.doctolib.fr/u/Marion_Gauci" class="">
+                <img width="25" height="25" src="/user_avatar/community.doctolib.fr/marion_gauci/25/8655_2.png" class="avatar" title='Marion_Gauci - Créateur du sujet' aria-label='Marion_Gauci - Créateur du sujet'>
+              </a>
+              <a rel='nofollow' href="https://community.doctolib.fr/u/Flore_Jobic" class="">
+                <img width="25" height="25" src="/user_avatar/community.doctolib.fr/flore_jobic/25/244147_2.png" class="avatar" title='Flore_Jobic - Auteur fréquent, Réponse acceptée' aria-label='Flore_Jobic - Auteur fréquent, Réponse acceptée'>
+              </a>
+              <a rel='nofollow' href="https://community.doctolib.fr/u/ElodieL" class="">
+                <img width="25" height="25" src="https://avatars.discourse-cdn.com/v4/letter/e/3ab097/25.png" class="avatar" title='ElodieL - Auteur fréquent' aria-label='ElodieL - Auteur fréquent'>
+              </a>
+              <a rel='nofollow' href="https://community.doctolib.fr/u/_Deal_Camille" class="">
+                <img width="25" height="25" src="/user_avatar/community.doctolib.fr/_deal_camille/25/209287_2.png" class="avatar" title='_Deal_Camille - Auteur récent' aria-label='_Deal_Camille - Auteur récent'>
+              </a>
+              <a rel='nofollow' href="https://community.doctolib.fr/u/Lauriane_Amathieu_Aqar" class="latest">
+                <img width="25" height="25" src="/user_avatar/community.doctolib.fr/lauriane_amathieu_aqar/25/494249_2.png" class="avatar" title='Lauriane_Amathieu_Aqar - Auteur le plus récent' aria-label='Lauriane_Amathieu_Aqar - Auteur le plus récent'>
+              </a>
+          </td>
+          <td class="replies">
+            <span class='posts' title='messages'>163</span>
+          </td>
+          <td class="views">
+            <span class='views' title='vues'>1766</span>
+          </td>
+          <td>
+            Décembre 11, 2026
+          </td>
+        </tr>
+        <tr class="topic-list-item">
+          <td class="main-link" itemprop='itemListElement' itemscope itemtype='http://schema.org/ListItem'>
+            <meta itemprop='position' content='13'>
+            <span class="link-top-line">
+              <a itemprop='url' href='https://community.doctolib.fr/t/teleexpertise-decouvrez-les-dernieres-evolutions-de-la-teleexpertise-sur-doctolib/213837' class='title raw-link raw-topic-link'>[Téléexpertise] Découvrez les dernières évolutions de la Téléexpertise sur Doctolib</a>
+            </span>
+            <div class="link-bottom-line">
+                <a href='/c/articles/nouvelles-fonctionnalites/124' class='badge-wrapper bullet'>
+                  <span class='badge-category-bg' style='background-color: #808281'></span>
+                  <span class='badge-category clear-badge'>
+                    <span class='category-name'>Nouvelles fonctionnalités</span>
+                  </span>
+                </a>
+                <div class="discourse-tags">
+                    <a href='https://community.doctolib.fr/tag/featured/5' class='discourse-tag'>featured</a>
+                    ,&nbsp;
+                    <a href='https://community.doctolib.fr/tag/blog/288' class='discourse-tag'>blog</a>
+                    
+                </div>
+            </div>
+          </td>
+          <td class='posters'>
+              <a rel='nofollow' href="https://community.doctolib.fr/u/Flore_Jobic" class="latest single">
+                <img width="25" height="25" src="/user_avatar/community.doctolib.fr/flore_jobic/25/244147_2.png" class="avatar" title='Flore_Jobic - Créateur du sujet, Auteur le plus récent' aria-label='Flore_Jobic - Créateur du sujet, Auteur le plus récent'>
+              </a>
+          </td>
+          <td class="replies">
+            <span class='posts' title='messages'>0</span>
+          </td>
+          <td class="views">
+            <span class='views' title='vues'>65</span>
+          </td>
+          <td>
+            Décembre 10, 2026
+          </td>
+        </tr>
+        <tr class="topic-list-item">
+          <td class="main-link" itemprop='itemListElement' itemscope itemtype='http://schema.org/ListItem'>
+            <meta itemprop='position' content='14'>
+            <span class="link-top-line">
+              <a itemprop='url' href='https://community.doctolib.fr/t/journee-pionniers-construire-ensemble-les-outils-de-demain/214372' class='title raw-link raw-topic-link'>Journée Pionniers : construire ensemble les outils de demain</a>
+            </span>
+            <div class="link-bottom-line">
+                <a href='/c/articles/actualites/55' class='badge-wrapper bullet'>
+                  <span class='badge-category-bg' style='background-color: #D3424B'></span>
+                  <span class='badge-category clear-badge'>
+                    <span class='category-name'>A la une</span>
+                  </span>
+                </a>
+                <div class="discourse-tags">
+                    <a href='https://community.doctolib.fr/tag/featured/5' class='discourse-tag'>featured</a>
+                    ,&nbsp;
+                    <a href='https://community.doctolib.fr/tag/blog/288' class='discourse-tag'>blog</a>
+                    
+                </div>
+            </div>
+          </td>
+          <td class='posters'>
+              <a rel='nofollow' href="https://community.doctolib.fr/u/Flore_Jobic" class="latest">
+                <img width="25" height="25" src="/user_avatar/community.doctolib.fr/flore_jobic/25/244147_2.png" class="avatar" title='Flore_Jobic - Créateur du sujet, Auteur le plus récent' aria-label='Flore_Jobic - Créateur du sujet, Auteur le plus récent'>
+              </a>
+              <a rel='nofollow' href="https://community.doctolib.fr/u/Prifti_Matéo" class="">
+                <img width="25" height="25" src="/user_avatar/community.doctolib.fr/prifti_matéo/25/371096_2.png" class="avatar" title='Prifti_Matéo - Auteur récent' aria-label='Prifti_Matéo - Auteur récent'>
+              </a>
+          </td>
+          <td class="replies">
+            <span class='posts' title='messages'>2</span>
+          </td>
+          <td class="views">
+            <span class='views' title='vues'>70</span>
+          </td>
+          <td>
+            Décembre 10, 2026
+          </td>
+        </tr>
+        <tr class="topic-list-item">
+          <td class="main-link" itemprop='itemListElement' itemscope itemtype='http://schema.org/ListItem'>
+            <meta itemprop='position' content='15'>
+            <span class="link-top-line">
+              <a itemprop='url' href='https://community.doctolib.fr/t/medecins-decouvrez-les-innovations-de-lautomne-dans-votre-suite-tout-en-un-doctolib/210273' class='title raw-link raw-topic-link'>[Médecins] Découvrez les innovations de l&#39;automne dans votre suite tout-en-un Doctolib</a>
+            </span>
+            <div class="link-bottom-line">
+                <a href='/c/articles/nouvelles-fonctionnalites/124' class='badge-wrapper bullet'>
+                  <span class='badge-category-bg' style='background-color: #808281'></span>
+                  <span class='badge-category clear-badge'>
+                    <span class='category-name'>Nouvelles fonctionnalités</span>
+                  </span>
+                </a>
+                <div class="discourse-tags">
+                    <a href='https://community.doctolib.fr/tag/featured/5' class='discourse-tag'>featured</a>
+                    ,&nbsp;
+                    <a href='https://community.doctolib.fr/tag/blog/288' class='discourse-tag'>blog</a>
+                    ,&nbsp;
+                    <a href='https://community.doctolib.fr/tag/m-decins/369' class='discourse-tag'>médecins</a>
+                    
+                </div>
+            </div>
+          </td>
+          <td class='posters'>
+              <a rel='nofollow' href="https://community.doctolib.fr/u/Flore_Jobic" class="">
+                <img width="25" height="25" src="/user_avatar/community.doctolib.fr/flore_jobic/25/244147_2.png" class="avatar" title='Flore_Jobic - Créateur du sujet' aria-label='Flore_Jobic - Créateur du sujet'>
+              </a>
+              <a rel='nofollow' href="https://community.doctolib.fr/u/DrBLANCPierre1" class="">
+                <img width="25" height="25" src="/user_avatar/community.doctolib.fr/drblancpierre1/25/31849_2.png" class="avatar" title='DrBLANCPierre1 - Auteur fréquent' aria-label='DrBLANCPierre1 - Auteur fréquent'>
+              </a>
+              <a rel='nofollow' href="https://community.doctolib.fr/u/Lauriane_Amathieu_Aqar" class="">
+                <img width="25" height="25" src="/user_avatar/community.doctolib.fr/lauriane_amathieu_aqar/25/494249_2.png" class="avatar" title='Lauriane_Amathieu_Aqar - Auteur récent' aria-label='Lauriane_Amathieu_Aqar - Auteur récent'>
+              </a>
+              <a rel='nofollow' href="https://community.doctolib.fr/u/_heidrich_gilles" class="latest">
+                <img width="25" height="25" src="/user_avatar/community.doctolib.fr/_heidrich_gilles/25/7842_2.png" class="avatar" title='_heidrich_gilles - Auteur le plus récent' aria-label='_heidrich_gilles - Auteur le plus récent'>
+              </a>
+          </td>
+          <td class="replies">
+            <span class='posts' title='messages'>3</span>
+          </td>
+          <td class="views">
+            <span class='views' title='vues'>200</span>
+          </td>
+          <td>
+            Décembre 5, 2026
+          </td>
+        </tr>
+        <tr class="topic-list-item">
+          <td class="main-link" itemprop='itemListElement' itemscope itemtype='http://schema.org/ListItem'>
+            <meta itemprop='position' content='16'>
+            <span class="link-top-line">
+              <a itemprop='url' href='https://community.doctolib.fr/t/reforme-de-la-facturation-electronique-tout-ce-que-vous-devez-savoir/179074' class='title raw-link raw-topic-link'>Réforme de la facturation électronique : tout ce que vous devez savoir</a>
+            </span>
+            <div class="link-bottom-line">
+                <a href='/c/articles/actualites/55' class='badge-wrapper bullet'>
+                  <span class='badge-category-bg' style='background-color: #D3424B'></span>
+                  <span class='badge-category clear-badge'>
+                    <span class='category-name'>A la une</span>
+                  </span>
+                </a>
+                <div class="discourse-tags">
+                    <a href='https://community.doctolib.fr/tag/featured/5' class='discourse-tag'>featured</a>
+                    ,&nbsp;
+                    <a href='https://community.doctolib.fr/tag/blog/288' class='discourse-tag'>blog</a>
+                    
+                </div>
+            </div>
+          </td>
+          <td class='posters'>
+              <a rel='nofollow' href="https://community.doctolib.fr/u/Flore_Jobic" class="">
+                <img width="25" height="25" src="/user_avatar/community.doctolib.fr/flore_jobic/25/244147_2.png" class="avatar" title='Flore_Jobic - Créateur du sujet' aria-label='Flore_Jobic - Créateur du sujet'>
+              </a>
+              <a rel='nofollow' href="https://community.doctolib.fr/u/_ROUSSEE_Solène" class="">
+                <img width="25" height="25" src="/user_avatar/community.doctolib.fr/_roussee_solène/25/36236_2.png" class="avatar" title='_ROUSSEE_Solène - Auteur fréquent' aria-label='_ROUSSEE_Solène - Auteur fréquent'>
+              </a>
+              <a rel='nofollow' href="https://community.doctolib.fr/u/pelca_poivre_christine" class="">
+                <img width="25" height="25" src="/user_avatar/community.doctolib.fr/pelca_poivre_christine/25/305349_2.png" class="avatar" title='pelca_poivre_christine - Auteur fréquent' aria-label='pelca_poivre_christine - Auteur fréquent'>
+              </a>
+              <a rel='nofollow' href="https://community.doctolib.fr/u/DESMARESTNICOL" class="">
+                <img width="25" height="25" src="/user_avatar/community.doctolib.fr/desmarestnicol/25/131033_2.png" class="avatar" title='DESMARESTNICOL - Auteur récent' aria-label='DESMARESTNICOL - Auteur récent'>
+              </a>
+              <a rel='nofollow' href="https://community.doctolib.fr/u/_PRUVOST_CLAIRE" class="latest">
+                <img width="25" height="25" src="/user_avatar/community.doctolib.fr/_pruvost_claire/25/48209_2.png" class="avatar" title='_PRUVOST_CLAIRE - Auteur le plus récent' aria-label='_PRUVOST_CLAIRE - Auteur le plus récent'>
+              </a>
+          </td>
+          <td class="replies">
+            <span class='posts' title='messages'>12</span>
+          </td>
+          <td class="views">
+            <span class='views' title='vues'>1677</span>
+          </td>
+          <td>
+            Décembre 3, 2026
+          </td>
+        </tr>
+        <tr class="topic-list-item">
+          <td class="main-link" itemprop='itemListElement' itemscope itemtype='http://schema.org/ListItem'>
+            <meta itemprop='position' content='17'>
+            <span class="link-top-line">
+              <a itemprop='url' href='https://community.doctolib.fr/t/nouveau-lassistant-de-consultation-passe-au-mode-personnalise/175879' class='title raw-link raw-topic-link'>Nouveau : l&#39;Assistant de consultation passe au mode personnalisé</a>
+            </span>
+            <div class="link-bottom-line">
+                <a href='/c/articles/nouvelles-fonctionnalites/124' class='badge-wrapper bullet'>
+                  <span class='badge-category-bg' style='background-color: #808281'></span>
+                  <span class='badge-category clear-badge'>
+                    <span class='category-name'>Nouvelles fonctionnalités</span>
+                  </span>
+                </a>
+                <div class="discourse-tags">
+                    <a href='https://community.doctolib.fr/tag/featured/5' class='discourse-tag'>featured</a>
+                    ,&nbsp;
+                    <a href='https://community.doctolib.fr/tag/blog/288' class='discourse-tag'>blog</a>
+                    ,&nbsp;
+                    <a href='https://community.doctolib.fr/tag/assistant-de-consultation/358' class='discourse-tag'>assistant-de-consultation</a>
+                    
+                </div>
+            </div>
+          </td>
+          <td class='posters'>
+              <a rel='nofollow' href="https://community.doctolib.fr/u/Flore_Jobic" class="">
+                <img width="25" height="25" src="/user_avatar/community.doctolib.fr/flore_jobic/25/244147_2.png" class="avatar" title='Flore_Jobic - Créateur du sujet' aria-label='Flore_Jobic - Créateur du sujet'>
+              </a>
+              <a rel='nofollow' href="https://community.doctolib.fr/u/Raphaëlle_Suard" class="">
+                <img width="25" height="25" src="/user_avatar/community.doctolib.fr/raphaëlle_suard/25/372473_2.png" class="avatar" title='Raphaëlle_Suard - Auteur fréquent' aria-label='Raphaëlle_Suard - Auteur fréquent'>
+              </a>
+              <a rel='nofollow' href="https://community.doctolib.fr/u/DrBLANCPierre1" class="">
+                <img width="25" height="25" src="/user_avatar/community.doctolib.fr/drblancpierre1/25/31849_2.png" class="avatar" title='DrBLANCPierre1 - Auteur fréquent' aria-label='DrBLANCPierre1 - Auteur fréquent'>
+              </a>
+              <a rel='nofollow' href="https://community.doctolib.fr/u/DrCouturierPie" class="">
+                <img width="25" height="25" src="/user_avatar/community.doctolib.fr/drcouturierpie/25/16075_2.png" class="avatar" title='DrCouturierPie - Auteur récent' aria-label='DrCouturierPie - Auteur récent'>
+              </a>
+              <a rel='nofollow' href="https://community.doctolib.fr/u/DrBECKERMENIER" class="latest">
+                <img width="25" height="25" src="/user_avatar/community.doctolib.fr/drbeckermenier/25/13054_2.png" class="avatar" title='DrBECKERMENIER - Auteur le plus récent' aria-label='DrBECKERMENIER - Auteur le plus récent'>
+              </a>
+          </td>
+          <td class="replies">
+            <span class='posts' title='messages'>36</span>
+          </td>
+          <td class="views">
+            <span class='views' title='vues'>904</span>
+          </td>
+          <td>
+            Décembre 2, 2026
+          </td>
+        </tr>
+        <tr class="topic-list-item">
+          <td class="main-link" itemprop='itemListElement' itemscope itemtype='http://schema.org/ListItem'>
+            <meta itemprop='position' content='18'>
+            <span class="link-top-line">
+              <a itemprop='url' href='https://community.doctolib.fr/t/merci-pour-cette-annee/212681' class='title raw-link raw-topic-link'>Merci pour cette année !</a>
+            </span>
+            <div class="link-bottom-line">
+                <a href='/c/articles/actualites/55' class='badge-wrapper bullet'>
+                  <span class='badge-category-bg' style='background-color: #D3424B'></span>
+                  <span class='badge-category clear-badge'>
+                    <span class='category-name'>A la une</span>
+                  </span>
+                </a>
+                <div class="discourse-tags">
+                    <a href='https://community.doctolib.fr/tag/featured/5' class='discourse-tag'>featured</a>
+                    ,&nbsp;
+                    <a href='https://community.doctolib.fr/tag/blog/288' class='discourse-tag'>blog</a>
+                    
+                </div>
+            </div>
+          </td>
+          <td class='posters'>
+              <a rel='nofollow' href="https://community.doctolib.fr/u/Flore_Jobic" class="latest single">
+                <img width="25" height="25" src="/user_avatar/community.doctolib.fr/flore_jobic/25/244147_2.png" class="avatar" title='Flore_Jobic - Créateur du sujet, Auteur le plus récent' aria-label='Flore_Jobic - Créateur du sujet, Auteur le plus récent'>
+              </a>
+          </td>
+          <td class="replies">
+            <span class='posts' title='messages'>0</span>
+          </td>
+          <td class="views">
+            <span class='views' title='vues'>102</span>
+          </td>
+          <td>
+            Décembre 1, 2026
+          </td>
+        </tr>
+        <tr class="topic-list-item">
+          <td class="main-link" itemprop='itemListElement' itemscope itemtype='http://schema.org/ListItem'>
+            <meta itemprop='position' content='19'>
+            <span class="link-top-line">
+              <a itemprop='url' href='https://community.doctolib.fr/t/cadre-deontologique-des-filtres-dage-et-questions-bloquantes/125116' class='title raw-link raw-topic-link'>Cadre déontologique des filtres d&#39;âge et questions bloquantes</a>
+            </span>
+            <div class="link-bottom-line">
+                <a href='/c/articles/actualites/55' class='badge-wrapper bullet'>
+                  <span class='badge-category-bg' style='background-color: #D3424B'></span>
+                  <span class='badge-category clear-badge'>
+                    <span class='category-name'>A la une</span>
+                  </span>
+                </a>
+                <div class="discourse-tags">
+                    <a href='https://community.doctolib.fr/tag/blog/288' class='discourse-tag'>blog</a>
+                    
+                </div>
+            </div>
+          </td>
+          <td class='posters'>
+              <a rel='nofollow' href="https://community.doctolib.fr/u/Flore_Jobic" class="">
+                <img width="25" height="25" src="/user_avatar/community.doctolib.fr/flore_jobic/25/244147_2.png" class="avatar" title='Flore_Jobic - Créateur du sujet' aria-label='Flore_Jobic - Créateur du sujet'>
+              </a>
+              <a rel='nofollow' href="https://community.doctolib.fr/u/Dr_PARFAIT_Jennifer" class="">
+                <img width="25" height="25" src="/user_avatar/community.doctolib.fr/dr_parfait_jennifer/25/233972_2.png" class="avatar" title='Dr_PARFAIT_Jennifer - Auteur fréquent' aria-label='Dr_PARFAIT_Jennifer - Auteur fréquent'>
+              </a>
+              <a rel='nofollow' href="https://community.doctolib.fr/u/AlarconDiazSeb" class="">
+                <img width="25" height="25" src="/user_avatar/community.doctolib.fr/alarcondiazseb/25/83696_2.png" class="avatar" title='AlarconDiazSeb - Auteur récent' aria-label='AlarconDiazSeb - Auteur récent'>
+              </a>
+              <a rel='nofollow' href="https://community.doctolib.fr/u/farnoux_élodie" class="latest">
+                <img width="25" height="25" src="/user_avatar/community.doctolib.fr/farnoux_élodie/25/462043_2.png" class="avatar" title='farnoux_élodie - Auteur le plus récent' aria-label='farnoux_élodie - Auteur le plus récent'>
+              </a>
+          </td>
+          <td class="replies">
+            <span class='posts' title='messages'>5</span>
+          </td>
+          <td class="views">
+            <span class='views' title='vues'>6777</span>
+          </td>
+          <td>
+            Novembre 30, 2026
+          </td>
+        </tr>
+        <tr class="topic-list-item">
+          <td class="main-link" itemprop='itemListElement' itemscope itemtype='http://schema.org/ListItem'>
+            <meta itemprop='position' content='20'>
+            <span class="link-top-line">
+              <a itemprop='url' href='https://community.doctolib.fr/t/fami-ce-quil-faut-savoir-avant-de-declarer-vos-indicateurs/211583' class='title raw-link raw-topic-link'>FAMI : ce qu&#39;il faut savoir avant de déclarer vos indicateurs</a>
+            </span>
+            <div class="link-bottom-line">
+                <a href='/c/articles/actualites/55' class='badge-wrapper bullet'>
+                  <span class='badge-category-bg' style='background-color: #D3424B'></span>
+                  <span class='badge-category clear-badge'>
+                    <span class='category-name'>A la une</span>
+                  </span>
+                </a>
+                <div class="discourse-tags">
+                    <a href='https://community.doctolib.fr/tag/featured/5' class='discourse-tag'>featured</a>
+                    
+                </div>
+            </div>
+          </td>
+          <td class='posters'>
+              <a rel='nofollow' href="https://community.doctolib.fr/u/Flore_Jobic" class="">
+                <img width="25" height="25" src="/user_avatar/community.doctolib.fr/flore_jobic/25/244147_2.png" class="avatar" title='Flore_Jobic - Créateur du sujet' aria-label='Flore_Jobic - Créateur du sujet'>
+              </a>
+              <a rel='nofollow' href="https://community.doctolib.fr/u/DrNAVARRAMARC" class="">
+                <img width="25" height="25" src="/user_avatar/community.doctolib.fr/drnavarramarc/25/29305_2.png" class="avatar" title='DrNAVARRAMARC - Auteur récent' aria-label='DrNAVARRAMARC - Auteur récent'>
+              </a>
+              <a rel='nofollow' href="https://community.doctolib.fr/u/Lauriane_Amathieu_Aqar" class="latest">
+                <img width="25" height="25" src="/user_avatar/community.doctolib.fr/lauriane_amathieu_aqar/25/494249_2.png" class="avatar" title='Lauriane_Amathieu_Aqar - Auteur le plus récent' aria-label='Lauriane_Amathieu_Aqar - Auteur le plus récent'>
+              </a>
+          </td>
+          <td class="replies">
+            <span class='posts' title='messages'>2</span>
+          </td>
+          <td class="views">
+            <span class='views' title='vues'>1074</span>
+          </td>
+          <td>
+            Novembre 27, 2026
+          </td>
+        </tr>
+        <tr class="topic-list-item">
+          <td class="main-link" itemprop='itemListElement' itemscope itemtype='http://schema.org/ListItem'>
+            <meta itemprop='position' content='21'>
+            <span class="link-top-line">
+              <a itemprop='url' href='https://community.doctolib.fr/t/quel-est-l-impact-reel-des-assistants-de-consultation-sur-votre-pratique/212201' class='title raw-link raw-topic-link'>Quel est l’impact réel des assistants de consultation sur votre pratique ?</a>
+            </span>
+            <div class="link-bottom-line">
+                <a href='/c/articles/actualites/55' class='badge-wrapper bullet'>
+                  <span class='badge-category-bg' style='background-color: #D3424B'></span>
+                  <span class='badge-category clear-badge'>
+                    <span class='category-name'>A la une</span>
+                  </span>
+                </a>
+                <div class="discourse-tags">
+                </div>
+            </div>
+          </td>
+          <td class='posters'>
+              <a rel='nofollow' href="https://community.doctolib.fr/u/Lauriane_Amathieu_Aqar" class="latest single">
+                <img width="25" height="25" src="/user_avatar/community.doctolib.fr/lauriane_amathieu_aqar/25/494249_2.png" class="avatar" title='Lauriane_Amathieu_Aqar - Créateur du sujet, Auteur le plus récent' aria-label='Lauriane_Amathieu_Aqar - Créateur du sujet, Auteur le plus récent'>
+              </a>
+          </td>
+          <td class="replies">
+            <span class='posts' title='messages'>0</span>
+          </td>
+          <td class="views">
+            <span class='views' title='vues'>76</span>
+          </td>
+          <td>
+            Novembre 27, 2026
+          </td>
+        </tr>
+        <tr class="topic-list-item">
+          <td class="main-link" itemprop='itemListElement' itemscope itemtype='http://schema.org/ListItem'>
+            <meta itemprop='position' content='22'>
+            <span class="link-top-line">
+              <a itemprop='url' href='https://community.doctolib.fr/t/aci-ce-quil-faut-savoir-avant-de-declarer-vos-indicateurs/211587' class='title raw-link raw-topic-link'>ACI : ce qu&#39;il faut savoir avant de déclarer vos indicateurs</a>
+            </span>
+            <div class="link-bottom-line">
+                <a href='/c/articles/actualites/55' class='badge-wrapper bullet'>
+                  <span class='badge-category-bg' style='background-color: #D3424B'></span>
+                  <span class='badge-category clear-badge'>
+                    <span class='category-name'>A la une</span>
+                  </span>
+                </a>
+                <div class="discourse-tags">
+                    <a href='https://community.doctolib.fr/tag/featured/5' class='discourse-tag'>featured</a>
+                    
+                </div>
+            </div>
+          </td>
+          <td class='posters'>
+              <a rel='nofollow' href="https://community.doctolib.fr/u/Flore_Jobic" class="latest single">
+                <img width="25" height="25" src="/user_avatar/community.doctolib.fr/flore_jobic/25/244147_2.png" class="avatar" title='Flore_Jobic - Créateur du sujet, Auteur le plus récent' aria-label='Flore_Jobic - Créateur du sujet, Auteur le plus récent'>
+              </a>
+          </td>
+          <td class="replies">
+            <span class='posts' title='messages'>0</span>
+          </td>
+          <td class="views">
+            <span class='views' title='vues'>482</span>
+          </td>
+          <td>
+            Novembre 27, 2026
+          </td>
+        </tr>
+        <tr class="topic-list-item">
+          <td class="main-link" itemprop='itemListElement' itemscope itemtype='http://schema.org/ListItem'>
+            <meta itemprop='position' content='23'>
+            <span class="link-top-line">
+              <a itemprop='url' href='https://community.doctolib.fr/t/risques-psychosociaux-pourquoi-les-soignants-sont-ils-particulierement-exposes-et-comment-preserver-leur-sante/209577' class='title raw-link raw-topic-link'>Risques psychosociaux : pourquoi les soignants sont-ils particulièrement exposés et comment préserver leur santé ?</a>
+            </span>
+            <div class="link-bottom-line">
+                <a href='/c/articles/actualites/55' class='badge-wrapper bullet'>
+                  <span class='badge-category-bg' style='background-color: #D3424B'></span>
+                  <span class='badge-category clear-badge'>
+                    <span class='category-name'>A la une</span>
+                  </span>
+                </a>
+                <div class="discourse-tags">
+                    <a href='https://community.doctolib.fr/tag/featured/5' class='discourse-tag'>featured</a>
+                    ,&nbsp;
+                    <a href='https://community.doctolib.fr/tag/blog/288' class='discourse-tag'>blog</a>
+                    
+                </div>
+            </div>
+          </td>
+          <td class='posters'>
+              <a rel='nofollow' href="https://community.doctolib.fr/u/Flore_Jobic" class="">
+                <img width="25" height="25" src="/user_avatar/community.doctolib.fr/flore_jobic/25/244147_2.png" class="avatar" title='Flore_Jobic - Créateur du sujet' aria-label='Flore_Jobic - Créateur du sujet'>
+              </a>
+              <a rel='nofollow' href="https://community.doctolib.fr/u/Lauriane_Amathieu_Aqar" class="">
+                <img width="25" height="25" src="/user_avatar/community.doctolib.fr/lauriane_amathieu_aqar/25/494249_2.png" class="avatar" title='Lauriane_Amathieu_Aqar - Auteur fréquent' aria-label='Lauriane_Amathieu_Aqar - Auteur fréquent'>
+              </a>
+              <a rel='nofollow' href="https://community.doctolib.fr/u/Dr_Fraslin_Jean-Jacq" class="">
+                <img width="25" height="25" src="/user_avatar/community.doctolib.fr/dr_fraslin_jean-jacq/25/8258_2.png" class="avatar" title='Dr_Fraslin_Jean-Jacq - Auteur récent' aria-label='Dr_Fraslin_Jean-Jacq - Auteur récent'>
+              </a>
+              <a rel='nofollow' href="https://community.doctolib.fr/u/DrCAMELOTGuill" class="latest">
+                <img width="25" height="25" src="/user_avatar/community.doctolib.fr/drcamelotguill/25/15458_2.png" class="avatar" title='DrCAMELOTGuill - Auteur le plus récent' aria-label='DrCAMELOTGuill - Auteur le plus récent'>
+              </a>
+          </td>
+          <td class="replies">
+            <span class='posts' title='messages'>4</span>
+          </td>
+          <td class="views">
+            <span class='views' title='vues'>94</span>
+          </td>
+          <td>
+            Novembre 26, 2026
+          </td>
+        </tr>
+        <tr class="topic-list-item">
+          <td class="main-link" itemprop='itemListElement' itemscope itemtype='http://schema.org/ListItem'>
+            <meta itemprop='position' content='24'>
+            <span class="link-top-line">
+              <a itemprop='url' href='https://community.doctolib.fr/t/podcast-soigner-la-ou-il-n-y-a-plus-de-medecin/211163' class='title raw-link raw-topic-link'>Podcast 🎙️Soigner là où il n’y a plus de médecin</a>
+            </span>
+            <div class="link-bottom-line">
+                <a href='/c/articles/actualites/55' class='badge-wrapper bullet'>
+                  <span class='badge-category-bg' style='background-color: #D3424B'></span>
+                  <span class='badge-category clear-badge'>
+                    <span class='category-name'>A la une</span>
+                  </span>
+                </a>
+                <div class="discourse-tags">
+                    <a href='https://community.doctolib.fr/tag/featured/5' class='discourse-tag'>featured</a>
+                    ,&nbsp;
+                    <a href='https://community.doctolib.fr/tag/blog/288' class='discourse-tag'>blog</a>
+                    
+                </div>
+            </div>
+          </td>
+          <td class='posters'>
+              <a rel='nofollow' href="https://community.doctolib.fr/u/MarionArnauld" class="latest single">
+                <img width="25" height="25" src="/user_avatar/community.doctolib.fr/marionarnauld/25/123169_2.png" class="avatar" title='MarionArnauld - Créateur du sujet, Auteur le plus récent' aria-label='MarionArnauld - Créateur du sujet, Auteur le plus récent'>
+              </a>
+          </td>
+          <td class="replies">
+            <span class='posts' title='messages'>0</span>
+          </td>
+          <td class="views">
+            <span class='views' title='vues'>34</span>
+          </td>
+          <td>
+            Novembre 23, 2026
+          </td>
+        </tr>
+        <tr class="topic-list-item">
+          <td class="main-link" itemprop='itemListElement' itemscope itemtype='http://schema.org/ListItem'>
+            <meta itemprop='position' content='25'>
+            <span class="link-top-line">
+              <a itemprop='url' href='https://community.doctolib.fr/t/msp-centraliser-vos-informations-avec-longlet-reseaux/169423' class='title raw-link raw-topic-link'>MSP: Centraliser vos informations avec l&#39;onglet Réseaux</a>
+            </span>
+            <div class="link-bottom-line">
+                <a href='/c/articles/nouvelles-fonctionnalites/124' class='badge-wrapper bullet'>
+                  <span class='badge-category-bg' style='background-color: #808281'></span>
+                  <span class='badge-category clear-badge'>
+                    <span class='category-name'>Nouvelles fonctionnalités</span>
+                  </span>
+                </a>
+                <div class="discourse-tags">
+                    <a href='https://community.doctolib.fr/tag/featured/5' class='discourse-tag'>featured</a>
+                    ,&nbsp;
+                    <a href='https://community.doctolib.fr/tag/blog/288' class='discourse-tag'>blog</a>
+                    ,&nbsp;
+                    <a href='https://community.doctolib.fr/tag/msp/321' class='discourse-tag'>msp</a>
+                    ,&nbsp;
+                    <a href='https://community.doctolib.fr/tag/doctolib-connect/360' class='discourse-tag'>doctolib-connect</a>
+                    
+                </div>
+            </div>
+          </td>
+          <td class='posters'>
+              <a rel='nofollow' href="https://community.doctolib.fr/u/Flore_Jobic" class="">
+                <img width="25" height="25" src="/user_avatar/community.doctolib.fr/flore_jobic/25/244147_2.png" class="avatar" title='Flore_Jobic - Créateur du sujet' aria-label='Flore_Jobic - Créateur du sujet'>
+              </a>
+              <a rel='nofollow' href="https://community.doctolib.fr/u/Antoine_Payrat" class="">
+                <img width="25" height="25" src="/user_avatar/community.doctolib.fr/antoine_payrat/25/162349_2.png" class="avatar" title='Antoine_Payrat - Auteur fréquent' aria-label='Antoine_Payrat - Auteur fréquent'>
+              </a>
+              <a rel='nofollow' href="https://community.doctolib.fr/u/Célia_Verhaeghe_Coordo" class="">
+                <img width="25" height="25" src="/user_avatar/community.doctolib.fr/célia_verhaeghe_coordo/25/454009_2.png" class="avatar" title='Célia_Verhaeghe_Coordo - Auteur fréquent' aria-label='Célia_Verhaeghe_Coordo - Auteur fréquent'>
+              </a>
+              <a rel='nofollow' href="https://community.doctolib.fr/u/Prifti_Matéo" class="">
+                <img width="25" height="25" src="/user_avatar/community.doctolib.fr/prifti_matéo/25/371096_2.png" class="avatar" title='Prifti_Matéo - Auteur récent' aria-label='Prifti_Matéo - Auteur récent'>
+              </a>
+              <a rel='nofollow' href="https://community.doctolib.fr/u/Lauriane_Amathieu_Aqar" class="latest">
+                <img width="25" height="25" src="/user_avatar/community.doctolib.fr/lauriane_amathieu_aqar/25/494249_2.png" class="avatar" title='Lauriane_Amathieu_Aqar - Auteur le plus récent' aria-label='Lauriane_Amathieu_Aqar - Auteur le plus récent'>
+              </a>
+          </td>
+          <td class="replies">
+            <span class='posts' title='messages'>20</span>
+          </td>
+          <td class="views">
+            <span class='views' title='vues'>376</span>
+          </td>
+          <td>
+            Novembre 23, 2026
+          </td>
+        </tr>
+        <tr class="topic-list-item">
+          <td class="main-link" itemprop='itemListElement' itemscope itemtype='http://schema.org/ListItem'>
+            <meta itemprop='position' content='26'>
+            <span class="link-top-line">
+              <a itemprop='url' href='https://community.doctolib.fr/t/doctolib-innovations-medecin-decouvrez-les-nouveautes-de-l-automne-pour-votre-pratique/206300' class='title raw-link raw-topic-link'>Doctolib Innovations Médecin : découvrez les nouveautés de l’automne pour votre pratique</a>
+            </span>
+            <div class="link-bottom-line">
+                <a href='/c/articles/actualites/55' class='badge-wrapper bullet'>
+                  <span class='badge-category-bg' style='background-color: #D3424B'></span>
+                  <span class='badge-category clear-badge'>
+                    <span class='category-name'>A la une</span>
+                  </span>
+                </a>
+                <div class="discourse-tags">
+                    <a href='https://community.doctolib.fr/tag/featured/5' class='discourse-tag'>featured</a>
+                    ,&nbsp;
+                    <a href='https://community.doctolib.fr/tag/blog/288' class='discourse-tag'>blog</a>
+                    ,&nbsp;
+                    <a href='https://community.doctolib.fr/tag/m-decins/369' class='discourse-tag'>médecins</a>
+                    
+                </div>
+            </div>
+          </td>
+          <td class='posters'>
+              <a rel='nofollow' href="https://community.doctolib.fr/u/Flore_Jobic" class="">
+                <img width="25" height="25" src="/user_avatar/community.doctolib.fr/flore_jobic/25/244147_2.png" class="avatar" title='Flore_Jobic - Créateur du sujet' aria-label='Flore_Jobic - Créateur du sujet'>
+              </a>
+              <a rel='nofollow' href="https://community.doctolib.fr/u/xaviercochez" class="">
+                <img width="25" height="25" src="/user_avatar/community.doctolib.fr/xaviercochez/25/44429_2.png" class="avatar" title='xaviercochez - Auteur fréquent' aria-label='xaviercochez - Auteur fréquent'>
+              </a>
+              <a rel='nofollow' href="https://community.doctolib.fr/u/_dumont_yves" class="">
+                <img width="25" height="25" src="/user_avatar/community.doctolib.fr/_dumont_yves/25/124402_2.png" class="avatar" title='_dumont_yves - Auteur fréquent' aria-label='_dumont_yves - Auteur fréquent'>
+              </a>
+              <a rel='nofollow' href="https://community.doctolib.fr/u/DrBLANCPierre1" class="">
+                <img width="25" height="25" src="/user_avatar/community.doctolib.fr/drblancpierre1/25/31849_2.png" class="avatar" title='DrBLANCPierre1 - Auteur récent' aria-label='DrBLANCPierre1 - Auteur récent'>
+              </a>
+              <a rel='nofollow' href="https://community.doctolib.fr/u/DrArnouldGuill" class="latest">
+                <img width="25" height="25" src="/user_avatar/community.doctolib.fr/drarnouldguill/25/21668_2.png" class="avatar" title='DrArnouldGuill - Auteur le plus récent' aria-label='DrArnouldGuill - Auteur le plus récent'>
+              </a>
+          </td>
+          <td class="replies">
+            <span class='posts' title='messages'>5</span>
+          </td>
+          <td class="views">
+            <span class='views' title='vues'>381</span>
+          </td>
+          <td>
+            Novembre 20, 2026
+          </td>
+        </tr>
+        <tr class="topic-list-item">
+          <td class="main-link" itemprop='itemListElement' itemscope itemtype='http://schema.org/ListItem'>
+            <meta itemprop='position' content='27'>
+            <span class="link-top-line">
+              <a itemprop='url' href='https://community.doctolib.fr/t/webinaire-chirurgiens-demonstration-du-logiciel-medical-et-retour-d-experience-d-un-confrere/207551' class='title raw-link raw-topic-link'>[Webinaire chirurgiens] Démonstration du logiciel médical et retour d’expérience d’un confrère</a>
+            </span>
+            <div class="link-bottom-line">
+                <a href='/c/articles/actualites/55' class='badge-wrapper bullet'>
+                  <span class='badge-category-bg' style='background-color: #D3424B'></span>
+                  <span class='badge-category clear-badge'>
+                    <span class='category-name'>A la une</span>
+                  </span>
+                </a>
+                <div class="discourse-tags">
+                    <a href='https://community.doctolib.fr/tag/featured/5' class='discourse-tag'>featured</a>
+                    ,&nbsp;
+                    <a href='https://community.doctolib.fr/tag/blog/288' class='discourse-tag'>blog</a>
+                    ,&nbsp;
+                    <a href='https://community.doctolib.fr/tag/dossier-et-informations-patient/361' class='discourse-tag'>dossier-et-informations-patient</a>
+                    ,&nbsp;
+                    <a href='https://community.doctolib.fr/tag/m-decins/369' class='discourse-tag'>médecins</a>
+                    
+                </div>
+            </div>
+          </td>
+          <td class='posters'>
+              <a rel='nofollow' href="https://community.doctolib.fr/u/Flore_Jobic" class="latest">
+                <img width="25" height="25" src="/user_avatar/community.doctolib.fr/flore_jobic/25/244147_2.png" class="avatar" title='Flore_Jobic - Créateur du sujet, Auteur le plus récent' aria-label='Flore_Jobic - Créateur du sujet, Auteur le plus récent'>
+              </a>
+              <a rel='nofollow' href="https://community.doctolib.fr/u/DrClevyCéline" class="">
+                <img width="25" height="25" src="/user_avatar/community.doctolib.fr/drclevycéline/25/166664_2.png" class="avatar" title='DrClevyCéline - Auteur récent' aria-label='DrClevyCéline - Auteur récent'>
+              </a>
+          </td>
+          <td class="replies">
+            <span class='posts' title='messages'>4</span>
+          </td>
+          <td class="views">
+            <span class='views' title='vues'>121</span>
+          </td>
+          <td>
+            Novembre 16, 2026
+          </td>
+        </tr>
+        <tr class="topic-list-item">
+          <td class="main-link" itemprop='itemListElement' itemscope itemtype='http://schema.org/ListItem'>
+            <meta itemprop='position' content='28'>
+            <span class="link-top-line">
+              <a itemprop='url' href='https://community.doctolib.fr/t/segur-du-numerique-en-sante-vague-2-ou-en-sommes-nous-et-comment-signer-votre-bon-de-commande/199495' class='title raw-link raw-topic-link'>Ségur du numérique en Santé vague 2 : où en sommes-nous, et comment signer votre bon de commande ?</a>
+            </span>
+            <div class="link-bottom-line">
+                <a href='/c/articles/107' class='badge-wrapper bullet'>
+                  <span class='badge-category-bg' style='background-color: #FFABB0'></span>
+                  <span class='badge-category clear-badge'>
+                    <span class='category-name'>Actualités</span>
+                  </span>
+                </a>
+                <div class="discourse-tags">
+                    <a href='https://community.doctolib.fr/tag/blog/288' class='discourse-tag'>blog</a>
+                    
+                </div>
+            </div>
+          </td>
+          <td class='posters'>
+              <a rel='nofollow' href="https://community.doctolib.fr/u/Flore_Jobic" class="latest">
+                <img width="25" height="25" src="/user_avatar/community.doctolib.fr/flore_jobic/25/244147_2.png" class="avatar" title='Flore_Jobic - Créateur du sujet, Auteur le plus récent' aria-label='Flore_Jobic - Créateur du sujet, Auteur le plus récent'>
+              </a>
+              <a rel='nofollow' href="https://community.doctolib.fr/u/Dr_SKIBA_Harold" class="">
+                <img width="25" height="25" src="/user_avatar/community.doctolib.fr/dr_skiba_harold/25/294716_2.png" class="avatar" title='Dr_SKIBA_Harold - Auteur fréquent' aria-label='Dr_SKIBA_Harold - Auteur fréquent'>
+              </a>
+              <a rel='nofollow' href="https://community.doctolib.fr/u/OuhayounSandri" class="">
+                <img width="25" height="25" src="/user_avatar/community.doctolib.fr/ouhayounsandri/25/50223_2.png" class="avatar" title='OuhayounSandri - Auteur fréquent' aria-label='OuhayounSandri - Auteur fréquent'>
+              </a>
+              <a rel='nofollow' href="https://community.doctolib.fr/u/Dr_LUC_Guillaume" class="">
+                <img width="25" height="25" src="/user_avatar/community.doctolib.fr/dr_luc_guillaume/25/261413_2.png" class="avatar" title='Dr_LUC_Guillaume - Auteur récent' aria-label='Dr_LUC_Guillaume - Auteur récent'>
+              </a>
+              <a rel='nofollow' href="https://community.doctolib.fr/u/DrVONAUPhilippe" class="">
+                <img width="25" height="25" src="/user_avatar/community.doctolib.fr/drvonauphilippe/25/107942_2.png" class="avatar" title='DrVONAUPhilippe - Auteur récent' aria-label='DrVONAUPhilippe - Auteur récent'>
+              </a>
+          </td>
+          <td class="replies">
+            <span class='posts' title='messages'>66</span>
+          </td>
+          <td class="views">
+            <span class='views' title='vues'>2574</span>
+          </td>
+          <td>
+            Novembre 16, 2026
+          </td>
+        </tr>
+        <tr class="topic-list-item">
+          <td class="main-link" itemprop='itemListElement' itemscope itemtype='http://schema.org/ListItem'>
+            <meta itemprop='position' content='29'>
+            <span class="link-top-line">
+              <a itemprop='url' href='https://community.doctolib.fr/t/air-interieur-les-bons-reflexes-avec-le-retour-du-froid/208923' class='title raw-link raw-topic-link'>Air intérieur : les bons réflexes avec le retour du froid</a>
+            </span>
+            <div class="link-bottom-line">
+                <a href='/c/articles/actualites/55' class='badge-wrapper bullet'>
+                  <span class='badge-category-bg' style='background-color: #D3424B'></span>
+                  <span class='badge-category clear-badge'>
+                    <span class='category-name'>A la une</span>
+                  </span>
+                </a>
+                <div class="discourse-tags">
+                    <a href='https://community.doctolib.fr/tag/featured/5' class='discourse-tag'>featured</a>
+                    ,&nbsp;
+                    <a href='https://community.doctolib.fr/tag/blog/288' class='discourse-tag'>blog</a>
+                    
+                </div>
+            </div>
+          </td>
+          <td class='posters'>
+              <a rel='nofollow' href="https://community.doctolib.fr/u/Lauriane_Amathieu_Aqar" class="latest single">
+                <img width="25" height="25" src="/user_avatar/community.doctolib.fr/lauriane_amathieu_aqar/25/494249_2.png" class="avatar" title='Lauriane_Amathieu_Aqar - Créateur du sujet, Auteur le plus récent' aria-label='Lauriane_Amathieu_Aqar - Créateur du sujet, Auteur le plus récent'>
+              </a>
+          </td>
+          <td class="replies">
+            <span class='posts' title='messages'>0</span>
+          </td>
+          <td class="views">
+            <span class='views' title='vues'>82</span>
+          </td>
+          <td>
+            Novembre 13, 2026
+          </td>
+        </tr>
+        <tr class="topic-list-item">
+          <td class="main-link" itemprop='itemListElement' itemscope itemtype='http://schema.org/ListItem'>
+            <meta itemprop='position' content='30'>
+            <span class="link-top-line">
+              <a itemprop='url' href='https://community.doctolib.fr/t/decouvrez-les-nouvelles-ameliorations-de-la-teleexpertise/177777' class='title raw-link raw-topic-link'>Découvrez les nouvelles améliorations de la Téléexpertise !</a>
+            </span>
+            <div class="link-bottom-line">
+                <a href='/c/articles/nouvelles-fonctionnalites/124' class='badge-wrapper bullet'>
+                  <span class='badge-category-bg' style='background-color: #808281'></span>
+                  <span class='badge-category clear-badge'>
+                    <span class='category-name'>Nouvelles fonctionnalités</span>
+                  </span>
+                </a>
+                <div class="discourse-tags">
+                    <a href='https://community.doctolib.fr/tag/blog/288' class='discourse-tag'>blog</a>
+                    ,&nbsp;
+                    <a href='https://community.doctolib.fr/tag/t-l-m-decine/355' class='discourse-tag'>télémédecine</a>
+                    ,&nbsp;
+                    <a href='https://community.doctolib.fr/tag/doctolib-connect/360' class='discourse-tag'>doctolib-connect</a>
+                    
+                </div>
+            </div>
+          </td>
+          <td class='posters'>
+              <a rel='nofollow' href="https://community.doctolib.fr/u/Flore_Jobic" class="latest">
+                <img width="25" height="25" src="/user_avatar/community.doctolib.fr/flore_jobic/25/244147_2.png" class="avatar" title='Flore_Jobic - Créateur du sujet, Auteur le plus récent' aria-label='Flore_Jobic - Créateur du sujet, Auteur le plus récent'>
+              </a>
+              <a rel='nofollow' href="https://community.doctolib.fr/u/DrArthur.S" class="">
+                <img width="25" height="25" src="/user_avatar/community.doctolib.fr/drarthur.s/25/50399_2.png" class="avatar" title='DrArthur.S - Auteur fréquent' aria-label='DrArthur.S - Auteur fréquent'>
+              </a>
+              <a rel='nofollow' href="https://community.doctolib.fr/u/AuréliePAGET" class="">
+                <img width="25" height="25" src="/user_avatar/community.doctolib.fr/auréliepaget/25/159703_2.png" class="avatar" title='AuréliePAGET - Auteur fréquent' aria-label='AuréliePAGET - Auteur fréquent'>
+              </a>
+              <a rel='nofollow' href="https://community.doctolib.fr/u/Dr_LOEFFLER_ROMAIN" class="">
+                <img width="25" height="25" src="/user_avatar/community.doctolib.fr/dr_loeffler_romain/25/7841_2.png" class="avatar" title='Dr_LOEFFLER_ROMAIN - Auteur récent' aria-label='Dr_LOEFFLER_ROMAIN - Auteur récent'>
+              </a>
+              <a rel='nofollow' href="https://community.doctolib.fr/u/DrStocker_aka_Shadow" class="">
+                <img width="25" height="25" src="/user_avatar/community.doctolib.fr/drstocker_aka_shadow/25/86081_2.png" class="avatar" title='DrStocker_aka_Shadow - Auteur récent' aria-label='DrStocker_aka_Shadow - Auteur récent'>
+              </a>
+          </td>
+          <td class="replies">
+            <span class='posts' title='messages'>22</span>
+          </td>
+          <td class="views">
+            <span class='views' title='vues'>921</span>
+          </td>
+          <td>
+            Novembre 10, 2026
+          </td>
+        </tr>
+    </tbody>
+
+  </table>
+</div>
+
+  <div class="navigation" role='navigation' itemscope itemtype='http://schema.org/SiteNavigationElement'>
+      <span itemprop='name'><b><a href='/latest?no_definitions=true&amp;page=1' rel='next' itemprop='url'>page suivante →</a></b></span>
+  </div>
+
+ <!-- include_crawler_content? -->
+
+
+
+  
+
+    </div>
+    <footer class="container wrap">
+  <nav class='crawler-nav'>
+    <ul>
+      <li itemscope itemtype='http://schema.org/SiteNavigationElement'>
+        <span itemprop='name'>
+          <a href='/' itemprop="url">Accueil </a>
+        </span>
+      </li>
+      <li itemscope itemtype='http://schema.org/SiteNavigationElement'>
+        <span itemprop='name'>
+          <a href='/categories' itemprop="url">Catégories </a>
+        </span>
+      </li>
+      
+      <li itemscope itemtype='http://schema.org/SiteNavigationElement'>
+        <span itemprop='name'>
+          <a href='/guidelines' itemprop="url">Lignes directrices </a>
+        </span>
+      </li>
+        <li itemscope itemtype='http://schema.org/SiteNavigationElement'>
+          <span itemprop='name'>
+            <a href='/tos' itemprop="url">Conditions générales d&#39;utilisation </a>
+          </span>
+        </li>
+        <li itemscope itemtype='http://schema.org/SiteNavigationElement'>
+          <span itemprop='name'>
+            <a href='/privacy' itemprop="url">Politique de confidentialité </a>
+          </span>
+        </li>
+    </ul>
+  </nav>
+  <p class='powered-by-link'>Optimisé par Discourse, le rendu est meilleur quand JavaScript est activé.</p>
+</footer>
+
+    
+    
+  </body>
+  
+</html>

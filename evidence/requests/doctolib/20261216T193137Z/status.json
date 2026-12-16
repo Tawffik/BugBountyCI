@@ -1,0 +1,12 @@
+{
+  "schema": "bounty-targets.request-receipt.v1",
+  "url": "https://community.doctolib.fr/",
+  "method": "GET",
+  "http_code": "200",
+  "duration_s": 0.511,
+  "body_sha256": "63b7772c128f720ff47a32eae4f600dbf108f62b7475d69ff65ab2d1f71b6e08",
+  "body_bytes": 102363,
+  "sent_at": "2026-12-16T19:31:37+00:00",
+  "note": "XSS class: identify the renderer stack and read the CSP on a public page that renders user-supplied markdown (Discourse)",
+  "run_url": "https://github.com/Tawffik/BugBountyCI/actions/runs/49885393658"
+}
