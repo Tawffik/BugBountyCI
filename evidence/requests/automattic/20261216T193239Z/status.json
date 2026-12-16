@@ -1,0 +1,12 @@
+{
+  "schema": "bounty-targets.request-receipt.v1",
+  "url": "https://wpscan.com/",
+  "method": "GET",
+  "http_code": "200",
+  "duration_s": 0.383,
+  "body_sha256": "10a495bb4833e4eb049c9111c09811990961cdc6024879ea05f16100bad2d7b7",
+  "body_bytes": 181320,
+  "sent_at": "2026-12-16T19:32:40+00:00",
+  "note": "CSP pile: script-src host allowlist with no nonce and no strict-dynamic is the pile where the JSONP bypass class exists at all",
+  "run_url": "https://github.com/Tawffik/BugBountyCI/actions/runs/49885632083"
+}
