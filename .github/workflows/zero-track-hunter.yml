@@ -6150,6 +6150,17 @@ jobs:
           mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" "export_handoff"
+          # scope.txt is derived from the authority by the scope step, and the repo carries a PROVENANCE copy that
+          # names eight other programmes' hosts and none of this target's. When the scope step did not finish, that
+          # provenance file was what the handoff read: run 49736849550's handoff for www.marionnaud.fr carries
+          # *.superdrug.com, *.ably.com, *.aiven.io, *.cloudinary.com, *.atlassian.com, *.asana.com, *.shopify.com,
+          # *.intercom.com, *.capital.com - and no marionnaud pattern - under "authorized". So the export refuses
+          # unless the file it is about to cite actually names the target.
+          if ! grep -qi -- "$TARGET" scope.txt 2>/dev/null; then
+            echo "::error::scope.txt does not name $TARGET, so it is not this run's derived scope (it is the repo's provenance copy). No handoff: a handoff citing another programme's hosts as this run's scope is worse than no handoff."
+            mkdir -p "agent-handoff/${TARGET}" && printf '{"verdict":"refused","reason":"scope.txt does not name the target","programme":"%s","target":"%s","authorised":false}\n' "${{ inputs.programme }}" "$TARGET" > "agent-handoff/${TARGET}/scope-verdict.json" 2>/dev/null || true
+            exit 1
+          fi
           python3 scripts/export_agent_handoff.py             --results "results/${TIMESTAMP}"             --target "${TARGET}"             --out "agent-handoff/${TARGET}"             --scope-file scope.txt             --program "${{ inputs.programme }}"             --authorized             --scope-verdict ok --scope-reason "${SCOPE_BASIS:-}"             --run-url "$RUN_URL"             || echo "⚠️ handoff export skipped/failed"
           # One row per run, counts only. The artifact carries the detail and expires in five days;
           # this row is what survives it. No host, no URL, no lead title, no evidence body.
