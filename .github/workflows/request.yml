@@ -44,6 +44,11 @@ on:
         required: false
         default: ""
         type: string
+      redact:
+        description: "a string to redact from the committed copy of the request body (e.g. a disposable listener host)"
+        required: false
+        default: ""
+        type: string
       content_type:
         description: "Content-Type for the body, e.g. text/xml (optional)"
         required: false
@@ -74,6 +79,7 @@ jobs:
           NOTE: ${{ github.event.inputs.note }}
           BODY: ${{ github.event.inputs.body }}
           CTYPE: ${{ github.event.inputs.content_type }}
+          REDACT: ${{ github.event.inputs.redact }}
         run: |
           set -euo pipefail
           stamp=$(date -u +%Y%m%dT%H%M%SZ)
@@ -90,7 +96,16 @@ jobs:
           # quoting or escaping can turn it into a command, and a payload with newlines,
           # quotes or angle brackets survives verbatim.
           if [ -n "${BODY:-}" ]; then
-            printf '%s' "$BODY" > "$dir/body.request.txt"
+            # The body is committed because the body is half the evidence. A disposable listener
+            # host inside it is not evidence and does not belong in a repository: REDACT names the
+            # string, and the committed copy carries a marker in its place. The request itself is
+            # sent unredacted - only the copy is changed.
+            if [ -n "${REDACT:-}" ]; then
+              printf '%s' "$BODY" | sed "s|${REDACT}|[REDACTED-BY-REQUEST-ACTION]|g" > "$dir/body.request.txt"
+              printf 'redacted: %s\n' "[the value of the redact input]" > "$dir/body.redacted.txt"
+            else
+              printf '%s' "$BODY" > "$dir/body.request.txt"
+            fi
             args+=(--data-binary "@$dir/body.request.txt")
             if [ -n "${CTYPE:-}" ]; then args+=(-H "Content-Type: $CTYPE"); fi
           fi
