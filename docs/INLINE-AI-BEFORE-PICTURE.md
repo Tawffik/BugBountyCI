@@ -1,4 +1,7 @@
-# The inline AI steps: what they produced, measured, before anything is retired
+# The inline AI steps: the worked example of a green tick with no execution behind it
+
+Read this before adding an AI step to anything in this estate. It is the cleanest instance of the pattern we have
+produced, and every number in it comes from one run's own artifact rather than from reading the workflow.
 
 Written 2026-12-16, while run 49723967861 was in flight and before any of the eight steps below was touched. The
 question a retirement has to answer is not "is this old code" but "what did it produce", so every number here comes
@@ -65,6 +68,22 @@ keyed on the whole set cannot tell "the AI ran" from "some key existed". When th
 the provider that remains, and it is deleted only in the commit that also removes the last consumer of it - never
 before, because deleting it with the steps would leave whatever replaces them unguarded, which is this defect
 inverted rather than fixed.
+
+## Which provider actually served the runs
+
+Measured from the artifacts of the two runs that got far enough to write AI output:
+
+| run | when | `ai_chain.log` | `ai_provider_used.txt` |
+|---|---|---|---|
+| 49703413629 | 2026-12-16 02:39 | `-> Groq... ✅ Chain via Groq` | **OpenRouter (secondary free)** - wrong |
+| 49649482239 | 2026-12-15 21:16 | `-> Groq... ✅ Chain via Groq` | Groq - right |
+
+Two runs, both served by Groq, and the record of it correct in one and wrong in the other. So the capability fact is:
+the estate has one working free provider and it is Groq, the third link in the chain, not the one the config names
+first. The provider record is not a record - it is a write that can name a provider that refused the run.
+
+When the inline steps go, this section is what replaces them on the subject of providers: the fact that Groq is the
+working one, measured, rather than a per-run file nobody can trust.
 
 ## What the retirement must not lose
 
