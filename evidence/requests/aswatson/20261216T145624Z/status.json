@@ -1,0 +1,12 @@
+{
+  "schema": "bounty-targets.request-receipt.v1",
+  "url": "https://beauty-and-you.iciparisxl.nl/",
+  "method": "GET",
+  "http_code": "000",
+  "duration_s": 0.194,
+  "body_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "body_bytes": 0,
+  "sent_at": "2026-12-16T14:56:25+00:00",
+  "note": "last host of the sweep, root only: answer or connection failure, both recorded",
+  "run_url": "https://github.com/Tawffik/BugBountyCI/actions/runs/49825913299"
+}
