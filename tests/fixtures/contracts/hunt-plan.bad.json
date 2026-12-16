@@ -1,0 +1,41 @@
+{
+  "schema": "bounty-targets.hunt-plan.v1",
+  "class_map_status": "partial - fixture",
+  "queue_row": {
+    "rank": 1,
+    "asset": "https://www.fixture.invalid/admin/users",
+    "what": "HIGH_SIGNAL in the access-control preview",
+    "why": "the recon shortlisted it",
+    "class": "access control",
+    "instrument": "manual differential request",
+    "citation": "",
+    "state": "actionable"
+  },
+  "class": {
+    "id": "ACCESS-CONTROL-RESPONSE-DIFFERENTIAL",
+    "name": "Access control: a response differential",
+    "card_source": "fixture",
+    "source_kind": "estate-record",
+    "paid": null
+  },
+  "request": {
+    "method": "SEND",
+    "url": "",
+    "headers": {},
+    "body": null,
+    "variants": [
+      "the URL as recorded",
+      "a trailing dot"
+    ]
+  },
+  "falsifier": "",
+  "evidence_required": [
+    "status per variant",
+    "body shape per variant"
+  ],
+  "trace": [
+    "queue row 1",
+    "class ACCESS-CONTROL-RESPONSE-DIFFERENTIAL",
+    "falsifier named before the request"
+  ]
+}

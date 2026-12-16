@@ -1,0 +1,8 @@
+{
+  "schema": "bbci.github_exposure.summary.v1",
+  "target": "fixture.invalid",
+  "provider_status": "OK",
+  "queries_run": 2,
+  "candidates_kept": 0,
+  "note": "fixture"
+}

@@ -1,0 +1,20 @@
+{
+  "schema": "zt.recon-request.v1",
+  "slug": "fixture-programme",
+  "target": "www.fixture.invalid",
+  "programme": "Fixture Programme (invented, no host, no target)",
+  "platform": "FixturePlatform",
+  "record": {
+    "path": "programmes/fixture-programme/scope.json",
+    "sha256": "29fa52d1eaedcc0570e74bf0b88bf9b53f98ec9109ab5c48393fc92e37602528"
+  },
+  "authorisation": {
+    "reference": "https://fixture.invalid/programme-page",
+    "kind": "published",
+    "read_on": "2026-01-01"
+  },
+  "band": "Low EUR 0, High EUR 1,000",
+  "hunting_mode": "light",
+  "requested_at": "2026-01-01T09:00:00+02:00",
+  "requested_by": "fixture"
+}

@@ -1,0 +1,397 @@
+{
+  "schema": "zt.recon-output.v1",
+  "title": "Recon output - the directory analyse_recon reads",
+  "description": "The recon stage produces a directory, not a document, so this contract is a manifest: the paths the consumer opens, which of them a run must produce, which may be absent (and what absence means), and the shape of each file. Every path here is read by scripts/analyse_recon.py; a path the consumer does not open is not in this contract, and a file the recon writes that no consumer opens is a dead output, not part of the seam. This file is a manifest, not a JSON Schema: the artefact is a directory, and a schema of one document would describe a recon run that does not exist. The three contracts beside it describe documents and are JSON Schemas.",
+  "must_produce": [
+    "triage/exposure_queue.json",
+    "triage/leads.jsonl",
+    "live/hostname_targets.txt",
+    "detection/hunter_queue_preview.txt",
+    "js/endpoints.txt",
+    "dorking/summary.json",
+    "github_exposure/summary.json"
+  ],
+  "may_omit": [
+    "detection/cloud_exposure_findings.jsonl",
+    "urls/sensitive_files.txt",
+    "cors/vulnerable.txt",
+    "cloud/cloudfail.txt",
+    "cloud/cloakquest.txt",
+    "triage/EXPOSURE_DESK.jsonl",
+    "triage/DISCLOSURE_DESK.md",
+    "info_disclosure/*_summary.json",
+    "01b-inventory.json"
+  ],
+  "absence_means": {
+    "must_produce": "Absence is a contract breach: the queue cannot tell 'the instrument found nothing' from 'the instrument never ran', and would report the second as the first - the defect the NOT MEASURED state exists to prevent.",
+    "may_omit": "Absence is not a breach (an instrument that is not enabled for this programme), but the consumer must carry it as NOT MEASURED rather than as zero."
+  },
+  "shapes": {
+    "triage/exposure_queue.json": {
+      "kind": "json",
+      "fields": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/exposure_item"
+            }
+          }
+        }
+      }
+    },
+    "triage/leads.jsonl": {
+      "kind": "jsonl",
+      "item": {
+        "type": "object",
+        "required": [
+          "source",
+          "type",
+          "severity",
+          "status",
+          "confidence",
+          "evidence"
+        ],
+        "properties": {
+          "source": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "severity": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "confidence": {
+            "type": [
+              "string",
+              "number"
+            ]
+          },
+          "evidence": {
+            "type": "string"
+          },
+          "never_auto_confirmed": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "detection/cloud_exposure_findings.jsonl": {
+      "kind": "jsonl",
+      "item": {
+        "type": "object",
+        "anyOf": [
+          {
+            "required": [
+              "asset_normalized"
+            ]
+          },
+          {
+            "required": [
+              "host"
+            ]
+          }
+        ],
+        "required": [
+          "provider_hypothesis",
+          "confidence",
+          "final_disposition",
+          "execution_status",
+          "signed_url_observed"
+        ]
+      }
+    },
+    "detection/hunter_queue_preview.txt": {
+      "kind": "lines",
+      "producer_pattern": "^(\\s*\\[[A-Z_]+\\]\\s+\\S+|\\s{2,}\\S.*)$",
+      "reader_pattern": "^\\s*\\[(HIGH_SIGNAL|MEDIUM_SIGNAL|LOW_SIGNAL)\\]\\s+(\\S+)",
+      "comment_prefix": "#",
+      "note": "an entry is `[TAG] <url>` with indented detail lines under it (`original:`, `reason:`, `stable:`), measured on doctolib's 144-line file 2026-12-16. The producer writes four tags, including [LEAD]; the reader matches three, so every [LEAD] entry is dropped without a note.",
+      "entry_pattern": "^\\s*\\[[A-Z_]+\\]"
+    },
+    "urls/sensitive_files.txt": {
+      "kind": "lines",
+      "producer_pattern": "^https?://",
+      "reader_pattern": "^https?://",
+      "comment_prefix": "#",
+      "note": "the reader keeps a line that starts http and nothing else; a line that does not is dropped silently"
+    },
+    "cors/vulnerable.txt": {
+      "kind": "lines",
+      "producer_pattern": "\\S",
+      "reader_pattern": "\\S",
+      "comment_prefix": "#",
+      "note": "a probe that ran and found nothing writes an empty file, which passes: empty is a measurement, and the reader carries it as nothing found rather than as a hole"
+    },
+    "cloud/cloudfail.txt": {
+      "kind": "lines",
+      "producer_pattern": "^\\S.*$",
+      "reader_pattern": "Real IP Address of \\S+: \\d+\\.\\d+\\.\\d+\\.\\d+",
+      "comment_prefix": "#",
+      "note": "the reader's regex is the only thing it extracts from this file, and the file is cloudfail's log of fetching Cloudflare's IP ranges, which never carries that phrase. Measured 2026-12-16: 0 of 27 lines match on doctolib, 0 of 6 on cloudinary, 0 of 36 on aiven, 0 of 27 on ably - so this branch of the queue can only ever produce zero rows, and it does so silently."
+    },
+    "cloud/cloakquest.txt": {
+      "kind": "lines",
+      "producer_pattern": "^\\S.*$",
+      "reader_pattern": "Real IP Address of \\S+: \\d+\\.\\d+\\.\\d+\\.\\d+",
+      "comment_prefix": "#",
+      "note": "measured 2026-12-16: 11 of 12 lines match on doctolib, 15 of 16 on cloudinary - this instrument's output does meet the reader"
+    },
+    "js/endpoints.txt": {
+      "kind": "lines",
+      "producer_pattern": "\\S",
+      "reader_pattern": "^(https?://|/[A-Za-z0-9_.~%{}/-]+)$",
+      "comment_prefix": "#",
+      "note": "the extractor writes whatever it carved out of the bundles, including binary fragments, so the contract is the reader's filter rather than a promise the producer does not keep. Measured 2026-12-16: doctolib 348 of 354 lines kept, cloudinary 61 of 113, aiven 60 of 134, ably 22 of 29. analyse_recon records the drops as a defect in the extractor rather than in the target, and that is what the note is for."
+    },
+    "live/hostname_targets.txt": {
+      "kind": "lines",
+      "producer_pattern": "^https?://",
+      "reader_pattern": "^https?://",
+      "comment_prefix": "#"
+    },
+    "dorking/summary.json": {
+      "kind": "json",
+      "fields": {
+        "type": "object",
+        "required": [
+          "provider_status",
+          "queries_run"
+        ],
+        "properties": {
+          "provider_status": {
+            "type": "string"
+          },
+          "queries_run": {
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "queries_planned": {
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "candidates": {
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "note": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "github_exposure/summary.json": {
+      "kind": "json",
+      "fields": {
+        "type": "object",
+        "required": [
+          "provider_status",
+          "queries_run"
+        ],
+        "properties": {
+          "provider_status": {
+            "type": "string"
+          },
+          "queries_run": {
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "candidates_kept": {
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "note": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "triage/EXPOSURE_DESK.jsonl": {
+      "kind": "jsonl",
+      "item": {
+        "type": "object",
+        "required": [
+          "url",
+          "disposition"
+        ],
+        "properties": {
+          "url": {
+            "type": "string"
+          },
+          "disposition": {
+            "type": "string"
+          },
+          "family": {
+            "type": "string"
+          },
+          "reasons": {
+            "type": [
+              "string",
+              "array"
+            ]
+          }
+        }
+      }
+    },
+    "triage/DISCLOSURE_DESK.md": {
+      "kind": "text"
+    },
+    "info_disclosure/*_summary.json": {
+      "kind": "json",
+      "fields": {
+        "type": "object"
+      }
+    },
+    "01b-inventory.json": {
+      "kind": "json",
+      "fields": {
+        "type": "object",
+        "required": [
+          "base",
+          "rows"
+        ],
+        "properties": {
+          "base": {
+            "type": "string"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "method",
+                "path"
+              ],
+              "properties": {
+                "graphql_operation": {
+                  "type": "object",
+                  "required": [
+                    "name",
+                    "kind",
+                    "document"
+                  ],
+                  "properties": {
+                    "name": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "kind": {
+                      "type": "string"
+                    },
+                    "document": {
+                      "type": "string"
+                    },
+                    "required": {
+                      "type": "array"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "note": "the producer writes <results>/graphql/01b-inventory.json (scripts/graphql_inventory.py) and the harness writes <run>/01b-inventory.json (bin/crawl.py); analyse_recon reads <recon>/01b-inventory.json, at the root of the directory it is given. Measured 2026-12-16: absent from all 8 real recon directories."
+    }
+  },
+  "$defs": {
+    "file": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "json",
+            "jsonl",
+            "lines",
+            "text"
+          ]
+        },
+        "fields": {
+          "type": "object",
+          "description": "for kind=json: the schema the whole document must meet"
+        },
+        "item": {
+          "type": "object",
+          "description": "for kind=jsonl: the schema every row must meet"
+        },
+        "line_pattern": {
+          "type": "string",
+          "description": "for kind=lines: what every non-comment line must match"
+        },
+        "comment_prefix": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        }
+      }
+    },
+    "exposure_item": {
+      "type": "object",
+      "required": [
+        "kind",
+        "source_file",
+        "path",
+        "detail",
+        "classification",
+        "score"
+      ],
+      "properties": {
+        "kind": {
+          "type": "string"
+        },
+        "source_file": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "detail": {
+          "type": "string"
+        },
+        "classification": {
+          "type": "string"
+        },
+        "score": {
+          "type": [
+            "integer",
+            "number"
+          ]
+        },
+        "redacted": {
+          "type": [
+            "string",
+            "boolean",
+            "null"
+          ],
+          "description": "the redacted value the recon recorded, or false when it recorded none. Measured 2026-12-16: a string in 52 of 52 items on doctolib, present in 39 of 66 on cloudinary and 86 of 90 on aiven, so it is optional and it is text, not a flag."
+        }
+      },
+      "additionalProperties": true
+    }
+  }
+}

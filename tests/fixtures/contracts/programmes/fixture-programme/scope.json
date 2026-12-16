@@ -1,0 +1,29 @@
+{
+  "schema": "bounty-targets.programme-record.v1",
+  "slug": "fixture-programme",
+  "programme": "Fixture Programme (invented, no host, no target)",
+  "platform": "FixturePlatform",
+  "host_coverage": "hosts",
+  "in_scope_hosts": [
+    "www.fixture.invalid",
+    "*.fixture.invalid"
+  ],
+  "out_of_scope_hosts": [
+    "status.fixture.invalid"
+  ],
+  "assets": [
+    {
+      "covers": "www.fixture.invalid",
+      "tier": "Web application, asset value Low",
+      "band": "Low EUR 0, High EUR 1,000"
+    }
+  ],
+  "authorisation_reference": "https://fixture.invalid/programme-page",
+  "authorisation_reference_kind": "published",
+  "in_scope_text": [
+    "Fixture only. This record describes no real programme and names no reachable host."
+  ],
+  "read_on": "2026-01-01",
+  "source_file": "fixtures/contracts/records/fixture-programme/scope.json",
+  "source_sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+}

@@ -1,0 +1,2 @@
+/api/v1/things
+/api/v1/things/{id}

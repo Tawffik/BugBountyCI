@@ -1,0 +1,1 @@
+{"id": "L1", "source": "origin", "type": "origin exposure", "severity": "medium", "status": "lead", "confidence": "low", "evidence": "https://www.fixture.invalid/app.js", "dedupe_key": "L1", "never_auto_confirmed": true}

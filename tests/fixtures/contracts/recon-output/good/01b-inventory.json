@@ -1,0 +1,33 @@
+{
+  "stage": "01b",
+  "host": "www.fixture.invalid",
+  "base": "https://www.fixture.invalid",
+  "read_on": "2026-01-01",
+  "source": "fixture",
+  "input": [
+    "/app.js"
+  ],
+  "spec": {},
+  "rows": [
+    {
+      "method": "POST",
+      "path": "/graphql",
+      "params": [
+        "id"
+      ],
+      "path_params": [],
+      "params_source": "bundle",
+      "found_in": "/app.js",
+      "confirmed": true,
+      "last_test": null,
+      "graphql_operation": {
+        "name": "getThing",
+        "kind": "query",
+        "document": "query getThing($id: ID!) { thing(id: $id) { id name } }",
+        "required": [
+          "id"
+        ]
+      }
+    }
+  ]
+}

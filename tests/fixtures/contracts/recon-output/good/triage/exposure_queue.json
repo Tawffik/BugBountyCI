@@ -1,0 +1,18 @@
+{
+  "schema": "bbci.exposure_queue.v1",
+  "count": 1,
+  "notes": [
+    "fixture"
+  ],
+  "items": [
+    {
+      "kind": "secret_review",
+      "source_file": "js/app.js",
+      "path": "https://www.fixture.invalid/app.js",
+      "detail": "a token-shaped string",
+      "classification": "candidate",
+      "score": 70,
+      "redacted": true
+    }
+  ]
+}

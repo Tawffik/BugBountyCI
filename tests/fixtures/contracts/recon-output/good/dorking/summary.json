@@ -1,0 +1,9 @@
+{
+  "schema": "bbci.dorking.summary.v1",
+  "target": "fixture.invalid",
+  "provider_status": "OK",
+  "queries_planned": 2,
+  "queries_run": 2,
+  "candidates": 1,
+  "note": "fixture"
+}

@@ -1,0 +1,171 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "bounty-targets.hunt-plan.v1",
+  "title": "Hunt plan - one queue row turned into one planned request",
+  "description": "What hunt_plan.py writes. The producer already names this contract in its own output (`schema`), and this file is that name written down rather than a new one: the four links the producer refuses to plan without - class, falsifier, source, citation - are required here for the same reason. A plan whose request has no falsifier is a guess with packets.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "queue_row",
+    "class",
+    "request",
+    "falsifier",
+    "evidence_required",
+    "trace"
+  ],
+  "properties": {
+    "schema": {
+      "const": "bounty-targets.hunt-plan.v1"
+    },
+    "class_map_status": {
+      "type": "string"
+    },
+    "queue_row": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "rank",
+        "asset",
+        "what",
+        "why",
+        "class",
+        "instrument",
+        "citation",
+        "state"
+      ],
+      "properties": {
+        "rank": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "asset": {
+          "type": "string",
+          "minLength": 1
+        },
+        "what": {
+          "type": "string"
+        },
+        "why": {
+          "type": "string"
+        },
+        "class": {
+          "type": "string"
+        },
+        "instrument": {
+          "type": "string"
+        },
+        "citation": {
+          "type": "string",
+          "minLength": 1
+        },
+        "state": {
+          "type": "string"
+        }
+      }
+    },
+    "graphql_operation": {
+      "type": "object"
+    },
+    "class": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "source_kind"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "card_source": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "source_kind": {
+          "type": "string",
+          "minLength": 1
+        },
+        "paid": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        }
+      }
+    },
+    "request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "method",
+        "url",
+        "headers",
+        "body",
+        "variants"
+      ],
+      "properties": {
+        "method": {
+          "enum": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "HEAD",
+            "OPTIONS"
+          ]
+        },
+        "url": {
+          "type": "string",
+          "pattern": "^(https?://|/)\\S*$"
+        },
+        "headers": {
+          "type": "object"
+        },
+        "body": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "variants": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "falsifier": {
+      "type": "string",
+      "minLength": 20,
+      "description": "what observation proves the class absent, stated before the request"
+    },
+    "evidence_required": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string"
+      }
+    },
+    "trace": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string"
+      }
+    },
+    "artifact": {
+      "type": "string"
+    }
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "items": [
+    {
+      "kind": "secret_review",
+      "source_file": "js/app.js",
+      "path": "https://www.fixture.invalid/app.js",
+      "detail": "a token-shaped string",
+      "classification": "candidate"
+    }
+  ]
+}

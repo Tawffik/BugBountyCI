@@ -1,0 +1,110 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "zt.recon-request.v1",
+  "title": "Recon request - an approved programme, as the recon stage needs it",
+  "description": "What the radar hands the recon stage. Today nothing in either repository writes one: radar/board.json carries a host COUNT per programme and a prose work order names the host, so a person assembles the run's inputs by hand. The recon stage's own inputs are the workflow's `target` and `programme` inputs plus the scope record that authorises them, so this document is those four facts and the record they were read from. The joins a document cannot make on its own - the record exists, its sha256 is the one named, the target is named by the record's in_scope_hosts, the authorisation matches the record - are made by scripts/check_contract.py, which is why they are fields here rather than assumptions there.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "slug",
+    "target",
+    "programme",
+    "platform",
+    "record",
+    "authorisation",
+    "requested_at",
+    "requested_by"
+  ],
+  "properties": {
+    "schema": {
+      "const": "zt.recon-request.v1"
+    },
+    "slug": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]*$",
+      "description": "the programme slug, and the workflow's `programme` input"
+    },
+    "target": {
+      "type": "string",
+      "pattern": "^(?:\\*\\.)?[a-z0-9][a-z0-9.-]*\\.[a-z]{2,}$",
+      "description": "the host the run is pointed at - the workflow's `target` input. A name, not a URL, and a name the record's in_scope_hosts covers."
+    },
+    "programme": {
+      "type": "string",
+      "minLength": 1
+    },
+    "platform": {
+      "type": "string",
+      "minLength": 1
+    },
+    "record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "sha256"
+      ],
+      "properties": {
+        "path": {
+          "type": "string",
+          "pattern": "^programmes/[a-z0-9-]+/scope\\.json$"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    },
+    "authorisation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "reference",
+        "kind",
+        "read_on"
+      ],
+      "properties": {
+        "reference": {
+          "type": "string",
+          "pattern": "^https://"
+        },
+        "kind": {
+          "type": "string",
+          "minLength": 1,
+          "description": "the record's own authorisation_reference_kind. Measured across the 52 records on 2026-12-16: published 47, address 2, not published 1, not-stated 1, absent 1 - so this is a string the record carries, not an enum this contract invents."
+        },
+        "read_on": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        }
+      }
+    },
+    "band": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "the programme's own reward band, quoted"
+    },
+    "hunting_mode": {
+      "enum": [
+        "light",
+        "normal",
+        "aggressive"
+      ]
+    },
+    "requested_at": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:[+-]\\d{2}:\\d{2}|Z)$"
+    },
+    "requested_by": {
+      "type": "string",
+      "minLength": 1,
+      "description": "the producer. 'radar' when the radar emits it; a lane name when a person assembled it, which is the state this contract exists to end."
+    },
+    "note": {
+      "type": "string"
+    }
+  }
+}

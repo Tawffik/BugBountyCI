@@ -1,0 +1,3 @@
+# Access-Control Intelligence - fixture shortlist
+[HIGH_SIGNAL] https://www.fixture.invalid/admin/users
+[LEAD] https://www.fixture.invalid/reports

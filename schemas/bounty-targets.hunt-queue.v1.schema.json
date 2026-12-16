@@ -1,0 +1,133 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "bounty-targets.hunt-queue.v1",
+  "title": "Hunt queue - one JSONL row per line, as analyse_recon writes and hunt_plan reads",
+  "description": "The row analyse_recon.py writes to <out>.jsonl. The producer's docstring names eight fields; the rows it actually emits carry eleven, and eleven is what this contract holds, because the plan stage reads `rank` and the kind/class pair. `class` is the vocabulary the queue emits, measured across the 3 real queue files and _knowledge/ACTION-MAP.json: nine values, not the eight the map's queue_vocabulary lists - CORS misconfiguration is emitted and missing from the map. File-level rules the row schema cannot state, and the checker applies: rank is a position, so a file's ranks are 1..N with no repeat and no gap.",
+  "type": "object",
+  "$defs": {
+    "row": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "asset",
+        "citation",
+        "class",
+        "exposes",
+        "instrument",
+        "kind",
+        "rank",
+        "score",
+        "state",
+        "what",
+        "why"
+      ],
+      "properties": {
+        "asset": {
+          "type": "string",
+          "minLength": 1,
+          "description": "what the row is about, resolved to something a request can be built from"
+        },
+        "citation": {
+          "type": "string",
+          "pattern": "^[^\\s:]+(?::\\d+|#\\S+)(?: \\(\\+\\d+ variants?: [^)]*\\))?$",
+          "description": "the recon file and line, or the JSON index, plus the producer's own suffix when it folded variant citations into one row: 'path:9 (+3 variants: path:14, path:19, path:24)'. Measured 2026-12-16: 41 of the 921 rows on disk carry that suffix, so a pattern that refused it would have refused the producer rather than the defect."
+        },
+        "class": {
+          "enum": [
+            "access control",
+            "attack surface",
+            "cloud storage misconfiguration",
+            "CORS misconfiguration",
+            "endpoint inventory",
+            "information disclosure",
+            "information disclosure - secrets in client code",
+            "origin exposure / WAF bypass",
+            "source exposure"
+          ]
+        },
+        "exposes": {
+          "type": "string",
+          "minLength": 1
+        },
+        "instrument": {
+          "type": "string",
+          "minLength": 1
+        },
+        "kind": {
+          "enum": [
+            "access_control",
+            "cloud",
+            "cors",
+            "graphql",
+            "info_disclosure",
+            "js",
+            "live_host",
+            "origin",
+            "secret_review",
+            "sensitive_file"
+          ],
+          "description": "the producer's internal source key, which selects class and base score"
+        },
+        "rank": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "score": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "state": {
+          "enum": [
+            "actionable",
+            "observed only",
+            "NOT MEASURED",
+            "OUT OF SCOPE"
+          ]
+        },
+        "what": {
+          "type": "string",
+          "minLength": 1
+        },
+        "why": {
+          "type": "string",
+          "minLength": 1
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "graphql_operation": {
+          "type": "object",
+          "required": [
+            "name",
+            "kind",
+            "document"
+          ],
+          "properties": {
+            "name": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "kind": {
+              "type": "string"
+            },
+            "document": {
+              "type": "string"
+            },
+            "required": {
+              "type": "array"
+            }
+          }
+        },
+        "class_derivation": {
+          "type": "object"
+        }
+      }
+    }
+  }
+}
