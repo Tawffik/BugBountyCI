@@ -30,6 +30,9 @@ import urllib.parse
 
 SCHEMA = "bounty-targets.attempt-memory.v1"
 POSITIVE = ("positive", "confirmed", "reproduces", "holds", "found")
+# The plan a surface was tried with: a class, the technique inside it, and the instrument that sent it. Two attempts
+# with the same three are the same attempt, and re-walking it costs time and produces the same nothing twice.
+PLAN_FIELDS = ("class", "technique", "instrument")
 NEGATIVE = ("negative", "absent", "not present", "refused by the target")
 
 
@@ -65,8 +68,20 @@ def load(store):
     return rows
 
 
-def ask(rows, url, cls):
-    """Has this surface been tried, for this class, and what happened? The one question the hunt asks."""
+def fingerprint(cls, technique, instrument):
+    """What was tried, not just that something was. A different technique or instrument is a different plan."""
+    return hashlib.sha1(("%s|%s|%s" % (str(cls or "").lower(), technique or "", instrument or ""))
+                        .encode()).hexdigest()[:16]
+
+
+def ask(rows, url, cls, technique=None, instrument=None):
+    """Has this surface been tried, for this plan, and what happened? The one question the hunt asks.
+
+    Three answers. `duplicate`: a verdict exists, positive or negative, and the surface is settled. `asked-no-proof`:
+    tried, nothing was proved - re-tryable only when the plan differs, because re-walking the same plan costs time
+    and produces the same nothing twice, while permanent suppression is worse: it hides a surface forever on the
+    strength of one attempt that may have used the wrong tool. `clean`: nothing in the store touches it.
+    """
     host, path = split(url)
     cls = str(cls or "").strip().lower()
     mine = [r for r in rows
@@ -74,7 +89,7 @@ def ask(rows, url, cls):
             and str(r.get("path") or "/") == path
             and str(r.get("class") or "").lower() == cls]
     if not mine:
-        return {"state": "clean", "record": None,
+        return {"state": "clean", "record": None, "retryable": True,
                 "reads": "no attempt on %s%s for class %s in this store" % (host, path, cls or "(none)")}
     exceptions = [r for r in mine if r.get("kind") == "exception"]
     decided = [r for r in mine if r.get("verdict") in ("positive", "negative") and r.get("kind") != "exception"]
@@ -87,11 +102,38 @@ def ask(rows, url, cls):
         return {"state": "duplicate", "record": rec, "exceptions": exceptions,
                 "reads": "this surface was tried for %s on %s and reached a %s verdict (%s)%s"
                          % (cls, rec.get("when") or "an earlier run", rec.get("verdict"), where, extra)}
-    rec = mine[-1]
-    return {"state": "unmeasured", "record": rec,
-            "reads": "tried on %s for %s and no verdict was recorded: an attempt without a verdict is not a clean "
-                     "surface, so it is worth trying again with a falsifier that can settle it"
-                     % (rec.get("when") or "an earlier run", cls)}
+    tried = [r for r in mine if r.get("kind") != "exception"]
+    rec = tried[-1] if tried else mine[-1]
+    want = fingerprint(cls, technique, instrument)
+    same = [r for r in tried if (r.get("fingerprint") or fingerprint(cls, r.get("technique"), r.get("instrument")))
+            == want]
+    differs = [f for f in ("technique", "instrument")
+               if str(rec.get(f) or "").lower() != str({"technique": technique, "instrument": instrument}
+                                                       .get(f) or "").lower()]
+    if same:
+        return {"state": "asked-no-proof", "record": same[-1], "retryable": False, "differs": [],
+                "reads": "asked on %s with this same plan (%s) and nothing was proved: re-walking it would produce "
+                         "the same nothing. A different technique inside %s, or a new instrument, makes it "
+                         "re-tryable" % (same[-1].get("when") or "an earlier run",
+                                          ", ".join("%s=%s" % (k, v) for k, v in
+                                                    (("technique", technique), ("instrument", instrument)) if v)
+                                          or "no technique or instrument recorded", cls)}
+    return {"state": "asked-no-proof", "record": rec, "retryable": True, "differs": differs,
+            "reads": "asked on %s and nothing was proved; the plan differs (%s), so it is re-tryable with a "
+                     "falsifier that can settle it"
+                     % (rec.get("when") or "an earlier run",
+                        ", ".join(differs) if differs else "a different plan")}
+
+
+def technique_of(plan):
+    """What within the class the attempt used: the queue row's instrument, or the class's."""
+    q = plan.get("queue_row") or {}
+    return str(q.get("instrument") or (plan.get("class") or {}).get("instrument") or "").strip()
+
+
+def instrument_of(plan):
+    """The tool that sent it. The class map names one; a plan that names none is recorded as naming none."""
+    return str((plan.get("class") or {}).get("instrument") or plan.get("instrument") or "").strip()
 
 
 def record(store, plan, when=None):
@@ -100,9 +142,12 @@ def record(store, plan, when=None):
     row = {"schema": SCHEMA, "when": when or time.strftime("%Y-%m-%dT%H:%M:%S"),
            "host": host, "path": path, "method": req.get("method") or "GET",
            "class": (plan.get("class") or {}).get("id") or plan.get("queue_class") or "",
+           "technique": technique_of(plan),
+           "instrument": instrument_of(plan),
            "falsifier": plan.get("falsifier") or "",
            "source": (plan.get("class") or {}).get("card_source") or "",
            "verdict": "unmeasured", "verdict_source": "", "artifact": plan.get("artifact") or ""}
+    row["fingerprint"] = fingerprint(row["class"], row["technique"], row["instrument"])
     os.makedirs(os.path.dirname(os.path.abspath(store)) or ".", exist_ok=True)
     with open(store, "a", encoding="utf-8") as fh:
         fh.write(json.dumps(row, ensure_ascii=False) + "\n")
@@ -191,6 +236,8 @@ def main(argv=None):
     a1.add_argument("--store", required=True)
     a1.add_argument("--url", required=True)
     a1.add_argument("--class", dest="cls", required=True)
+    a1.add_argument("--technique", default="")
+    a1.add_argument("--instrument", default="")
     a1.add_argument("--json", action="store_true")
     a2 = sub.add_parser("record")
     a2.add_argument("--store", required=True)
@@ -213,7 +260,7 @@ def main(argv=None):
     a = ap.parse_args(argv)
 
     if a.cmd == "ask":
-        ans = ask(load(a.store), a.url, a.cls)
+        ans = ask(load(a.store), a.url, a.cls, technique=a.technique, instrument=a.instrument)
         if a.json:
             print(json.dumps(ans, indent=1))
         else:

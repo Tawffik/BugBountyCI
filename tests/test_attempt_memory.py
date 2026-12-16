@@ -53,8 +53,17 @@ def test_a_recorded_attempt_without_a_verdict_is_unmeasured_not_clean(tmp_path):
     store = str(tmp_path / "store.jsonl")
     am.record(store, PLAN)
     ans = am.ask(am.load(store), URL, CLASS)
-    assert ans["state"] == "unmeasured"
-    assert "not a clean surface" in ans["reads"]
+    assert ans["state"] == "asked-no-proof"
+    assert ans["retryable"] is False, "the same plan on the same surface must not be re-walked"
+    assert "same plan" in ans["reads"]
+
+
+def test_a_different_technique_makes_the_same_surface_retryable(tmp_path):
+    store = str(tmp_path / "store.jsonl")
+    am.record(store, dict(PLAN, queue_row={"instrument": "query-parameter reflection"}))
+    ans = am.ask(am.load(store), URL, CLASS, technique="header reflection", instrument="")
+    assert ans["state"] == "asked-no-proof" and ans["retryable"] is True
+    assert "technique" in ans["differs"]
 
 
 def test_a_verdict_makes_the_surface_a_duplicate(tmp_path):
@@ -154,3 +163,15 @@ def test_only_two_validation_outcomes_are_verdicts():
     for not_a_verdict in ("NOT_RUN", "REDIRECTED", "BLOCKED_OR_RATE_LIMITED", "VALIDATION_ERROR",
                           "CURRENTLY_REACHABLE", ""):
         assert m.verdict_for(not_a_verdict) == "", "%r must leave the surface unmeasured" % not_a_verdict
+
+
+def test_the_hunt_refuses_the_same_plan_on_the_same_surface(tmp_path):
+    store = str(tmp_path / "store.jsonl")
+    am.record(store, PLAN)
+    out = tmp_path / "plan"
+    res = subprocess.run([sys.executable, str(ROOT / "scripts" / "hunt_plan.py"), "--queue", str(_queue(tmp_path)),
+                          "--class-map", str(_class_map(tmp_path)), "--out", str(out), "--memory", store],
+                         capture_output=True, text=True)
+    assert res.returncode == 1, res.stdout + res.stderr
+    assert "same plan" in res.stderr
+    assert not Path(str(out) + ".json").exists()

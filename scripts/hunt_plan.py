@@ -202,7 +202,12 @@ def main(argv=None):
     # The one question the hunt asks before it sends anything: has this surface been tried, for this class, and
     # what happened. A surface that already reached a verdict is refused here, not discovered in a report later.
     if a.memory:
-        ans = attempt_memory.ask(attempt_memory.load(a.memory), p["request"]["url"], p["class"]["id"])
+        ans = attempt_memory.ask(attempt_memory.load(a.memory), p["request"]["url"], p["class"]["id"],
+                                 technique=attempt_memory.technique_of(p),
+                                 instrument=attempt_memory.instrument_of(p))
+        if ans["state"] == "asked-no-proof" and not ans.get("retryable"):
+            print("hunt_plan: REFUSED - " + ans["reads"] + ".", file=sys.stderr)
+            return 1
         if ans["state"] == "duplicate":
             print("hunt_plan: REFUSED - " + ans["reads"] + ". Sending it again adds a second record of one "
                   "surface, which is the duplicate this memory exists to stop.", file=sys.stderr)
