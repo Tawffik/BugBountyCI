@@ -184,6 +184,29 @@ def test_actionlint_custom_runner_config_exists():
     assert "sengi" in labels
 
 
+def test_the_workflow_and_the_contract_name_the_same_stages():
+    """The contract is the thing that knows how many stages there are.
+
+    A literal count drifts from the thing it counts, and when it drifts the failure says
+    "expected 88" without saying what changed. This says which stage appeared or vanished.
+    """
+    sys.path.insert(0, str(REPO / "scripts"))
+    import json
+
+    import stage_io
+
+    built = stage_io.build_contract(MAIN)
+    committed = json.loads((REPO / "docs" / "STAGE_IO_CONTRACT.json").read_text(encoding="utf-8"))
+    built_ids = [s["id"] for s in built["stages"]]
+    committed_ids = [s["id"] for s in committed["stages"]]
+    missing = [i for i in committed_ids if i not in built_ids]
+    extra = [i for i in built_ids if i not in committed_ids]
+    assert not missing and not extra, (
+        "the workflow and the contract disagree about the stages:\n"
+        f"  in the contract, not in the workflow: {missing}\n"
+        f"  in the workflow, not in the contract: {extra}")
+
+
 def test_main_workflow_has_concurrency_and_timeout():
     data = yaml.safe_load(MAIN.read_text(encoding="utf-8"))
     assert data.get("concurrency", {}).get("group")
@@ -224,16 +247,9 @@ def test_the_workflow_is_still_a_workflow():
     assert isinstance(data["jobs"], dict), "jobs is a %s, not a mapping" % type(data["jobs"]).__name__
     assert list(data["jobs"]) == ["full_scan"], "jobs changed: %s" % list(data["jobs"])
     steps = data["jobs"]["full_scan"]["steps"]
-    # 84 at the time this test was written; 85 when Vulnerable Components became a stage; 86 when the
-    # recon stage (S2+S3) became one step instead of nine that each left a file behind; 87 when the scope
-    # records became a provisioning step of their own, before scope verification; 88 when the
-    # information-disclosure phase got a step of its own that writes not_applicable when
-    # ENABLE_GIT_EXPOSURE is off, so a skipped scan stops leaving an absent phase file that the
-    # gate could not tell apart from a stage that ran and died.
-    # A change here is meant to be a decision someone makes in a diff, not a drift.
-    # 88 -> 87 in 891b66a ("params: a parameter carries the request it came from, and arjun's
-    # record is arjun's"), which was not a deliberate fold: that commit's workflow file was
-    # stale, and landing it dropped s_information_disclosure_out_of_scope along with four other
-    # lanes' edits in the same file. This commit restores the step, so the pin is back at 88 and
-    # the fault transcripts, which pin the 88-id list (639d3b78), stop refusing their replays.
-    assert len(steps) == 88, "step count changed: %d, expected 88" % len(steps)
+    assert steps, "the workflow has no steps"
+    # No literal count. It was 84, then 88, then 87, then 88 again in a single day, and every
+    # move cost a hand edit to a number a person has to remember. The contract is generated
+    # from this workflow, so the honest assertion is that the two agree about which stages
+    # exist: delete a step and this names the stage that vanished, without anyone regenerating
+    # anything first.
