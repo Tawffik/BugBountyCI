@@ -312,7 +312,7 @@ if [ ! -s "$RD/live/live.txt" ] && [ -s "$INPUT" ]; then
   # Also force apex + www first in a priority list
   {
     echo "$TARGET"
-    echo "www.$TARGET"
+    python3 scripts/seed_hosts.py --target "$TARGET" 2>/dev/null || echo "www.$TARGET"
     cat "$INPUT"
   } | awk 'NF && !seen[$0]++' > /tmp/direct_probe_input.txt
   probe_hosts_direct /tmp/direct_probe_input.txt "$RD/live/live_direct.json" 12 2 8 180

@@ -459,13 +459,12 @@ esac
 # (onlinedoctor / photo). Inject additive seeds for crawl lists.
 TARGET_ROOT="${TARGET}"
 : > "$RD/live/critical_seeds.txt"
-for ch in \
-  "$TARGET_ROOT" \
-  "www.$TARGET_ROOT" \
-  "onlinedoctor.$TARGET_ROOT" \
-  "photo.$TARGET_ROOT" \
-  "api.$TARGET_ROOT" \
-  "app.$TARGET_ROOT"
+# The seed names come from scripts/seed_hosts.py (2026-12-16). This loop used to build www./onlinedoctor./photo./api./
+# app.$TARGET_ROOT unconditionally, so a run on api.marionnaud.fr seeded api.api.marionnaud.fr, app.api.marionnaud.fr
+# and four more names that cannot resolve - and because they land in all_subs.txt and critical_seeds.txt they reach
+# scan_order.txt, hostname_targets.txt and every downstream stage (Cariddi, Arjun, fuzzing). Measured on run
+# 49745194096: five of its ten filed assets were those impossible hostnames.
+for ch in $(python3 scripts/seed_hosts.py --target "$TARGET_ROOT" 2>/dev/null || echo "$TARGET_ROOT")
 do
   [ -z "$ch" ] && continue
   echo "$ch" >> "$RD/subdomains/all_subs.txt"
