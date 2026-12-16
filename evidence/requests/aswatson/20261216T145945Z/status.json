@@ -1,0 +1,12 @@
+{
+  "schema": "bounty-targets.request-receipt.v1",
+  "url": "https://api.marionnaud.fr/api/v2/mfr/redirects/commun/boutique/venteenligne/marques/detail.asp?langue=1&itemmod=home&itemmodordre=1&pays=1&nextitemmodordre=https://webhook.site/c91df16c-3eb3-4cfe-9e6e-dc4bce5bd485/ssrf-marionnaud&marqueid=226&lang=fr_FR&curr=EUR",
+  "method": "GET",
+  "http_code": "403",
+  "duration_s": 0.16,
+  "body_sha256": "1362753e97e4ea9c5253f8fe08df8bcc226916622eb4a2db30df039f9275a0fb",
+  "body_bytes": 480,
+  "sent_at": "2026-12-16T14:59:45+00:00",
+  "note": "nextitemmodordre carries an address pointing at our own disposable listener: falsifier - an inbound fetch at the listener means the server fetched a URL we chose; no inbound means the parameter is not an address sink",
+  "run_url": "https://github.com/Tawffik/BugBountyCI/actions/runs/49826622512"
+}

