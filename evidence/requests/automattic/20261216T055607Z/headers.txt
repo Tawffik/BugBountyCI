@@ -1,0 +1,18 @@
+HTTP/2 301 
+server: nginx
+date: Wed, 16 Dec 2026 05:56:07 GMT
+content-type: text/html; charset=UTF-8
+location: https://woocommerce.com/wp-content/uploads/2021/02/admin.png
+vary: accept, content-type
+x-hacker: If you're reading this, you should visit https://join.a8c.com/viphacker and apply to join the fun, mention this header.
+x-powered-by: WordPress VIP <https://wpvip.com>
+host-header: a9130478a60e5f9135f765b23f26593b
+x-frame-options: SAMEORIGIN
+x-content-type-options: nosniff
+referrer-policy: strict-origin-when-cross-origin
+content-security-policy: upgrade-insecure-requests
+x-redirect-by: Yoast SEO
+x-cache: HIT
+x-rq: bur6 0 40 9980
+strict-transport-security: max-age=31536000;includeSubdomains
+
