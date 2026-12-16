@@ -1,0 +1,12 @@
+{
+  "schema": "bounty-targets.request-receipt.v1",
+  "url": "https://cloudinary.com/console/cloudinary.yml",
+  "method": "GET",
+  "http_code": "302",
+  "duration_s": 0.141,
+  "body_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "body_bytes": 0,
+  "sent_at": "2026-12-16T05:31:39+00:00",
+  "note": "disclosure, pre-registered: cloudinary queue rank 1 after reconciliation (source exposure). Finding if the path serves a YAML config carrying credentials or account data to an unauthenticated GET. NOT a finding if it 404s, redirects to a login, serves HTML, or serves an example with placeholders. Stop condition: if it carries what look like live keys, nothing further is fetched and main decides.",
+  "run_url": "https://github.com/Tawffik/BugBountyCI/actions/runs/49727148398"
+}

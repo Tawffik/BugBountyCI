@@ -1,0 +1,21 @@
+HTTP/2 302 
+date: Wed, 16 Dec 2026 05:31:39 GMT
+content-type: text/html; charset=utf-8
+location: https://cloudinary.com/users/login?RelayState=%2Fconsole%2Fcloudinary.yml
+status: 302 Found
+cache-control: no-cache
+vary: Origin
+referrer-policy: strict-origin-when-cross-origin
+x-permitted-cross-domain-policies: none
+x-xss-protection: 1; mode=block
+x-request-id: 52b7413d2a1fee8756856e1200e392e2
+x-content-type-options: nosniff
+server: cloudflare
+strict-transport-security: max-age=86400
+cf-cache-status: DYNAMIC
+set-cookie: _cld_session_key=674519e47553933d02cec442294c2ff6; path=/; secure; httponly; samesite=none
+set-cookie: __cf_bm=mTZe8jWiA4WnxAF0iwcMHV.KxAMfPcc770sSZKWXheU-1797399099.8191798-1.0.1.1-rz3hlogcRYJzDtXbyTlztE1Ql0zfiKZU58N.5CNFwSZNF4XTXxEUFPodlvI7dkfX4NctrNprSyP2ZclaoVLdgnNVeLlSCgJweMMpJi5INTxoT6xJoiMRwd7IyeOHO4fX; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=cloudinary.com; Expires=Wed, 16 Dec 2026 06:01:39 GMT
+set-cookie: _cfuvid=LJEyD7k1X7F7UBBfyuHr_NsV7HwDXZWhMXOYBMdzxxQ-1797399099.8191798-1.0.1.1-ke7.NYRb6_k80n73gTnp.zr87Bw9P4sw2MITRKHShxE; HttpOnly; SameSite=None; Secure; Path=/; Domain=cloudinary.com
+cf-ray: a6ab4d95d960f01a-IAD
+alt-svc: h3=":443"; ma=86400
+
