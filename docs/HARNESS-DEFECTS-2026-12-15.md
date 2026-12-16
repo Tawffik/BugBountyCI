@@ -343,3 +343,29 @@ instrument for each is named.
    until proven otherwise.
 5. A class whose signal is absence cannot be admitted by a liveness check. Ask what the finding *is* before choosing the
    gate that admits it.
+
+## 17. The fault-transcript harness cannot regenerate a green control, so no workflow change can move the pin
+
+**Symptom.** Adding a step to the workflow changes the step-id list, and the six recorded fault transcripts pin that
+list by sha. Regenerating them is the documented route (`tests/fault_injection/fault_inject.py`), and in a clean
+checkout it cannot produce the control transcript the replay test requires: `test_a_green_transcript_exists` fails.
+
+**Measured 2026-12-16**, in this checkout, twice: once with the new step and once with the workflow exactly as origin
+has it, so the step is not the cause. Both runs record `control` with `expected_gate_exit: 1` and
+`"pipeline health verdict: 🔴 BROKEN — critical stage failure"`, because the harness's `s_access_control_intelligence_v1`
+step ends without writing `meta/phases/access_control.json`.
+
+Two further blockers were found and fixed on the way, both real:
+- the harness read `scope/authoritative_scope.yaml` out of the checkout, so regeneration needed the private scope
+  repository (FileNotFoundError in a clean clone, and a red control when the real authority was present because the
+  harness's seeded hosts are not a programme's hosts). It now seeds `tests/fault_injection/fixtures/authoritative_scope.yaml`.
+- the harness never set `BB_SCOPE_DATA`, so the scope step in the sandbox read nothing and every transcript recorded
+  "scope filter kept 0 of N" instead of the fault it was written for. It sets it now.
+
+**Consequence.** The GraphQL inventory stage (`scripts/graphql_inventory.py`, committed at 0e55eb5 with its tests and
+two corpora) is written and green, and it is NOT wired into the workflow, because wiring it would leave the six
+transcripts red with no way to regenerate them. The step body is ready; the blocker is the harness, not the stage.
+
+**Fix.** Make the harness's control case green in a clean checkout: stub or seed whatever
+`s_access_control_intelligence_v1` needs so its phase record is written, then regenerate all six transcripts and land
+the step in the same commit. Until then the pin cannot move and that is the honest state.

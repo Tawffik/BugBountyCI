@@ -1,0 +1,17 @@
+# A fixture authority for the fault-injection harness, not the real one.
+#
+# Until 2026-12-16 the harness read scope/authoritative_scope.yaml out of the checkout, so
+# regenerating the transcripts needed the private scope repository, and a checkout without it failed
+# with a FileNotFoundError while a checkout with the real authority produced a different red - the
+# harness's seeded hosts are not a real programme's hosts, so the scope filter kept 0 of 12 and the
+# control transcript recorded a failure. A harness that cannot regenerate its own transcripts in a
+# clean checkout is a harness whose pins nobody can move.
+#
+# This file holds exactly the hosts the harness seeds, so the transcripts are reproducible anywhere.
+programs:
+  - name: harness-fixture
+    live: true
+    in_scope:
+      - pattern: aiven.io
+      - pattern: "*.aiven.io"
+    excluded: []

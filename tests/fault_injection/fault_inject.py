@@ -110,6 +110,10 @@ def base_env(sb: Path, extra_path: str = "") -> dict:
         "GITHUB_STEP_SUMMARY": str(sb / "gha_summary.md"),
         "GITHUB_WORKSPACE": str(sb),
         "RUNNER_TEMP": str(sb / "runner_tmp"),
+        # The scope authority the harness seeded its hosts into. Without it the scope step reads
+        # whatever the repo happens to carry, which in a clean checkout is nothing, and every
+        # transcript records "scope filter kept 0 of N" instead of the fault it was written for.
+        "BB_SCOPE_DATA": str(sb / "scope"),
         "SCAN_USER_AGENT": "fault-injection-harness",
     }
 
@@ -141,6 +145,13 @@ def sandbox(repo: Path, out: Path, name: str) -> Path:
     shutil.rmtree(sb, ignore_errors=True)
     shutil.copytree(repo, sb, ignore=shutil.ignore_patterns(".git"))
     (sb / "runner_tmp").mkdir(exist_ok=True)
+    # The authority is a fixture, not the private scope repo (2026-12-16). Without this, a clean
+    # checkout cannot regenerate its own transcripts: the file is absent, and the real authority
+    # refuses the harness's seeded hosts, which turns the control case into a red.
+    fixture = Path(__file__).resolve().parent / "fixtures" / "authoritative_scope.yaml"
+    if fixture.exists():
+        (sb / "scope").mkdir(parents=True, exist_ok=True)
+        shutil.copy2(fixture, sb / "scope" / "authoritative_scope.yaml")
     return sb
 
 

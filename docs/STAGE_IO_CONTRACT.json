@@ -4,7 +4,7 @@
   "generated_from": {
     "workflow": ".github/workflows/zero-track-hunter.yml",
     "run_id": "49736963090",
-    "commit": "891b66a",
+    "commit": "0e55eb5",
     "artifact": "/tmp/art8/results/49736963090-60"
   },
   "stages": [

@@ -38,11 +38,11 @@ elif [ "$_df_rc" -ne 0 ]; then
 else
   N=$(wc -l < "$RD/feed/dalfox_urls.txt" | tr -d ' ')
   echo "🦊 Dalfox on feed/dalfox_urls.txt ($N URLs) — cycle = list complete"
-  rm -f "$RD/targeted/.dalfox.new"
+  rm -f "$RD/.tmp/dalfox.new"
   dalfox file "$RD/feed/dalfox_urls.txt" --silence --no-color --skip-bav \
-    "${DALFOX_AUTH_ARGS[@]}" -o "$RD/targeted/.dalfox.new" \
+    "${DALFOX_AUTH_ARGS[@]}" -o "$RD/.tmp/dalfox.new" \
     >>"$RD/logs/dalfox.stdout.log" 2>>"$RD/logs/dalfox.log" || _df_tool_rc=$?
-  if [ -s "$RD/targeted/.dalfox.new" ]; then mv "$RD/targeted/.dalfox.new" "$RD/targeted/dalfox_xss.txt"; fi
+  if [ -s "$RD/.tmp/dalfox.new" ]; then mv "$RD/.tmp/dalfox.new" "$RD/targeted/dalfox_xss.txt"; fi
   _df_said="$(cat "$RD/logs/dalfox.stdout.log" "$RD/logs/dalfox.log" 2>/dev/null || true)"
 fi
 stage_result "$RD" late_scanners/dalfox --output "$RD/targeted/dalfox_xss.txt" \
@@ -105,10 +105,10 @@ elif [ "$_cf_rc" -ne 0 ]; then
 else
   N=$(wc -l < "$RD/feed/crlf_urls.txt" | tr -d ' ')
   echo "✂️ CRLFuzz on feed/crlf_urls.txt ($N)"
-  rm -f "$RD/targeted/.crlfuzz.new"
-  crlfuzz -l "$RD/feed/crlf_urls.txt" -o "$RD/targeted/.crlfuzz.new" \
+  rm -f "$RD/.tmp/crlfuzz.new"
+  crlfuzz -l "$RD/feed/crlf_urls.txt" -o "$RD/.tmp/crlfuzz.new" \
     >>"$RD/logs/crlfuzz.stdout.log" 2>>"$RD/logs/crlfuzz.log" || _cf_tool_rc=$?
-  if [ -s "$RD/targeted/.crlfuzz.new" ]; then mv "$RD/targeted/.crlfuzz.new" "$RD/targeted/crlfuzz_findings.txt"; fi
+  if [ -s "$RD/.tmp/crlfuzz.new" ]; then mv "$RD/.tmp/crlfuzz.new" "$RD/targeted/crlfuzz_findings.txt"; fi
   _cf_said="$(cat "$RD/logs/crlfuzz.stdout.log" "$RD/logs/crlfuzz.log" 2>/dev/null || true)"
 fi
 stage_result "$RD" late_scanners/crlfuzz --output "$RD/targeted/crlfuzz_findings.txt" \
