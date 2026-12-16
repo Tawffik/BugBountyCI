@@ -294,6 +294,41 @@ def case_continue_on_error(tmp: Path) -> Case:
     return c
 
 
+def case_stale_write(tmp: Path) -> Case:
+    c = Case(
+        id="stale_write.whole-file-replacement",
+        check="python3 scripts/stale_write_check.py --repo <repo> --commit HEAD",
+        guards="a commit that replaces a whole file from a copy taken before recent work landed",
+        mutation="a scratch repo where a third commit drops the block the second one added",
+        run="python3 scripts/stale_write_check.py --repo <scratch> --commit HEAD",
+    )
+    scratch = tmp / "stale"
+    scratch.mkdir(exist_ok=True)
+
+    def g(*args):
+        return run(["git", "-C", str(scratch), *args], tmp)
+
+    g("init", "-q"); g("config", "user.email", "a@b"); g("config", "user.name", "a")
+    f = scratch / "f.yml"
+    base = "\n".join(f"line {i}" for i in range(1, 7)) + "\n"
+    f.write_text(base, encoding="utf-8")
+    g("add", "-A"); g("commit", "-q", "-m", "base")
+    f.write_text(base + "".join(f"new {i}\n" for i in range(1, 7)), encoding="utf-8")
+    g("add", "-A"); g("commit", "-q", "-m", "add a block")
+    f.write_text(base + "".join(f"new {i}\n" for i in range(1, 7)) + "one more\n", encoding="utf-8")
+    g("add", "-A"); g("commit", "-q", "-m", "add a line")
+    code_c, out_c = run([sys.executable, "scripts/stale_write_check.py", "--repo", str(scratch),
+                         "--commit", "HEAD"], tmp)
+    c.control = f"ordinary edit on top: exit {code_c}; {tail(out_c, 1)}"
+    f.write_text(base, encoding="utf-8")
+    g("add", "-A"); g("commit", "-q", "-m", "replace the file from a copy that predates the block")
+    code, out = run([sys.executable, "scripts/stale_write_check.py", "--repo", str(scratch),
+                     "--commit", "HEAD"], tmp)
+    c.detail = tail(out, 2)
+    c.verdict = "PROVED" if code_c == 0 and code != 0 else "NOT-PROVED"
+    return c
+
+
 def case_scope_gate(tmp: Path) -> Case:
     c = Case(
         id="scope.check-lanes",
@@ -315,7 +350,7 @@ def case_scope_gate(tmp: Path) -> Case:
 
 CASES = [case_assemble_drift, case_contract_coverage, case_stage_io, case_phase_gate, case_nonempty_rule,
          case_deprecated_pins, case_contents_write, case_workflow_shape,
-         case_continue_on_error, case_scope_gate]
+         case_continue_on_error, case_stale_write, case_scope_gate]
 
 
 # ---------------------------------------------------------------------------
