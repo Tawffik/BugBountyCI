@@ -82,13 +82,16 @@ jobs:
           while IFS= read -r line; do
             [ -z "${line// }" ] && continue
             args+=(-H "$line")
-          done <<< "$HEADERS"
+          done <<< "${HEADERS:-}"
 
           n=0
           while IFS= read -r url; do
             [ -z "${url// }" ] && continue
             case "$url" in \#*) continue;; esac
-            if [ "${LIMIT}" != "0" ] && [ "$n" -ge "${LIMIT}" ]; then break; fi
+            # An unset input used to kill the loop here (`[ "$n" -ge "" ]` is not a number),
+            # and because the commit step ran only on success the rows already written were
+            # lost with it. A sweep that stops early must still leave what it measured.
+            if [ "${LIMIT:-0}" != "0" ] && [ "$n" -ge "${LIMIT:-0}" ]; then break; fi
             body=$(mktemp)
             hdr=$(mktemp)
             # No -L: the first hop is the evidence. A followed status that ends at a PNG reads as a page until someone
@@ -112,7 +115,7 @@ jobs:
           PY
             rm -f "$body" "$hdr"
             n=$((n + 1))
-            sleep "$(awk "BEGIN{printf \"%.2f\", ${PACE_MS}/1000}")"
+            sleep "$(awk "BEGIN{printf \"%.2f\", ${PACE_MS:-2000}/1000}")"
           done < "$URLS_FILE"
 
           echo "swept $n url(s)"
@@ -127,6 +130,10 @@ jobs:
           PY
 
       - name: "💾 Commit the sweep"
+        # `if: always()` because the rows are the evidence, and evidence is worth most when the
+        # run went wrong: a sweep that died at URL 40 of 400 must still land its 39 rows, or a
+        # partial sweep and a sweep nobody ran look the same in the record.
+        if: always()
         run: |
           set -euo pipefail
           git config user.name "sweep-runner"
