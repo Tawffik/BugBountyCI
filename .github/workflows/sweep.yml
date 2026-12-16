@@ -1,0 +1,130 @@
+name: sweep - many URLs, one dispatch, one committed row each
+
+# Why this exists. The admin-panel pass sat at 38 hosts across four programmes because every host needed its own
+# dispatch and the lane doing it had no dispatch capability at all. Fixing that with more dispatches is the wrong
+# shape: a host list is one job, not hundreds.
+#
+# Dispatch-only, never on push or schedule. One row per URL, committed under evidence/sweeps/<label>/<utc>/rows.jsonl,
+# carrying what a person needs to sort panels from marketing pages without re-requesting anything: the status, the
+# length, where it finally landed, and a hash of the first 2 KB so two responses can be compared for sameness.
+#
+# Pacing is an input because rate limits are per programme and the estate's standing pace is 2 s between requests.
+
+on:
+  workflow_dispatch:
+    inputs:
+      urls_file:
+        description: "path in this repository holding one URL per line"
+        required: true
+        type: string
+      label:
+        description: "evidence label (programme slug, or 'estate' for a mixed list)"
+        required: true
+        type: string
+      headers:
+        description: "headers for every request, one per line 'Name: value'"
+        required: false
+        default: ""
+        type: string
+      pace_ms:
+        description: "milliseconds between requests"
+        required: false
+        default: "2000"
+        type: string
+      limit:
+        description: "stop after this many URLs (0 = no limit)"
+        required: false
+        default: "0"
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sweep-${{ github.event.inputs.label }}
+  cancel-in-progress: false
+
+jobs:
+  sweep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: "🧹 Sweep the list and keep one row per URL"
+        env:
+          URLS_FILE: ${{ github.event.inputs.urls_file }}
+          LABEL: ${{ github.event.inputs.label }}
+          HEADERS: ${{ github.event.inputs.headers }}
+          PACE_MS: ${{ github.event.inputs.pace_ms }}
+          LIMIT: ${{ github.event.inputs.limit }}
+        run: |
+          set -euo pipefail
+          stamp=$(date -u +%Y%m%dT%H%M%SZ)
+          dir="evidence/sweeps/${LABEL}/${stamp}"
+          mkdir -p "$dir"
+          rows="$dir/rows.jsonl"
+          : > "$rows"
+
+          args=()
+          while IFS= read -r line; do
+            [ -z "${line// }" ] && continue
+            args+=(-H "$line")
+          done <<< "$HEADERS"
+
+          n=0
+          while IFS= read -r url; do
+            [ -z "${url// }" ] && continue
+            case "$url" in \#*) continue;; esac
+            if [ "${LIMIT}" != "0" ] && [ "$n" -ge "${LIMIT}" ]; then break; fi
+            body=$(mktemp)
+            hdr=$(mktemp)
+            code=$(curl -sS -L --max-time 30 -D "$hdr" -o "$body" -w '%{http_code}' \
+                     "${args[@]}" -A "Mozilla/5.0 (compatible; BugBounty/42 (YWH))" "$url" 2>/dev/null) || code="curl-error"
+            final=$(grep -i '^location:' "$hdr" | tail -1 | sed 's/^[Ll]ocation: *//' | tr -d '\r' || true)
+            size=$(wc -c < "$body")
+            head2k=$(head -c 2048 "$body" | sha256sum | cut -d' ' -f1)
+            python3 - "$rows" "$url" "$code" "$size" "$final" "$head2k" <<'PY'
+          import json, sys, datetime, os
+          path, url, code, size, final, head2k = sys.argv[1:7]
+          row = {"schema": "bounty-targets.sweep-row.v1", "url": url, "http_code": code,
+                 "content_length": int(size), "final_location": final, "head2k_sha256": head2k,
+                 "at": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
+                 "run_url": "%s/%s/actions/runs/%s" % (os.environ.get("GITHUB_SERVER_URL", ""),
+                                                       os.environ.get("GITHUB_REPOSITORY", ""),
+                                                       os.environ.get("GITHUB_RUN_ID", ""))}
+          with open(path, "a") as fh:
+              fh.write(json.dumps(row) + "\n")
+          PY
+            rm -f "$body" "$hdr"
+            n=$((n + 1))
+            sleep "$(awk "BEGIN{printf \"%.2f\", ${PACE_MS}/1000}")"
+          done < "$URLS_FILE"
+
+          echo "swept $n url(s)"
+          python3 - "$rows" <<'PY'
+          import json, sys, collections
+          rows = [json.loads(l) for l in open(sys.argv[1]) if l.strip()]
+          c = collections.Counter(r["http_code"] for r in rows)
+          print("codes:", dict(c))
+          panels = [r for r in rows if r["http_code"] in ("200", "401", "403")]
+          gated = [r for r in rows if r["http_code"] in ("401", "403")]
+          print("attempted=%d answered_200_401_403=%d gated=%d" % (len(rows), len(panels), len(gated)))
+          PY
+
+      - name: "💾 Commit the sweep"
+        run: |
+          set -euo pipefail
+          git config user.name "sweep-runner"
+          git config user.email "sweep-runner@users.noreply.github.com"
+          git add evidence/sweeps
+          if git diff --cached --quiet; then
+            echo "::error::the sweep produced no rows, which is a failure of this action rather than a result"
+            exit 1
+          fi
+          git commit -q -m "sweep: ${LABEL:-sweep} $(date -u +%Y%m%dT%H%M%SZ) - one row per URL (Agent-written: true)"
+          for attempt in 1 2 3; do
+            git pull --rebase -q origin main && git push && break
+            echo "push attempt $attempt rejected; retrying"
+            sleep 3
+          done
