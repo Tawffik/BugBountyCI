@@ -369,3 +369,22 @@ transcripts red with no way to regenerate them. The step body is ready; the bloc
 **Fix.** Make the harness's control case green in a clean checkout: stub or seed whatever
 `s_access_control_intelligence_v1` needs so its phase record is written, then regenerate all six transcripts and land
 the step in the same commit. Until then the pin cannot move and that is the honest state.
+
+### 17b. The root cause, found on the second pass: a stage with no step outcome is read as having run
+
+`scripts/stage_io.py`'s `_stage_ran()` returns True for anything whose status is not in `NOT_RUN_STATUSES`, and the
+status for a stage whose step has no entry in the steps context falls back to "ok". In a real run the gate gets the
+full steps context, so this never shows; in the fault harness only the one step under test is in the context, so every
+other stage is judged to have run and the gate demands outputs a two-step harness never produces:
+
+    stage_io: s_subdomain_enumeration declares subdomains/amass.txt as an output; the file is absent at the end of the
+    run (stage status: ok)
+
+That is why the control transcript records BROKEN and the pin cannot move. The fix belongs in `stage_io.py`: a stage
+with no step outcome and no phase record is not run, not ok. It is not made here because it changes a gate that every
+lane's run depends on, and a gate loosened at the end of a cycle without its own test is how a gate stops meaning
+anything. It needs a test with two cases - a stage absent from the steps context with no phase record is not run, and
+a stage present with outcome success and a missing declared output is still a failure.
+
+Also changed here: `seed_surface` in the fault harness wrote `status: ok` for the phases it seeds, which is a claim
+that a stage ran when the harness only seeded a file. It writes `not_run` with the sentence saying what happened.

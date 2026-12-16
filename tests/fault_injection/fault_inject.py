@@ -208,8 +208,12 @@ def seed_surface(sb: Path, n_hosts: int = 6, urls_per_host: int = 4) -> dict:
     # the stages this harness does not drive still reported ok, so the only thing
     # that can move the gate is the fault under test
     for name in CRITICAL_PHASES:
+        # not_run, not ok (2026-12-16). The harness seeds a surface and runs the two gates it is
+        # testing; it does not run these stages. Recording them "ok" made the stage-IO gate demand
+        # outputs the harness never produced, so the control transcript recorded BROKEN and the
+        # six transcripts' pin could never be moved. A stage that did not run says so.
         (rd / f"meta/phases/{name}.json").write_text(
-            '{"phase":"%s","status":"ok","detail":"harness seed"}\n' % name)
+            '{"phase":"%s","status":"not_run","detail":"the fault harness seeded this surface; the stage did not run"}\n' % name)
     return {"hosts": hosts}
 
 
