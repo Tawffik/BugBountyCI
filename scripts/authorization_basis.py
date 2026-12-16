@@ -11,7 +11,12 @@ allowed to work and on whose written scope? Three things have to be true, and ea
   1. a scope file that exists and lists at least one entry;
   2. the programme or authority the scope came from, named;
   3. the scope declared as the programme's written scope (the `--authorized` half), because a scope the estate wrote
-     for itself is not an authorisation.
+     for itself is not an authorisation;
+  4. the scope file actually carries entries **for that programme**. Added 2026-12-16, after this guard printed
+     "authorised: 1322 scope entries for doctolib" and then "authorised: 1322 scope entries for aswatson" from the same
+     file in the same minute: it was counting the whole file and only checking that a name had been supplied. A name is
+     not a scope. The workflow hands this guard the derived `published_scope.yaml`, which carries every programme's
+     hosts, so without this check "authorised for X" meant "somebody typed X".
 
 Exit 0 when all three hold. Exit 1 with one line naming what is missing otherwise. `--print-only` reports the verdict
 without the exit code, for a caller that wants to record it.
@@ -19,8 +24,12 @@ without the exit code, for a caller that wants to record it.
 from __future__ import annotations
 
 import argparse
+import re
 import sys
 from pathlib import Path
+
+# `program: <slug>` on a published-scope row. Anchored so a nested `programs:` key or a note is not mistaken for one.
+PROGRAM_LINE = re.compile(r"^\s*program:\s*(.+?)\s*$")
 
 
 def verdict(scope_file: str | None, program: str | None, authorized: bool) -> tuple[bool, str]:
@@ -37,7 +46,29 @@ def verdict(scope_file: str | None, program: str | None, authorized: bool) -> tu
     if not authorized:
         return False, ("the scope is not declared as the programme's written scope: pass --authorized only when the "
                        "file is the programme's own published scope, not one this estate wrote")
-    return True, f"authorised: {len(lines)} scope entries for {str(program).strip()} from {path}"
+    # 4. The entries have to belong to the named programme. `published_scope.yaml` rows carry `program: <slug>`, and
+    # the same file answers for every programme in it - which is exactly how one guard called two different targets
+    # authorised off one 1322-line list. Count the named programme's rows, not the file's lines.
+    name = str(program).strip()
+    programs = []
+    for ln in lines:
+        m = PROGRAM_LINE.match(ln)
+        if m:
+            programs.append(m.group(1).strip().strip("'\""))
+    if programs:
+        mine = sum(1 for p in programs if p.lower() == name.lower())
+        if mine == 0:
+            others = sorted(set(p for p in programs if p.lower() != name.lower()))
+            sample = ", ".join(others[:6]) + (" ..." if len(others) > 6 else "")
+            return False, (f"the scope file {path} carries no entry for programme '{name}': it holds {len(programs)} "
+                           f"entries for {len(others)} other programme(s) ({sample}). A name was supplied; this is not "
+                           f"that programme's scope.")
+        return True, f"authorised: {mine} scope entries for {name} from {path}"
+    # A file with no `program:` rows cannot be attributed to a programme at all. It is still accepted when the caller
+    # declared it as the programme's own written scope, but the verdict says so rather than implying attribution.
+    return True, (f"authorised: {len(lines)} scope entries for {name} from {path} (this file carries no per-programme "
+                  f"rows, so the entries are not attributable to '{name}' - the count is the file's, not the "
+                  f"programme's)")
 
 
 def main(argv=None) -> int:

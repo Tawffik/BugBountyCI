@@ -51,10 +51,15 @@ on:
         required: false
         type: boolean
         default: false
+      # REQUIRED, no default, on purpose (2026-12-16). It was `required: false, default: ""` until tonight, and that
+      # empty default is a trap: `authorization_basis.py --program ""` refuses, correctly, so a dispatch that forgets
+      # this one input produces a run that fails at the scope step, sends nothing, and still exports a report and a
+      # handoff - run 49734662723 is that run. An authorisation input with a permissive default lets a caller be
+      # silently unauthorised. A missing required input is refused by GitHub before the job starts, which is the right
+      # place to learn it.
       programme:
-        description: "The programme this run works, named. A non-lab run that cannot say whose written scope it is using is refused before any request, and the handoff records the answer instead of sending an empty program."
-        required: false
-        default: ""
+        description: "The programme this run works, named - the slug the authority carries (e.g. doctolib). A run that cannot say whose written scope it is using is refused before any request."
+        required: true
         type: string
       bb_recon_stage:
         description: "Run the recon stage (scripts/recon_stage.py): the nine tools, the scope refusal before any request, the S2 and S3 artefacts and the coverage record. Off by default, because it reaches the target and it stops by name if a tool is missing."
@@ -65,6 +70,13 @@ on:
     inputs:
       target:
         description: "Target domain (e.g., example.com)"
+        required: true
+        type: string
+      # Declared here as well as in workflow_dispatch (2026-12-16). It was only in the dispatch block, so a workflow
+      # calling this one could not pass it even if it wanted to, and `inputs.programme` would arrive empty at the
+      # scope guard - a reusable workflow that can never be authorised.
+      programme:
+        description: "The programme this run works, named - the slug the authority carries."
         required: true
         type: string
       hunting_mode:
