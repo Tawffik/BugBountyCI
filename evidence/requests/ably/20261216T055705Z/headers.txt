@@ -1,0 +1,27 @@
+HTTP/2 200 
+date: Wed, 16 Dec 2026 05:57:06 GMT
+content-type: text/html; charset=utf-8
+cache-control: max-age=0, private, must-revalidate
+content-security-policy: frame-ancestors 'self'; object-src 'none'; base-uri 'self'; report-uri /csp-violation-report
+cf-cache-status: BYPASS
+link: </assets/active_admin-b0628d1f677c06bd4b2aaff4b56bc343920e089bdd4701cc2a503b19eb4581dc.css>; rel=preload; as=style; nopush,</assets/active_admin-f70f1fe044998ca7fee6703b09cb88f0e6d59dba76b43d553d60969aaa32455d.js>; rel=preload; as=script; nopush
+nel: {"report_to":"heroku-nel","response_headers":["Via"],"max_age":3600,"success_fraction":0.01,"failure_fraction":0.1}
+permissions-policy: accelerometer=(), camera=(), geolocation=(), gyroscope=(), hid=(), magnetometer=(), microphone=(), midi=(), serial=(), usb=()
+referrer-policy: strict-origin-when-cross-origin
+report-to: {"group":"heroku-nel","endpoints":[{"url":"https://nel.heroku.com/reports?s=Srqxm6WRWmctIdT4rlpDTw8%2BayTW9hjXLVAue7i3zrg%3D\u0026sid=c46efe9b-d3d2-4a0c-8c76-bfafa16c5add\u0026ts=1797400626"}],"max_age":3600}
+reporting-endpoints: heroku-nel="https://nel.heroku.com/reports?s=Srqxm6WRWmctIdT4rlpDTw8%2BayTW9hjXLVAue7i3zrg%3D&sid=c46efe9b-d3d2-4a0c-8c76-bfafa16c5add&ts=1797400626"
+server: cloudflare
+set-cookie: ably_device_id=3PAg4uS9V1RPfSmNzRHw2xeF6Kka%2BisBHEAhWs4l9jwGtgQ%2Bs8EHSe%2Fdf8WNwl7U8dfmbG2K8YyQnbElxe7nF9mkvey3NIrepYqlaZk%2FMuiO%2FPbDd3CBJH6uBMrLHT4z%2FDEAx58J9HZWgQ8JoZepBjogpay6JskPrlAYNLzk5w08KoOyFSKnWFritbc%3D--cDuGBqIy%2B%2FkmVyyr--8PZTsaWlq1nFftdTLR5P0g%3D%3D; path=/; expires=Thu, 16 Dec 2027 05:57:06 GMT; HttpOnly; SameSite=Lax; secure
+set-cookie: _ably_session=kQAY1dLDRbV5lWGdwoxSE8%2Ftjq3dGhcFu4F1JUXvO2mAtAURSgVzoKHDglnLSf5JvCIxWYKqx5K324LVE2z6DQOU3OXSMAlkBMKM9g3Bg4x9uZ7NVor8PyGzG17nWkM5q1c5%2BsrSVMALP8TP1Eor%2Bl6a8GQiDLDHmaKiFjb3RaAaMMKq956rqdR1pHvnZIg7v2oTqWAHTgnQ8BvhPJknw22do00JoAiv2pc9jprW7%2BbsXBRFnqFIoxl1svJiHwVHv1N7BU2EogueEKJPfP5RZ%2FNPuc4vcampCrMlhGgJ9eLSoEDp6XOBXT24Jda%2BqS06zLd1kTQPQ6v%2BMK4jbJDpdZ7MwssIK0LaEeelwiPs3w%3D%3D--W%2FoX1YxvrSvdedP5--Sc8TgkZH9M6xMzGdLU9A9w%3D%3D; path=/; expires=Wed, 16 Dec 2026 07:57:06 GMT; secure; HttpOnly; SameSite=Lax
+strict-transport-security: max-age=15552000; preload
+vary: Accept,X-Requested-With,Origin,Accept-Encoding
+via: 2.0 heroku-router
+x-content-type-options: nosniff
+x-download-options: noopen
+x-frame-options: SAMEORIGIN
+x-permitted-cross-domain-policies: none
+x-request-id: 39712553-078d-4548-bf61-8f3b66d966d1
+x-runtime: 0.015611
+x-xss-protection: 0
+cf-ray: a6ab72d809927530-SEA
+

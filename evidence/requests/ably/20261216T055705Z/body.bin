@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta http-equiv="Content-type" content="text/html; charset=utf-8">
+
+  <title>Ably Admin</title>
+
+      <link rel="stylesheet" href="/assets/active_admin-b0628d1f677c06bd4b2aaff4b56bc343920e089bdd4701cc2a503b19eb4581dc.css" media="all" />
+      <script src="/assets/active_admin-f70f1fe044998ca7fee6703b09cb88f0e6d59dba76b43d553d60969aaa32455d.js"></script>
+
+  
+
+    <meta name="robots" content="noindex, nofollow" />
+
+  <meta name="csrf-param" content="authenticity_token" />
+<meta name="csrf-token" content="J9NAPc5kQBEUYWcBRvNob23_tJFCAivZ2wDlMIYEhAFvkio7-sVaU9Azb9a2-BowmIvmBEBrVEGgGJ7G7zQ5Mw" />
+  
+</head>
+<body class="active_admin logged_out new">
+<div id="wrapper">
+
+  <div id="content_wrapper">
+    <div class="flashes">
+    </div>
+    <div id="active_admin_content">
+        <form id="admin-sso-form" action="/admin/auth/admin_saml" accept-charset="UTF-8" method="post"><input type="hidden" name="utf8" value="&#x2713;" autocomplete="off" /><input type="hidden" name="authenticity_token" value="i0XFL7DhMYpOVB6ggLDm5mhE3yvBsDIy7EzFnHTjLbYhzNUnnxJ-ZMxBBhHRleKFcL78TbTM9hJ8hYcAyr8Ucg" autocomplete="off" />
+    <input type="hidden" name="RelayState" id="RelayState" autocomplete="off" />
+      <p>Redirecting to Single Sign-On…</p>
+    <input type="submit" name="commit" value="Login with SSO" class="button button--oauth" data-disable-with="Login with SSO" />
+</form>
+    <script>
+      document.getElementById("admin-sso-form").submit();
+    </script>
+
+    </div>
+  </div>
+  <div id="footer">
+    
+  </div>
+</div>
+</body>
+</html>
