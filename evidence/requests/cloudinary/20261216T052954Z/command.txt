@@ -1,0 +1,3 @@
+curl -sS -D headers.txt -o body.bin -w '%{http_code}' -X GET
+  ''
+  https://res.cloudinary.com/amenitiz/raw/upload/v1698413406/s4ip0incjbtrcjgftmfs.zip

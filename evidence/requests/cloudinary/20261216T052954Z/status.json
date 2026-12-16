@@ -1,0 +1,12 @@
+{
+  "schema": "bounty-targets.request-receipt.v1",
+  "url": "https://res.cloudinary.com/amenitiz/raw/upload/v1698413406/s4ip0incjbtrcjgftmfs.zip",
+  "method": "GET",
+  "http_code": "200",
+  "duration_s": 0.237,
+  "body_sha256": "d9897cefbabb9b20aba49c0e44b3303377ae95f26b25838239eccf2c256d1fc9",
+  "body_bytes": 110449,
+  "sent_at": "2026-12-16T05:29:54+00:00",
+  "note": "disclosure, pre-registered: row-1 delivery URL (bare URL; the queue's asset field carried a [BACKUP] tag that my stage should not have put there); cite triage/exposure_queue.json#items[0]",
+  "run_url": "https://github.com/Tawffik/BugBountyCI/actions/runs/49726878742"
+}
