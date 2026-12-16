@@ -43,11 +43,12 @@ CLASS = {
     "sensitive_file": ("source exposure", "codeaudit (white-box) once cloned"),
     "access_control": ("access control", "manual differential request"),
     "js": ("endpoint inventory", "manual request with the discovered parameters"),
+    "graphql": ("endpoint inventory", "manual request with the operation's own document"),
     "info_disclosure": ("information disclosure", "manual request"),
     "live_host": ("attack surface", "nuclei / manual"),
 }
 BASE = {"secret_review": 70, "origin": 40, "cloud": 55, "cors": 60, "sensitive_file": 75,
-        "access_control": 80, "js": 25, "info_disclosure": 50, "live_host": 10}
+        "access_control": 80, "js": 25, "graphql": 45, "info_disclosure": 50, "live_host": 10}
 
 
 def rel(root, p):
@@ -206,6 +207,52 @@ def analyse(root, target):
         if junk:
             notes.append("js/endpoints.txt: %d line(s) are not endpoints (font/PDF stream fragments) and were dropped, "
                          "which is a defect in the extractor rather than in the target" % junk)
+
+    # 8b. GraphQL operations - one row per operation, never one row for the endpoint
+    # A GraphQL subject is operations, not paths. `bin/crawl.py --graphql-rows` already writes one inventory row per
+    # operation with the document to send; this stage used to drop that field, so a `/graphql` row planned a bodyless
+    # POST that answered and measured nothing. The document travels on the row now, and a mutation is recorded and not
+    # sent: a mutation writes, and the sweep measures reads.
+    inv = p("01b-inventory.json")
+    if os.path.isfile(inv):
+        try:
+            idoc = json.load(open(inv, encoding="utf-8"))
+        except ValueError:
+            idoc = {}
+        base = str(idoc.get("base") or "").rstrip("/")
+        gops = [(i, r) for i, r in enumerate(idoc.get("rows") or [])
+                if isinstance(r, dict) and isinstance(r.get("graphql_operation"), dict)]
+        for i, r in gops:
+            op = r["graphql_operation"]
+            path = str(r.get("path") or "/graphql")
+            asset = (base + path) if base and path.startswith("/") else (path or base)
+            name = op.get("name") or "(unnamed)"
+            kind_ = str(op.get("kind") or "query").lower()
+            doc = str(op.get("document") or "")
+            citation = "%s:rows[%d]" % (rel(root, inv), i)
+            opmeta = {"name": op.get("name"), "kind": op.get("kind"), "document": doc,
+                      "required": op.get("required") or []}
+            if kind_ == "mutation":
+                row(rows, kind="graphql", asset=asset, what="GraphQL mutation %s" % name,
+                    exposes="a write path, recorded so the surface is complete",
+                    why="a mutation writes; the sweep measures reads, so this row is recorded and not sent",
+                    state="NOT MEASURED", score=0, citation=citation, graphql_operation=opmeta)
+                continue
+            if not doc:
+                row(rows, kind="graphql", asset=asset, what="GraphQL operation %s with no document" % name,
+                    exposes="unknown: a request with no query measures nothing",
+                    why="the inventory row carries no document, so a request built from it would be a bodyless POST "
+                        "that answers and measures nothing; needs the operation's own document",
+                    state="NOT MEASURED", score=0, citation=citation, graphql_operation=opmeta)
+                continue
+            row(rows, kind="graphql", asset=asset, what="GraphQL %s %s" % (kind_ or "query", name),
+                exposes="one operation on a shared endpoint, which a path-only row cannot express",
+                why="the inventory named this operation and carries its document, so the request sends the query "
+                    "instead of substituting the asset into a URL",
+                score=45, citation=citation, graphql_operation=opmeta)
+        if gops:
+            notes.append("GraphQL: %d operation row(s) from %s, one per operation rather than one for the endpoint"
+                         % (len(gops), rel(root, inv)))
 
     # 9. instruments that failed - recorded as NOT MEASURED, never as zero
     for rel_dir, summary in (("dorking", "summary.json"), ("github_exposure", "summary.json")):

@@ -106,6 +106,39 @@ def plan(row, cls, mapdoc):
     src = cls["source"]
     if not src.get("report") and not src.get("url"):
         return None, "the class names no source record, so the falsifier has no provenance"
+    # A GraphQL operation is planned by its document, not by its path (2026-12-16). Substituting the asset into the
+    # class's url_template sends `POST /graphql` with no query: it succeeds, it answers, and it measures nothing, once
+    # per operation. So a row that carries an operation carries the request too, and a row whose operation lost its
+    # document is refused here by name rather than sent as a bodyless POST.
+    gop = row.get("graphql_operation") if isinstance(row.get("graphql_operation"), dict) else None
+    if gop is not None:
+        opname = gop.get("name") or "(unnamed)"
+        if str(gop.get("kind") or "").lower() == "mutation":
+            return None, ("operation %s is a mutation: it writes, and this plan measures reads - recorded, not sent"
+                          % opname)
+        if not str(gop.get("document") or "").strip():
+            return None, ("operation %s carries no document, so the request would be a bodyless POST to the endpoint "
+                          "that answers and measures nothing" % opname)
+        return {
+            "schema": "bounty-targets.hunt-plan.v1",
+            "class_map_status": mapdoc.get("status"),
+            "queue_row": {k: row.get(k) for k in ("rank", "asset", "what", "why", "class", "instrument", "citation",
+                                                  "state")},
+            "graphql_operation": {"name": gop.get("name"), "kind": gop.get("kind"),
+                                  "required": gop.get("required") or []},
+            "class": {"id": cls["id"], "name": cls.get("name"), "card_source": src.get("report"),
+                      "source_kind": src.get("kind"), "paid": src.get("paid")},
+            "request": {"method": "POST", "url": str(row.get("asset") or ""),
+                        "headers": {"content-type": "application/json"},
+                        "body": json.dumps({"query": gop["document"], "variables": {}}, sort_keys=True),
+                        "variants": []},
+            "falsifier": cls["falsifier"],
+            "evidence_required": cls.get("evidence_required") or [],
+            "trace": ["queue row %s (%s)" % (row.get("rank"), row.get("citation")),
+                      "GraphQL operation %s, document carried from the inventory" % opname,
+                      "class %s from %s" % (cls["id"], src.get("report") or src.get("url")),
+                      "falsifier named before the first request"],
+        }, None
     return {
         "schema": "bounty-targets.hunt-plan.v1",
         "class_map_status": mapdoc.get("status"),
