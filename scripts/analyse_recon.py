@@ -318,6 +318,18 @@ def analyse(root, target):
                     return why
         return None
 
+    # A [BACKUP] tag on a delivery URL is decoration, not evidence: measured 2026-12-16, the row-1 asset of cloudinary's
+    # queue served a public Google font to an unauthenticated GET, which is the CDN doing its job. So a tagged delivery
+    # row is carried as observed-only and ranked last, and the tag stops scoring as a disclosure candidate.
+    for r in rows:
+        if "BACKUP" in (r.get("tags") or []) and re.search(r"(^|\.)(cloudinary\.com|amazonaws\.com|cloudfront\.net|"
+                                                           r"blob\.core\.windows\.net|storage\.googleapis\.com)$",
+                                                           re.sub(r"^https?://", "", str(r.get("asset") or "")).split("/")[0]):
+            r["state"] = "observed only"
+            r["score"] = 5
+            r["why"] = ("a [BACKUP]-tagged URL on a delivery host: measured 2026-12-16, this shape served a public font "
+                        "to an unauthenticated GET. The tag is decoration, not evidence")
+
     for r in rows:
         why = refused_reason(r["asset"])
         if why:
