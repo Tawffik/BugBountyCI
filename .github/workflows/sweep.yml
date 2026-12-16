@@ -84,17 +84,9 @@ jobs:
             final=$(grep -i '^location:' "$hdr" | tail -1 | sed 's/^[Ll]ocation: *//' | tr -d '\r' || true)
             size=$(wc -c < "$body")
             head2k=$(head -c 2048 "$body" | sha256sum | cut -d' ' -f1)
-            # "Sign in to your account" and "Admin console" answer the same status and mean different things, so the
-            # title travels with the row. Missing is recorded as missing, never guessed.
-            title=$(python3 -c "
-import re,sys
-raw=open(sys.argv[1],'rb').read(200000).decode('utf-8','replace')
-m=re.search(r'<title[^>]*>(.*?)</title>',raw,re.I|re.S); h=re.search(r'<h1[^>]*>(.*?)</h1>',raw,re.I|re.S)
-pick=(m.group(1) if m else (h.group(1) if h else ''))
-print((re.sub(r'\\s+',' ',re.sub(r'<[^>]+>','',pick)).strip()[:120]) or 'missing')" "$body")
-            python3 - "$rows" "$url" "$code" "$size" "$final" "$head2k" "$title" <<'PY'
+            python3 - "$rows" "$url" "$code" "$size" "$final" "$head2k" <<'PY'
           import json, sys, datetime, os
-          path, url, code, size, final, head2k, title = sys.argv[1:8]
+          path, url, code, size, final, head2k = sys.argv[1:7]
           row = {"schema": "bounty-targets.sweep-row.v1", "url": url, "http_code": code,
                  "content_length": int(size), "final_location": final, "head2k_sha256": head2k,
                  "at": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
