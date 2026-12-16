@@ -1,0 +1,17 @@
+HTTP/2 200 
+server: nginx
+date: Wed, 16 Dec 2026 05:35:50 GMT
+content-type: text/html; charset=UTF-8
+strict-transport-security: max-age=31536000
+vary: Accept-Encoding
+x-hacker: Want root?  Visit join.a8c.com/hacker and mention this header.
+host-header: WordPress.com
+link: <https://public-api.wordpress.com/wp-json/?rest_route=/sites/a8cteam5105.wordpress.com>; rel="https://api.w.org/"
+x-frame-options: SAMEORIGIN
+vary: accept, content-type, cookie
+link: <https://wp.me/Pf0jyo-DO>; rel=shortlink
+set-cookie: tk_ai=UBBBfG7aLVhFnXQjFIJbvsBO; expires=Mon, 15 Dec 2031 05:35:50 GMT; Max-Age=157680000; path=/; domain=.wordpress.com
+x-ac: 20.bur _bur BYPASS
+alt-svc: clear
+server-timing: a8c-cdn, dc;desc=bur, cache;desc=BYPASS;dur=874.0
+

@@ -1,0 +1,12 @@
+{
+  "schema": "bounty-targets.request-receipt.v1",
+  "url": "https://wpscan.com/",
+  "method": "GET",
+  "http_code": "200",
+  "duration_s": 1.018,
+  "body_sha256": "6485468f41735218600df50a0456d0b1888ba330a726424953acadead92a11af",
+  "body_bytes": 181320,
+  "sent_at": "2026-12-16T05:35:50+00:00",
+  "note": "apex path on a named host",
+  "run_url": "https://github.com/Tawffik/BugBountyCI/actions/runs/49727677083"
+}
