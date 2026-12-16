@@ -1,0 +1,19 @@
+HTTP/2 200 
+content-type: text/html; charset=utf-8
+content-length: 203398
+cache-control: max-age=60, public
+content-security-policy: script-src 'self' 'unsafe-inline' 'unsafe-eval' 'strict-dynamic' 'nonce-KrMq3bseJlrUix9H5DCGvQ==' https: http:; object-src 'none'; base-uri 'self'
+date: Wed, 16 Dec 2026 10:50:05 GMT
+etag: W/"938a6512fa7483529f3d019f8e97595d"
+referrer-policy: strict-origin-when-cross-origin
+server: nginx
+strict-transport-security: max-age=63113904
+x-content-type-options: nosniff
+x-permitted-cross-domain-policies: none
+x-request-id: d26b97ab-60d1-4899-9b1c-6349db814f44
+x-runtime: 0.026597
+x-cache: Miss from cloudfront
+via: 1.1 3687dc2c690d41a17862d629e7e00b90.cloudfront.net (CloudFront)
+x-amz-cf-pop: ORD56-P14
+x-amz-cf-id: 9okQ0opoZQQ0YNiMdlSfbIb3CuC2c7uclVHxXCVUD1IdCSVjAVZWxw==
+

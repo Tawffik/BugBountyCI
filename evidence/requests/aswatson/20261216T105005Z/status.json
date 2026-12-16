@@ -1,0 +1,12 @@
+{
+  "schema": "bounty-targets.request-receipt.v1",
+  "url": "https://folder.iciparisxl.nl/ici-paris-xl-nl-week-51-2026/",
+  "method": "GET",
+  "http_code": "200",
+  "duration_s": 0.496,
+  "body_sha256": "938a6512fa7483529f3d019f8e97595d1c533593b776eb27c728ce80fc6bb3c1",
+  "body_bytes": 203398,
+  "sent_at": "2026-12-16T10:50:06+00:00",
+  "note": "control arm: the current week's folder the root redirects to. Falsifier pre-registered: if week-52 returns a populated folder rather than 404/empty, folders are readable before publication",
+  "run_url": "https://github.com/Tawffik/BugBountyCI/actions/runs/49779106476"
+}
