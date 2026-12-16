@@ -1,0 +1,12 @@
+{
+  "schema": "bounty-targets.request-receipt.v1",
+  "url": "https://wordpress.com/xmlrpc.php",
+  "method": "GET",
+  "http_code": "405",
+  "duration_s": 0.072,
+  "body_sha256": "b5318ac100f7dc6756f712e319e37178338d0a63a4c1eff3ed41ef5c3c599138",
+  "body_bytes": 42,
+  "sent_at": "2026-12-16T05:37:00+00:00",
+  "note": "re-dispatch: the first run was cancelled by the push race and produced no receipt",
+  "run_url": "https://github.com/Tawffik/BugBountyCI/actions/runs/49727877127"
+}
