@@ -1,0 +1,12 @@
+{
+  "schema": "bounty-targets.request-receipt.v1",
+  "url": "https://media.iciparisxl.be/",
+  "method": "GET",
+  "http_code": "404",
+  "duration_s": 0.156,
+  "body_sha256": "e3ebaa16dd9d9b9fc107c42183fb6cf9d22927e1af03dbbdfa0ccc38e4e4ac31",
+  "body_bytes": 9,
+  "sent_at": "2026-12-16T06:49:14+00:00",
+  "note": "asset host named in scope: does it serve without the WAF that blocked the shop front, and does it list or redirect",
+  "run_url": "https://github.com/Tawffik/BugBountyCI/actions/runs/49738163220"
+}
