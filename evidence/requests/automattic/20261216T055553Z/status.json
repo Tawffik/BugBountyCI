@@ -1,0 +1,12 @@
+{
+  "schema": "bounty-targets.request-receipt.v1",
+  "url": "https://mailpoet.com/admin",
+  "method": "GET",
+  "http_code": "301",
+  "duration_s": 0.125,
+  "body_sha256": "9e17cb15dd75bbbd5dbb984eda674863c3b10ab72613cf8a39a00c3e11a8492a",
+  "body_bytes": 162,
+  "sent_at": "2026-12-16T05:55:53+00:00",
+  "note": "admin-panel follow-up: the sweep's control row says the host root is a large marketing page and this path returns 200 with a much smaller one, so read what it is rather than assume a panel",
+  "run_url": "https://github.com/Tawffik/BugBountyCI/actions/runs/49730430776"
+}

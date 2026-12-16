@@ -1,0 +1,11 @@
+HTTP/2 301 
+server: nginx
+date: Wed, 16 Dec 2026 05:55:53 GMT
+content-type: text/html
+content-length: 162
+location: https://www.mailpoet.com/admin
+strict-transport-security: max-age=31536000
+x-ac: 3.dfw _atomic_dfw MISS
+alt-svc: clear
+server-timing: a8c-cdn, dc;desc=dfw, cache;desc=MISS;dur=1.0
+
