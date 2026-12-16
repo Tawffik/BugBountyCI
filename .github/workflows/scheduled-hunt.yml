@@ -103,7 +103,17 @@ jobs:
             exit 1
           fi
           mkdir -p "$RUNNER_TEMP/scope-data"
-          printf '%s' "$SCOPE_AUTHORITY_B64" | base64 -d > "$RUNNER_TEMP/scope-data/authoritative_scope.yaml"
+          # The secret is gzip+base64, because GitHub refuses a secret value over 48 KB and the authority is
+          # larger than that. A plain base64 value still decodes: the gzip test decides, exactly as the hunter's
+          # own provisioning step does it.
+          printf '%s' "$SCOPE_AUTHORITY_B64" | base64 -d > "$RUNNER_TEMP/scope-data/authority.raw"
+          if gzip -t "$RUNNER_TEMP/scope-data/authority.raw" 2>/dev/null; then
+            gunzip -c "$RUNNER_TEMP/scope-data/authority.raw" > "$RUNNER_TEMP/scope-data/authoritative_scope.yaml"
+          else
+            mv "$RUNNER_TEMP/scope-data/authority.raw" "$RUNNER_TEMP/scope-data/authoritative_scope.yaml"
+          fi
+          rm -f "$RUNNER_TEMP/scope-data/authority.raw"
+          echo "authority: $(wc -c < "$RUNNER_TEMP/scope-data/authoritative_scope.yaml") bytes"
           python3 - "$RUNNER_TEMP/scope-data/authoritative_scope.yaml" "${{ steps.pick.outputs.slug }}" <<'PY'
           import sys, yaml
           path, slug = sys.argv[1], sys.argv[2]
@@ -159,6 +169,11 @@ jobs:
             echo "dry run: nothing dispatched"
             exit 0
           fi
+          # `programme` is not optional in practice: a non-lab run that cannot say whose written scope it is
+          # using is refused by the hunter's own scope step before any request. The first dispatch from this
+          # workflow left it out and the hunter refused in 19 seconds, which is the gate working.
           gh workflow run zero-track-hunter.yml --repo "${{ github.repository }}" \
-             -f target="${{ steps.pick.outputs.slug }}" -f hunting_mode=normal
+             -f target="${{ steps.pick.outputs.slug }}" \
+             -f programme="${{ steps.pick.outputs.slug }}" \
+             -f hunting_mode=normal
           echo "dispatched; the run id is on the Actions page for zero-track-hunter.yml"
