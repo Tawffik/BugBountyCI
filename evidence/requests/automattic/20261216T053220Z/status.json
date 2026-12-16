@@ -1,0 +1,12 @@
+{
+  "schema": "bounty-targets.request-receipt.v1",
+  "url": "https://gravatar.com/e5b11dddb03a571bbe615dfb6d18aa6c.json",
+  "method": "GET",
+  "http_code": "404",
+  "duration_s": 0.191,
+  "body_sha256": "279f9515f26fb7531ec83183d5c5379cd580c2ac47f6a1a4b0fab4810b92739a",
+  "body_bytes": 16,
+  "sent_at": "2026-12-16T05:32:20+00:00",
+  "note": "gravatar profile JSON hash e5b11dddb03a571bbe615dfb6d18aa6c",
+  "run_url": "https://github.com/Tawffik/BugBountyCI/actions/runs/49727227930"
+}
