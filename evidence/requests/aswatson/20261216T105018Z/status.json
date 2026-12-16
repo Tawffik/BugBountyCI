@@ -1,0 +1,12 @@
+{
+  "schema": "bounty-targets.request-receipt.v1",
+  "url": "https://folder.iciparisxl.nl/ici-paris-xl-nl-week-52-2026/",
+  "method": "GET",
+  "http_code": "200",
+  "duration_s": 0.582,
+  "body_sha256": "f73468f1be04b674ee52fbc8fe1995e384e8f4af4178cfabe7cbce304c04fb2f",
+  "body_bytes": 203376,
+  "sent_at": "2026-12-16T10:50:18+00:00",
+  "note": "test arm: an adjacent week that should not be published yet, immediately after the control",
+  "run_url": "https://github.com/Tawffik/BugBountyCI/actions/runs/49779147204"
+}
