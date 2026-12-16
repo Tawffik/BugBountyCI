@@ -19,3 +19,14 @@ finding.
 
 Defect found in the recon while reading it: js/endpoints.txt contains font and PDF stream fragments ("/GS0 gs /Fm0
 Do", "/Helvetica 0 Tf 0 g") rather than endpoints. The stage drops them and says how many it dropped.
+
+The hunt stage's first action, planned from that queue:
+  python3 scripts/hunt_plan.py --queue evidence/analysis-stage/doctolib-queue.jsonl \
+      --class-map method/class-map.json --out /tmp/plan1
+  -> planned GET https://partners-staging.doctolib.fr/rspack/create/
+     class ACCESS-CONTROL-RESPONSE-DIFFERENTIAL, falsifier stated, 4 evidence items to capture
+
+and the refusal, proved on the same queue:
+  --rank 4 (the git repository, class "source exposure", not in the map)
+  -> REFUSED: queue row 4 aims at class 'source exposure' and the class map has no entry for it.
+     A request without a class has no falsifier, and a request without a falsifier is a guess with packets.

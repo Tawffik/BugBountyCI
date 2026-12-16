@@ -1,0 +1,28 @@
+{
+  "schema": "bounty-targets.class-map.v1",
+  "status": "partial - one class, written to fix the interface the hunt stage reads; the corpus lane fills the rest",
+  "generated": "2026-12-16",
+  "classes": [
+    {
+      "id": "ACCESS-CONTROL-RESPONSE-DIFFERENTIAL",
+      "name": "Access control: a response that changes with the shape of the request",
+      "request": {
+        "method": "GET",
+        "url_template": "{url}",
+        "headers": {},
+        "body": null,
+        "variants": ["the URL as the recon recorded it", "a trailing dot", "a fabricated sibling path", "the same path with no query"]
+      },
+      "falsifier": "Every variant returns the same status and the same body shape as the fabricated sibling path, and no response carries an object or field the requesting identity does not own. One variant that differs is not a finding by itself; it is the reason to send the next request.",
+      "evidence_required": ["status per variant", "body shape per variant (length, top-level keys)", "the field or object that differs", "the identity the request was made as"],
+      "source": {
+        "kind": "estate-record",
+        "report": "methodology/_knowledge/classes/CARDS/IDOR-CROSS-TENANT-READ.md",
+        "note": "the control-pairing method this request shape comes from; the disclosed-report source kind is what the corpus lane will fill",
+        "paid": null
+      },
+      "instrument": "manual differential request",
+      "queue_class": "access control"
+    }
+  ]
+}

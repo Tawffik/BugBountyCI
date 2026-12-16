@@ -1,0 +1,142 @@
+#!/usr/bin/env python3
+"""hunt_plan - the hunt stage's first action: the top row of the analysis queue, resolved to a class and a falsifier.
+
+The chain this belongs to, and the reason it exists: the recon writes 92 files nobody reads, the analysis stage turns
+them into an ordered queue with a citation per row, and this turns the top row into one planned request whose class
+and falsifier are named before anything is sent. Every request the hunt makes traces back to a queue row, to a class
+in the map, to a falsifier, and to the record the class came from. A request that cannot show all four is refused
+here rather than discovered in a report six hours later.
+
+    python3 scripts/hunt_plan.py --queue hunt-queue.jsonl --class-map method/class-map.json --out /tmp/plan
+    python3 scripts/hunt_plan.py --queue hunt-queue.jsonl --class-map method/class-map.json --rank 3 --out /tmp/plan3
+
+The interface it assumes from the class map - the corpus lane is producing this and it does not exist yet, so it is
+written down here rather than guessed at twice:
+
+  { "schema": "bounty-targets.class-map.v1",
+    "classes": [ { "id": "...",                       # stable class id
+                   "name": "...",                      # human name
+                   "queue_class": "access control",    # how the analysis queue names this class
+                   "request": { "method": "GET", "url_template": "{url}",
+                                "headers": {...}, "body": null, "variants": [...] },
+                   "falsifier": "...",                 # what observation proves the class absent
+                   "evidence_required": [...],         # what must be captured to call it measured
+                   "source": { "kind": "disclosed-report" | "estate-record",
+                               "report": "...", "url": "...", "paid": true|false|null },
+                   "instrument": "..." } ] }
+
+Exit: 0 a plan was written, 1 refused (and the sentence says which of the four links is missing).
+"""
+import argparse
+import json
+import os
+import sys
+
+REQUIRED = ("id", "queue_class", "request", "falsifier", "source")
+
+
+def load_queue(path):
+    rows = []
+    with open(path, encoding="utf-8") as fh:
+        for line in fh:
+            if line.strip():
+                rows.append(json.loads(line))
+    return rows
+
+
+def load_map(path):
+    doc = json.load(open(path, encoding="utf-8"))
+    return doc, {str(c.get("queue_class") or "").strip().lower(): c for c in doc.get("classes") or []}
+
+
+def plan(row, cls, mapdoc):
+    """The plan, or (None, refusal). Every refusal names the link that is missing."""
+    for f in REQUIRED:
+        if not cls.get(f):
+            return None, "the class matched but carries no %r, so the request would have no %s to trace to" % (f, f)
+    if not row.get("citation"):
+        return None, "the queue row carries no citation, so the request would rest on nothing the recon wrote"
+    req = cls["request"]
+    if "{url}" not in str(req.get("url_template") or "") and not req.get("url_template"):
+        return None, "the class request has no url_template, so there is no request to send"
+    src = cls["source"]
+    if not src.get("report") and not src.get("url"):
+        return None, "the class names no source record, so the falsifier has no provenance"
+    return {
+        "schema": "bounty-targets.hunt-plan.v1",
+        "class_map_status": mapdoc.get("status"),
+        "queue_row": {k: row.get(k) for k in ("rank", "asset", "what", "why", "class", "instrument", "citation", "state")},
+        "class": {"id": cls["id"], "name": cls.get("name"), "card_source": src.get("report"),
+                  "source_kind": src.get("kind"), "paid": src.get("paid")},
+        "request": {"method": req.get("method", "GET"),
+                    "url": str(req.get("url_template") or "").replace("{url}", str(row.get("asset") or "")),
+                    "headers": req.get("headers") or {}, "body": req.get("body"),
+                    "variants": req.get("variants") or []},
+        "falsifier": cls["falsifier"],
+        "evidence_required": cls.get("evidence_required") or [],
+        "trace": ["queue row %s (%s)" % (row.get("rank"), row.get("citation")),
+                  "class %s from %s" % (cls["id"], src.get("report") or src.get("url")),
+                  "falsifier named before the first request"],
+    }, None
+
+
+def md(p, mapdoc):
+    q, c, r = p["queue_row"], p["class"], p["request"]
+    out = ["# Hunt plan - %s" % q["asset"], "",
+           "Class **%s** (%s). Falsifier stated before the request, because a request without one is a guess with "
+           "packets." % (c["id"], c["name"]), "",
+           "## The request", "", "```http", "%s %s" % (r["method"], r["url"]), "```", ""]
+    if r["variants"]:
+        out += ["Variants to send, one at a time, each with its own control:", ""] + ["- " + v for v in r["variants"]] + [""]
+    out += ["## The falsifier", "", p["falsifier"], "",
+            "## Evidence to capture before calling it measured", ""] + ["- " + e for e in p["evidence_required"]] + [""]
+    out += ["## Why this row and not another", "",
+            "- the analysis queue ranked it %s: %s" % (q["rank"], q["what"]),
+            "- the queue's reason: %s" % q["why"],
+            "- citation: `%s`" % q["citation"], "",
+            "## The trace", ""] + ["- " + t for t in p["trace"]] + [""]
+    if mapdoc.get("status", "").startswith("partial"):
+        out += ["> The class map is **partial**: it holds %d class(es) written to fix this interface. A row whose class "
+                "is not in the map is refused rather than hunted on instinct, which is the whole point of the map."
+                % len(mapdoc.get("classes") or []), ""]
+    return "\n".join(out)
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description="Turn the top analysis-queue row into one planned request.")
+    ap.add_argument("--queue", required=True)
+    ap.add_argument("--class-map", required=True)
+    ap.add_argument("--rank", type=int, default=None, help="queue rank to plan; default the first actionable row")
+    ap.add_argument("--out", required=True)
+    a = ap.parse_args(argv)
+    rows = load_queue(a.queue)
+    mapdoc, by_class = load_map(a.class_map)
+    if a.rank:
+        cand = [r for r in rows if r.get("rank") == a.rank]
+    else:
+        cand = [r for r in rows if r.get("state") == "actionable"][:1]
+    if not cand:
+        print("hunt_plan: no row to plan - the queue has no actionable row at rank %s" % a.rank, file=sys.stderr)
+        return 1
+    row = cand[0]
+    key = str(row.get("class") or "").strip().lower()
+    cls = by_class.get(key)
+    if not cls:
+        print("hunt_plan: REFUSED - queue row %s aims at class %r and the class map has no entry for it. A request "
+              "without a class has no falsifier, and a request without a falsifier is a guess with packets."
+              % (row.get("rank"), row.get("class")), file=sys.stderr)
+        return 1
+    p, refusal = plan(row, cls, mapdoc)
+    if refusal:
+        print("hunt_plan: REFUSED - " + refusal, file=sys.stderr)
+        return 1
+    json.dump(p, open(a.out + ".json", "w", encoding="utf-8"), indent=2)
+    open(a.out + ".md", "w", encoding="utf-8").write(md(p, mapdoc))
+    print("planned %s %s" % (p["request"]["method"], p["request"]["url"]))
+    print("class %s, falsifier stated, %d evidence item(s) to capture" % (p["class"]["id"], len(p["evidence_required"])))
+    print("wrote %s.json and %s.md" % (a.out, a.out))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

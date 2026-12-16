@@ -1,0 +1,45 @@
+{
+  "schema": "bounty-targets.hunt-plan.v1",
+  "class_map_status": "partial - one class, written to fix the interface the hunt stage reads; the corpus lane fills the rest",
+  "queue_row": {
+    "rank": 1,
+    "asset": "https://partners-staging.doctolib.fr/rspack/create/",
+    "what": "HIGH_SIGNAL in the access-control preview",
+    "why": "the recon's own shortlist ranked it HIGH_SIGNAL; a changed response is a signal, not a vulnerability; 3 variant(s) of the same endpoint were folded into this row",
+    "class": "access control",
+    "instrument": "manual differential request",
+    "citation": "detection/hunter_queue_preview.txt:9 (+3 variants: detection/hunter_queue_preview.txt:14, detection/hunter_queue_preview.txt:19, detection/hunter_queue_preview.txt:24)",
+    "state": "actionable"
+  },
+  "class": {
+    "id": "ACCESS-CONTROL-RESPONSE-DIFFERENTIAL",
+    "name": "Access control: a response that changes with the shape of the request",
+    "card_source": "methodology/_knowledge/classes/CARDS/IDOR-CROSS-TENANT-READ.md",
+    "source_kind": "estate-record",
+    "paid": null
+  },
+  "request": {
+    "method": "GET",
+    "url": "https://partners-staging.doctolib.fr/rspack/create/",
+    "headers": {},
+    "body": null,
+    "variants": [
+      "the URL as the recon recorded it",
+      "a trailing dot",
+      "a fabricated sibling path",
+      "the same path with no query"
+    ]
+  },
+  "falsifier": "Every variant returns the same status and the same body shape as the fabricated sibling path, and no response carries an object or field the requesting identity does not own. One variant that differs is not a finding by itself; it is the reason to send the next request.",
+  "evidence_required": [
+    "status per variant",
+    "body shape per variant (length, top-level keys)",
+    "the field or object that differs",
+    "the identity the request was made as"
+  ],
+  "trace": [
+    "queue row 1 (detection/hunter_queue_preview.txt:9 (+3 variants: detection/hunter_queue_preview.txt:14, detection/hunter_queue_preview.txt:19, detection/hunter_queue_preview.txt:24))",
+    "class ACCESS-CONTROL-RESPONSE-DIFFERENTIAL from methodology/_knowledge/classes/CARDS/IDOR-CROSS-TENANT-READ.md",
+    "falsifier named before the first request"
+  ]
+}
