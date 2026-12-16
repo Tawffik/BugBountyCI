@@ -1,0 +1,12 @@
+{
+  "schema": "bounty-targets.request-receipt.v1",
+  "url": "https://api.iciparisxl.be/swagger.json",
+  "method": "GET",
+  "http_code": "404",
+  "duration_s": 0.269,
+  "body_sha256": "e3ebaa16dd9d9b9fc107c42183fb6cf9d22927e1af03dbbdfa0ccc38e4e4ac31",
+  "body_bytes": 9,
+  "sent_at": "2026-12-16T06:08:47+00:00",
+  "note": "spec discovery sweep, one of eight bounded paths on one host; every answer kept, the 404s are the map",
+  "run_url": "https://github.com/Tawffik/BugBountyCI/actions/runs/49732259073"
+}
