@@ -156,6 +156,40 @@ def funnel_from_artifact(results: str) -> dict:
             out[key] = {"value": _tsv_rows(path), "instrument": os.path.relpath(path, results),
                         "definition": definition}
 
+    # Which kind of nothing the lead stage produced. A zero from a stage with no signal sources is not a statement
+    # about the target, and the run's own summary already knows the difference - it just was not being read here.
+    summary_path = os.path.join(results, "triage", "triage_summary.json")
+    if os.path.isfile(summary_path):
+        try:
+            with open(summary_path, encoding="utf-8", errors="replace") as f:
+                ts = json.load(f)
+        except (OSError, ValueError):
+            ts = {}
+        pop = ts.get("populations") or {}
+        endpoints = pop.get("endpoints")
+        sources = pop.get("sources_present")
+        leads = ts.get("leads")
+        if endpoints == 0:
+            kind = ("nothing to look at: the lead stage considered no endpoints, so this run measured no surface "
+                    "for it to work on")
+        elif sources == 0:
+            kind = ("nothing looked at: the lead stage had no signal source to read, so its zero is about the "
+                    "dispatch and not about the target - sources_absent names every source it wanted")
+        elif leads == 0:
+            kind = ("nothing found: the lead stage read %s signal line(s) over %s endpoint(s) and no rule fired"
+                    % (pop.get("signal_lines"), endpoints))
+        else:
+            kind = "%s lead(s) produced over %s endpoint(s)" % (leads, endpoints)
+        out["lead_stage"] = {
+            "considered": ts.get("considered"),
+            "leads": leads,
+            "refused_by_reason": ts.get("refused_by_reason") or {},
+            "populations": pop,
+            "sources_absent": ts.get("sources_absent") or [],
+            "kind_of_zero": kind,
+            "instrument": "triage/triage_summary.json",
+        }
+
     for rel, what in (("live/verified.txt", "hosts verified before the scope check - not the live count"),
                       ("live/live.txt", "URLs httpx returned, including bare IP literals - not a host count")):
         path = os.path.join(results, rel)
