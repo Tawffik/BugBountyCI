@@ -282,6 +282,51 @@ def analyse(root, target):
         m.pop("variants", None)
         rows.append(m)
 
+    # The recon already refuses rows: EXPOSURE_DESK.jsonl carries a disposition per URL and DISCLOSURE_DESK.md marks
+    # some "OUT OF SCOPE: not in the programme allowlist". A queue that ranked one of those first sent a request the
+    # recon had already refused - measured 2026-12-16 on cloudinary, where rank 1 was a third-party GitHub repository
+    # the disclosure desk had marked out of scope. So the desk's own refusals are read and carried, not overridden.
+    refused = {}
+    desk = p("triage", "EXPOSURE_DESK.jsonl")
+    if os.path.isfile(desk):
+        for n, line in enumerate(lines_of(desk), 1):
+            if not line.strip():
+                continue
+            try:
+                d = json.loads(line)
+            except ValueError:
+                continue
+            if str(d.get("disposition") or "").upper() in ("OUT_OF_SCOPE", "OUT OF SCOPE", "REFUSED"):
+                refused[str(d.get("url") or "")] = "disposition %s in %s:%d" % (d.get("disposition"),
+                                                                                 rel(root, desk), n)
+    md_desk = p("triage", "DISCLOSURE_DESK.md")
+    if os.path.isfile(md_desk):
+        for n, line in enumerate(lines_of(md_desk), 1):
+            m = re.search(r"(https?://\S+)\s*(?:#\S+)?\s*-\s*OUT OF SCOPE[:\s]*(.*)", line)
+            if m:
+                refused.setdefault(m.group(1), "OUT OF SCOPE in %s:%d (%s)" % (rel(root, md_desk), n,
+                                                                               (m.group(2) or "").strip()[:60]))
+    def refused_reason(asset):
+        """The desk's refusal for a row, whether the row carries a URL or a `repo :: path` reference."""
+        if asset in refused:
+            return refused[asset]
+        if " :: " in asset:
+            repo, path = [x.strip() for x in asset.split(" :: ", 1)]
+            for url, why in refused.items():
+                if repo in url and path in url:
+                    return why
+        return None
+
+    for r in rows:
+        why = refused_reason(r["asset"])
+        if why:
+            r["state"] = "OUT OF SCOPE"
+            r["score"] = 0
+            r["why"] = "the recon's own disclosure desk refused this row: %s" % why
+    if refused:
+        notes.append("disclosure desk: %d row(s) it refused are carried as OUT OF SCOPE and rank last"
+                     % sum(1 for r in rows if r["state"] == "OUT OF SCOPE"))
+
     rows.sort(key=lambda r: (-r["score"], r["asset"]))
     for i, r in enumerate(rows, 1):
         r["rank"] = i
@@ -326,8 +371,9 @@ def main(argv=None):
             fh.write(json.dumps(r, sort_keys=True) + "\n")
     open(a.out + ".md", "w", encoding="utf-8").write(md(rows, notes, a.target, a.recon))
     actionable = sum(1 for r in rows if r["state"] == "actionable")
-    print("%d row(s): %d actionable, %d NOT MEASURED, %d observed" % (
-        len(rows), actionable, sum(1 for r in rows if r["state"] == "NOT MEASURED"),
+    oos = sum(1 for r in rows if r["state"] == "OUT OF SCOPE")
+    print("%d row(s): %d actionable, %d NOT MEASURED, %d OUT OF SCOPE, %d observed" % (
+        len(rows), actionable, sum(1 for r in rows if r["state"] == "NOT MEASURED"), oos,
         sum(1 for r in rows if r["state"] == "observed only")))
     print("wrote %s.jsonl and %s.md" % (a.out, a.out))
     return 0
