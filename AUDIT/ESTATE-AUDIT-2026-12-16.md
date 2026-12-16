@@ -115,3 +115,28 @@ MATCH
   zero runs) and that a local `gate-loop.py --pre-push` answers 59 of 86 gates pass with 14
   blocking red at `origin/main`. That is their number, not a measurement made here.
 - **The other 98 repositories** on the account.
+
+## Pass 2 — re-run after the fixes
+
+HEAD `ec45f8b`. `python3 scripts/estate_audit.py` → **9 checks, 8 proved by mutation, 0 not
+proved, 1 cannot-mutate.**
+
+Both checks that were red when this pass started are now green as controls *and still refuse
+their mutations* — the pins case fails again when `@v4` is put back, and the contents case
+fails again when a `git add scripts/` workflow is planted. A fix that turned the check off
+instead of satisfying it would show up here as `NOT-PROVED`, and did not.
+
+**CI on the fixed HEAD is green**: [run 49729525519](https://github.com/Tawffik/BugBountyCI/actions/runs/49729525519)
+on `ec45f8b71`, `conclusion: success`. The three CI runs before it on this branch were
+`failure` (`45fe32c72`, `bc46a1567`) or cancelled by the next push.
+
+### One more disagreement, found while reading the guidance the gates enforce
+
+`CONTRIBUTING.md` tells a contributor adding a step to *"create empty output files even on
+skip (so downstream `wc`/`cat` do not error)"*. `stage_io.py` treats exactly that file as a
+contradiction when the stage also stated a positive count, and its own docstring says the
+`urls/all.txt` defect survived because an empty file at the end of a run looked like a clean
+target. Both rules are reasonable alone and they cannot both be right. This is the
+"two records disagree" class the night kept producing, and it is not fixed here: the
+guidance needs to say "write the file and record the skip in the phase record", which is
+what the gate can then check. Recorded, not repaired.
