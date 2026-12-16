@@ -1,0 +1,106 @@
+"""A commit that replaces a whole file from a stale copy silently reverts recent work.
+
+On 2026-12-16 one commit changed a single line of `.github/workflows/request.yml` by uploading
+a full copy taken two minutes earlier, and deleted a `redact` input another commit had added
+in between. Nothing failed: the workflow parsed, the tests passed, and the loss was visible
+only to someone reading the file. `scripts/stale_write_check.py` reads it out of git.
+
+These cases are the proof the check can fail, and the proof it does not cry wolf on ordinary
+editing - both matter, because a check that flags every refactor gets switched off.
+"""
+from __future__ import annotations
+
+import subprocess
+import sys
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[1]
+SCRIPT = REPO / "scripts" / "stale_write_check.py"
+
+
+def git(repo: Path, *args: str) -> None:
+    subprocess.run(["git", "-C", str(repo), *args], check=True,
+                   capture_output=True, text=True)
+
+
+def write(repo: Path, path: str, text: str) -> None:
+    p = repo / path
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(text, encoding="utf-8")
+
+
+def make_repo(tmp_path: Path) -> Path:
+    repo = tmp_path / "r"
+    repo.mkdir()
+    git(repo, "init", "-q")
+    git(repo, "config", "user.email", "t@t")
+    git(repo, "config", "user.name", "t")
+    return repo
+
+
+def commit(repo: Path, msg: str) -> None:
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", msg)
+
+
+def run_check(repo: Path, rev: str) -> tuple[int, str]:
+    proc = subprocess.run([sys.executable, str(SCRIPT), "--repo", str(repo), "--commit", rev],
+                          capture_output=True, text=True)
+    return proc.returncode, proc.stdout + proc.stderr
+
+
+BASE = "\n".join(f"line {i}" for i in range(1, 7)) + "\n"
+ADDED = "\n".join(f"new {i}" for i in range(1, 7)) + "\n"
+
+
+def test_a_whole_file_replacement_is_flagged(tmp_path):
+    repo = make_repo(tmp_path)
+    write(repo, "f.yml", BASE)
+    commit(repo, "base")
+    write(repo, "f.yml", BASE + ADDED)
+    commit(repo, "add a block")
+    # the stale copy: the file goes back to BASE, dropping the block that just landed
+    write(repo, "f.yml", BASE)
+    commit(repo, "replaces the file from a copy that did not have the block")
+    code, out = run_check(repo, "HEAD")
+    assert code == 1, out
+    assert "new 1" in out and "f.yml" in out, out
+
+
+def test_ordinary_editing_is_not_flagged(tmp_path):
+    repo = make_repo(tmp_path)
+    write(repo, "f.yml", BASE)
+    commit(repo, "base")
+    # one line reworded, one line added: ordinary editing, one line of recent work touched
+    write(repo, "f.yml", BASE.replace("line 2", "line two") + "extra\n")
+    commit(repo, "reword a line")
+    code, out = run_check(repo, "HEAD")
+    assert code == 0, out
+
+
+def test_an_old_line_disappearing_is_not_flagged(tmp_path):
+    repo = make_repo(tmp_path)
+    write(repo, "f.yml", BASE)
+    commit(repo, "base")
+    for i in range(12):
+        write(repo, "f.yml", BASE + "".join(f"filler {i}-{j}\n" for j in range(3)))
+        commit(repo, f"filler {i}")
+    write(repo, "f.yml", "\n".join(f"line {i}" for i in (1, 3, 4, 5, 6)) + "\n"
+          + "".join(f"filler 11-{j}\n" for j in range(3)))
+    commit(repo, "drop a line from the base commit, long ago")
+    code, out = run_check(repo, "HEAD")
+    assert code == 0, out
+
+
+def test_a_deliberate_revert_is_flagged_and_can_say_so(tmp_path):
+    """The check cannot tell intent, and it should not pretend to: a revert is flagged too,
+    and the commit message is where a person says the revert was the point."""
+    repo = make_repo(tmp_path)
+    write(repo, "f.yml", BASE)
+    commit(repo, "base")
+    write(repo, "f.yml", BASE + ADDED)
+    commit(repo, "add a block")
+    write(repo, "f.yml", BASE)
+    commit(repo, "revert: the block above broke the file")
+    code, out = run_check(repo, "HEAD")
+    assert code == 1, out
