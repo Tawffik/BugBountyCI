@@ -1,0 +1,1 @@
+<?xml version="1.0"?><methodCall><methodName>pingback.ping</methodName><params><param><value><string>https://[REDACTED-BY-REQUEST-ACTION]/pingback-source</string></value></param><param><value><string>https://wordpress.com/blog/2026/11/27/black-friday-2026/</string></value></param></params></methodCall>

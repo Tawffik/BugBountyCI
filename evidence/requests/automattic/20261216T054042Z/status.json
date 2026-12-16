@@ -1,0 +1,12 @@
+{
+  "schema": "bounty-targets.request-receipt.v1",
+  "url": "https://wordpress.com/xmlrpc.php",
+  "method": "POST",
+  "http_code": "200",
+  "duration_s": 0.326,
+  "body_sha256": "fff201b42f772cd40dcbd0f11327e52ff00cf1c746b27fddf492f31bb534e525",
+  "body_bytes": 370,
+  "sent_at": "2026-12-16T05:40:42+00:00",
+  "note": "pingback.ping against Automattic's own publication post; falsifier - an inbound fetch at the disposable listener means their server fetched a URL we chose",
+  "run_url": "https://github.com/Tawffik/BugBountyCI/actions/runs/49728374962"
+}
