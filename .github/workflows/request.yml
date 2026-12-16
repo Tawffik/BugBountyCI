@@ -44,6 +44,11 @@ on:
         required: false
         default: ""
         type: string
+      redact:
+        description: "a string to redact from the committed copy of the request body (e.g. a disposable listener host)"
+        required: false
+        default: ""
+        type: string
       content_type:
         description: "Content-Type for the body, e.g. text/xml (optional)"
         required: false
@@ -74,6 +79,7 @@ jobs:
           NOTE: ${{ github.event.inputs.note }}
           BODY: ${{ github.event.inputs.body }}
           CTYPE: ${{ github.event.inputs.content_type }}
+          REDACT: ${{ github.event.inputs.redact }}
         run: |
           set -euo pipefail
           stamp=$(date -u +%Y%m%dT%H%M%SZ)
@@ -90,8 +96,20 @@ jobs:
           # quoting or escaping can turn it into a command, and a payload with newlines,
           # quotes or angle brackets survives verbatim.
           if [ -n "${BODY:-}" ]; then
-            printf '%s' "$BODY" > "$dir/body.request.txt"
-            args+=(--data-binary "@$dir/body.request.txt")
+            # Two files, because they are two different things. The request is sent from a
+            # scratch file under /tmp and is never committed: a blind test needs a live
+            # listener inside the body, and a repository is not where a live listener belongs.
+            # The committed copy is evidence, and when REDACT names a string the copy carries a
+            # marker in its place. (Before this, one file was both: the redacted copy was also
+            # what curl sent, so a redaction quietly changed the request.)
+            printf '%s' "$BODY" > /tmp/request-body.sent
+            if [ -n "${REDACT:-}" ]; then
+              printf '%s' "$BODY" | sed "s|${REDACT}|[REDACTED-BY-REQUEST-ACTION]|g" > "$dir/body.request.txt"
+              printf 'redacted: the value of the redact input\n' > "$dir/body.redacted.txt"
+            else
+              printf '%s' "$BODY" > "$dir/body.request.txt"
+            fi
+            args+=(--data-binary "@/tmp/request-body.sent")
             if [ -n "${CTYPE:-}" ]; then args+=(-H "Content-Type: $CTYPE"); fi
           fi
 
@@ -106,6 +124,13 @@ jobs:
                    -X "$METHOD" "${args[@]}" "$URL") || code="${code:-curl-error}"
           end=$(date +%s.%N)
 
+          # A host that refuses the connection is a measurement, not a missing one: the receipt
+          # says curl-error and the step still finishes. Before this, `sha256sum` ran under
+          # `set -e` on a file curl never created, the step died, the commit step was skipped,
+          # and "connection refused" left nothing in the tree - indistinguishable from a host
+          # nobody tried.
+          if [ ! -f "$dir/body.bin" ]; then : > "$dir/body.bin"; fi
+          if [ ! -f "$dir/headers.txt" ]; then : > "$dir/headers.txt"; fi
           sha=$(sha256sum "$dir/body.bin" | cut -d' ' -f1)
           bytes=$(wc -c < "$dir/body.bin")
           python3 - "$dir" "$code" "$start" "$end" "$sha" "$bytes" "$URL" "$METHOD" <<'PY'
