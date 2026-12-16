@@ -63,6 +63,35 @@ def lines_of(path):
 TAG = re.compile(r"^\[([A-Z0-9_ -]{2,20})\]\s*")
 
 
+ID_ARG = re.compile(r"\$(\w+)\s*:\s*ID!?", re.I)
+FIELD_TAKES_ARG = re.compile(r"(\w+)\s*\(\s*\w+\s*:\s*\$(\w+)\s*\)")
+
+
+def derive_graphql_class(document):
+    """(class, derivation) for an operation, or (None, why it cannot be derived).
+
+    A class label with no derivation is the same defect as a receipt with no skill: a green tick over a judgement nobody
+    can check. So the class an operation joins is derived from its own document, and the derivation travels on the row -
+    which argument, which field takes it, and the sentence that says why that is an access-control read.
+    """
+    doc = str(document or "")
+    m = ID_ARG.search(doc)
+    if not m:
+        return None, "the document declares no ID argument, so nothing names an object to read"
+    var = m.group(1)
+    takes = [f for f in FIELD_TAKES_ARG.finditer(doc) if f.group(2) == var]
+    if not takes:
+        return None, ("the document declares $%s as an ID and no field takes it, so no object is read by that id"
+                      % var)
+    return "access control", {
+        "argument": "$%s" % var,
+        "field": takes[0].group(1),
+        "document": doc.strip(),
+        "rule": "a query that reads an object by an ID argument returns per-object data, so a second identity reading "
+                "the same id is the differential this class tests",
+    }
+
+
 def row(rows, **kw):
     # An asset field is for an asset. A source that decorates its line with a tag - "[BACKUP] https://..." - used to
     # put the tag in `asset`, and a request built from that field was malformed the first time it was sent. The tag
@@ -245,11 +274,22 @@ def analyse(root, target):
                         "that answers and measures nothing; needs the operation's own document",
                     state="NOT MEASURED", score=0, citation=citation, graphql_operation=opmeta)
                 continue
+            cls, deriv = derive_graphql_class(doc)
+            if not cls:
+                row(rows, kind="graphql", asset=asset,
+                    what="GraphQL %s %s, class not derivable" % (kind_ or "query", name),
+                    exposes="one operation on a shared endpoint, but no class can be derived from its document",
+                    why="unplanned: the class could not be derived - %s. A class label with no derivation is a green "
+                        "tick over a judgement nobody can check" % deriv,
+                    state="NOT MEASURED", score=0, citation=citation, graphql_operation=opmeta)
+                continue
             row(rows, kind="graphql", asset=asset, what="GraphQL %s %s" % (kind_ or "query", name),
                 exposes="one operation on a shared endpoint, which a path-only row cannot express",
                 why="the inventory named this operation and carries its document, so the request sends the query "
-                    "instead of substituting the asset into a URL",
-                score=45, citation=citation, graphql_operation=opmeta)
+                    "instead of substituting the asset into a URL; the class is derived from the document and the "
+                    "derivation is on the row",
+                score=45, citation=citation, graphql_operation=opmeta,
+                **{"class": cls, "class_derivation": deriv})
         if gops:
             notes.append("GraphQL: %d operation row(s) from %s, one per operation rather than one for the endpoint"
                          % (len(gops), rel(root, inv)))
@@ -305,7 +345,11 @@ def analyse(root, target):
     def key(r):
         a = re.sub(r"%3f", "?", r["asset"], flags=re.I)
         a = re.sub(r"^https?://", "", a).split("?")[0].rstrip("/.")
-        return (a, r["class"], r["state"])
+        # A GraphQL operation is a distinct subject on a shared path, so the operation name is part of the key
+        # (2026-12-16). Without it every operation on /graphql collapsed into one row and the queue kept one of them -
+        # the same "one path, many operations" defect the source was added to fix, one step later.
+        gop = r.get("graphql_operation") if isinstance(r.get("graphql_operation"), dict) else None
+        return (a, r["class"], r["state"], (gop or {}).get("name"))
 
     merged, order = {}, []
     for r in rows:

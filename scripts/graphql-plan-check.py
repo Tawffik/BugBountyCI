@@ -22,6 +22,30 @@ import sys
 import tempfile
 
 
+def class_without_derivation(queue):
+    """Operations that carry a class and no derivation of it.
+
+    A class label with no derivation is a green tick over a judgement nobody can check - the same shape as a receipt
+    with no skill. The class is a heuristic derived from the document, so the only thing that keeps it correctable is
+    that every use prints what it was derived from: the argument, the document, and the sentence that says why.
+    """
+    out = []
+    for line in open(queue, encoding="utf-8"):
+        line = line.strip()
+        if not line:
+            continue
+        row = json.loads(line)
+        op = row.get("graphql_operation")
+        if not isinstance(op, dict) or str(op.get("kind") or "").lower() == "mutation":
+            continue
+        if row.get("state") != "actionable":
+            continue
+        d = row.get("class_derivation")
+        if not isinstance(d, dict) or not d.get("argument") or not d.get("document") or not d.get("rule"):
+            out.append((op.get("name") or "(unnamed)", row.get("class")))
+    return out
+
+
 def operations(queue):
     """The GraphQL operations a queue asks to be planned: (name, document) for each non-mutation operation."""
     out = []
@@ -34,6 +58,10 @@ def operations(queue):
         if not isinstance(op, dict):
             continue
         if str(op.get("kind") or "").lower() == "mutation":
+            continue
+        # Only an actionable row asks for a plan. A row the queue left unplanned carries the reason it could not be
+        # derived, and demanding a plan for it would push a lane to plan a row the queue already refused.
+        if row.get("state") != "actionable":
             continue
         out.append((op.get("name") or "(unnamed)", str(op.get("document") or "")))
     return out
@@ -52,6 +80,9 @@ def judge(queue, plans_path):
     for p in plans:
         op = p.get("graphql_operation") or {}
         by_op[op.get("name") or "(unnamed)"] = p
+    for name, cls in class_without_derivation(queue):
+        refusals.append("%s: carries class %r with no derivation - name the argument, the document and the reason it "
+                        "is that class, or leave the row unplanned" % (name, cls))
     for name, document in operations(queue):
         checked += 1
         plan = by_op.get(name)
@@ -100,7 +131,10 @@ def prove():
                "graphql_operation": {"name": "getPastes", "kind": "query"},
                "request": {"method": "POST", "url": "https://api.example/graphql", "headers": {}, "body": None}}
         q = os.path.join(root, "q.jsonl")
-        open(q, "w").write(json.dumps({"graphql_operation": {"name": "getPastes", "kind": "query",
+        deriv = {"argument": "$id", "document": doc, "rule": "reads an object by id"}
+        open(q, "w").write(json.dumps({"state": "actionable", "class": "access control",
+                                       "class_derivation": deriv,
+                                       "graphql_operation": {"name": "getPastes", "kind": "query",
                                                              "document": doc}}) + "\n")
         pp = os.path.join(root, "bad.json")
         json.dump([bad], open(pp, "w"))
@@ -113,6 +147,15 @@ def prove():
         refusals, checked = judge(q, pp)
         good = checked == 1 and refusals == []
         print("  %s  a plan carrying the document passes" % ("PASS" if good else "FAIL"))
+        ok, total = ok + bool(good), total + 1
+        open(q, "w").write(json.dumps({"state": "actionable", "class": "access control",
+                                       "graphql_operation": {"name": "getPastes", "kind": "query",
+                                                             "document": doc}}) + "\n")
+        json.dump([plan], open(pp, "w"))
+        refusals, checked = judge(q, pp)
+        good = len(refusals) == 1 and "no derivation" in refusals[0] and "getPastes" in refusals[0]
+        print("  %s  a class with no derivation is refused: %s"
+              % ("PASS" if good else "FAIL", refusals[0] if refusals else "(nothing refused)"))
         ok, total = ok + bool(good), total + 1
         open(q, "w").write(json.dumps({"graphql_operation": {"name": "createPaste", "kind": "mutation",
                                                              "document": "mutation { x }"}}) + "\n")
