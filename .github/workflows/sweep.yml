@@ -91,7 +91,9 @@ jobs:
             if [ "${LIMIT}" != "0" ] && [ "$n" -ge "${LIMIT}" ]; then break; fi
             body=$(mktemp)
             hdr=$(mktemp)
-            code=$(curl -sS -L --max-time "${MAX_TIME}" -D "$hdr" -o "$body" -w '%{http_code}' \
+            # No -L: the first hop is the evidence. A followed status that ends at a PNG reads as a page until someone
+            # chases it, which is what happened to woocommerce.com/admin -> /wp-content/uploads/2021/02/admin.png.
+            code=$(curl -sS --max-time "${MAX_TIME}" -D "$hdr" -o "$body" -w '%{http_code}' \
                      "${args[@]}" -A "Mozilla/5.0 (compatible; BugBounty/42 (YWH))" "$url" 2>/dev/null) || code="curl-error"
             final=$(grep -i '^location:' "$hdr" | tail -1 | sed 's/^[Ll]ocation: *//' | tr -d '\r' || true)
             size=$(wc -c < "$body")
