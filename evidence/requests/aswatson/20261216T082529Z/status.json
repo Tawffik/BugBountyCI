@@ -1,0 +1,12 @@
+{
+  "schema": "bounty-targets.request-receipt.v1",
+  "url": "https://api.marionnaud.fr/api/v2/basesites?fields=baseSites(uid)",
+  "method": "GET",
+  "http_code": "403",
+  "duration_s": 0.16,
+  "body_sha256": "3fe46a07316333f81b618bc6608f6b5b4f038ff6ccdfff55e6bc52bb01081f94",
+  "body_bytes": 400,
+  "sent_at": "2026-12-16T08:25:29+00:00",
+  "note": "CORS test 1 of the pre-registration: does the OCC API reflect an arbitrary Origin? Falsifier: no access-control-allow-origin at all, or a fixed origin that is not mine, or wildcard without credentials - any of those closes the filed CORS lead.",
+  "run_url": "https://github.com/Tawffik/BugBountyCI/actions/runs/49753090598"
+}
