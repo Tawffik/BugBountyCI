@@ -1,0 +1,326 @@
+#!/usr/bin/env python3
+"""analyse_recon - the stage between recon and the hunt: one ordered queue, a reason per row, a citation per row.
+
+The defect this exists for, measured 2026-12-16: a real recon run on doctolib.fr wrote 92 files across thirteen kinds
+into `programmes/doctolib/recon/extracted/`, and the hunt never read one of them. `grep -nE 'estate/|programmes/'` in
+the hunter workflow returns zero lines; the hunt starts from the authority seed and rediscovers. So the recon measured
+things nobody acted on, and the hunt spent its time measuring them again.
+
+This reads the recon directory and writes one ordered queue - `hunt-queue.jsonl` and `HUNT-QUEUE.md` - where every row
+carries:
+
+  asset       what it is about, resolved to a host or URL
+  what        what the recon measured, in the recon's own terms
+  exposes     what that would give an attacker if it is real
+  why         why it is worth hunting now, or why it is not
+  class       which of the harness's classes it aims at
+  instrument  which stage would act on it
+  citation    the file and line (or JSON index) it came from
+  state       actionable | observed only | NOT MEASURED
+
+Three rules, and they are the reason this is a stage rather than a summary:
+
+1. Every row cites its source. A row with no citation is not in the queue.
+2. It does not re-derive what the recon already measured. A host the recon found live is carried as live; nothing
+   here re-probes anything.
+3. An instrument that failed is recorded as NOT MEASURED, never as "nothing found". `dorking` and `github_exposure`
+   wrote `provider_status: ERROR` on this run: that is a hole in the recon, and a queue that showed it as zero
+   candidates would be lying by omission.
+
+    python3 scripts/analyse_recon.py --recon programmes/doctolib/recon/extracted --target doctolib.fr --out /tmp/queue
+"""
+import argparse
+import json
+import os
+import re
+import sys
+
+CLASS = {
+    "secret_review": ("information disclosure - secrets in client code", "secrets review, then manual confirmation"),
+    "origin": ("origin exposure / WAF bypass", "direct-to-origin probe"),
+    "cloud": ("cloud storage misconfiguration", "read-only object probe"),
+    "cors": ("CORS misconfiguration", "manual preflight check"),
+    "sensitive_file": ("source exposure", "codeaudit (white-box) once cloned"),
+    "access_control": ("access control", "manual differential request"),
+    "js": ("endpoint inventory", "manual request with the discovered parameters"),
+    "info_disclosure": ("information disclosure", "manual request"),
+    "live_host": ("attack surface", "nuclei / manual"),
+}
+BASE = {"secret_review": 70, "origin": 40, "cloud": 55, "cors": 60, "sensitive_file": 75,
+        "access_control": 80, "js": 25, "info_disclosure": 50, "live_host": 10}
+
+
+def rel(root, p):
+    return os.path.relpath(p, root)
+
+
+def lines_of(path):
+    with open(path, encoding="utf-8", errors="replace") as fh:
+        return fh.read().splitlines()
+
+
+def row(rows, **kw):
+    cls = kw.get("kind", "live_host")
+    cls_name, instrument = CLASS.get(cls, CLASS["live_host"])
+    kw.setdefault("class", cls_name)
+    kw.setdefault("instrument", instrument)
+    kw.setdefault("state", "actionable")
+    kw.setdefault("score", BASE.get(cls, 10))
+    rows.append(kw)
+
+
+def analyse(root, target):
+    rows, notes = [], []
+    p = lambda *a: os.path.join(root, *a)
+
+    # 1. the recon's own exposure queue - already ranked, and the hunt has never seen it
+    eq = p("triage", "exposure_queue.json")
+    if os.path.isfile(eq):
+        doc = json.load(open(eq, encoding="utf-8"))
+        for i, it in enumerate(doc.get("items") or []):
+            kind = it.get("kind") if it.get("kind") in CLASS else "info_disclosure"
+            row(rows, kind=kind,
+                asset=it.get("path") or it.get("source_file") or "",
+                what="%s (%s)" % (it.get("kind"), it.get("detail") or "no detail"),
+                exposes="a value the recon classified %s at score %s" % (it.get("classification"), it.get("score")),
+                why="the recon ranked it and nothing has read it; redacted as %r" % (it.get("redacted") or "")[:60],
+                score=int(it.get("score") or BASE.get(kind, 10)),
+                citation="%s#items[%d]" % (rel(root, eq), i))
+        notes.append("exposure_queue: %d item(s), all carried" % len(doc.get("items") or []))
+
+    # 2. leads
+    lj = p("triage", "leads.jsonl")
+    if os.path.isfile(lj):
+        for n, line in enumerate(lines_of(lj), 1):
+            if not line.strip():
+                continue
+            try:
+                lead = json.loads(line)
+            except ValueError:
+                continue
+            row(rows, kind="origin" if "origin" in str(lead.get("source", "")).lower() else "info_disclosure",
+                asset=re.sub(r"^\[[^\]]+\]\s*", "", str(lead.get("evidence", "")))[:80],
+                what=lead.get("type") or "lead",
+                exposes="severity %s, status %s, confidence %s" % (lead.get("severity"), lead.get("status"),
+                                                                  lead.get("confidence")),
+                why="the recon recorded it and marked it %s" % ("never auto-confirmed" if lead.get("never_auto_confirmed")
+                                                               else "for validation"),
+                score=45 if str(lead.get("severity")) == "info" else 65,
+                citation="%s:%d" % (rel(root, lj), n))
+
+    # 3. cloud exposure findings
+    ce = p("detection", "cloud_exposure_findings.jsonl")
+    if os.path.isfile(ce):
+        for n, line in enumerate(lines_of(ce), 1):
+            if not line.strip():
+                continue
+            try:
+                f = json.loads(line)
+            except ValueError:
+                continue
+            row(rows, kind="cloud", asset=f.get("asset_normalized") or f.get("host") or "",
+                what="provider hypothesis %s, confidence %s" % (f.get("provider_hypothesis"), f.get("confidence")),
+                exposes="objects in a bucket named after the target",
+                why="disposition %s, execution %s, signed url observed %s" % (
+                    f.get("final_disposition"), f.get("execution_status"), f.get("signed_url_observed")),
+                score=60 if float(f.get("confidence") or 0) >= 0.5 else 45,
+                citation="%s:%d" % (rel(root, ce), n))
+
+    # 4. the access-control preview - the only place the recon ranked by response change
+    hp = p("detection", "hunter_queue_preview.txt")
+    if os.path.isfile(hp):
+        for n, line in enumerate(lines_of(hp), 1):
+            m = re.match(r"\s*\[(HIGH_SIGNAL|MEDIUM_SIGNAL|LOW_SIGNAL)\]\s+(\S+)", line)
+            if m:
+                row(rows, kind="access_control", asset=m.group(2),
+                    what="%s in the access-control preview" % m.group(1),
+                    exposes="a response that changed with the request shape",
+                    why="the recon's own shortlist ranked it %s; a changed response is a signal, not a vulnerability"
+                        % m.group(1),
+                    score=85 if m.group(1) == "HIGH_SIGNAL" else 60,
+                    citation="%s:%d" % (rel(root, hp), n))
+
+    # 5. sensitive files
+    sf = p("urls", "sensitive_files.txt")
+    if os.path.isfile(sf):
+        for n, line in enumerate(lines_of(sf), 1):
+            u = line.strip()
+            if u.startswith("http"):
+                row(rows, kind="sensitive_file", asset=u,
+                    what="a URL the recon classed as a sensitive file",
+                    exposes="a public git repository carries the source and its history"
+                            if u.endswith(".git") else "whatever the file holds",
+                    why="reachable and named by the recon; read it before deciding",
+                    score=75, citation="%s:%d" % (rel(root, sf), n))
+
+    # 6. CORS
+    co = p("cors", "vulnerable.txt")
+    if os.path.isfile(co):
+        for n, line in enumerate(lines_of(co), 1):
+            if line.strip():
+                row(rows, kind="cors", asset=line.strip()[:120],
+                    what="CORS finding from the recon's own probe",
+                    exposes="cross-origin reads of authenticated responses",
+                    why="the probe called it vulnerable; confirm the reflection by hand",
+                    score=60, citation="%s:%d" % (rel(root, co), n))
+
+    # 7. cloud origin discovery
+    for name in ("cloudfail.txt", "cloakquest.txt"):
+        cp = p("cloud", name)
+        if os.path.isfile(cp):
+            for n, line in enumerate(lines_of(cp), 1):
+                m = re.search(r"Real IP Address of (\S+): (\d+\.\d+\.\d+\.\d+)", line)
+                if m:
+                    row(rows, kind="origin", asset=m.group(1),
+                        what="real origin IP %s found by %s" % (m.group(2), name.replace(".txt", "")),
+                        exposes="the host behind the WAF, reachable directly",
+                        why="signals only: a direct IP is not a confirmed bypass, and the recon said so",
+                        score=50, citation="%s:%d" % (rel(root, cp), n))
+
+    # 8. js endpoints, with the junk the extractor also wrote
+    js = p("js", "endpoints.txt")
+    junk = 0
+    if os.path.isfile(js):
+        for n, line in enumerate(lines_of(js), 1):
+            s = line.strip()
+            if not s:
+                continue
+            if not re.match(r"^(https?://|/[A-Za-z0-9_.~%{}/-]+)", s) or re.search(r"[\s]", s):
+                junk += 1
+                continue
+            row(rows, kind="js", asset=s[:160], what="an endpoint string from the JavaScript",
+                exposes="a request path worth a shaped request",
+                why="extracted from client code; needs its parameters before it means anything",
+                score=25, citation="%s:%d" % (rel(root, js), n))
+        if junk:
+            notes.append("js/endpoints.txt: %d line(s) are not endpoints (font/PDF stream fragments) and were dropped, "
+                         "which is a defect in the extractor rather than in the target" % junk)
+
+    # 9. instruments that failed - recorded as NOT MEASURED, never as zero
+    for rel_dir, summary in (("dorking", "summary.json"), ("github_exposure", "summary.json")):
+        sp = p(rel_dir, summary)
+        if not os.path.isfile(sp):
+            continue
+        doc = json.load(open(sp, encoding="utf-8"))
+        status = str(doc.get("provider_status") or "").upper()
+        kept = doc.get("candidates", doc.get("candidates_kept", 0))
+        if status == "ERROR":
+            row(rows, kind="info_disclosure", asset="%s (whole instrument)" % rel_dir,
+                what="%s ran %s queries and the provider returned ERROR" % (rel_dir, doc.get("queries_run")),
+                exposes="nothing measured: this is a hole in the recon, not a negative result",
+                why="NOT MEASURED - a queue that showed this as %s candidates would be lying by omission" % kept,
+                score=0, state="NOT MEASURED", citation="%s#provider_status" % rel(root, sp))
+            notes.append("%s: provider ERROR, %s candidates kept -> recorded NOT MEASURED" % (rel_dir, kept))
+
+    # 10. info disclosure summaries
+    idir = p("info_disclosure")
+    if os.path.isdir(idir):
+        for f in sorted(os.listdir(idir)):
+            if not f.endswith("_summary.json"):
+                continue
+            try:
+                doc = json.load(open(os.path.join(idir, f), encoding="utf-8"))
+            except ValueError:
+                continue
+            cand = doc.get("candidates", doc.get("content_leads", doc.get("leads", 0)))
+            if cand:
+                row(rows, kind="info_disclosure", asset=f.replace("_summary.json", ""),
+                    what="%s candidate(s) of %s probed" % (cand, doc.get("probed", "?")),
+                    exposes=doc.get("note") or "content the recon flagged",
+                    why="the recon flagged content here and it has not been read",
+                    score=55, citation="%s#candidates" % rel(root, os.path.join(idir, f)))
+
+    # 11. live hosts, as the floor of the queue rather than the head
+    lh = p("live", "hostname_targets.txt")
+    if os.path.isfile(lh):
+        hosts = [l.strip() for l in lines_of(lh) if l.strip().startswith("http")]
+        for h in hosts:
+            row(rows, kind="live_host", asset=h, what="a host the recon found live",
+                exposes="surface, nothing specific yet",
+                why="no signal attached: it is here so the queue is complete, not because it is first",
+                score=10, citation="%s:%d" % (rel(root, lh), lines_of(lh).index(h) + 1))
+        notes.append("live hosts: %d carried at the floor of the queue" % len(hosts))
+
+    # Collapse variants of one endpoint into one row. The recon's preview lists the same path with a trailing dot, a
+    # %3f, a query string - seven rows for one endpoint is how a queue of 495 stops being readable, and a person who
+    # has to read seven identical lines will read none of them.
+    def key(r):
+        a = re.sub(r"%3f", "?", r["asset"], flags=re.I)
+        a = re.sub(r"^https?://", "", a).split("?")[0].rstrip("/.")
+        return (a, r["class"], r["state"])
+
+    merged, order = {}, []
+    for r in rows:
+        k = key(r)
+        if k not in merged:
+            merged[k] = dict(r, variants=[r["citation"]])
+            order.append(k)
+        else:
+            m = merged[k]
+            m["score"] = max(m["score"], r["score"])
+            if len(m["variants"]) < 4:
+                m["variants"].append(r["citation"])
+    rows = []
+    for k in order:
+        m = merged[k]
+        if len(m["variants"]) > 1:
+            m["citation"] = "%s (+%d variant%s: %s)" % (
+                m["variants"][0], len(m["variants"]) - 1, "" if len(m["variants"]) == 2 else "s",
+                ", ".join(m["variants"][1:]))
+            m["why"] = m["why"] + "; %d variant(s) of the same endpoint were folded into this row" % (len(m["variants"]) - 1)
+        m.pop("variants", None)
+        rows.append(m)
+
+    rows.sort(key=lambda r: (-r["score"], r["asset"]))
+    for i, r in enumerate(rows, 1):
+        r["rank"] = i
+    return rows, notes
+
+
+def md(rows, notes, target, recon):
+    out = ["# Hunt queue - %s" % target, "",
+           "Built by `scripts/analyse_recon.py` from `%s`. %d row(s). Every row cites the recon file and line it came "
+           "from; a row with no citation is not in this file." % (recon, len(rows)), ""]
+    states = {}
+    for r in rows:
+        states[r["state"]] = states.get(r["state"], 0) + 1
+    out.append("States: " + ", ".join("%s %d" % (k, v) for k, v in sorted(states.items())) + ".")
+    if notes:
+        out += ["", "## What the recon measured, in its own words"] + ["- " + n for n in notes]
+    out += ["", "## The queue", "", "| # | state | asset | what it is | why | class | instrument | citation |",
+            "|---|---|---|---|---|---|---|---|"]
+    for r in rows:
+        out.append("| %d | %s | `%s` | %s | %s | %s | %s | `%s` |" % (
+            r["rank"], r["state"], r["asset"][:70].replace("|", "/"), r["what"][:80].replace("|", "/"),
+            r["why"][:110].replace("|", "/"), r["class"], r["instrument"], r["citation"]))
+    return "\n".join(out) + "\n"
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description="Turn a recon directory into one ordered hunt queue.")
+    ap.add_argument("--recon", required=True)
+    ap.add_argument("--target", required=True)
+    ap.add_argument("--out", required=True, help="output prefix; writes <out>.jsonl and <out>.md")
+    a = ap.parse_args(argv)
+    if not os.path.isdir(a.recon):
+        print("analyse_recon: %s is not a directory" % a.recon, file=sys.stderr)
+        return 1
+    rows, notes = analyse(a.recon, a.target)
+    if not rows:
+        print("analyse_recon: the recon directory produced no rows at all, which is a failure of this stage rather "
+              "than a target with nothing in it", file=sys.stderr)
+        return 1
+    with open(a.out + ".jsonl", "w", encoding="utf-8") as fh:
+        for r in rows:
+            fh.write(json.dumps(r, sort_keys=True) + "\n")
+    open(a.out + ".md", "w", encoding="utf-8").write(md(rows, notes, a.target, a.recon))
+    actionable = sum(1 for r in rows if r["state"] == "actionable")
+    print("%d row(s): %d actionable, %d NOT MEASURED, %d observed" % (
+        len(rows), actionable, sum(1 for r in rows if r["state"] == "NOT MEASURED"),
+        sum(1 for r in rows if r["state"] == "observed only")))
+    print("wrote %s.jsonl and %s.md" % (a.out, a.out))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

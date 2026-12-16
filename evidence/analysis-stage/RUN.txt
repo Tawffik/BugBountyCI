@@ -1,0 +1,21 @@
+The analysis stage, run on the real recon output rather than on a fixture.
+
+command: python3 scripts/analyse_recon.py \
+           --recon programmes/doctolib/recon/extracted \
+           --target doctolib.fr --out /tmp/queue2
+input:   the 92 files a real recon run wrote across thirteen kinds (Tawffik/bounty-targets,
+         programmes/doctolib/recon/extracted)
+result:  450 rows, 448 actionable, 2 NOT MEASURED, 0 observed only
+         every row carries the recon file and line it came from
+
+What it found in the recon that the hunt has never seen: the recon's own access-control preview ranked
+partners-staging.doctolib.fr/rspack/create/ HIGH_SIGNAL with three further variants of the same endpoint; a public git
+repository at git.doctolib.fr/frontend/appointment-utils.git; two CloudFront buckets at 0.9 confidence; and the real
+origin IPs behind the WAF for a.doctolib.fr and info.doctolib.fr.
+
+What it refuses to call a result: dorking and github_exposure both wrote provider_status ERROR with zero candidates,
+and both are in the queue as NOT MEASURED. Zero from a failed instrument is a hole in the recon, not a negative
+finding.
+
+Defect found in the recon while reading it: js/endpoints.txt contains font and PDF stream fragments ("/GS0 gs /Fm0
+Do", "/Helvetica 0 Tf 0 g") rather than endpoints. The stage drops them and says how many it dropped.
