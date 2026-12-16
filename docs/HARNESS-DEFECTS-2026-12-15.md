@@ -1,4 +1,4 @@
-# Harness defects, 2026-12-15: nine instruments that were switched off
+# Harness defects, 2026-12-15: twelve instruments that were switched off
 
 Written the night they were found, because the failure that has cost this project most is knowledge living in a
 chat instead of the repository. Every item below is a defect in the harness's own measurement path, not in a
@@ -187,6 +187,54 @@ I am claiming nothing about it" counted as a lead whenever it carried a host and
 
 **Fix.** Rows whose status is `observed` are counted in `run_meta.x.observed_rows` and kept out of the lead count, and
 the handoff's README states the number. A number a reader trusts must not include rows the stage declined to claim.
+
+## 10. The user agent a programme asks for was never sent
+
+**Symptom.** The workflow's top-level `env` held a browser UA and every tool that did not override it sent that. Run
+49649482239's log carries one UA variable, printed 84 times, and its value is
+`Mozilla/5.0 (Windows NT 10.0; Win64; x64) ... Chrome/126.0.0.0`; the programme's own UA (`... BugBounty/42 (YWH)`)
+appears **zero** times. Every request the workflow issued to doctolib.fr went out without the UA its page asks for.
+
+**Why it outranks every funnel number.** A wasted run costs a night. A run that breaks a programme's testing rules is a
+ban, and a ban is permanent. This is the one defect in this document where the harm is to the estate's standing rather
+than to a measurement.
+
+**Fix.** The value is resolved from the programme's own terms at the point the target is verified
+(`python3 scripts/scope_guard.py --user-agent`), printed as `UA_SENT: <value>`, exported for the rest of the run, and a
+run that cannot resolve one **refuses to start** rather than falling back to a browser string. `scripts/pipeline_lib.sh`
+wraps every target-facing tool (`httpx`, `katana`, `ffuf`, `crlfuzz`, `nuclei`, `gospider`, `dalfox`, `nikto`, `wpscan`,
+`hakrawler`) so the resolved value is attached at the call site without editing 200 of them, and the wrapper refuses
+rather than sending a request with no UA. Third-party calls (enrichment, an LLM gateway) identify the estate as
+`BugBountyCI/1.0` instead of pretending to be a browser. `subzy` has no user-agent option at all, so it is skipped and
+recorded `not_configured`; `arjun` is named as unwrapped because its header flag shape is unverified and a wrong flag
+fails a stage. `scripts/ua_coverage.py` audits the workflow for all of this at the start of every run and writes the
+table into `meta/ua_coverage.json`.
+
+**What proves it fires.** `tests/test_user_agent_policy.py`: the UA comes from the programme's terms; a programme that
+records none refuses; a wrapped tool with no UA in the environment fails instead of sending a request; a call site that
+passes its own UA does not get a second header; the committed workflow has no browser UA left; and a planted workflow
+with one in `env` is refused by the audit.
+
+## 11. The report called a work list "live hosts"
+
+**Symptom.** Three files in a run's tree answer three different questions, and the report published the largest:
+`recon/S2-live-*.tsv` (100 rows: an httpx answer matched to a scope-passing host), `live/verified.txt` (117 lines, 99
+distinct hosts, counted before the scope check) and `live/live.txt` (327 lines of URLs including bare IP literals).
+`report/final_report.html` said **327** and labelled it "Live hosts (httpx)". A work list is not a measurement.
+
+**Fix.** One definition, in `scripts/pipeline_health_report.sh`: live is the recon stage's `S2-live` row count, and the
+row says so. `live/live.txt` becomes its own row, "URLs httpx returned (includes IP literals; not a host count)". The
+`verified.txt` fallback is used only when the recon stage left no record.
+
+## 12. A tool's help line became a high-severity lead
+
+**Symptom.** The workflow keeps every line of subzy output matching `VULNERABLE`, and subzy prints
+`[ Yes ] Show only potentially vulnerable subdomains (--hide_fails)` in its own banner. On run 49649482239 that line
+became one of the run's two `Takeover Fingerprint` leads, at high severity, beside the one real fingerprint
+(`metrics.doctolib.fr [ Cargo Collective ]`).
+
+**Fix.** `scripts/build_takeover_leads.py` requires the bracketed `[ VULNERABLE ] - host [ service ]` form and drops a
+line with no host at all. The file may stay noisy; the count may not.
 
 ## What the funnel looked like while the defects were being removed
 

@@ -51,6 +51,36 @@ def count(path):
     except Exception:
         return None
 
+def live_measured():
+    """Live means one thing, and the report publishes that one.
+
+    An httpx answer matched to a host that passed the scope check: the recon stage writes that set to
+    `recon/S2-live-<date>.tsv`. Three files in this tree are easily mistaken for it, and on 2026-12-16 the report
+    published the first of them as "Live hosts (httpx) 327":
+
+      live/live.txt        327 lines, a URL list that includes bare IP literals (130 distinct hosts on run
+                           49649482239) - what httpx returned, not how many hosts answered;
+      live/verified.txt    117 lines / 99 distinct hosts, counted before the scope check;
+      live/scan_order.txt  the work list handed to the scanners. A work list measures nothing.
+
+    Falls back to distinct hosts in verified.txt only when the recon stage left no record, and the row says so.
+    """
+    import glob
+    files = sorted(glob.glob(os.path.join(rd, "recon", "S2-live-*.tsv")))
+    if files:
+        try:
+            with open(files[-1]) as f:
+                rows = [l for l in f if l.strip()]
+            return max(len(rows) - 1, 0)   # first line is the header: host, verdict, technique, status, detail
+        except Exception:
+            return None
+    try:
+        with open(os.path.join(rd, "live", "verified.txt")) as f:
+            hosts = {l.split()[0].split("//")[-1].split("/")[0].split(":")[0] for l in f if l.strip()}
+        return len(hosts)
+    except Exception:
+        return None
+
 def text(path):
     try:
         with open(os.path.join(rd, path)) as f:
@@ -81,7 +111,8 @@ counts = {
     "resolved": count("subdomains/resolved.txt"),
     "permutations": count("subdomains/permutations_resolved.txt"),
     "all_subs": count("subdomains/all_subs.txt"),
-    "live": count("live/live.txt"),
+    "live": live_measured(),
+    "live_urls": count("live/live.txt"),
     "urls": count("urls/all.txt"),
     "js_files": count("js/files.txt"),
     "js_discovered": count("js/files_discovered.txt"),
@@ -191,7 +222,8 @@ row("Raw candidate names (subfinder+assetfinder+crt.sh+brute)", counts["raw_cand
 s2 = row("DNS-confirmed subdomains", counts["resolved"], prior=counts["raw_candidates"])
 row("Permutation-discovered subdomains", counts["permutations"])
 row("Total confirmed subdomains", counts["all_subs"], prior=counts["raw_candidates"])
-s5 = row("Live hosts (httpx)", counts["live"], prior=counts["all_subs"])
+s5 = row("Live hosts (httpx answer matched to a scope-passing host)", counts["live"], prior=counts["all_subs"])
+s5b = row("URLs httpx returned (includes IP literals; not a host count)", counts["live_urls"], prior=counts["live"])
 s6 = row("Collected URLs", counts["urls"], prior=counts["live"], ratio_warn=(0.05, 200))
 row("JS files analyzed (round 1, crawled)", counts["js_files"])
 row("JS files found via recursive discovery (round 2)", counts["js_discovered"])
@@ -525,7 +557,8 @@ if os.path.exists(prev_path):
     except Exception:
         prev = {}
     core_regress = [("subdomains", counts["all_subs"], "Total confirmed subdomains"),
-                    ("live_hosts", counts["live"], "Live hosts"),
+                    ("live_hosts", counts["live"], "Live hosts (scope-checked)"),
+                    ("live_urls", counts["live_urls"], "URLs httpx returned"),
                     ("urls", counts["urls"], "Collected URLs")]
     for key, cur_val, label in core_regress:
         prev_val = prev.get(key)

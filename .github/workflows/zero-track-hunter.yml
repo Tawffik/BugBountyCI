@@ -278,9 +278,12 @@ env:
   # their own launch-promo free models; override via secret/env if your
   # account's catalog differs.
   EXPERIENTIAL_MODEL_NAME: "deepseek-v4-flash"
-  # A realistic browser UA cuts down on trivial "this is obviously a scanner"
-  # WAF blocking - the default nuclei/httpx/katana UAs are an easy tell.
-  SCAN_USER_AGENT: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
+  # The user agent is NOT set here. It is resolved at step s_programme_user_agent from the programme's own terms
+  # (`required_headers` in scope/authoritative_scope.yaml), printed, and exported for the rest of the run; a run that
+  # cannot resolve one refuses to start. Until 2026-12-16 this was a browser string, so every request the workflow
+  # issued went out without the UA the programme asks for - a rules breach rather than a wasted run, and a ban is
+  # permanent. `scripts/pipeline_lib.sh` puts the resolved value on every wrapped tool, so a call site cannot forget it.
+  SCAN_USER_AGENT: ""
   # Tor proxy is handled by proxychains4 (explicit prefix) for Go tools/curl,
   # and pysocks monkey-patch for Python urllib inside each AI Agent phase.
 
@@ -549,7 +552,39 @@ jobs:
                 exit 1 ;;
             esac
           fi
-          
+
+          # --- The programme's user agent, resolved before any request leaves this run ---------------------
+          # A programme's terms name a literal user agent (`required_headers` in the authority). Until 2026-12-16 the
+          # workflow's top-level env held a browser string instead, so every tool that did not override it sent that:
+          # run 49649482239's log shows the browser UA 84 times and the programme's UA zero times. A wasted run costs a
+          # night; a ban is permanent. So the value comes from the programme's own terms, it is printed so the log
+          # shows what was actually sent, and an empty result stops the run rather than falling back to a default.
+          # scripts/pipeline_lib.sh attaches it to every wrapped tool, so a call site cannot forget it.
+          ua_auth="${BB_SCOPE_DATA:-}/authoritative_scope.yaml"
+          if [ ! -s "$ua_auth" ]; then
+            echo "::error::no authority at $ua_auth, so the programme's user agent cannot be resolved; refusing to run."
+            phase_statement "$RD" "scope_verify" "refused: no authority to resolve the programme user agent from"
+            exit 1
+          fi
+          ua=""
+          if ! ua="$(python3 scripts/scope_guard.py --user-agent "$target" --authority "$ua_auth" 2>/tmp/ua.err)"; then
+            echo "::error::no user agent resolved for $target: $(cat /tmp/ua.err)"
+            echo "::error::Refusing to run. Every request must carry the programme's user agent; record required_headers for this programme in the authority and re-provision before running."
+            phase_statement "$RD" "scope_verify" "refused: no programme user agent for $target ($(cat /tmp/ua.err))"
+            exit 1
+          fi
+          ua="$(printf '%s' "$ua" | xargs)"
+          if [ -z "$ua" ]; then
+            echo "::error::the resolved user agent is empty; refusing to run."
+            phase_statement "$RD" "scope_verify" "refused: empty programme user agent"
+            exit 1
+          fi
+          printf 'SCAN_USER_AGENT=%s\nUA_SENT=%s\n' "$ua" "$ua" >> "$GITHUB_ENV"
+          echo "UA_SENT: $ua"
+          write_phase_status "$RD" "user_agent" "ok" "ua=$ua source=$ua_auth"
+          python3 scripts/ua_coverage.py --workflow .github/workflows/zero-track-hunter.yml \
+            --report "$RD/meta/ua_coverage.json" || true
+
           if [[ "$target" == http://* || "$target" == https://* ]]; then
             echo "::error::Target must be a bare domain (e.g. example.com), not a URL: '$target'"
           phase_statement "$RD" "scope_verify" "Target must be a bare domain e.g. example.com"
@@ -1599,7 +1634,7 @@ jobs:
           prefixes = set()
           try:
               ip = socket.gethostbyname(target)
-              req = urllib.request.Request("https://api.bgpview.io/ip/" + ip, headers={"User-Agent": "Mozilla/5.0"})
+              req = urllib.request.Request("https://api.bgpview.io/ip/" + ip, headers={"User-Agent": "BugBountyCI/1.0 (+https://github.com/Tawffik/BugBountyCI)"})
               with urllib.request.urlopen(req, timeout=15) as resp:
                   data = json.loads(resp.read().decode("utf-8", "replace"))
               for item in (data.get("data") or {}).get("prefixes", []):
@@ -1648,7 +1683,7 @@ jobs:
           try:
               ip = socket.gethostbyname(target)
               req = urllib.request.Request(f"https://api.bgpview.io/ip/{ip}",
-                                            headers={"User-Agent": "Mozilla/5.0"})
+                                            headers={"User-Agent": "BugBountyCI/1.0 (+https://github.com/Tawffik/BugBountyCI)"})
               with urllib.request.urlopen(req, timeout=10) as resp:
                   data = json.loads(resp.read().decode("utf-8", "replace"))
               # BGPView's schema per public docs/examples: {"data": {"prefixes": [{"prefix": "x.x.x.x/y", ...}, ...]}}
@@ -2141,7 +2176,7 @@ jobs:
           except ImportError:
               pass
           rd = "results/" + os.environ.get("TIMESTAMP", "")
-          ua = os.environ.get("SCAN_USER_AGENT", "Mozilla/5.0")
+          ua = os.environ["SCAN_USER_AGENT"]  # no fallback: a request without the programme UA does not run
           bodies_dir = os.path.join(rd, "js", "bodies")
           os.makedirs(bodies_dir, exist_ok=True)
           urls = []
@@ -2239,7 +2274,7 @@ jobs:
           from urllib.parse import urljoin, urlparse
           rd = "results/" + os.environ.get("TIMESTAMP", "")
           target = os.environ.get("TARGET", "")
-          ua = os.environ.get("SCAN_USER_AGENT", "Mozilla/5.0")
+          ua = os.environ["SCAN_USER_AGENT"]  # no fallback: a request without the programme UA does not run
           cap = int(os.environ.get("JS_ROUND2_CAP", "80"))
 
           def in_scope(url):
@@ -2285,7 +2320,7 @@ jobs:
           except ImportError:
               pass
           rd = "results/" + os.environ.get("TIMESTAMP", "")
-          ua = os.environ.get("SCAN_USER_AGENT", "Mozilla/5.0")
+          ua = os.environ["SCAN_USER_AGENT"]  # no fallback: a request without the programme UA does not run
           bodies_dir = os.path.join(rd, "js", "bodies")
           os.makedirs(bodies_dir, exist_ok=True)
           urls = []
@@ -2595,10 +2630,12 @@ jobs:
           _sz_rc=0
           input_guard "$RD" early_scanners/subzy "$RD/subdomains/all_subs.txt" --output "$RD/targeted/subzy_takeover.txt" --unit subdomains || _sz_rc=$?
           if [ "$_sz_rc" -eq 0 ] && command -v subzy >/dev/null 2>&1; then
-            echo "🏚️ Subzy on all_subs (cycle = list complete)..."
-            subzy run --targets "$RD/subdomains/all_subs.txt" --hide_fails --concurrency 20 \
-              2>>"$RD/logs/subzy.log" | tee $RD/.tmp/subzy_raw.txt >/dev/null || true
-            grep -i "VULNERABLE" $RD/.tmp/subzy_raw.txt >> "$RD/targeted/subzy_takeover.txt" 2>/dev/null || true
+            # subzy has no user-agent option of its own (its --help lists none), and every request this estate makes
+            # must carry the programme's UA. So it is skipped and recorded as not configured, which is a different
+            # fact from a stage that ran and found nothing. The takeover instrument is scripts/build_takeover_leads.py,
+            # which needs the DNS record and a claimability proof that subzy could not supply either.
+            echo "ℹ️ Subzy skip — the tool cannot send the programme's user agent; recorded as not_configured"
+            write_phase_status "$RD" "early_scanners/subzy" "not_configured" "subzy has no user-agent option, and a request without the programme's UA does not go out"
           else
             echo "ℹ️ Subzy skip — no all_subs or binary"
           fi
@@ -4208,9 +4245,11 @@ jobs:
                       # there - confirmed as the actual cause of real 403
                       # "error code: 1010" (Cloudflare's own bot-block code)
                       # responses from both Cerebras and Groq in a real run,
-                      # with valid keys and valid model names. A normal
-                      # browser-looking UA avoids that default-signature block.
-                      req.add_header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36")
+                      # with valid keys and valid model names. A browser-looking UA used to be
+                      # sent here; a third-party gateway is not the target, and the programme's
+                      # UA identifies which programme we are working, so this call identifies
+                      # the estate instead.
+                      req.add_header("User-Agent", "BugBountyCI/1.0 (+https://github.com/Tawffik/BugBountyCI)")
                       with urllib.request.urlopen(req,timeout=timeout) as r: raw=r.read()
                       try:
                           return json.loads(raw)
@@ -4556,7 +4595,7 @@ jobs:
               ts.extend(oob_ts)
           _baseline_cache = {}
           _baseline_lock = threading.Lock()
-          REQ_HEADERS = {"User-Agent": os.environ.get("SCAN_USER_AGENT","Mozilla/5.0")}
+          REQ_HEADERS = {"User-Agent": os.environ["SCAN_USER_AGENT"]}  # no fallback: see s_programme_user_agent
           if os.environ.get("AUTH_COOKIE"): REQ_HEADERS["Cookie"] = os.environ["AUTH_COOKIE"]
           if os.environ.get("AUTH_HEADER") and ":" in os.environ["AUTH_HEADER"]:
               _hn, _hv = os.environ["AUTH_HEADER"].split(":", 1); REQ_HEADERS[_hn.strip()] = _hv.strip()
@@ -4646,7 +4685,7 @@ jobs:
                           ctrl_url=inject_param(url,param,ctrl_payload)
                           try:
                               tc0=time.time()
-                              creq=urllib.request.Request(ctrl_url,headers={"User-Agent":"Mozilla/5.0"})
+                              creq=urllib.request.Request(ctrl_url,headers={"User-Agent": "BugBountyCI/1.0 (+https://github.com/Tawffik/BugBountyCI)"})
                               urllib.request.urlopen(creq,timeout=15).read(1000)
                               ctrl_elapsed=time.time()-tc0
                           except Exception: ctrl_elapsed=elapsed
@@ -4898,7 +4937,7 @@ jobs:
                       for n in re.findall(r'/(\d+)',l): pts.append((l, f"/{n}", n))
                       for p,v in re.findall(r'[?&](\w+)=(\d+)',l): pts.append((l, f"{p}={v}", v))
           except: pass
-          REQ_HEADERS = {"User-Agent": os.environ.get("SCAN_USER_AGENT","Mozilla/5.0")}
+          REQ_HEADERS = {"User-Agent": os.environ["SCAN_USER_AGENT"]}  # no fallback: see s_programme_user_agent
           if os.environ.get("AUTH_COOKIE"): REQ_HEADERS["Cookie"] = os.environ["AUTH_COOKIE"]
           if os.environ.get("AUTH_HEADER") and ":" in os.environ["AUTH_HEADER"]:
               _hn, _hv = os.environ["AUTH_HEADER"].split(":", 1); REQ_HEADERS[_hn.strip()] = _hv.strip()
@@ -5142,9 +5181,11 @@ jobs:
                       # there - confirmed as the actual cause of real 403
                       # "error code: 1010" (Cloudflare's own bot-block code)
                       # responses from both Cerebras and Groq in a real run,
-                      # with valid keys and valid model names. A normal
-                      # browser-looking UA avoids that default-signature block.
-                      req.add_header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36")
+                      # with valid keys and valid model names. A browser-looking UA used to be
+                      # sent here; a third-party gateway is not the target, and the programme's
+                      # UA identifies which programme we are working, so this call identifies
+                      # the estate instead.
+                      req.add_header("User-Agent", "BugBountyCI/1.0 (+https://github.com/Tawffik/BugBountyCI)")
                       with urllib.request.urlopen(req,timeout=timeout) as r: raw=r.read()
                       try:
                           return json.loads(raw)
@@ -5329,9 +5370,11 @@ jobs:
                       # there - confirmed as the actual cause of real 403
                       # "error code: 1010" (Cloudflare's own bot-block code)
                       # responses from both Cerebras and Groq in a real run,
-                      # with valid keys and valid model names. A normal
-                      # browser-looking UA avoids that default-signature block.
-                      req.add_header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36")
+                      # with valid keys and valid model names. A browser-looking UA used to be
+                      # sent here; a third-party gateway is not the target, and the programme's
+                      # UA identifies which programme we are working, so this call identifies
+                      # the estate instead.
+                      req.add_header("User-Agent", "BugBountyCI/1.0 (+https://github.com/Tawffik/BugBountyCI)")
                       with urllib.request.urlopen(req,timeout=timeout) as r: raw=r.read()
                       try:
                           return json.loads(raw)

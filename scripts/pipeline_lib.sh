@@ -259,3 +259,66 @@ bb_timeout() {
   fi
   return "$rc"
 }
+
+# ---------------------------------------------------------------------------
+# The programme's user agent, on every request this estate makes.
+#
+# Until 2026-12-16 the workflow's own env carried a browser UA and the tools below
+# sent it - or their own default - to the target, while the programme's terms name a
+# literal UA (`required_headers` in scope/authoritative_scope.yaml). A run that goes
+# out without it breaks the programme's testing rules, and a ban is permanent, so
+# this is a policy matter and not a stealth setting.
+#
+# The run resolves the value once, at step s_programme_user_agent, from the
+# programme's own terms, prints it, and refuses to start without it. Every tool is
+# wrapped here - where every step already sources this file - so a call site cannot
+# forget it, and a request with no UA fails instead of leaving with a default.
+# A call site that passes its own User-Agent is left alone rather than given a
+# second header.
+ua_required() {
+  if [ -z "${SCAN_USER_AGENT:-}" ]; then
+    echo "REFUSED: SCAN_USER_AGENT is empty in this step, so no request may go out. The run resolves it from the programme's terms at s_programme_user_agent; a request without it breaks the programme's rules." >&2
+    return 1
+  fi
+}
+
+_ua_has_own() {
+  case " $* " in
+    *User-Agent*|*user-agent*|*-ua*) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+_ua_wrap_h() {
+  local tool="$1"; shift
+  ua_required || return 1
+  if _ua_has_own "$@"; then command "$tool" "$@"; else command "$tool" -H "User-Agent: ${SCAN_USER_AGENT}" "$@"; fi
+}
+
+_ua_wrap_flag() {
+  local tool="$1" flag="$2"; shift 2
+  ua_required || return 1
+  if _ua_has_own "$@"; then command "$tool" "$@"; else command "$tool" "$flag" "${SCAN_USER_AGENT}" "$@"; fi
+}
+
+httpx()    { _ua_wrap_h httpx "$@"; }
+katana()   { _ua_wrap_h katana "$@"; }
+ffuf()     { _ua_wrap_h ffuf "$@"; }
+crlfuzz()  { _ua_wrap_h crlfuzz "$@"; }
+nuclei()   { _ua_wrap_h nuclei "$@"; }
+gospider() { _ua_wrap_h gospider "$@"; }
+dalfox()   { _ua_wrap_flag dalfox --user-agent "$@"; }
+nikto()    { _ua_wrap_flag nikto -useragent "$@"; }
+wpscan()   { _ua_wrap_flag wpscan --user-agent "$@"; }
+
+# hakrawler takes its headers as one string, two semi-colons apart.
+hakrawler() {
+  ua_required || return 1
+  if _ua_has_own "$@"; then command hakrawler "$@"; else command hakrawler -h "User-Agent: ${SCAN_USER_AGENT}" "$@"; fi
+}
+
+# Not wrapped, and named in the run's UA table every time (scripts/ua_coverage.py):
+#   subzy     - no user-agent option in its own --help, so it is skipped rather than
+#               sent without the UA;
+#   arjun     - header support exists but its flag shape is unverified, and a wrong
+#               flag fails the stage rather than the request.

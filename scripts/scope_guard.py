@@ -164,8 +164,20 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--check", metavar="URL")
     ap.add_argument("--show", metavar="URL")
+    ap.add_argument("--user-agent", metavar="URL",
+                    help="print the User-Agent the programme's terms require for this host, or refuse (exit 1)")
     ap.add_argument("--authority", default=None)
     a = ap.parse_args()
+    if a.user_agent:
+        # The workflow resolves the one user agent it will send from here, before any request. A programme that
+        # records no User-Agent refuses rather than letting the run fall back to a browser string: a run without the
+        # programme's UA breaks its testing rules, and a ban is permanent.
+        try:
+            print(headers_for(a.user_agent, authority=a.authority)["User-Agent"])
+            return 0
+        except ScopeTermsError as e:
+            print(f"REFUSED {e}", file=sys.stderr)
+            return 1
     if not a.check and not a.show:
         ap.print_usage(sys.stderr)
         return 2
