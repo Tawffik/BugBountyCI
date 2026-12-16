@@ -1,0 +1,12 @@
+{
+  "schema": "bounty-targets.request-receipt.v1",
+  "url": "https://api.iciparisxl.be/occ/v2/",
+  "method": "GET",
+  "http_code": "404",
+  "duration_s": 0.318,
+  "body_sha256": "e3ebaa16dd9d9b9fc107c42183fb6cf9d22927e1af03dbbdfa0ccc38e4e4ac31",
+  "body_bytes": 9,
+  "sent_at": "2026-12-16T16:52:12+00:00",
+  "note": "the host identifies as SAP Commerce OCC from its own CORS headers (occ-personalization-id, x-anonymous-consents); /occ/v2/ is that stack's documented base-site enumeration route, not a guessed path",
+  "run_url": "https://github.com/Tawffik/BugBountyCI/actions/runs/49851610366"
+}
