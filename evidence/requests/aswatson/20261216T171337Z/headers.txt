@@ -1,0 +1,14 @@
+HTTP/2 403 
+server: AkamaiGHost
+mime-version: 1.0
+content-type: text/html
+content-length: 385
+expires: Wed, 16 Dec 2026 17:13:37 GMT
+date: Wed, 16 Dec 2026 17:13:37 GMT
+access-control-allow-origin: https://api.iciparisxl.be
+access-control-max-age: 7200
+access-control-expose-headers: x-anonymous-consents, occ-personalization-id, occ-personalization-time
+access-control-allow-methods: GET,POST,HEAD,PUT,PATCH,DELETE,OPTIONS
+access-control-allow-headers: content-type,occ-personalization-id,occ-personalization-time,x-anonymous-consents
+access-control-allow-credentials: true
+

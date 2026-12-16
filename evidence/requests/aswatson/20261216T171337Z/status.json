@@ -1,0 +1,12 @@
+{
+  "schema": "bounty-targets.request-receipt.v1",
+  "url": "https://api.iciparisxl.be/robots.txt",
+  "method": "GET",
+  "http_code": "403",
+  "duration_s": 0.299,
+  "body_sha256": "df17ae39361a75ad2f43034a5c7783555b2a551736bf5914c0a110d659466199",
+  "body_bytes": 385,
+  "sent_at": "2026-12-16T17:13:37+00:00",
+  "note": "looking for anything that names the OCC base site on a host that answers us; robots is the cheapest document a host publishes about itself",
+  "run_url": "https://github.com/Tawffik/BugBountyCI/actions/runs/49856270629"
+}
