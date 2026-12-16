@@ -1,0 +1,119 @@
+name: request - one HTTP request, with its receipt committed
+
+# Why this exists. Two gaps closed the estate's reach today, both measured: a programme that requires a User-Agent
+# string (doctolib: BugBounty/42 (YWH)) cannot be scanned by anything the estate owns, because web_fetch takes no
+# headers, a page-context fetch drops User-Agent as a forbidden header, and the cloud browser has no UA field; and no
+# transport at all returns response headers, so every class whose falsifier lives in a header (cache, and half of
+# authz) is unsendable. A GitHub runner can set any header and can show what came back.
+#
+# This is the transport, and it is one request at a time on purpose. Dispatch-only: it never runs on push, on a
+# schedule, or because another workflow called it, so nothing here fires by itself. Every response is committed,
+# including the boring ones - a 403 with three headers is a measurement, not a failure.
+#
+# No secret, no token and no credential is used by the request itself. The commit uses the workflow's own GITHUB_TOKEN
+# so the receipt lands in the repository the request came from.
+
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: "absolute URL to request"
+        required: true
+        type: string
+      method:
+        description: "HTTP method"
+        required: false
+        default: "GET"
+        type: string
+      headers:
+        description: "headers, one per line, 'Name: value'"
+        required: false
+        default: ""
+        type: string
+      label:
+        description: "evidence label (a programme slug, usually)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: request-${{ github.event.inputs.label }}
+  cancel-in-progress: false
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: "📥 Checkout the repository the receipt belongs to"
+        uses: actions/checkout@v4
+
+      - name: "📨 Send the request and keep everything it returned"
+        env:
+          URL: ${{ github.event.inputs.url }}
+          METHOD: ${{ github.event.inputs.method }}
+          HEADERS: ${{ github.event.inputs.headers }}
+          LABEL: ${{ github.event.inputs.label }}
+        run: |
+          set -euo pipefail
+          stamp=$(date -u +%Y%m%dT%H%M%SZ)
+          dir="evidence/requests/${LABEL}/${stamp}"
+          mkdir -p "$dir"
+
+          # Headers go in as an array, never through eval: the input is data, not a command.
+          args=()
+          while IFS= read -r line; do
+            [ -z "${line// }" ] && continue
+            args+=(-H "$line")
+          done <<< "$HEADERS"
+
+          {
+            echo "curl -sS -D headers.txt -o body.bin -w '%{http_code}' -X ${METHOD}"
+            printf '  %q\n' "${args[@]}"
+            printf '  %q\n' "$URL"
+          } > "$dir/command.txt"
+
+          start=$(date +%s.%N)
+          code=$(curl -sS --max-time 60 -D "$dir/headers.txt" -o "$dir/body.bin" -w '%{http_code}' \
+                   -X "$METHOD" "${args[@]}" "$URL") || code="${code:-curl-error}"
+          end=$(date +%s.%N)
+
+          sha=$(sha256sum "$dir/body.bin" | cut -d' ' -f1)
+          bytes=$(wc -c < "$dir/body.bin")
+          python3 - "$dir" "$code" "$start" "$end" "$sha" "$bytes" "$URL" "$METHOD" <<'PY'
+          import json, sys, datetime
+          d, code, start, end, sha, size, url, method = sys.argv[1:9]
+          doc = {
+              "schema": "bounty-targets.request-receipt.v1",
+              "url": url,
+              "method": method,
+              "http_code": code,
+              "duration_s": round(float(end) - float(start), 3),
+              "body_sha256": sha,
+              "body_bytes": int(size),
+              "sent_at": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
+              "run_url": "%s/%s/actions/runs/%s" % (
+                  __import__("os").environ.get("GITHUB_SERVER_URL", ""),
+                  __import__("os").environ.get("GITHUB_REPOSITORY", ""),
+                  __import__("os").environ.get("GITHUB_RUN_ID", "")),
+          }
+          open(d + "/status.json", "w").write(json.dumps(doc, indent=2) + "\n")
+          print("http_code=%s duration=%ss bytes=%s sha256=%s" % (code, doc["duration_s"], size, sha))
+          PY
+
+      - name: "💾 Commit the receipt"
+        run: |
+          set -euo pipefail
+          git config user.name "request-runner"
+          git config user.email "request-runner@users.noreply.github.com"
+          git add evidence/requests
+          if git diff --cached --quiet; then
+            echo "::error::no receipt was produced, which is a failure of this action rather than a result"
+            exit 1
+          fi
+          git commit -q -m "request: ${LABEL:-request} $(date -u +%Y%m%dT%H%M%SZ) - one request and its receipt
+
+Agent-written: true"
+          git push
