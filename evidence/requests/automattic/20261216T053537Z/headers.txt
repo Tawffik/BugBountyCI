@@ -1,0 +1,19 @@
+HTTP/2 200 
+server: nginx
+date: Wed, 16 Dec 2026 05:35:37 GMT
+content-type: text/html; charset=UTF-8
+strict-transport-security: max-age=31536000
+vary: Accept-Encoding
+last-modified: Wed, 16 Dec 2026 03:01:54 GMT
+cache-control: max-age=222, must-revalidate
+x-nananana: Batcache-Hit
+x-hacker: Want root?  Visit join.a8c.com/hacker and mention this header.
+host-header: WordPress.com
+link: <https://public-api.wordpress.com/wp-json/?rest_route=/sites/akismet455732288.wordpress.com>; rel="https://api.w.org/"
+link: <https://wp.me/Pe9aAK-Io>; rel=shortlink
+x-frame-options: SAMEORIGIN
+vary: accept, content-type, cookie
+x-ac: 17.mdw _dca STALE
+alt-svc: clear
+server-timing: a8c-cdn, dc;desc=mdw, cache;desc=STALE;dur=3.0
+

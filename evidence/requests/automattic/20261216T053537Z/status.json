@@ -1,0 +1,12 @@
+{
+  "schema": "bounty-targets.request-receipt.v1",
+  "url": "https://akismet.com/",
+  "method": "GET",
+  "http_code": "200",
+  "duration_s": 0.104,
+  "body_sha256": "f0db7cb61f03c3b2346549b5d3ca4883b9c37f7952616c9e3afdff70cd1ffeda",
+  "body_bytes": 228193,
+  "sent_at": "2026-12-16T05:35:37+00:00",
+  "note": "apex path on a named host",
+  "run_url": "https://github.com/Tawffik/BugBountyCI/actions/runs/49727670217"
+}
