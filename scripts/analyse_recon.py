@@ -59,8 +59,19 @@ def lines_of(path):
         return fh.read().splitlines()
 
 
+TAG = re.compile(r"^\[([A-Z0-9_ -]{2,20})\]\s*")
+
+
 def row(rows, **kw):
+    # An asset field is for an asset. A source that decorates its line with a tag - "[BACKUP] https://..." - used to
+    # put the tag in `asset`, and a request built from that field was malformed the first time it was sent. The tag
+    # moves to `what` and `tags`; `asset` stays something a request can be built from.
     cls = kw.get("kind", "live_host")
+    m = TAG.match(str(kw.get("asset") or ""))
+    if m:
+        kw["tags"] = [m.group(1)]
+        kw["asset"] = str(kw["asset"])[m.end():].strip()
+        kw["what"] = "[%s] %s" % (m.group(1), kw.get("what") or "")
     cls_name, instrument = CLASS.get(cls, CLASS["live_host"])
     kw.setdefault("class", cls_name)
     kw.setdefault("instrument", instrument)
