@@ -104,3 +104,55 @@ def test_a_deliberate_revert_is_flagged_and_can_say_so(tmp_path):
     commit(repo, "revert: the block above broke the file")
     code, out = run_check(repo, "HEAD")
     assert code == 1, out
+
+
+# --- the names rule -------------------------------------------------------
+# The block rule fires on a shape and is sometimes innocent (a deliberate revert, a lane
+# rewriting a file it is iterating on). The names rule fires on the loss itself: a top-level
+# name that disappears with nothing in the commit message to say it should have.
+
+MODULE = '''\
+"""probe."""
+
+
+def kept():
+    return 1
+
+
+def removed_later():
+    return 2
+
+
+CONSTANT = 3
+'''
+
+
+def test_a_name_removed_with_nothing_said_is_flagged(tmp_path):
+    repo = make_repo(tmp_path)
+    write(repo, "m.py", MODULE)
+    commit(repo, "base")
+    write(repo, "m.py", MODULE.replace('def removed_later():\n    return 2\n\n\n', ''))
+    commit(repo, "tidy a few things")
+    code, out = run_check(repo, "HEAD")
+    assert code == 1, out
+    assert "removed_later" in out and "does not name it" in out, out
+
+
+def test_the_same_removal_named_in_the_message_passes(tmp_path):
+    repo = make_repo(tmp_path)
+    write(repo, "m.py", MODULE)
+    commit(repo, "base")
+    write(repo, "m.py", MODULE.replace('def removed_later():\n    return 2\n\n\n', ''))
+    commit(repo, "drop removed_later, it was never called")
+    code, out = run_check(repo, "HEAD")
+    assert code == 0, out
+
+
+def test_a_rename_named_in_the_message_passes(tmp_path):
+    repo = make_repo(tmp_path)
+    write(repo, "m.py", MODULE)
+    commit(repo, "base")
+    write(repo, "m.py", MODULE.replace("removed_later", "renamed_later"))
+    commit(repo, "rename removed_later to renamed_later")
+    code, out = run_check(repo, "HEAD")
+    assert code == 0, out
