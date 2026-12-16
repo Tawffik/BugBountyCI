@@ -119,26 +119,40 @@ def case_assemble_drift(tmp: Path) -> Case:
 def case_stage_io(tmp: Path) -> Case:
     c = Case(
         id="stage_io.declared-outputs",
-        check="python3 scripts/stage_io.py check --contract docs/STAGE_IO_CONTRACT.json "
-              "--results-dir <tree> --strict-handoffs",
+        check="python3 scripts/stage_io.py check --contract docs/STAGE_IO_CONTRACT.json --results-dir <tree>",
         guards="a stage that declared an output and left nothing on disk",
-        mutation="an empty results tree: every declared output removed at once",
+        mutation="delete one declared output from a tree that otherwise satisfies the contract",
+        run="python3 scripts/stage_io.py check --contract docs/STAGE_IO_CONTRACT.json --results-dir <tree>",
     )
-    c.run = c.check
-    results = tmp / "empty-results"
-    results.mkdir(exist_ok=True)
-    # control: the same contract, strict, against a tree where nothing was declared
-    # to be missing cannot be built cheaply, so the control is the non-strict run,
-    # which is the shipped default and must be green on the same empty tree.
-    code_c, out_c = run([sys.executable, "scripts/stage_io.py", "check",
-                         "--contract", "docs/STAGE_IO_CONTRACT.json",
-                         "--results-dir", str(results)], tmp)
-    c.control = f"non-strict default on the same empty tree: exit {code_c}; {tail(out_c, 1)}"
-    code, out = run([sys.executable, "scripts/stage_io.py", "check",
-                     "--contract", "docs/STAGE_IO_CONTRACT.json",
-                     "--results-dir", str(results), "--strict-handoffs"], tmp)
-    c.detail = tail(out, 2)
-    c.verdict = "PROVED" if code != 0 and code_c == 0 else "NOT-PROVED"
+    # A control of "an empty tree" would no longer mean anything: the gate is fatal by
+    # default now (234 failures on an empty tree), so it fails for every reason at once.
+    # The control is a tree built from the contract itself, and the mutation removes exactly
+    # one declared output from it. The failure count has to go UP and name that file.
+    contract = json.loads((tmp / "docs/STAGE_IO_CONTRACT.json").read_text(encoding="utf-8"))
+    root = tmp / "synthetic"
+    root.mkdir(exist_ok=True)
+    written = []
+    for st in contract.get("stages", []):
+        for o in st.get("outputs", []):
+            path = o.get("path") if isinstance(o, dict) else o
+            if not path:
+                continue
+            f = root / path
+            f.parent.mkdir(parents=True, exist_ok=True)
+            expect = o.get("expect") if isinstance(o, dict) else "present"
+            f.write_text("x\n" if expect == "nonempty" else "", encoding="utf-8")
+            written.append(path)
+    code0, out0 = run([sys.executable, "scripts/stage_io.py", "check", "--contract",
+                       "docs/STAGE_IO_CONTRACT.json", "--results-dir", str(root)], tmp)
+    f0 = out0.count("::error::stage_io:")
+    c.control = f"a tree built from the contract: exit {code0}, {f0} failure(s)"
+    victim = written[-1]
+    (root / victim).unlink()
+    code, out = run([sys.executable, "scripts/stage_io.py", "check", "--contract",
+                     "docs/STAGE_IO_CONTRACT.json", "--results-dir", str(root)], tmp)
+    f1 = out.count("::error::stage_io:")
+    c.detail = f"{victim} removed: exit {code}, {f1} failure(s), names the file: {victim in out}"
+    c.verdict = "PROVED" if code != 0 and f1 > f0 and victim in out else "NOT-PROVED"
     return c
 
 
