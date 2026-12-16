@@ -21,9 +21,9 @@ output when a loop reads it on every run. Every row below is a candidate: open t
 writer and the reader before calling it a defect. The one class that is not a
 candidate is a `[HAND]` output, which was checked against the artifact by hand.
 
-- **Dead outputs: 149** — a stage writes a file no later stage reads. The quiet
+- **Dead outputs: 152** — a stage writes a file no later stage reads. The quiet
   defect: nothing fails, the file looks like work, and no finding can come from it.
-- **Phantom inputs: 70** — a stage reads a file no stage writes and the file
+- **Phantom inputs: 71** — a stage reads a file no stage writes and the file
   was absent at the end of the run. The stage either invented its input or failed silently.
 - **Order violations: 4** — a stage reads a file a later stage writes.
 - **Writer unresolved: 0** — read, present in the artifact, no producing
@@ -52,7 +52,6 @@ candidate is a `[HAND]` output, which was checked against the artifact by hand.
 | s_subdomain_takeover_check | `nuclei/takeover.jsonl` |
 | s_live_host_probing_fingerprinting | `live/live_direct.json` |
 | s_live_host_probing_fingerprinting | `live/unverified.txt` |
-| s_live_host_probing_fingerprinting | `live/verified.txt` |
 | s_live_host_probing_fingerprinting | `live/waf.txt` |
 | s_live_host_probing_fingerprinting | `meta/httpx_verbose_diag.txt` |
 | s_live_host_probing_fingerprinting | `meta/scan_health_warning.txt` |
@@ -176,6 +175,10 @@ candidate is a `[HAND]` output, which was checked against the artifact by hand.
 | s_historical_pivot_bounded_validation_hunt | `info_disclosure/historical_validation_summary.json` |
 | s_representation_differential_accept_html | `info_disclosure/representation_summary.json` |
 | s_pipeline_health_report | `meta/anchor_check.json` |
+| triage | `triage/LEADS.md` |
+| triage | `triage/findings.jsonl` |
+| triage | `triage/leads-refused.jsonl` |
+| triage | `triage/leads.jsonl` |
 | triage | `triage/triage.md` |
 | triage | `triage/triage_summary.json` |
 | s_manual_follow_up_commands_credential_sql | `manual_followup/commands.md` |
@@ -187,6 +190,7 @@ candidate is a `[HAND]` output, which was checked against the artifact by hand.
 
 | Stage | File |
 |---|---|
+| s_verify_target_is_in_authorized_scope | `meta/ua_coverage.json` |
 | s_absorb_tls_san_hosts_same_run | `subdomains/tls_sans.txt` |
 | s_url_collection | `meta/url_sources_health.json` |
 | s_url_collection | `urls/priority_high.txt` |
@@ -251,7 +255,7 @@ candidate is a `[HAND]` output, which was checked against the artifact by hand.
 | s_representation_differential_accept_html | `meta/relationships.jsonl` |
 | s_representation_differential_accept_html | `meta/vocabulary.json` |
 | s_representation_differential_accept_html | `smart-fuzzing/response_ranking.json` |
-| triage | `triage/leads.jsonl` |
+| s_pipeline_health_report | `recon/S2-live-*.tsv` |
 | s_integration_quality_check_q_bar | `dorking/summary.json` |
 | s_integration_quality_check_q_bar | `github_exposure/summary.json` |
 | s_integration_quality_check_q_bar | `live/services.jsonl` |
@@ -269,11 +273,12 @@ candidate is a `[HAND]` output, which was checked against the artifact by hand.
 
 ### Unconfirmed declarations - the work list
 
-Recorded 2026-12-15 from run `n/a`. Each line below is a file a stage says it uses that this run never produced. One of two things is true and only a run settles which: the stage is starved or skipped on this target and the next run that reaches it will confirm the declaration, or the extractor invented the path and the contract should lose it. The gate warns on these instead of failing, because a gate that fails on its own uncertainty gets switched off. `tests/test_stage_io.py` fails once this list is 30 days old, so it cannot become furniture.
+Recorded 2026-12-16 from run `n/a`. Each line below is a file a stage says it uses that this run never produced. One of two things is true and only a run settles which: the stage is starved or skipped on this target and the next run that reaches it will confirm the declaration, or the extractor invented the path and the contract should lose it. The gate warns on these instead of failing, because a gate that fails on its own uncertainty gets switched off. `tests/test_stage_io.py` fails once this list is 30 days old, so it cannot become furniture.
 
 | Stage | Says | File | Confirmed by |
 |---|---|---|---|
 | toolchain_check | declares | `meta/toolchain.json` | a run in which toolchain_check reaches it |
+| s_verify_target_is_in_authorized_scope | reads | `meta/ua_coverage.json` | a run in which s_verify_target_is_in_authorized_scope reaches it |
 | s_check_for_newer_tool_versions | declares | `meta/tool_versions.md` | a run in which s_check_for_newer_tool_versions reaches it |
 | s_create_results_directory | declares | `live/live.json` | a run in which s_create_results_directory reaches it |
 | s_create_results_directory | declares | `live/live.txt` | a run in which s_create_results_directory reaches it |
@@ -585,9 +590,13 @@ Recorded 2026-12-15 from run `n/a`. Each line below is a file a stage says it us
 | s_representation_differential_accept_html | reads | `smart-fuzzing/response_ranking.json` | a run in which s_representation_differential_accept_html reaches it |
 | s_pipeline_health_report | declares | `meta/anchor_check.json` | a run in which s_pipeline_health_report reaches it |
 | s_pipeline_health_report | declares | `meta/pipeline_health.md` | a run in which s_pipeline_health_report reaches it |
+| s_pipeline_health_report | reads | `recon/S2-live-*.tsv` | a run in which s_pipeline_health_report reaches it |
+| triage | declares | `triage/LEADS.md` | a run in which triage reaches it |
+| triage | declares | `triage/findings.jsonl` | a run in which triage reaches it |
+| triage | declares | `triage/leads-refused.jsonl` | a run in which triage reaches it |
+| triage | declares | `triage/leads.jsonl` | a run in which triage reaches it |
 | triage | declares | `triage/triage.md` | a run in which triage reaches it |
 | triage | declares | `triage/triage_summary.json` | a run in which triage reaches it |
-| triage | reads | `triage/leads.jsonl` | a run in which triage reaches it |
 | s_manual_follow_up_commands_credential_sql | declares | `manual_followup/commands.md` | a run in which s_manual_follow_up_commands_credential_sql reaches it |
 | s_professional_report_export | declares | `report/final_report.html` | a run in which s_professional_report_export reaches it |
 | s_integration_quality_check_q_bar | declares | `meta/integration_quality.json` | a run in which s_integration_quality_check_q_bar reaches it |
@@ -648,7 +657,8 @@ No declared IO.
 
 id `s_verify_target_is_in_authorized_scope` · phase `scope_verify`
 
-No declared IO.
+Reads:
+- `meta/ua_coverage.json` ← NOBODY WRITES IT
 
 ### 6. ✅ Environment Validation
 
@@ -833,7 +843,7 @@ Writes:
 - `live/live.txt` → s_quality_gate_live_surface (absent; expect present; not seen in run n/a)
 - `live/live_direct.json` → NOBODY READS IT (absent; expect present; not seen in run n/a)
 - `live/unverified.txt` → NOBODY READS IT (absent; expect present; not seen in run n/a)
-- `live/verified.txt` → NOBODY READS IT (absent; expect present; not seen in run n/a)
+- `live/verified.txt` → s_pipeline_health_report (absent; expect present; not seen in run n/a)
 - `live/waf.txt` → NOBODY READS IT (absent; expect present; not seen in run n/a)
 - `meta/httpx_verbose_diag.txt` → NOBODY READS IT (absent; expect present; not seen in run n/a)
 - `meta/live_probe_path.txt` → s_port_scanning (absent; expect present; not seen in run n/a)
@@ -1128,7 +1138,13 @@ Writes:
 - `targeted/subzy_takeover.txt` → NOBODY READS IT (absent; expect present; not seen in run n/a)
 - `targeted/wafw00f_findings.json` → NOBODY READS IT (absent; expect present; not seen in run n/a)
 
-### 36. 🔓 Information Disclosure Scan (Git, Backups, Configs)
+### 36. 🔓 Information Disclosure: out of scope when its switch is off
+
+id `s_information_disclosure_out_of_scope` · continue-on-error
+
+No declared IO.
+
+### 37. 🔓 Information Disclosure Scan (Git, Backups, Configs)
 
 id `s_information_disclosure_scan_git_backups` · continue-on-error
 
@@ -1179,7 +1195,7 @@ Writes:
 - [HAND] `info_disclosure/misconfig_content_hits.txt` → NOBODY READS IT (absent; expect present; hand: not seen in run n/a)
 - [HAND] `info_disclosure/soft_404.txt` → NOBODY READS IT (absent; expect present; hand: not seen in run n/a)
 
-### 37. 🗺️ Source Map Analysis
+### 38. 🗺️ Source Map Analysis
 
 id `s_source_map_analysis` · phase `source_maps` · continue-on-error
 
@@ -1203,7 +1219,7 @@ Writes:
 - `source_maps/found.txt` → NOBODY READS IT (absent; expect present; not seen in run n/a)
 - `source_maps/secrets.txt` → s_redact_secret_shaped_values_before_artif (absent; expect present; not seen in run n/a)
 
-### 38. 🤖 AI Infrastructure Reconnaissance (Strix Methodology)
+### 39. 🤖 AI Infrastructure Reconnaissance (Strix Methodology)
 
 id `s_ai_infrastructure_reconnaissance_strix_m` · phase `ai_infra` · continue-on-error
 
@@ -1230,7 +1246,7 @@ Writes:
 - `ai_infra/summary.md` → NOBODY READS IT (absent; expect present; not seen in run n/a)
 - `ai_infra/supply_chain.txt` → count_findings (absent; expect present; not seen in run n/a)
 
-### 39. 🕵️ Extended Recon (GitHub / VHosts / Cloud Storage)
+### 40. 🕵️ Extended Recon (GitHub / VHosts / Cloud Storage)
 
 id `s_extended_recon_github_vhosts_cloud_stora` · phase `extended_recon` · continue-on-error
 
@@ -1253,7 +1269,7 @@ Writes:
 - `meta/cloud_url_hints.json` → NOBODY READS IT (absent; expect present; not seen in run n/a)
 - `meta/github_recon_filter_summary.json` → NOBODY READS IT (absent; expect present; not seen in run n/a)
 
-### 40. 🌩️ Cloud Origin Discovery (CloudFail + CloakQuest3r)
+### 41. 🌩️ Cloud Origin Discovery (CloudFail + CloakQuest3r)
 
 id `s_cloud_origin_discovery_cloudfail_cloakqu` · phase `cloud_origin` · continue-on-error
 
@@ -1265,7 +1281,7 @@ Writes:
 - `cloud/cloakquest.txt` → count_findings (absent; expect present; not seen in run n/a)
 - `cloud/cloudfail.txt` → count_findings (absent; expect present; not seen in run n/a)
 
-### 41. 🎯 Direct-to-Origin IP Probe (signals only — not confirmed bypass)
+### 42. 🎯 Direct-to-Origin IP Probe (signals only — not confirmed bypass)
 
 id `s_direct_to_origin_ip_probe_signals_only_n` · phase `origin_probe` · continue-on-error
 
@@ -1277,7 +1293,7 @@ Writes:
 - `cloud/cloudfail.txt` → count_findings (absent; expect present; not seen in run n/a)
 - `waf_bypass/origin_bypass.txt` → NOBODY READS IT (absent; expect present; not seen in run n/a)
 
-### 42. 🎭 IP-Spoofing Header Bypass (optional/legacy — prefer Smart 403)
+### 43. 🎭 IP-Spoofing Header Bypass (optional/legacy — prefer Smart 403)
 
 id `s_ip_spoofing_header_bypass_optional_legac` · phase `ip_spoof` · continue-on-error
 
@@ -1291,7 +1307,7 @@ Writes:
 - `js/admin.txt` → s_api_discovery (absent; expect present; not seen in run n/a)
 - `waf_bypass/ip_spoof_bypass.txt` → NOBODY READS IT (absent; expect present; not seen in run n/a)
 
-### 43. 🔌 API Discovery
+### 44. 🔌 API Discovery
 
 id `s_api_discovery` · phase `api_discovery` · continue-on-error
 
@@ -1310,7 +1326,7 @@ Writes:
 - `js/swagger.txt` → NOBODY READS IT (absent; expect present; not seen in run n/a)
 - `js/swagger_paths.txt` → NOBODY READS IT (absent; expect present; not seen in run n/a)
 
-### 44. 🔎 Content Discovery Fuzzing
+### 45. 🔎 Content Discovery Fuzzing
 
 id `s_content_discovery_fuzzing` · phase `smart_fuzzing` · continue-on-error
 
@@ -1326,7 +1342,7 @@ Writes:
 - `fuzzing/discovered.txt` → count_findings (absent; expect present; not seen in run n/a)
 - `smart-fuzzing/fallback_status.json` → NOBODY READS IT (absent; expect present; not seen in run n/a)
 
-### 45. 🗺️ Parameter Intelligence
+### 46. 🗺️ Parameter Intelligence
 
 id `s_parameter_intelligence` · continue-on-error
 
@@ -1344,7 +1360,7 @@ Writes:
 - [HAND] `detection/parameter_intelligence.json` → s_late_fed_scanners_dalfox_corsy_crlfuzz_a (absent; expect present; hand: not seen in run n/a)
 - [HAND] `meta/parameters.jsonl` → NOBODY READS IT (absent; expect present; hand: not seen in run n/a)
 
-### 46. 🎯 Late fed scanners (Dalfox + Corsy + CRLFuzz + Arjun API) — after PI/API
+### 47. 🎯 Late fed scanners (Dalfox + Corsy + CRLFuzz + Arjun API) — after PI/API
 
 id `s_late_fed_scanners_dalfox_corsy_crlfuzz_a` · phase `late_scanners` · continue-on-error
 
@@ -1370,7 +1386,7 @@ Writes:
 - `targeted/crlfuzz_findings.txt` → NOBODY READS IT (absent; expect present; not seen in run n/a)
 - `targeted/dalfox_xss.txt` → NOBODY READS IT (absent; expect present; not seen in run n/a)
 
-### 47. 🔐 Priority host status → blocked_surface
+### 48. 🔐 Priority host status → blocked_surface
 
 id `s_priority_host_status_blocked_surface` · phase `blocked_surface` · continue-on-error
 
@@ -1386,13 +1402,13 @@ Writes:
 - [HAND] `live/blocked_surface.jsonl` → NOBODY READS IT (absent; expect present; hand: not seen in run n/a)
 - [HAND] `meta/scope_rejections.jsonl` → NOBODY READS IT (absent; expect present; hand: not seen in run n/a)
 
-### 48. 🔐 Access-Control Intelligence (V1)
+### 49. 🔐 Access-Control Intelligence (V1)
 
 id `s_access_control_intelligence_v1` · continue-on-error
 
 No declared IO.
 
-### 49. 🛡️ Smart 403 Bypass (bounded, after Access-Control)
+### 50. 🛡️ Smart 403 Bypass (bounded, after Access-Control)
 
 id `s_smart_403_bypass_bounded_after_access_co` · continue-on-error
 
@@ -1403,13 +1419,13 @@ Writes:
 - [HAND] `detection/smart_403_summary.json` → NOBODY READS IT (absent; expect present; hand: not seen in run n/a)
 - [HAND] `detection/smart_403_findings.jsonl` → s_historical_pivot_bounded_validation_hunt (absent; expect present; hand: not seen in run n/a)
 
-### 50. 🌐 Open Redirect Intelligence (V1)
+### 51. 🌐 Open Redirect Intelligence (V1)
 
 id `s_open_redirect_intelligence_v1` · continue-on-error
 
 No declared IO.
 
-### 51. 🧬 Mass Assignment & Body Authorization
+### 52. 🧬 Mass Assignment & Body Authorization
 
 id `s_mass_assignment` · phase `mass_assignment` · continue-on-error
 
@@ -1419,7 +1435,7 @@ Reads:
 Writes:
 - `detection/mass_assignment.json` → NOBODY READS IT (absent; expect present; not seen in run n/a)
 
-### 52. 🛡️ Security Analysis
+### 53. 🛡️ Security Analysis
 
 id `s_security_analysis` · phase `security_analysis` · continue-on-error
 
@@ -1434,7 +1450,7 @@ Writes:
 - `cors/vulnerable.txt` → count_findings (absent; expect present; not seen in run n/a)
 - `files/sensitive.txt` → count_findings (absent; expect present; not seen in run n/a)
 
-### 53. 🔌 CMS Fingerprint (WordPress)
+### 54. 🔌 CMS Fingerprint (WordPress)
 
 id `s_cms_fingerprint_wordpress` · phase `cms` · continue-on-error
 
@@ -1445,7 +1461,7 @@ Reads:
 Writes:
 - `files/cms_findings.txt` → NOBODY READS IT (absent; expect present; not seen in run n/a)
 
-### 54. 📸 Screenshots
+### 55. 📸 Screenshots
 
 id `s_screenshots` · phase `screenshots` · continue-on-error
 
@@ -1458,7 +1474,7 @@ Reads:
 Writes:
 - [HAND] `screenshots/index.csv` → NOBODY READS IT (absent; expect present; hand: not seen in run n/a)
 
-### 55. ☢️ Nuclei Vulnerability Scan
+### 56. ☢️ Nuclei Vulnerability Scan
 
 id `s_nuclei_vulnerability_scan` · continue-on-error
 
@@ -1466,7 +1482,7 @@ Writes:
 - `nuclei/findings.jsonl` → count_findings (absent; expect present; not seen in run n/a)
 - `nuclei/skipped.txt` → NOBODY READS IT (absent; expect present; not seen in run n/a)
 
-### 56. 🩹 Nikto Scan
+### 57. 🩹 Nikto Scan
 
 id `s_nikto_scan` · phase `nikto` · continue-on-error
 
@@ -1479,13 +1495,13 @@ Reads:
 Writes:
 - `nuclei/nikto_findings.txt` → NOBODY READS IT (absent; expect present; not seen in run n/a)
 
-### 57. 🔭 OOB Setup (Interactsh)
+### 58. 🔭 OOB Setup (Interactsh)
 
 id `s_oob_setup_interactsh` · phase `oob_setup` · continue-on-error
 
 No declared IO.
 
-### 58. 🧠 AI Agent Phase 1: Target Intelligence
+### 59. 🧠 AI Agent Phase 1: Target Intelligence
 
 id `s_ai_agent_phase_1_target_intelligence` · phase `ai_target_intel` · continue-on-error
 
@@ -1493,7 +1509,7 @@ Writes:
 - `ai_agent/attack_plan.json` → s_ai_agent_phase_2_payload_injection (absent; expect present; not seen in run n/a)
 - `meta/ai_provider_used.txt` → NOBODY READS IT (absent; expect present; not seen in run n/a)
 
-### 59. ☢️ AI Agent Phase 2: Payload Injection
+### 60. ☢️ AI Agent Phase 2: Payload Injection
 
 id `s_ai_agent_phase_2_payload_injection` · phase `ai_injection` · continue-on-error
 
@@ -1511,7 +1527,7 @@ Writes:
 - `ai_agent/injection_findings.txt` → count_findings (absent; expect present; not seen in run n/a)
 - `meta/injection_test_summary.txt` → NOBODY READS IT (absent; expect present; not seen in run n/a)
 
-### 60. 🔍 AI Agent Phase 3: XXE Check
+### 61. 🔍 AI Agent Phase 3: XXE Check
 
 id `s_ai_agent_phase_3_xxe_check` · phase `ai_xxe` · continue-on-error
 
@@ -1523,7 +1539,7 @@ Reads:
 Writes:
 - `ai_agent/xxe_findings.txt` → count_findings (absent; expect present; not seen in run n/a)
 
-### 61. 🕷️ AI Agent Phase 4: GraphQL Attacks
+### 62. 🕷️ AI Agent Phase 4: GraphQL Attacks
 
 id `s_ai_agent_phase_4_graphql_attacks` · phase `ai_graphql` · continue-on-error
 
@@ -1533,7 +1549,7 @@ Reads:
 Writes:
 - `ai_agent/graphql_findings.txt` → count_findings (absent; expect present; not seen in run n/a)
 
-### 62. 🔄 AI Agent Phase 5: IDOR Testing
+### 63. 🔄 AI Agent Phase 5: IDOR Testing
 
 id `s_ai_agent_phase_5_idor_testing` · phase `ai_idor` · continue-on-error
 
@@ -1543,13 +1559,13 @@ Reads:
 Writes:
 - `ai_agent/idor_findings.txt` → count_findings (absent; expect present; not seen in run n/a)
 
-### 63. 🎯 SSRF Intelligence (V1)
+### 64. 🎯 SSRF Intelligence (V1)
 
 id `s_ssrf_intelligence_v1` · phase `ssrf` · continue-on-error
 
 No declared IO.
 
-### 64. 📊 Metrics Baseline
+### 65. 📊 Metrics Baseline
 
 id `s_metrics_baseline` · continue-on-error
 
@@ -1561,7 +1577,7 @@ Reads:
 Writes:
 - [HAND] `detection/metrics.json` → NOBODY READS IT (absent; expect present; hand: not seen in run n/a)
 
-### 65. 🔭 OOB Check (Interactsh)
+### 66. 🔭 OOB Check (Interactsh)
 
 id `s_oob_check_interactsh` · phase `oob_check` · continue-on-error
 
@@ -1571,14 +1587,14 @@ Reads:
 Writes:
 - `ai_agent/oob_findings.txt` → s_historical_pivot_bounded_validation_hunt (absent; expect present; not seen in run n/a)
 
-### 66. 🧬 AI Agent Phase 6: Chain Analysis
+### 67. 🧬 AI Agent Phase 6: Chain Analysis
 
 id `s_ai_agent_phase_6_chain_analysis` · phase `ai_chain` · continue-on-error
 
 Writes:
 - `ai_agent/chained_analysis.json` → NOBODY READS IT (absent; expect present; not seen in run n/a)
 
-### 67. 📋 AI Final Security Report
+### 68. 📋 AI Final Security Report
 
 id `s_ai_final_security_report` · phase `ai_report_statement` · continue-on-error
 
@@ -1589,7 +1605,7 @@ Reads:
 Writes:
 - `ai/security_report.md` → NOBODY READS IT (absent; expect present; not seen in run n/a)
 
-### 68. 🔢 Count Total Findings
+### 69. 🔢 Count Total Findings
 
 id `count_findings` · phase `count_findings` · continue-on-error
 
@@ -1613,7 +1629,7 @@ Reads:
 - `live/vhosts.txt` ← s_extended_recon_github_vhosts_cloud_stora
 - `nuclei/findings.jsonl` ← s_create_results_directory
 
-### 69. 🆚 Diff Against Previous Scan
+### 70. 🆚 Diff Against Previous Scan
 
 id `s_diff_against_previous_scan` · continue-on-error
 
@@ -1640,7 +1656,7 @@ Writes:
 - `diff/new_nuclei.txt` → NOBODY READS IT (absent; expect present; not seen in run n/a)
 - `meta/previous_run_counts.json` → s_pipeline_health_report (absent; expect present; not seen in run n/a)
 
-### 70. 💾 Save Current Scan Snapshot
+### 71. 💾 Save Current Scan Snapshot
 
 id `s_save_current_scan_snapshot` · phase `snapshot` · continue-on-error
 
@@ -1658,13 +1674,13 @@ Writes:
 - `subdomains/asn_ips.txt` → NOBODY READS IT (absent; expect present; not seen in run n/a)
 - `urls/all.txt` → s_historical_404_url_pivot_offline_correla (absent; expect present; not seen in run n/a)
 
-### 71. 💾 Save Snapshot Cache
+### 72. 💾 Save Snapshot Cache
 
 id `s_save_snapshot_cache` · continue-on-error
 
 No declared IO.
 
-### 72. 📜 Historical 404/URL Pivot (offline correlation)
+### 73. 📜 Historical 404/URL Pivot (offline correlation)
 
 id `s_historical_404_url_pivot_offline_correla` · continue-on-error
 
@@ -1675,7 +1691,7 @@ Reads:
 Writes:
 - `info_disclosure/historical_pivot_summary.json` → NOBODY READS IT (absent; expect present; not seen in run n/a)
 
-### 73. 🔗 Historical Pivot Bounded Validation → Hunter
+### 74. 🔗 Historical Pivot Bounded Validation → Hunter
 
 id `s_historical_pivot_bounded_validation_hunt` · continue-on-error
 
@@ -1701,7 +1717,7 @@ Reads:
 Writes:
 - `info_disclosure/historical_validation_summary.json` → NOBODY READS IT (absent; expect present; not seen in run n/a)
 
-### 74. 🔀 Representation Differential (Accept html vs json)
+### 75. 🔀 Representation Differential (Accept html vs json)
 
 id `s_representation_differential_accept_html` · continue-on-error
 
@@ -1727,33 +1743,38 @@ Reads:
 Writes:
 - `info_disclosure/representation_summary.json` → NOBODY READS IT (absent; expect present; not seen in run n/a)
 
-### 75. 🏥 Pipeline Health Report
+### 76. 🏥 Pipeline Health Report
 
 id `s_pipeline_health_report` · continue-on-error
 
 Reads:
 - `js_deep/gitleaks_findings.json` ← s_js_deep_extraction_linkfinder_mantra_car
 - `live/ports.txt` ← s_create_results_directory
+- `live/verified.txt` ← s_create_results_directory
 - `meta/previous_run_counts.json` ← s_diff_against_previous_scan
+- `recon/S2-live-*.tsv` ← NOBODY WRITES IT
 
 Writes:
 - `meta/anchor_check.json` → NOBODY READS IT (absent; expect present; not seen in run n/a)
 - `meta/pipeline_health.md` → s_phase_failure_gate (absent; expect present; not seen in run n/a)
 
-### 76. 📋 Triage & Prioritization
+### 77. 📋 Triage & Prioritization
 
 id `triage` · continue-on-error
 
 Reads:
-- `triage/findings.jsonl` ← s_create_results_directory
-- `triage/leads.jsonl` ← NOBODY WRITES IT
+- `triage/findings.jsonl` ← triage
 - `triage/triage_summary.json` ← triage
 
 Writes:
+- `triage/LEADS.md` → NOBODY READS IT (absent; expect present; not seen in run n/a)
+- `triage/findings.jsonl` → NOBODY READS IT (absent; expect present; not seen in run n/a)
+- `triage/leads-refused.jsonl` → NOBODY READS IT (absent; expect present; not seen in run n/a)
+- `triage/leads.jsonl` → NOBODY READS IT (absent; expect present; not seen in run n/a)
 - `triage/triage.md` → NOBODY READS IT (absent; expect present; not seen in run n/a)
 - `triage/triage_summary.json` → NOBODY READS IT (absent; expect present; not seen in run n/a)
 
-### 77. 🔑 Manual Follow-up Commands (credential/SQLi candidates)
+### 78. 🔑 Manual Follow-up Commands (credential/SQLi candidates)
 
 id `s_manual_follow_up_commands_credential_sql` · phase `manual_followup` · continue-on-error
 
@@ -1766,14 +1787,14 @@ Reads:
 Writes:
 - [HAND] `manual_followup/commands.md` → NOBODY READS IT (absent; expect present; hand: not seen in run n/a)
 
-### 78. 📄 Professional Report Export
+### 79. 📄 Professional Report Export
 
 id `s_professional_report_export` · continue-on-error
 
 Writes:
 - `report/final_report.html` → NOBODY READS IT (absent; expect present; not seen in run n/a)
 
-### 79. 📏 Integration quality check (Q-bar)
+### 80. 📏 Integration quality check (Q-bar)
 
 id `s_integration_quality_check_q_bar` · phase `qbar` · continue-on-error
 
@@ -1791,7 +1812,7 @@ Reads:
 Writes:
 - `meta/integration_quality.json` → NOBODY READS IT (absent; expect present; not seen in run n/a)
 
-### 80. 🔒 Redact secret-shaped values before artifact upload
+### 81. 🔒 Redact secret-shaped values before artifact upload
 
 id `s_redact_secret_shaped_values_before_artif` · phase `redact` · continue-on-error
 
@@ -1803,26 +1824,26 @@ Reads:
 - `js_deep/secretfinder_secrets.txt` ← s_js_deep_extraction_linkfinder_mantra_car
 - `source_maps/secrets.txt` ← s_source_map_analysis
 
-### 81. 🧹 Prune heavy paths before artifact upload
+### 82. 🧹 Prune heavy paths before artifact upload
 
 id `s_prune_heavy_paths_before_artifact_upload` · phase `prune` · continue-on-error
 
 No declared IO.
 
-### 82. 📦 Artifact preflight (quota guard)
+### 83. 📦 Artifact preflight (quota guard)
 
 id `artifact_preflight` · phase `artifact_preflight` · continue-on-error
 
 No declared IO.
 
-### 83. 🧬 Export Agent handoff
+### 84. 🧬 Export Agent handoff
 
 id `s_export_agent_handoff` · phase `export_handoff` · continue-on-error
 
 Writes:
 - [HAND] `run-summary.json` → NOBODY READS IT (absent; expect present; hand: not seen in run n/a)
 
-### 84. 📤 Upload Results Artifact
+### 85. 📤 Upload Results Artifact
 
 id `s_upload_results_artifact` · continue-on-error
 
@@ -1830,7 +1851,7 @@ id `s_upload_results_artifact` · continue-on-error
 
 No declared IO.
 
-### 85. 📣 Discord Notification
+### 86. 📣 Discord Notification
 
 id `s_discord_notification` · phase `discord` · continue-on-error
 
@@ -1850,7 +1871,7 @@ Reads:
 - `subdomains/all_subs.txt` ← s_create_results_directory
 - `waf_bypass/bypass_results.txt` ← s_create_results_directory
 
-### 86. 🚦 Phase Failure Gate
+### 87. 🚦 Phase Failure Gate
 
 id `s_phase_failure_gate`
 

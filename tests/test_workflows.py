@@ -127,6 +127,9 @@ def test_the_workflow_is_still_a_workflow():
     steps = data["jobs"]["full_scan"]["steps"]
     # 84 at the time this test was written; 85 when Vulnerable Components became a stage; 86 when the
     # recon stage (S2+S3) became one step instead of nine that each left a file behind; 87 when the scope
-    # records became a provisioning step of their own, before scope verification.
+    # records became a provisioning step of their own, before scope verification; 88 when the
+    # information-disclosure phase got a step of its own that writes not_applicable when
+    # ENABLE_GIT_EXPOSURE is off, so a skipped scan stops leaving an absent phase file that the
+    # gate could not tell apart from a stage that ran and died.
     # A change here is meant to be a decision someone makes in a diff, not a drift.
-    assert len(steps) == 87, "step count changed: %d, expected 87" % len(steps)
+    assert len(steps) == 88, "step count changed: %d, expected 88" % len(steps)

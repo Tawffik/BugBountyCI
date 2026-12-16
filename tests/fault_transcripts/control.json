@@ -93,6 +93,6 @@
   "workflow_sha256": "e7581aa0fd79f4d48674a88b07635510a37f2b14f6d7b1926bde121d734f748f",
   "workflow_pin": {
     "gate_step_sha256": "6e7d39eba44a1cd8855d0915bc1b249bb47ce47872bb85d832a5520740bf8db8",
-    "step_ids_sha256": "2a7e92aec3f3b48deaef4573dd98c6cc7c1593fc913d2ceec6e4e13a58cff1c9"
+    "step_ids_sha256": "639d3b78de37391476da2410a9d7acbe5b5ebb398a8c0920f9053b234ddc4ddd"
   }
 }
