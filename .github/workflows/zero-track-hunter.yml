@@ -6051,6 +6051,17 @@ jobs:
           PYEOF
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_require_file "$RD" report_export report/final_report.html "the report file was not written"
+          # A report that still reads like a template must not leave the run (2026-12-16). Run 49745194096 exported
+          # ai/security_report.md as its Professional Report with "Prepared by: [Your Name], Senior Bug-Bounty Hunter"
+          # on line 16 and five [UNVERIFIED] URLs, and the export step is continue-on-error so nothing went red. The
+          # guard's refusal is written where the Phase Failure Gate reads it, so the run cannot be green on a report
+          # that names nobody as its author.
+          if ! python3 scripts/report_guard.py "$RD/ai/security_report.md" --target "$TARGET"; then
+            printf '{"phase":"report_guard","status":"error","detail":"the report carries a placeholder identity or an unexplained [UNVERIFIED] marker","ts":"%s"}\n' \
+              "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$RD/meta/phases/report_guard.json" 2>/dev/null || true
+            echo "report_guard: the exported report still reads like a template (see the REFUSED lines above)" >> "$RD/logs/phase_failures.txt" 2>/dev/null || true
+            echo "::error::the report is a template: a placeholder author or an unexplained [UNVERIFIED] marker. It is still in the artifact, and this run cannot report success."
+          fi
 
       - name: "📏 Integration quality check (Q-bar)"
         id: s_integration_quality_check_q_bar
