@@ -369,12 +369,31 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description="Turn a recon directory into one ordered hunt queue.")
     ap.add_argument("--recon", required=True)
     ap.add_argument("--target", required=True)
+    ap.add_argument("--scope", help="programmes/<slug>/scope.json; rows whose host it does not name are marked OUT OF SCOPE")
     ap.add_argument("--out", required=True, help="output prefix; writes <out>.jsonl and <out>.md")
     a = ap.parse_args(argv)
     if not os.path.isdir(a.recon):
         print("analyse_recon: %s is not a directory" % a.recon, file=sys.stderr)
         return 1
     rows, notes = analyse(a.recon, a.target)
+    if a.scope:
+        # Exact scope membership, never a suffix test: `admin.cloudinary.com` ends with a named host and is not named.
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        from scope_match import in_scope
+        scope_doc = json.load(open(a.scope, encoding="utf-8"))
+        dropped = 0
+        for r in rows:
+            asset = str(r.get("asset") or "")
+            if not asset.startswith("http"):
+                continue
+            ok, why = in_scope(scope_doc, asset)
+            if not ok:
+                r["state"] = "OUT OF SCOPE"
+                r["score"] = 0
+                r["why"] = "the programme scope does not name this host: %s" % why
+                dropped += 1
+        if dropped:
+            notes.append("scope: %d row(s) point at hosts the programme does not name, carried OUT OF SCOPE" % dropped)
     if not rows:
         print("analyse_recon: the recon directory produced no rows at all, which is a failure of this stage rather "
               "than a target with nothing in it", file=sys.stderr)
