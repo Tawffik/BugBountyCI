@@ -1,0 +1,12 @@
+{
+  "schema": "bounty-targets.request-receipt.v1",
+  "url": "https://www.doctolib.fr/mss-msg-services/services/Annuaire/soap/v1/listEmails",
+  "method": "GET",
+  "http_code": "404",
+  "duration_s": 0.748,
+  "body_sha256": "17388a30486785f90d6e426090afc583332a316a60bb769633204d2549e1bf75",
+  "body_bytes": 7963,
+  "sent_at": "2026-12-16T18:59:01+00:00",
+  "note": "the same route on the host the 301 names: does the SOAP messaging endpoint exist and what does it answer an anonymous GET",
+  "run_url": "https://github.com/Tawffik/BugBountyCI/actions/runs/49878544394"
+}
