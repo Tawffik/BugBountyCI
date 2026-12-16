@@ -34,12 +34,18 @@ Two rules, and they answer different questions:
          from a Python file and the commit message does not name it. This is the rule that
          catches the actual loss rather than the shape: a rename passes because the message
          says so, and a silent removal fails whether or not the diff was a whole-file rewrite.
+  refs   a commit that removes the last reference to a file that still exists. This is the
+         non-Python version of the same loss: on 2026-12-16 a commit about arjun parameters
+         deleted the only call to `scripts/report_guard.py` from the hunter workflow, and the
+         script has sat there unused ever since. Measured over the forty commits before this
+         rule existed: one flag, and it was that one. Not noisy.
 
 Exit 1 when either rule fires.
 """
 from __future__ import annotations
 
 import argparse
+import os
 import re
 import subprocess
 import sys
@@ -49,6 +55,12 @@ def git(repo: str, *args: str) -> str:
     proc = subprocess.run(["git", "-C", repo, *args], capture_output=True, text=True)
     if proc.returncode != 0:
         raise RuntimeError(proc.stderr.strip() or f"git {' '.join(args)} failed")
+    return proc.stdout
+
+
+def git_ok(repo: str, *args: str) -> str:
+    """Like git(), but an empty answer (exit 1) is an answer, not a failure."""
+    proc = subprocess.run(["git", "-C", repo, *args], capture_output=True, text=True)
     return proc.stdout
 
 
@@ -183,6 +195,44 @@ def name_losses(repo: str, rev_range: str | None, commit: str | None) -> list[di
     return findings
 
 
+REF_PATTERN = re.compile(r"([A-Za-z0-9_./-]+\.(?:py|sh|ya?ml|json))")
+
+
+def orphaned_references(repo: str, rev_range: str | None, commit: str | None) -> list[dict]:
+    """A removed line named a file that still exists and nothing references any more."""
+    findings = []
+    head = git(repo, "rev-parse", "HEAD").strip()
+    for sha in commits(repo, rev_range, commit):
+        if not parent(repo, sha):
+            continue
+        diff = git(repo, "diff", "--unified=0", f"{sha}^", sha)
+        seen = set()
+        for line in diff.splitlines():
+            if not line.startswith("-") or line.startswith("---"):
+                continue
+            for match in REF_PATTERN.findall(line):
+                if match in seen:
+                    continue
+                seen.add(match)
+                base = os.path.basename(match)
+                if not base:
+                    continue
+                tracked = [t for t in git(repo, "ls-tree", "-r", "--name-only", head).splitlines()
+                           if os.path.basename(t) == base]
+                if not tracked:
+                    continue  # the file is gone too; that is a deletion, not an orphan
+                # A test that imports the file does not keep it alive in production: the
+                # question is whether anything that runs still calls it. `report_guard.py`
+                # is referenced by its own test and by nothing else, which is an orphan.
+                refs = git_ok(repo, "grep", "-l", "-F", base, head, "--",
+                           "*.py", "*.sh", "*.yml", "*.yaml", "*.json",
+                           ":(exclude)tests/*", ":(exclude)*_test.py", ":(exclude)test_*.py")
+                others = [r for r in refs.splitlines() if os.path.basename(r.split(":", 1)[-1]) != base]
+                if not others:
+                    findings.append({"commit": sha, "file": match, "base": base})
+    return findings
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -197,18 +247,23 @@ def main(argv: list[str] | None = None) -> int:
 
     findings = check(a.repo, a.range, a.commit, a.window, a.min_lines)
     losses = name_losses(a.repo, a.range, a.commit)
+    orphans = orphaned_references(a.repo, a.range, a.commit)
     for f in findings:
         print(f"::error::stale write (block): {f['commit'][:9]} drops a line {f['introduced_by'][:9]} "
               f"added {f['commits_since']} commit(s) earlier, in {f['file']}: {f['line']}")
     for f in losses:
         print(f"::error::stale write (names): {f['commit'][:9]} removes `{f['name']}` from "
               f"{f['file']} and the commit message does not name it")
-    if not findings and not losses:
-        print("stale_write_check: no block dropped and no top-level name lost without a word")
+    for f in orphans:
+        print(f"::error::stale write (refs): {f['commit'][:9]} removes the last reference to "
+              f"{f['file']}, which still exists")
+    if not findings and not losses and not orphans:
+        print("stale_write_check: no block dropped, no name lost unnamed, no file orphaned")
         return 0
     print(f"stale_write_check: {len(findings)} line(s) in {len({f['commit'] for f in findings})} "
           f"commit(s) drop recent work; {len(losses)} name(s) in "
-          f"{len({f['commit'] for f in losses})} commit(s) disappear unnamed")
+          f"{len({f['commit'] for f in losses})} commit(s) disappear unnamed; "
+          f"{len(orphans)} file(s) in {len({f['commit'] for f in orphans})} commit(s) orphaned")
     return 1
 
 
