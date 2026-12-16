@@ -113,7 +113,7 @@ jobs:
             echo "::error::no receipt was produced, which is a failure of this action rather than a result"
             exit 1
           fi
-          git commit -q -m "request: ${LABEL:-request} $(date -u +%Y%m%dT%H%M%SZ) - one request and its receipt
-
-Agent-written: true"
+          # One line, deliberately: a multi-line -m inside a YAML block scalar ends the scalar and GitHub's parser
+          # rejects the workflow - proved by the dispatch that came back 422 with "Unexpected value 'Agent-written'".
+          git commit -q -m "request: ${LABEL:-request} $(date -u +%Y%m%dT%H%M%SZ) - one request and its receipt (Agent-written: true)"
           git push
