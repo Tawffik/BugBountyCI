@@ -50,8 +50,10 @@ TRANSPORTS = {
                       "why": "the acquire surface takes a config label, a URL and a task description; there is no UA field"},
     # Being built by the bounty lane: a workflow_dispatch action that sends the request with curl from a GitHub runner,
     # which can set any header, and commits the response with its receipt. Capable today, not yet available.
-    "runner_curl": {"can_set_user_agent": True, "available": False,
-                    "why": "the runner action is being built; flip available to true when it lands and this row plans"},
+    # Landed 2026-12-16 as .github/workflows/request.yml: dispatch-only, sets any header, commits headers.txt, body.bin,
+    # the sha256 and status.json under evidence/requests/<label>/<utc-timestamp>/.
+    "runner_curl": {"can_set_user_agent": True, "available": True,
+                    "why": "request.yml on a GitHub runner; proved on doctolib row 1 at 2026-12-16T05:25:55Z"},
 }
 
 
