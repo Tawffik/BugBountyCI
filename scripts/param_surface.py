@@ -31,6 +31,43 @@ HOSTISH = re.compile(r"^[a-z0-9][a-z0-9.-]*\.[a-z]{2,}(?::\d+)?$", re.I)
 TAGGED = re.compile(r"^\[([a-z0-9_-]+)\]\s+(\S.*)$", re.I)
 
 
+def parse_jsonl(path):
+    """One dict per row of a `passive_params.jsonl`: {url, host, route, param, source_file}.
+
+    The upstream fix (2026-12-16) writes the parameter joined to the request it was found on, which is the field this
+    source was missing. The value is read from the row's own `url` query, because a row that names a parameter and not
+    its value still cannot decide whether the value is an address.
+    """
+    rows = []
+    with open(path, encoding="utf-8", errors="replace") as fh:
+        for number, raw in enumerate(fh, 1):
+            line = raw.strip()
+            if not line:
+                continue
+            try:
+                rec = json.loads(line)
+            except ValueError:
+                continue
+            url = str(rec.get("url") or "")
+            param = str(rec.get("param") or "")
+            if not param:
+                continue
+            value = None
+            if "?" in url:
+                for pair in url.split("?", 1)[1].split("&"):
+                    name, _, val = pair.partition("=")
+                    if name == param:
+                        value = val or None
+                        break
+            asset = str(rec.get("host") or "")
+            if not asset and url:
+                asset = url.split("://", 1)[-1].split("/")[0]
+            rows.append({"param": param, "asset": ("https://" + asset) if asset else None, "value": value,
+                         "source": str(rec.get("source_file") or "jsonl"), "line": number,
+                         "route": str(rec.get("route") or "")})
+    return rows
+
+
 def parse(path):
     """One dict per line: {param, asset, value, source, line}. asset and value are None when the line has neither."""
     rows = []
@@ -83,6 +120,21 @@ def row_for(rec, relpath):
 def selftest():
     import os, tempfile
     ok = True
+    jroot = tempfile.mkdtemp(prefix="param-joined-")
+    joined = os.path.join(jroot, "joined.jsonl")
+    open(joined, "w").write(
+        '{"url": "https://api.example/api/v2/basesites?fields=x&lang=en&curr=USD", "host": "api.example", '
+        '"route": "/api/v2/basesites", "param": "fields", "source_file": "urls/priority_params.txt"}\n'
+        '{"url": "https://api.example/api/v2/basesites?next=https://evil.example/", "host": "api.example", '
+        '"route": "/api/v2/basesites", "param": "next", "source_file": "urls/priority_params.txt"}\n')
+    jrows = [row_for(r, "joined.jsonl") for r in parse_jsonl(joined)]
+    jact = [r for r in jrows if r["state"] == "actionable"]
+    good = len(jrows) == 2 and len(jact) == 1 and jact[0]["kind"] == "fetch_parameter"
+    ok = ok and good
+    print("  %s  a joined row with a plain value opens nothing, the same row with an address opens ssrf: "
+          "rows=%d, actionable=%d" % ("PASS" if good else "FAIL", len(jrows), len(jact)))
+    os.remove(joined)
+    os.rmdir(jroot)
     cases = [
         ("a bare name cannot cite a host", "[passive] lang\n", 0, 1),
         ("a name and a plain value still cannot decide a sink", "https://h.example/x?q=1\n", 0, 1),
@@ -121,7 +173,8 @@ def main(argv=None):
         ap.error("--params is required unless --selftest")
     import os
     rel = os.path.basename(a.params)
-    rows = [row_for(r, rel) for r in parse(a.params)]
+    parsed = parse_jsonl(a.params) if a.params.endswith(".jsonl") else parse(a.params)
+    rows = [row_for(r, rel) for r in parsed]
     out = a.out or "-"
     stream = sys.stdout if out == "-" else open(out, "w", encoding="utf-8")
     for r in rows:
