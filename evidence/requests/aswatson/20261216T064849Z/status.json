@@ -1,0 +1,12 @@
+{
+  "schema": "bounty-targets.request-receipt.v1",
+  "url": "https://www.iciparisxl.be/",
+  "method": "GET",
+  "http_code": "403",
+  "duration_s": 0.29,
+  "body_sha256": "19783eb477d3094146b68f41d6f182894f17964612241a6d9daff49c10c149f2",
+  "body_bytes": 369,
+  "sent_at": "2026-12-16T06:48:49+00:00",
+  "note": "shop front HTML: which script bundles does it load, to read the API routes from the client",
+  "run_url": "https://github.com/Tawffik/BugBountyCI/actions/runs/49738102473"
+}
