@@ -30,9 +30,39 @@ Exit: 0 a plan was written, 1 refused (and the sentence says which of the four l
 import argparse
 import json
 import os
+import re
 import sys
 
 REQUIRED = ("id", "queue_class", "request", "falsifier", "source")
+
+# What each transport the estate has can actually do, measured rather than assumed: `_shared/UA-ATTRIBUTION.md`
+# section 6 in the record proves the first three by reading back what httpbin saw. A programme that requires a
+# User-Agent string is therefore unreachable until one of these says True, and the stage refuses rather than sending
+# something that is not the request the programme allowed.
+TRANSPORTS = {
+    "web_fetch": (False, "takes no headers"),
+    "page_context_fetch": (False, "User-Agent is a forbidden header name, dropped before the request leaves the browser"),
+    "cloud_browser": (False, "the acquire surface takes a config label, a URL and a task description; there is no UA field"),
+}
+
+
+def ua_requirement(programme_path):
+    """(string, citation) when the programme's own scope object requires a User-Agent string, else (None, None)."""
+    if not programme_path or not os.path.isfile(programme_path):
+        return None, None
+    try:
+        doc = json.load(open(programme_path, encoding="utf-8"))
+    except ValueError:
+        return None, None
+    allowed = (doc.get("techniques") or {}).get("allowed") or doc.get("allowed") or []
+    for entry in allowed:
+        text = " ".join(str(entry.get(k) or "") for k in ("technique", "quote", "note"))
+        if re.search(r"user.?agent", text, re.I):
+            m = re.search(r'"([^"]{4,60})"\s*string to the user-agent', text, re.I) or \
+                re.search(r'user.?agent[^.]{0,40}?"([^"]{4,60})"', text, re.I)
+            token = m.group(1) if m else "(a string the scope names)"
+            return token, "%s#allowed[%s]" % (programme_path, entry.get("id") or "?")
+    return None, None
 
 
 def load_queue(path):
@@ -107,6 +137,7 @@ def main(argv=None):
     ap.add_argument("--queue", required=True)
     ap.add_argument("--class-map", required=True)
     ap.add_argument("--rank", type=int, default=None, help="queue rank to plan; default the first actionable row")
+    ap.add_argument("--programme", help="the programme's scope object (scope.json); its user-agent rule is enforced")
     ap.add_argument("--out", required=True)
     a = ap.parse_args(argv)
     rows = load_queue(a.queue)
@@ -126,6 +157,17 @@ def main(argv=None):
               "without a class has no falsifier, and a request without a falsifier is a guess with packets."
               % (row.get("rank"), row.get("class")), file=sys.stderr)
         return 1
+    ua, ua_cite = ua_requirement(a.programme)
+    if ua:
+        capable = [name for name, (ok, _why) in TRANSPORTS.items() if ok]
+        if not capable:
+            print("hunt_plan: REFUSED - %s requires the User-Agent string %r (%s) and no transport this estate has can "
+                  "set it: %s. Sending without the string is not the request the programme allowed, so this row stays "
+                  "unsent rather than being sent non-compliantly (instrument gap: _shared/UA-ATTRIBUTION.md section 6)."
+                  % (os.path.basename(os.path.dirname(a.programme)) or a.programme, ua, ua_cite,
+                     "; ".join("%s: %s" % (n, w) for n, (o, w) in TRANSPORTS.items() if not o)),
+                  file=sys.stderr)
+            return 1
     p, refusal = plan(row, cls, mapdoc)
     if refusal:
         print("hunt_plan: REFUSED - " + refusal, file=sys.stderr)

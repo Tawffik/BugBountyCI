@@ -30,3 +30,17 @@ and the refusal, proved on the same queue:
   --rank 4 (the git repository, class "source exposure", not in the map)
   -> REFUSED: queue row 4 aims at class 'source exposure' and the class map has no entry for it.
      A request without a class has no falsifier, and a request without a falsifier is a guess with packets.
+
+The user-agent rule, enforced in the same place and the same shape as the row-4 refusal:
+  python3 scripts/hunt_plan.py --queue evidence/analysis-stage/doctolib-queue.jsonl \
+      --class-map method/class-map.json \
+      --programme programmes/doctolib/scope.json --out /tmp/plan_ua
+  -> REFUSED: doctolib requires the User-Agent string 'BugBounty/42 (YWH)'
+     (programmes/doctolib/scope.json#allowed[T-ALLOW-04]) and no transport this estate has can set it:
+     web_fetch takes no headers; page_context_fetch drops User-Agent as a forbidden header name;
+     cloud_browser's acquire surface has no UA field.
+     Sending without the string is not the request the programme allowed.
+     Instrument gap: _shared/UA-ATTRIBUTION.md section 6.
+
+and the branch that must still work: the same queue row against a programme whose scope object carries no user-agent
+rule plans normally, so the refusal is about this programme's rule and not about the stage being unable to plan.
