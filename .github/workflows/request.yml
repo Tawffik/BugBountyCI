@@ -110,10 +110,21 @@ jobs:
           git config user.email "request-runner@users.noreply.github.com"
           git add evidence/requests
           if git diff --cached --quiet; then
-            echo "::error::no receipt was produced, which is a failure of this action rather than a result"
+            # Two different failures used to share this message: a request that produced no receipt, and a push that
+            # was rejected because another dispatch committed first. The second one happened on the first parallel
+            # dispatch and the message blamed the request. They are now named separately.
+            echo "::error::no receipt was produced by the request step, so there is nothing to commit - this is a failure of the action, not a result"
             exit 1
           fi
           # One line, deliberately: a multi-line -m inside a YAML block scalar ends the scalar and GitHub's parser
           # rejects the workflow - proved by the dispatch that came back 422 with "Unexpected value 'Agent-written'".
           git commit -q -m "request: ${LABEL:-request} $(date -u +%Y%m%dT%H%M%SZ) - one request and its receipt (Agent-written: true)"
-          git push
+          # Two dispatches can finish at the same moment; the receipt is the point, so rebase and retry rather than
+          # lose a measurement to a race. Proved necessary by the cloudinary dispatch, which measured a 404 and then
+          # failed to commit it because doctolib's control landed first.
+          for attempt in 1 2 3; do
+            git pull --rebase -q origin main && git push && break
+            echo "push attempt $attempt rejected; retrying"
+            sleep 3
+          done
+          git status --short | head -3
