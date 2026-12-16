@@ -538,7 +538,14 @@ jobs:
           # program "" beside a pinned scope hash, so it could say what its scope was and not on what authority.
           auth_scope="${BB_SCOPE_DATA:-}/published_scope.yaml"
           [ -s "$auth_scope" ] || auth_scope="scope.txt"
-          python3 scripts/authorization_basis.py --scope-file "$auth_scope" --program "${{ inputs.programme }}" --authorized
+          # The sentence this prints is the run's authorisation basis, and the handoff carries it in the file rather
+          # than leaving it in the log (2026-12-16: run 49734662723's handoff named a target it had never contacted).
+          if ! basis="$(python3 scripts/authorization_basis.py --scope-file "$auth_scope" --program "${{ inputs.programme }}" --authorized)"; then
+            echo "$basis"
+            exit 1
+          fi
+          echo "$basis"
+          printf 'SCOPE_BASIS=%s\n' "$basis" >> "$GITHUB_ENV"
           target="$(echo "${TARGET_INPUT}" | xargs)"
           target="${target%/}"
           # --- lab mode: an explicit fixture path for a local, known-vulnerable target -----------
@@ -5541,7 +5548,7 @@ jobs:
           phase_require_statement "$RD" "ai_report_statement" "the step ended without stating its result"
       - name: "🔢 Count Total Findings"
         id: count_findings
-        if: always()
+        if: always() && steps.s_verify_target_is_in_authorized_scope.outcome == 'success'  # a refused scope produces no artifact a lane can read as work done
         continue-on-error: true
         run: |
           RD="results/${{ env.TIMESTAMP }}"
@@ -5825,7 +5832,7 @@ jobs:
         run: bash scripts/pipeline_health_report.sh
       - name: "📋 Triage & Prioritization"
         id: triage
-        if: always()
+        if: always() && steps.s_verify_target_is_in_authorized_scope.outcome == 'success'  # a refused scope produces no artifact a lane can read as work done
         continue-on-error: true
         timeout-minutes: 10
         run: |
@@ -5945,7 +5952,7 @@ jobs:
           phase_require_file "$RD" "manual_followup" "manual_followup/commands.md" "step ended without writing manual_followup/commands.md"
       - name: "📄 Professional Report Export"
         id: s_professional_report_export
-        if: always()
+        if: always() && steps.s_verify_target_is_in_authorized_scope.outcome == 'success'  # a refused scope produces no artifact a lane can read as work done
         continue-on-error: true
         timeout-minutes: 10
         run: |
@@ -6129,7 +6136,7 @@ jobs:
         id: s_export_agent_handoff
         # Shared lifecycle contract (Agentic-Bug-Hunter schemas/lifecycle.schema.json).
         # Artifact only; never committed and never auto-confirmed.
-        if: always()
+        if: always() && steps.s_verify_target_is_in_authorized_scope.outcome == 'success'  # a refused scope produces no artifact a lane can read as work done
         continue-on-error: true
         timeout-minutes: 5
         env:
@@ -6139,7 +6146,7 @@ jobs:
           mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" "export_handoff"
-          python3 scripts/export_agent_handoff.py             --results "results/${TIMESTAMP}"             --target "${TARGET}"             --out "agent-handoff/${TARGET}"             --scope-file scope.txt             --program "${{ inputs.programme }}"             --authorized             --run-url "$RUN_URL"             || echo "⚠️ handoff export skipped/failed"
+          python3 scripts/export_agent_handoff.py             --results "results/${TIMESTAMP}"             --target "${TARGET}"             --out "agent-handoff/${TARGET}"             --scope-file scope.txt             --program "${{ inputs.programme }}"             --authorized             --scope-verdict ok --scope-reason "${SCOPE_BASIS:-}"             --run-url "$RUN_URL"             || echo "⚠️ handoff export skipped/failed"
           # One row per run, counts only. The artifact carries the detail and expires in five days;
           # this row is what survives it. No host, no URL, no lead title, no evidence body.
           if [ -d "agent-handoff/${TARGET}" ]; then
@@ -6158,7 +6165,7 @@ jobs:
           phase_require_statement "$RD" "export_handoff" "the step ended without stating its result"
       - name: "📤 Upload Results Artifact"
         id: s_upload_results_artifact
-        if: always() && steps.artifact_preflight.outputs.skip != 'true'
+        if: always() && steps.s_verify_target_is_in_authorized_scope.outcome == 'success'  # a refused scope produces no artifact a lane can read as work done
         continue-on-error: true
         uses: actions/upload-artifact@v7
         with:

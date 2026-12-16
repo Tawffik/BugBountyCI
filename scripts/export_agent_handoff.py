@@ -388,6 +388,28 @@ def validate(handoff: dict, scope_file: Path | None = None) -> None:
         raise ValueError("; ".join(f"{c}: {d}" for c, d in problems))
 
 
+def scope_verdict_block(verdict: str, reason: str, program: str, target: str) -> dict:
+    """What this run was authorised by, as a file a consumer can read.
+
+    Added 2026-12-16 after run 49734662723: the scope step refused, every recon stage was skipped, and the export
+    steps still wrote a report, a triage and a handoff naming the target - `assets=0 leads=0 refused=0` - so the next
+    lane to open `agent-handoff/<target>` read a handoff rather than a refusal. The job log said BROKEN; the artifact
+    said nothing. This file is the artifact saying it.
+    """
+    v = (verdict or "unknown").strip().lower()
+    return {
+        "verdict": v,
+        "reason": (reason or "").strip(),
+        "programme": (program or "").strip(),
+        "target": (target or "").strip(),
+        "authorised": v == "ok",
+        "written_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "note": ("This run may not be read as work done: the scope step did not pass, so no request was made."
+                 if v != "ok" else
+                 "The scope step passed; this file records what the run was authorised by."),
+    }
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--results", required=True, help="results/<TIMESTAMP> directory")
@@ -399,6 +421,10 @@ def main() -> int:
     parser.add_argument("--tech", default="", help="comma-separated vendor:product pairs")
     parser.add_argument("--run-url", default="")
     parser.add_argument("--authorized", action="store_true", help="scope file is the program's written scope (sets authorization=AUTHORIZED)")
+    parser.add_argument("--scope-verdict", default="unknown", choices=["ok", "refused", "unknown"],
+                        help="what the scope step found. Anything but ok refuses to write a handoff: a run that was "
+                             "refused must not leave an artifact a lane can mistake for work done.")
+    parser.add_argument("--scope-reason", default="", help="the sentence the scope step printed, kept verbatim")
     args = parser.parse_args()
 
     results = Path(args.results)
@@ -420,6 +446,21 @@ def main() -> int:
     triage = handoff["run_meta"]["x"].get("lead_stage") or {}
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
+    # The verdict goes down before anything else, and a refused scope stops the handoff here rather than shipping one
+    # with zero assets under the target's name.
+    verdict = scope_verdict_block(args.scope_verdict, args.scope_reason, args.program, args.target)
+    (out / "scope-verdict.json").write_text(json.dumps(verdict, indent=2) + "\n", encoding="utf-8")
+    if not verdict["authorised"]:
+        (out / "REFUSED.md").write_text(
+            "# No handoff: this run was not authorised\n\n"
+            f"Target: `{args.target}`\n\nVerdict: **{verdict['verdict']}**\n\n"
+            f"Reason: {verdict['reason'] or '(the scope step did not pass and printed no sentence)'}\n\n"
+            "Nothing in this directory is work done on the target. The pipeline refused before any request, and a "
+            "handoff here would be read by the next lane as a result.\n",
+            encoding="utf-8")
+        print(f"handoff refused: scope verdict is {verdict['verdict']} - wrote scope-verdict.json and REFUSED.md, "
+              f"no handoff, no assets, no leads")
+        return 1
     (out / "handoff.json").write_text(json.dumps(handoff, indent=2) + "\n", encoding="utf-8")
     (out / "target_profile.json").write_text(json.dumps(handoff["target_profile"], indent=2) + "\n", encoding="utf-8")
     (out / "run_meta.json").write_text(json.dumps(handoff["run_meta"], indent=2) + "\n", encoding="utf-8")
