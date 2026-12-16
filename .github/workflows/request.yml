@@ -39,6 +39,16 @@ on:
         required: false
         default: ""
         type: string
+      body:
+        description: "raw request body, sent as --data-binary (optional; empty means none)"
+        required: false
+        default: ""
+        type: string
+      content_type:
+        description: "Content-Type for the body, e.g. text/xml (optional)"
+        required: false
+        default: ""
+        type: string
 
 permissions:
   contents: write
@@ -62,6 +72,8 @@ jobs:
           HEADERS: ${{ github.event.inputs.headers }}
           LABEL: ${{ github.event.inputs.label }}
           NOTE: ${{ github.event.inputs.note }}
+          BODY: ${{ github.event.inputs.body }}
+          CTYPE: ${{ github.event.inputs.content_type }}
         run: |
           set -euo pipefail
           stamp=$(date -u +%Y%m%dT%H%M%SZ)
@@ -74,6 +86,14 @@ jobs:
             [ -z "${line// }" ] && continue
             args+=(-H "$line")
           done <<< "$HEADERS"
+          # A body is data too: written to a file and passed as --data-binary @file, so no
+          # quoting or escaping can turn it into a command, and a payload with newlines,
+          # quotes or angle brackets survives verbatim.
+          if [ -n "${BODY:-}" ]; then
+            printf '%s' "$BODY" > "$dir/body.request.txt"
+            args+=(--data-binary "@$dir/body.request.txt")
+            if [ -n "${CTYPE:-}" ]; then args+=(-H "Content-Type: $CTYPE"); fi
+          fi
 
           {
             echo "curl -sS -D headers.txt -o body.bin -w '%{http_code}' -X ${METHOD}"
