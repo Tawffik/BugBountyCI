@@ -1,0 +1,12 @@
+{
+  "schema": "bounty-targets.request-receipt.v1",
+  "url": "https://api.cloudinary.com/v1_1/amenitiz",
+  "method": "GET",
+  "http_code": "404",
+  "duration_s": 0.394,
+  "body_sha256": "9511a4b19e336983ecbe8f677f27a84aca10349a67014255235d339e1f97c0af",
+  "body_bytes": 147225,
+  "sent_at": "2026-12-16T05:28:37+00:00",
+  "note": "disclosure: cloud name amenitiz from triage/exposure_queue.json#items[0]; does an unauthenticated GET on the cloud name disclose account state or a distinguishable 401 vs 404",
+  "run_url": "https://github.com/Tawffik/BugBountyCI/actions/runs/49726711306"
+}
