@@ -1,4 +1,4 @@
-# Harness defects, 2026-12-15: twelve instruments that were switched off
+# Harness defects, 2026-12-15: thirteen instruments that were switched off
 
 Written the night they were found, because the failure that has cost this project most is knowledge living in a
 chat instead of the repository. Every item below is a defect in the harness's own measurement path, not in a
@@ -235,6 +235,21 @@ became one of the run's two `Takeover Fingerprint` leads, at high severity, besi
 
 **Fix.** `scripts/build_takeover_leads.py` requires the bracketed `[ VULNERABLE ] - host [ service ]` form and drops a
 line with no host at all. The file may stay noisy; the count may not.
+
+## 13. A control went red for the wrong reason and stayed red
+
+**Symptom.** The lab positive control asserts that the health artefact still splits `not_configured` by cause, by
+grepping the workflow for `not_configured by cause: tooling`. Commit 923fcb7 moved that line into
+`scripts/pipeline_health_report.sh`, because a step over 21,000 characters is not a workflow. The assertion kept reading
+the file it had moved out of, so the control has been failing on every push since: runs 49681594142 and 49682257074 both
+died on "the health artefact no longer names the cause of a not_configured phase" while the line sat in the script.
+
+**Why it matters more than a red test.** A control that fails for a reason unrelated to what it checks teaches everyone
+to ignore its red, and this project's whole problem tonight has been failures that were invisible or misread.
+
+**Fix.** The assertion names the script. `tests/test_controls_grep_something_real.py` resolves every static
+`grep -q '<literal>' <path>` in every workflow and requires the literal to be in the file it names, with a planted case
+of exactly this defect.
 
 ## What the funnel looked like while the defects were being removed
 

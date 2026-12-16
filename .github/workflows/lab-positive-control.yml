@@ -76,7 +76,10 @@ jobs:
           # Configuration gap: the IDOR step must still exist and say when it had no provider.
           grep -q 'AI Agent Phase 5: IDOR Testing' .github/workflows/zero-track-hunter.yml \
             || { echo "::error::the IDOR step is gone; the BOLA miss is now a missing build, not a configuration gap"; exit 1; }
-          # And the health artefact must still split not_configured by cause.
-          grep -q 'not_configured by cause: tooling' .github/workflows/zero-track-hunter.yml \
+          # And the health artefact must still split not_configured by cause. It lives in the report script, not the
+          # workflow: commit 923fcb7 moved it out because a step over 21,000 characters is not a workflow. This
+          # assertion kept reading the file it had moved out of, so this control has been red since then and its red
+          # stopped meaning anything - which is worse than no control at all.
+          grep -q 'not_configured by cause: tooling' scripts/pipeline_health_report.sh \
             || { echo "::error::the health artefact no longer names the cause of a not_configured phase"; exit 1; }
           echo "misses by cause: tooling (Dalfox) and configuration (IDOR provider key) both still expressed"
