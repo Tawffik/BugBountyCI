@@ -1,0 +1,164 @@
+name: Scheduled hunt - pick the top board row and dispatch the hunter
+
+# Why this exists. `zero-track-hunter.yml` had exactly one trigger, `workflow_dispatch`, so nothing ran unless a
+# person or a lane clicked. The radar board had one consumer - `scripts/screen-round.py`, which writes a shortlist
+# nobody reads. Between them the estate had a page that ranks targets and no path from the page to a run.
+#
+# This workflow is that path and it is the only place that chooses a target on its own. It reads the board, takes
+# the first row a person could submit against today, checks it against the scope authority the hunter itself uses,
+# refuses to stack a second run behind one that is still going, and dispatches the hunter with that target.
+#
+# A scheduled run that finds nothing eligible does not go green and quiet: it fails with the reason, because a
+# schedule that fires and does nothing looks exactly like automation and is worse than no schedule at all.
+
+on:
+  schedule:
+    # 03:17 UTC - 05:17 in Cairo, ahead of the working day, and not on the hour where every other cron lands.
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Pick a target and print it, dispatch nothing"
+        required: false
+        default: "true"
+        type: choice
+        options: ["true", "false"]
+
+concurrency:
+  group: scheduled-hunt
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: write
+
+jobs:
+  pick-and-dispatch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: "📥 Checkout the estate record (the board lives there)"
+        uses: actions/checkout@v4
+        with:
+          repository: Tawffik/bounty-targets
+          token: ${{ secrets.HARNESS_TOKEN }}
+          path: estate
+
+      - name: "🗺️ Pick the first row a person could submit against today"
+        id: pick
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, os, re, sys
+          board_md = open("estate/radar/BOARD.md", encoding="utf-8").read()
+          board = json.load(open("estate/radar/board.json", encoding="utf-8"))
+
+          # The ranked table is the page a person reads; its second column is "can he submit today".
+          ranked = []
+          for line in board_md.splitlines():
+              cells = [c.strip() for c in line.strip().strip("|").split("|")]
+              if len(cells) >= 4 and re.fullmatch(r"\d+", cells[0]):
+                  ranked.append({"rank": int(cells[0]), "can_submit": cells[1], "programme": cells[2]})
+
+          by_programme = {r.get("programme"): r for r in board.get("rows") or []}
+          chosen, why = None, []
+          for row in ranked:
+              if row["can_submit"].lower() != "yes":
+                  why.append("#%d %s: %s" % (row["rank"], row["programme"], row["can_submit"]))
+                  continue
+              meta = by_programme.get(row["programme"])
+              if not meta:
+                  why.append("#%d %s: not in board.json" % (row["rank"], row["programme"]))
+                  continue
+              if not (meta.get("hosts") or 0):
+                  why.append("#%d %s: no in-scope hosts named" % (row["rank"], row["programme"]))
+                  continue
+              chosen = meta
+              break
+
+          if not chosen:
+              print("no row on the board is open for submission today. The ranked table says:", file=sys.stderr)
+              for line in why[:20]:
+                  print("  " + line, file=sys.stderr)
+              print("This schedule does nothing until a row is eligible, and that is a fact about the board, "
+                    "not a green run.", file=sys.stderr)
+              sys.exit(1)
+
+          slug = chosen.get("slug")
+          print("chose #%d %s (%s) - %s hosts, band: %s" % (
+              next(r["rank"] for r in ranked if r["programme"] == chosen.get("programme")),
+              chosen.get("programme"), slug, chosen.get("hosts"), chosen.get("band_class")))
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
+              fh.write("slug=%s\n" % slug)
+              fh.write("programme=%s\n" % chosen.get("programme"))
+          PY
+
+      - name: "🔒 Check the chosen programme against the scope authority"
+        env:
+          SCOPE_AUTHORITY_B64: ${{ secrets.BB_SCOPE_AUTHORITY_B64 || '' }}
+        run: |
+          set -euo pipefail
+          if [ -z "${SCOPE_AUTHORITY_B64}" ]; then
+            echo "::error::scope authority NOT MEASURED: BB_SCOPE_AUTHORITY_B64 is not set, so the chosen target was not checked. This is a failure, not a pass."
+            exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/scope-data"
+          printf '%s' "$SCOPE_AUTHORITY_B64" | base64 -d > "$RUNNER_TEMP/scope-data/authoritative_scope.yaml"
+          python3 - "$RUNNER_TEMP/scope-data/authoritative_scope.yaml" "${{ steps.pick.outputs.slug }}" <<'PY'
+          import sys, yaml
+          path, slug = sys.argv[1], sys.argv[2]
+          doc = yaml.safe_load(open(path, encoding="utf-8")) or {}
+          progs = doc.get("programs") or []
+          entry = None
+          for e in progs:
+              if e.get("id") == slug or slug in (e.get("records") or []):
+                  entry = e
+                  break
+          if not entry:
+              print("::error::%s is not in the scope authority, so nothing may be sent to it" % slug)
+              sys.exit(1)
+          if not entry.get("approved") or not entry.get("live"):
+              print("::error::%s resolves to authority entry %r which is status=%r approved=%r live=%r - "
+                    "the board says a person could submit today and the authority does not, and the authority "
+                    "wins" % (slug, entry.get("id"), entry.get("status"), entry.get("approved"), entry.get("live")))
+              sys.exit(1)
+          hosts = entry.get("in_scope") or []
+          if not hosts:
+              print("::error::%s has no in-scope pattern recorded - an empty list is not permission" % slug)
+              sys.exit(1)
+          print("scope: %s resolves to authority entry %r, %d in-scope pattern(s)" % (slug, entry.get("id"), len(hosts)))
+          PY
+
+      - name: "🚦 Refuse to stack a run behind one that is still going"
+        id: inflight
+        env:
+          GH_TOKEN: ${{ secrets.HARNESS_TOKEN }}
+        run: |
+          set -euo pipefail
+          running=$(gh run list --repo "${{ github.repository }}" --workflow zero-track-hunter.yml \
+                      --status in_progress --json databaseId --jq 'length')
+          queued=$(gh run list --repo "${{ github.repository }}" --workflow zero-track-hunter.yml \
+                      --status queued --json databaseId --jq 'length')
+          echo "hunter runs in progress: $running, queued: $queued"
+          if [ "$running" -gt 0 ] || [ "$queued" -gt 0 ]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "a hunter run is already in flight, so this schedule does not add a second one"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: "🎯 Dispatch the hunter with the chosen target"
+        if: ${{ steps.inflight.outputs.skip == 'false' }}
+        env:
+          GH_TOKEN: ${{ secrets.HARNESS_TOKEN }}
+          DRY_RUN: ${{ github.event.inputs.dry_run || 'false' }}
+        run: |
+          set -euo pipefail
+          echo "target: ${{ steps.pick.outputs.slug }} (${{ steps.pick.outputs.programme }})"
+          if [ "${DRY_RUN}" = "true" ]; then
+            echo "dry run: nothing dispatched"
+            exit 0
+          fi
+          gh workflow run zero-track-hunter.yml --repo "${{ github.repository }}" \
+             -f target="${{ steps.pick.outputs.slug }}" -f hunting_mode=normal
+          echo "dispatched; the run id is on the Actions page for zero-track-hunter.yml"
