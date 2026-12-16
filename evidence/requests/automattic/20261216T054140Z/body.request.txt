@@ -1,0 +1,1 @@
+<?xml version="1.0"?><methodCall><methodName>pingback.ping</methodName><params><param><value><string>https://[REDACTED-BY-REQUEST-ACTION]/pingback-source-2</string></value></param><param><value><string>https://wordpress.com/blog/2026/11/20/build-small-business-website/</string></value></param></params></methodCall>

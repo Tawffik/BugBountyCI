@@ -1,0 +1,12 @@
+{
+  "schema": "bounty-targets.request-receipt.v1",
+  "url": "https://wordpress.com/xmlrpc.php",
+  "method": "POST",
+  "http_code": "200",
+  "duration_s": 0.56,
+  "body_sha256": "fff201b42f772cd40dcbd0f11327e52ff00cf1c746b27fddf492f31bb534e525",
+  "body_bytes": 370,
+  "sent_at": "2026-12-16T05:41:41+00:00",
+  "note": "pingback discriminator: a second Automattic publication post. If the fault is byte-identical to 20261216T054042Z, the empty-string fault is the host's generic answer and the row closes as given-nothing",
+  "run_url": "https://github.com/Tawffik/BugBountyCI/actions/runs/49728506529"
+}

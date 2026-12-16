@@ -1,0 +1,6 @@
+curl -sS -D headers.txt -o body.bin -w '%{http_code}' -X POST
+  --data-binary
+  @evidence/requests/automattic/20261216T054140Z/body.request.txt
+  -H
+  Content-Type:\ text/xml
+  https://wordpress.com/xmlrpc.php
