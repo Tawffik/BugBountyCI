@@ -66,6 +66,10 @@ DOC_SUFFIXES = (".graphql", ".gql")
 
 TAGGED = re.compile(r"(?:\b|\.)(gql|graphql)\s*`((?:[^`\\]|\\.)*)`", re.S)
 OP_START = re.compile(r"\b(query|mutation|subscription)\s+([A-Za-z_][A-Za-z0-9_]*)?", re.S)
+# A fragment is a document too. Measured on the apollographql/spotify-showcase client source
+# (2026-12-16): 89 gql literals, of which 44 were fragments and 45 were operations. An extractor
+# that only counted operations read 24 of 89 and called the rest nothing.
+FRAGMENT = re.compile(r"\bfragment\s+([A-Za-z_][A-Za-z0-9_]*)\s+on\s+[A-Za-z_][A-Za-z0-9_]*", re.S)
 VAR_DEF = re.compile(r"\$\{?([A-Za-z_][A-Za-z0-9_]*)\}?\s*:\s*(\[[^\]]*\]|[A-Za-z_][A-Za-z0-9_!\[\]]*)")
 # Persisted queries: the hash and the name are found separately and then paired by proximity,
 # because the two keys sit inside a JSON object whose other keys (variables, extensions) carry
@@ -86,7 +90,12 @@ FIELD = re.compile(r"[A-Za-z_][A-Za-z0-9_]*\s*[{(]")
 # semicolons, assignment, arrows, `var`, and dotted property access. The dvga prose rows this
 # catches are the ones the first two rounds let through ("query to finish import time start =
 # time.time() ...", "query as string first using `graphql.print(query)`").
-JUNK = re.compile(r"[`;=]|//|=>|\bvar\b|\bfunction\b|\breturn\b|\.\w")
+# `=` is deliberately not junk: a variable default ("$limit: Int = 10") is real GraphQL, and
+# rejecting it cost 21 of the 45 operations in the spotify-showcase source.
+# A fragment spread is "...Name" - three dots and a word - and a dotted property access is one dot
+# and a word. The first rule did not tell them apart and rejected 17 of the 26 queries in the
+# spotify-showcase source, every one of them because it spread a fragment.
+JUNK = re.compile(r"[`;]|//|=>|\bvar\b|\bfunction\b|\breturn\b|(?<!\.)\.(?!\.)\w")
 
 
 def looks_like_document(doc: str) -> bool:
@@ -169,6 +178,10 @@ def _row(document: str, name: str | None, kind: str | None, source: str, line: i
          recovery: str = "document", query_hash: str | None = None) -> dict:
     document = document.strip()
     head = OP_START.search(document) if document else None
+    frag = FRAGMENT.search(document) if document else None
+    if frag and not kind:
+        kind = "fragment"
+        name = name or frag.group(1)
     if head:
         kind = kind or head.group(1)
         name = name or head.group(2)
@@ -198,13 +211,26 @@ def operations_in_text(text: str, source: str) -> list:
 
     for m in TAGGED.finditer(text):
         body = m.group(2)
-        if not OP_START.search(body) and not body.lstrip().startswith("{"):
+        if (not OP_START.search(body) and not FRAGMENT.search(body)
+                and not body.lstrip().startswith("{")):
             continue
         if not looks_like_document(body):
             continue
         start, end = m.start(2), m.end(2)
         taken.append((start, end))
         rows.append(_row(body, None, None, source, text.count("\n", 0, start) + 1))
+
+    for m in FRAGMENT.finditer(text):
+        start = m.start()
+        brace = text.find("{", m.end())
+        if brace == -1 or overlaps(start, brace):
+            continue
+        end = _braces(text, brace)
+        if end == -1 or overlaps(start, end):
+            continue
+        taken.append((start, end))
+        rows.append(_row(text[start:end], m.group(1), "fragment", source,
+                         text.count("\n", 0, start) + 1))
 
     for m in OP_START.finditer(text):
         start = m.start()
