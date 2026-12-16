@@ -1,0 +1,12 @@
+{
+  "schema": "bounty-targets.request-receipt.v1",
+  "url": "https://wordpress.com/xmlrpc.php",
+  "method": "POST",
+  "http_code": "200",
+  "duration_s": 0.155,
+  "body_sha256": "fae8094d3e9c365e6a0a03e0863faf8e33333429b9c7c2f05c85a8cb97e100e1",
+  "body_bytes": 5504,
+  "sent_at": "2026-12-16T05:38:20+00:00",
+  "note": "XML-RPC system.listMethods: is it enabled and what does it offer",
+  "run_url": "https://github.com/Tawffik/BugBountyCI/actions/runs/49728048832"
+}
