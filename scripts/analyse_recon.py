@@ -302,10 +302,11 @@ def analyse(root, target):
     md_desk = p("triage", "DISCLOSURE_DESK.md")
     if os.path.isfile(md_desk):
         for n, line in enumerate(lines_of(md_desk), 1):
-            m = re.search(r"(https?://\S+)\s*(?:#\S+)?\s*-\s*OUT OF SCOPE[:\s]*(.*)", line)
-            if m:
-                refused.setdefault(m.group(1), "OUT OF SCOPE in %s:%d (%s)" % (rel(root, md_desk), n,
-                                                                               (m.group(2) or "").strip()[:60]))
+            if "OUT OF SCOPE" in line.upper():
+                m = re.search(r"https?://[^\s`]+", line)
+                if m:
+                    tail = line.split("OUT OF SCOPE", 1)[-1].lstrip(": ").strip()[:70]
+                    refused.setdefault(m.group(0), "OUT OF SCOPE in %s:%d (%s)" % (rel(root, md_desk), n, tail))
     def refused_reason(asset):
         """The desk's refusal for a row, whether the row carries a URL or a `repo :: path` reference."""
         if asset in refused:
