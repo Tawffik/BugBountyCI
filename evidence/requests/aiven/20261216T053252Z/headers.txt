@@ -1,0 +1,16 @@
+HTTP/2 200 
+date: Wed, 16 Dec 2026 05:32:52 GMT
+content-type: text/html
+access-control-allow-origin: https://aiven.io
+cache-control: public, s-maxage=300, stale-while-revalidate=3600, max-age=0, stale-if-error=3600
+link: </.well-known/api-catalog>; rel="api-catalog", </docs/>; rel="service-doc"
+strict-transport-security: max-age=31536000; includeSubDomains
+content-security-policy: frame-ancestors https://sanity.avnsmarketingtest.net https://www.sanity.io
+cross-origin-embedder-policy: unsafe-none
+cross-origin-resource-policy: cross-origin
+permissions-policy: camera=(), microphone=()
+x-content-type-options: nosniff
+server: cloudflare
+cf-ray: a6ab4f5cabe73d49-PDX
+alt-svc: h3=":443"; ma=86400
+

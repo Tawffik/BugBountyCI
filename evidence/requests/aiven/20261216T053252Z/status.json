@@ -1,0 +1,12 @@
+{
+  "schema": "bounty-targets.request-receipt.v1",
+  "url": "https://aiven.io/",
+  "method": "GET",
+  "http_code": "200",
+  "duration_s": 0.211,
+  "body_sha256": "6ff097a20a7c80a027ed85e7b4420f8c4139034bd9ce1c5cf908693d364f3845",
+  "body_bytes": 311142,
+  "sent_at": "2026-12-16T05:32:52+00:00",
+  "note": "surface discovery: one page of the host, to count what it lets you vary (parameters, form fields, fetch targets, path identifiers)",
+  "run_url": "https://github.com/Tawffik/BugBountyCI/actions/runs/49727300257"
+}
