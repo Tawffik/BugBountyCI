@@ -1,0 +1,12 @@
+{
+  "schema": "bounty-targets.request-receipt.v1",
+  "url": "https://wordpress.com/wp-json/",
+  "method": "GET",
+  "http_code": "404",
+  "duration_s": 0.478,
+  "body_sha256": "66e3ce0f9c2406f68a28984449ee34f15bc793da0ceb46e35a26e42fca32d4a3",
+  "body_bytes": 299081,
+  "sent_at": "2026-12-16T05:28:50+00:00",
+  "note": "first anonymous read of the public REST index on the active target",
+  "run_url": "https://github.com/Tawffik/BugBountyCI/actions/runs/49726753982"
+}
