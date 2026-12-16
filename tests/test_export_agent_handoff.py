@@ -26,7 +26,7 @@ def test_export_handoff(tmp_path):
     proc = subprocess.run([sys.executable, str(SCRIPT), "--results", str(results),
                            "--target", "example.com", "--out", str(out),
                            "--scope-file", str(scope), "--platform", "bugcrowd",
-                           "--program", "example"], capture_output=True, text=True)
+                           "--program", "example", "--scope-verdict", "ok"], capture_output=True, text=True)
     assert proc.returncode == 0, proc.stderr
     handoff = json.loads((out / "handoff.json").read_text())
     assert handoff["schema_version"] == "1.1"

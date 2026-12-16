@@ -120,7 +120,8 @@ class T(unittest.TestCase):
     def test_cli_writes_all_files(self):
         out = Path(self.tmp.name) / "out"
         rc = subprocess.run([sys.executable, str(SCRIPTS / "export_agent_handoff.py"), "--results", str(self.r), "--target", "example.test",
-                             "--out", str(out), "--scope-file", str(self.scope), "--authorized"]).returncode
+                             "--out", str(out), "--scope-file", str(self.scope), "--authorized",
+                             "--scope-verdict", "ok"]).returncode
         self.assertEqual(rc, 0)
         for n in ("handoff.json", "target_profile.json", "assets.jsonl", "leads.jsonl", "evidence.json", "run_meta.json"):
             self.assertTrue((out / n).exists(), n)

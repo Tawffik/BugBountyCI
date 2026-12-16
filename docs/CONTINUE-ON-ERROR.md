@@ -7,9 +7,9 @@ A step with `continue-on-error: true` does not fail the job. It is visible only 
 writes to `logs/phase_failures.txt` (which `scripts/phase_gate.py` reads) or carries a
 written reason in its own run block (`# allowed-failure: <reason>`).
 
-- steps in the workflow: **87**
-- steps with `continue-on-error: true`: **78**
-- of those, visible: **9**
+- steps in the workflow: **88**
+- steps with `continue-on-error: true`: **79**
+- of those, visible: **10**
 - of those, invisible: **69**
 
 `unrecorded: 69`
@@ -41,45 +41,45 @@ written reason in its own run block (`# allowed-failure: <reason>`).
 | 21 | 📦 JavaScript Analysis |
 | 22 | 📦 Vulnerable Components (served manifest → OSV) |
 | 23 | 🧬 JS Deep Extraction (LinkFinder + Mantra + Cariddi + TruffleHog + Gitleaks) |
-| 24 | 🔓 Information Disclosure Scan (Git, Backups, Configs) |
-| 25 | 🗺️ Source Map Analysis |
-| 26 | 🤖 AI Infrastructure Reconnaissance (Strix Methodology) |
-| 27 | 🌩️ Cloud Origin Discovery (CloudFail + CloakQuest3r) |
-| 28 | 🎯 Direct-to-Origin IP Probe (signals only — not confirmed bypass) |
-| 29 | 🎭 IP-Spoofing Header Bypass (optional/legacy — prefer Smart 403) |
-| 30 | 🔌 API Discovery |
-| 31 | 🗺️ Parameter Intelligence |
-| 32 | 🎯 Late fed scanners (Dalfox + Corsy + CRLFuzz + Arjun API) — after PI/API |
-| 33 | 🔐 Priority host status → blocked_surface |
-| 34 | 🔐 Access-Control Intelligence (V1) |
-| 35 | 🛡️ Smart 403 Bypass (bounded, after Access-Control) |
-| 36 | 🌐 Open Redirect Intelligence (V1) |
-| 37 | 🧬 Mass Assignment & Body Authorization |
-| 38 | 🛡️ Security Analysis |
-| 39 | 🔌 CMS Fingerprint (WordPress) |
-| 40 | 📸 Screenshots |
-| 41 | ☢️ Nuclei Vulnerability Scan |
-| 42 | 🔭 OOB Setup (Interactsh) |
-| 43 | 🧠 AI Agent Phase 1: Target Intelligence |
-| 44 | ☢️ AI Agent Phase 2: Payload Injection |
-| 45 | 🔍 AI Agent Phase 3: XXE Check |
-| 46 | 🕷️ AI Agent Phase 4: GraphQL Attacks |
-| 47 | 🔄 AI Agent Phase 5: IDOR Testing |
-| 48 | 🎯 SSRF Intelligence (V1) |
-| 49 | 📊 Metrics Baseline |
-| 50 | 🔭 OOB Check (Interactsh) |
-| 51 | 🧬 AI Agent Phase 6: Chain Analysis |
-| 52 | 🔢 Count Total Findings |
-| 53 | 🆚 Diff Against Previous Scan |
-| 54 | 💾 Save Current Scan Snapshot |
-| 55 | 💾 Save Snapshot Cache |
-| 56 | 📜 Historical 404/URL Pivot (offline correlation) |
-| 57 | 🔗 Historical Pivot Bounded Validation → Hunter |
-| 58 | 🔀 Representation Differential (Accept html vs json) |
-| 59 | 🏥 Pipeline Health Report |
-| 60 | 📋 Triage & Prioritization |
-| 61 | 🔑 Manual Follow-up Commands (credential/SQLi candidates) |
-| 62 | 📄 Professional Report Export |
+| 24 | 🔓 Information Disclosure: out of scope when its switch is off |
+| 25 | 🔓 Information Disclosure Scan (Git, Backups, Configs) |
+| 26 | 🗺️ Source Map Analysis |
+| 27 | 🤖 AI Infrastructure Reconnaissance (Strix Methodology) |
+| 28 | 🌩️ Cloud Origin Discovery (CloudFail + CloakQuest3r) |
+| 29 | 🎯 Direct-to-Origin IP Probe (signals only — not confirmed bypass) |
+| 30 | 🎭 IP-Spoofing Header Bypass (optional/legacy — prefer Smart 403) |
+| 31 | 🔌 API Discovery |
+| 32 | 🗺️ Parameter Intelligence |
+| 33 | 🎯 Late fed scanners (Dalfox + Corsy + CRLFuzz + Arjun API) — after PI/API |
+| 34 | 🔐 Priority host status → blocked_surface |
+| 35 | 🔐 Access-Control Intelligence (V1) |
+| 36 | 🛡️ Smart 403 Bypass (bounded, after Access-Control) |
+| 37 | 🌐 Open Redirect Intelligence (V1) |
+| 38 | 🧬 Mass Assignment & Body Authorization |
+| 39 | 🛡️ Security Analysis |
+| 40 | 🔌 CMS Fingerprint (WordPress) |
+| 41 | 📸 Screenshots |
+| 42 | ☢️ Nuclei Vulnerability Scan |
+| 43 | 🔭 OOB Setup (Interactsh) |
+| 44 | 🧠 AI Agent Phase 1: Target Intelligence |
+| 45 | ☢️ AI Agent Phase 2: Payload Injection |
+| 46 | 🔍 AI Agent Phase 3: XXE Check |
+| 47 | 🕷️ AI Agent Phase 4: GraphQL Attacks |
+| 48 | 🔄 AI Agent Phase 5: IDOR Testing |
+| 49 | 🎯 SSRF Intelligence (V1) |
+| 50 | 📊 Metrics Baseline |
+| 51 | 🔭 OOB Check (Interactsh) |
+| 52 | 🧬 AI Agent Phase 6: Chain Analysis |
+| 53 | 🔢 Count Total Findings |
+| 54 | 🆚 Diff Against Previous Scan |
+| 55 | 💾 Save Current Scan Snapshot |
+| 56 | 💾 Save Snapshot Cache |
+| 57 | 📜 Historical 404/URL Pivot (offline correlation) |
+| 58 | 🔗 Historical Pivot Bounded Validation → Hunter |
+| 59 | 🔀 Representation Differential (Accept html vs json) |
+| 60 | 🏥 Pipeline Health Report |
+| 61 | 📋 Triage & Prioritization |
+| 62 | 🔑 Manual Follow-up Commands (credential/SQLi candidates) |
 | 63 | 📏 Integration quality check (Q-bar) |
 | 64 | 🔒 Redact secret-shaped values before artifact upload |
 | 65 | 🧹 Prune heavy paths before artifact upload |
@@ -101,3 +101,4 @@ written reason in its own run block (`# allowed-failure: <reason>`).
 | 7 | 🔎 Content Discovery Fuzzing |
 | 8 | 🩹 Nikto Scan |
 | 9 | 📋 AI Final Security Report |
+| 10 | 📄 Professional Report Export |

@@ -103,7 +103,7 @@ def test_all_three_facts_make_a_lead_that_ships_on_the_inventory(tmp_path):
     scope.write_text("*.example.com\nexample.com\n", encoding="utf-8")
     out = tmp_path / "handoff"
     r = _run(str(EXPORT), "--results", str(rd), "--target", "example.com", "--out", str(out),
-             "--program", "demo", "--scope-file", str(scope), "--authorized")
+             "--program", "demo", "--scope-file", str(scope), "--authorized", "--scope-verdict", "ok")
     assert r.returncode == 0, r.stdout + r.stderr
     leads = [json.loads(l) for l in (out / "leads.jsonl").read_text().splitlines() if l.strip()]
     by_host = {l["host"]: l for l in leads}
@@ -140,7 +140,7 @@ def test_the_exporter_refuses_a_takeover_lead_that_lost_a_fact(tmp_path):
     scope.write_text("*.example.com\n", encoding="utf-8")
     out = tmp_path / "handoff"
     r = _run(str(EXPORT), "--results", str(rd), "--target", "example.com", "--out", str(out),
-             "--program", "demo", "--scope-file", str(scope), "--authorized")
+             "--program", "demo", "--scope-file", str(scope), "--authorized", "--scope-verdict", "ok")
     assert r.returncode == 0, r.stdout + r.stderr
     leads = [json.loads(l) for l in (out / "leads.jsonl").read_text().splitlines() if l.strip()]
     assert leads == [], leads
@@ -161,7 +161,7 @@ def test_a_lead_on_a_host_that_is_nowhere_is_still_refused(tmp_path):
     scope.write_text("*.example.com\n*.example.net\n", encoding="utf-8")
     out = tmp_path / "handoff"
     r = _run(str(EXPORT), "--results", str(rd), "--target", "example.com", "--out", str(out),
-             "--program", "demo", "--scope-file", str(scope), "--authorized")
+             "--program", "demo", "--scope-file", str(scope), "--authorized", "--scope-verdict", "ok")
     assert r.returncode == 0, r.stdout + r.stderr
     refused = [json.loads(l) for l in (out / "leads-refused.jsonl").read_text().splitlines() if l.strip()]
     assert refused and refused[0]["reason"] == "host is not an asset of this run: elsewhere.example.net", refused

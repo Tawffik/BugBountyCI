@@ -150,7 +150,8 @@ def _export(rd, tmp_path, scope_text="*.example.com\nexample.com\n"):
     scope.write_text(scope_text, encoding="utf-8")
     out = tmp_path / "handoff"
     r = subprocess.run([sys.executable, str(EXPORT), "--results", str(rd), "--target", "example.com",
-                        "--out", str(out), "--program", "demo", "--scope-file", str(scope), "--authorized"],
+                        "--out", str(out), "--program", "demo", "--scope-file", str(scope), "--authorized",
+                        "--scope-verdict", "ok"],
                        capture_output=True, text=True)
     assert r.returncode == 0, r.stdout + r.stderr
     leads = [json.loads(l) for l in (out / "leads.jsonl").read_text().splitlines() if l.strip()]

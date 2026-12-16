@@ -78,7 +78,7 @@ def test_the_lead_ships_with_an_evidence_row_hashed_from_the_artefact(tmp_path):
     scope.write_text("*.example.com\nexample.com\n", encoding="utf-8")
     out = tmp_path / "handoff"
     r = _run(str(EXPORT), "--results", str(rd), "--target", "example.com", "--out", str(out),
-             "--program", "demo", "--scope-file", str(scope), "--authorized")
+             "--program", "demo", "--scope-file", str(scope), "--authorized", "--scope-verdict", "ok")
     assert r.returncode == 0, r.stdout + r.stderr
     leads = [json.loads(l) for l in (out / "leads.jsonl").read_text().splitlines() if l.strip()]
     assert len(leads) == 2, r.stdout
@@ -97,6 +97,6 @@ def test_a_lead_whose_host_is_not_an_asset_is_refused_by_name(tmp_path):
     assert _run(str(TRIAGE), "--results-dir", str(rd)).returncode == 0
     out = tmp_path / "handoff"
     r = _run(str(EXPORT), "--results", str(rd), "--target", "example.com", "--out", str(out),
-             "--program", "demo")
+             "--program", "demo", "--scope-verdict", "ok")
     assert "refused" in r.stdout, r.stdout
     assert "leads=0" in r.stdout, r.stdout

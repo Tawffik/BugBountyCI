@@ -232,7 +232,8 @@ def test_the_workflow_is_still_a_workflow():
     # gate could not tell apart from a stage that ran and died.
     # A change here is meant to be a decision someone makes in a diff, not a drift.
     # 88 -> 87 in 891b66a ("params: a parameter carries the request it came from, and arjun's
-    # record is arjun's"), which folded a step away. The pin was not moved with it, so CI went
-    # red on a deliberate change - the same class as a check that measures the data it happens
-    # to have, in the other direction: the number was right, the file moved.
-    assert len(steps) == 87, "step count changed: %d, expected 87" % len(steps)
+    # record is arjun's"), which was not a deliberate fold: that commit's workflow file was
+    # stale, and landing it dropped s_information_disclosure_out_of_scope along with four other
+    # lanes' edits in the same file. This commit restores the step, so the pin is back at 88 and
+    # the fault transcripts, which pin the 88-id list (639d3b78), stop refusing their replays.
+    assert len(steps) == 88, "step count changed: %d, expected 88" % len(steps)

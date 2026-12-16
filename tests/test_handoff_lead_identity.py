@@ -36,7 +36,7 @@ def _run(tmp_path, leads):
     out = tmp_path / "handoff"
     proc = subprocess.run([sys.executable, str(SCRIPT), "--results", str(results),
                            "--target", "example.com", "--out", str(out),
-                           "--scope-file", str(scope)], capture_output=True, text=True)
+                           "--scope-file", str(scope), "--scope-verdict", "ok"], capture_output=True, text=True)
     assert proc.returncode == 0, proc.stderr
     handoff = json.loads((out / "handoff.json").read_text())
     refused = []
