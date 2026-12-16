@@ -39,10 +39,19 @@ REQUIRED = ("id", "queue_class", "request", "falsifier", "source")
 # section 6 in the record proves the first three by reading back what httpbin saw. A programme that requires a
 # User-Agent string is therefore unreachable until one of these says True, and the stage refuses rather than sending
 # something that is not the request the programme allowed.
+# Capability is data, not code. A transport is a row in this table with two separate facts: can it set a User-Agent
+# at all, and is it available to the stage today. When a transport that can set one becomes available, the row flips
+# to available in a JSON file and no code changes - which is the difference between a wall and a gate.
 TRANSPORTS = {
-    "web_fetch": (False, "takes no headers"),
-    "page_context_fetch": (False, "User-Agent is a forbidden header name, dropped before the request leaves the browser"),
-    "cloud_browser": (False, "the acquire surface takes a config label, a URL and a task description; there is no UA field"),
+    "web_fetch": {"can_set_user_agent": False, "available": True, "why": "takes no headers"},
+    "page_context_fetch": {"can_set_user_agent": False, "available": True,
+                           "why": "User-Agent is a forbidden header name, dropped before the request leaves the browser"},
+    "cloud_browser": {"can_set_user_agent": False, "available": True,
+                      "why": "the acquire surface takes a config label, a URL and a task description; there is no UA field"},
+    # Being built by the bounty lane: a workflow_dispatch action that sends the request with curl from a GitHub runner,
+    # which can set any header, and commits the response with its receipt. Capable today, not yet available.
+    "runner_curl": {"can_set_user_agent": True, "available": False,
+                    "why": "the runner action is being built; flip available to true when it lands and this row plans"},
 }
 
 
@@ -138,6 +147,7 @@ def main(argv=None):
     ap.add_argument("--class-map", required=True)
     ap.add_argument("--rank", type=int, default=None, help="queue rank to plan; default the first actionable row")
     ap.add_argument("--programme", help="the programme's scope object (scope.json); its user-agent rule is enforced")
+    ap.add_argument("--transports", help="JSON registry merged over the built-in transport table")
     ap.add_argument("--out", required=True)
     a = ap.parse_args(argv)
     rows = load_queue(a.queue)
@@ -157,15 +167,24 @@ def main(argv=None):
               "without a class has no falsifier, and a request without a falsifier is a guess with packets."
               % (row.get("rank"), row.get("class")), file=sys.stderr)
         return 1
+    transports = dict(TRANSPORTS)
+    if a.transports:
+        try:
+            transports.update(json.load(open(a.transports, encoding="utf-8")))
+        except (OSError, ValueError) as exc:
+            print("hunt_plan: REFUSED - the transport registry %s could not be read (%s), and a capability table that "
+                  "cannot be read is not evidence that a transport exists" % (a.transports, exc), file=sys.stderr)
+            return 1
     ua, ua_cite = ua_requirement(a.programme)
     if ua:
-        capable = [name for name, (ok, _why) in TRANSPORTS.items() if ok]
+        capable = [n for n, t in transports.items() if t.get("can_set_user_agent") and t.get("available")]
         if not capable:
             print("hunt_plan: REFUSED - %s requires the User-Agent string %r (%s) and no transport this estate has can "
                   "set it: %s. Sending without the string is not the request the programme allowed, so this row stays "
                   "unsent rather than being sent non-compliantly (instrument gap: _shared/UA-ATTRIBUTION.md section 6)."
                   % (os.path.basename(os.path.dirname(a.programme)) or a.programme, ua, ua_cite,
-                     "; ".join("%s: %s" % (n, w) for n, (o, w) in TRANSPORTS.items() if not o)),
+                     "; ".join("%s: %s" % (n, t.get("why")) for n, t in transports.items()
+                               if not (t.get("can_set_user_agent") and t.get("available")))),
                   file=sys.stderr)
             return 1
     p, refusal = plan(row, cls, mapdoc)

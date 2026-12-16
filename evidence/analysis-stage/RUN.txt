@@ -44,3 +44,10 @@ The user-agent rule, enforced in the same place and the same shape as the row-4 
 
 and the branch that must still work: the same queue row against a programme whose scope object carries no user-agent
 rule plans normally, so the refusal is about this programme's rule and not about the stage being unable to plan.
+
+Transport capability is data now, and the same row flips without a code change:
+  runner_curl in the built-in table: can_set_user_agent true, available false
+  -> doctolib row 1 REFUSED, and the refusal names runner_curl as the transport that would satisfy the rule once it
+     exists ("the runner action is being built; flip available to true when it lands and this row plans")
+  --transports <json> with runner_curl available: true
+  -> the same row PLANS. No code changed between the two runs; only the registry did.
