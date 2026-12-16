@@ -19,8 +19,11 @@ write_phase_status() {
   # key, no token, no tool). Record this rather than `empty`: an absence reported as a
   # zero is indistinguishable from a stage that ran and found nothing.
   local rd="$1" phase="$2" status="$3" detail="${4:-}"
-  mkdir -p "$rd/meta/phases"
+  # A phase name may carry a slash (`early_scanners/subzy`), and `mkdir -p` of the phases directory alone leaves the
+  # write pointing at a directory that does not exist - the record is lost and the stage reads as one that ran and
+  # found nothing. On run 49703413629 that is exactly what happened to the subzy skip.
   local out="$rd/meta/phases/${phase}.json"
+  mkdir -p "$(dirname "$out")"
   local ts
   ts=$(date -u +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date)
   printf '{"phase":"%s","status":"%s","detail":%s,"ts":"%s","network_mode":"%s"}\n' \
@@ -42,35 +45,6 @@ tor_fallback_allowed() {
     direct) return 1 ;;
     direct_then_tor|tor_then_direct|*) return 0 ;;
   esac
-}
-
-write_phase_not_applicable() {
-  # write_phase_not_applicable <results_dir> <phase> <the precondition that is absent>
-  #
-  # The fourth status, and the difference matters. `not_configured` says the stage was
-  # meant to run and nothing was wired: a gap somebody can close. `not_applicable` says
-  # this run's own subject makes the stage inapplicable - the target serves no manifest,
-  # it is not WordPress, there is no outbound callback route - and it must name the
-  # precondition that is absent. phase_gate refuses the status without one, so the word
-  # cannot be used as a quiet pass; the health report prints every one with its reason.
-  local rd="$1" phase="$2" precondition="${3:-}"
-  mkdir -p "$rd/meta/phases" "$rd/logs" 2>/dev/null || true
-  if [ -z "$precondition" ]; then
-    echo "phase ${phase}/not_applicable-with-no-precondition" >> "$rd/logs/phase_failures.txt" 2>/dev/null || true
-    return 1
-  fi
-  python3 -c 'import json,sys,os,datetime
-rd,phase,pre,nm=sys.argv[1:5]
-p=os.path.join(rd,"meta","phases",phase+".json")
-json.dump({"phase":phase,"status":"not_applicable","detail":"precondition absent: "+pre,
-           "precondition":pre,
-           "ts":datetime.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ"),
-           "network_mode":nm},open(p,"w"))' \
-    "$rd" "$phase" "$precondition" "${NETWORK_MODE:-unknown}" 2>/dev/null || {
-      echo "phase ${phase}/write exit $?" >> "$rd/logs/phase_failures.txt" 2>/dev/null || true
-      return 1
-    }
-  return 0
 }
 
 write_phase_not_configured() {

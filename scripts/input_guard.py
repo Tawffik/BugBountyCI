@@ -441,6 +441,37 @@ def cmd_record(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_not_configured(args: argparse.Namespace) -> int:
+    """A stage that did not run, by policy, records that instead of leaving a zero to be read as a result.
+
+    On run 49703413629 subzy was skipped because it cannot send the programme's user agent. The step said so in the log,
+    and the health report still printed "Subzy takeover findings: empty (0 of 131 subdomains) - a real result", because
+    the anchor reads the input check, which found a healthy input and an empty artefact. An empty artefact from a stage
+    that never ran is the exact confusion this whole document is about, so the stage now writes the row that says so.
+    """
+    rd = Path(args.results_dir)
+    entry = _BY_STAGE.get(args.stage, {})
+    rel = args.input or entry.get("input") or ""
+    n, kind = count_input(rd / rel) if rel else (0, "absent")
+    row = {
+        "schema": SCHEMA,
+        "kind": "check",
+        "ts": _now(),
+        "stage": args.stage,
+        "phase": entry.get("phase"),
+        "inputs": [{"input": rel, "count": n, "kind": kind}] if rel else [],
+        "input": rel,
+        "status": "not_configured",
+        "producer": None,
+        "output": entry.get("output"),
+        "unit": entry.get("unit") or "items",
+        "message": args.message,
+    }
+    append_ledger(rd, row)
+    print(f"⚪ {args.stage}: {args.message}")
+    return 0
+
+
 def cmd_result(args: argparse.Namespace) -> int:
     """Print a stage's result anchored to the input it ran over.
 
@@ -623,6 +654,13 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--stage", required=True)
     p.add_argument("--path", required=True)
     p.set_defaults(func=cmd_record)
+
+    p = sub.add_parser("not-configured", help="a stage that did not run, by policy, says so")
+    p.add_argument("--results-dir", required=True)
+    p.add_argument("--stage", required=True)
+    p.add_argument("--input", default=None)
+    p.add_argument("--message", required=True)
+    p.set_defaults(func=cmd_not_configured)
 
     p = sub.add_parser("result", help="print a stage result anchored to its input")
     p.add_argument("--results-dir", required=True)

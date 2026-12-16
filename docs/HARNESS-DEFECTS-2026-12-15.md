@@ -1,4 +1,4 @@
-# Harness defects, 2026-12-15: thirteen instruments that were switched off
+# Harness defects, 2026-12-15: fourteen instruments that were switched off
 
 Written the night they were found, because the failure that has cost this project most is knowledge living in a
 chat instead of the repository. Every item below is a defect in the harness's own measurement path, not in a
@@ -250,6 +250,30 @@ to ignore its red, and this project's whole problem tonight has been failures th
 **Fix.** The assertion names the script. `tests/test_controls_grep_something_real.py` resolves every static
 `grep -q '<literal>' <path>` in every workflow and requires the literal to be in the file it names, with a planted case
 of exactly this defect.
+
+## 14. A stage that did not run was reported as a stage that found nothing
+
+**Symptom.** Run 49703413629 skipped subzy on purpose, because the tool has no user-agent option and every request
+carries the programme's UA. The step's own log says so: *"Subzy skip - the tool cannot send the programme's user agent;
+recorded as not_configured"*. The health report printed:
+
+```
+Subzy takeover findings (2nd opinion) | empty (0 of 131 subdomains) - a real result
+```
+
+**Cause, in two layers.** The record that was supposed to say it did not run went to
+`meta/phases/early_scanners/subzy.json`, and `write_phase_status` created only `meta/phases`, so the write landed in a
+directory that does not exist and vanished. And the anchor that feeds the report reads the stage's *input check*, which
+found a healthy input and an empty artefact, so it called the stage empty - a real result - with no way to know the
+stage had been skipped for policy.
+
+**Fix.** `write_phase_status` creates the directory the record needs. `input_guard.py not-configured` writes the row
+that says a stage did not run and why, so the anchor reports `not_run` and the report repeats the reason instead of a
+zero. The subzy skip uses it.
+
+**What proves it fires.** `tests/test_a_skipped_stage_is_not_a_result.py`: an empty artefact from a stage that ran is
+`empty`, the same artefact plus the not-configured row is `not_run` with its reason, the result printer repeats the
+reason rather than "a real result", and a slashed phase name is written where it can be read.
 
 ## What the funnel looked like while the defects were being removed
 

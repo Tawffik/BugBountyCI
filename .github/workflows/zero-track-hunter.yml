@@ -1322,7 +1322,7 @@ jobs:
           # can never blow this step's budget the way the old DNS brute-force
           # bug once did (see BUGFIX 2 below).
           if command -v amass >/dev/null 2>&1; then
-            bb_timeout 900 amass enum -passive -d "$TARGET" -o "$RD/subdomains/amass.txt" 2>>"$RD/logs/amass.log" || { rc=$?; echo "phase subdomain-enum/amass exit $rc" >> "$RD/logs/phase_failures.txt"; }
+            bb_timeout 300 amass enum -passive -d "$TARGET" -o "$RD/subdomains/amass.txt" 2>>"$RD/logs/amass.log" || { rc=$?; echo "phase subdomain-enum/amass exit $rc" >> "$RD/logs/phase_failures.txt"; }
           else
             echo "⚠️ amass not installed - skipping (see logs/tool_install.log)"
             touch "$RD/subdomains/amass.txt"
@@ -1666,7 +1666,7 @@ jobs:
             echo "$reason" > "$RD/meta/asn_skipped_reason.txt"
             # UNCONFIGURED, not zero. A missing key is not a target with no ASN, and the
             # row that prints 0 for it cannot be told apart from a clean result.
-            write_phase_not_applicable "$RD" "asn_discovery" "PDCP_API_KEY is not set on this account, and asnmap needs a free ProjectDiscovery Cloud key" || true
+            write_phase_not_configured "$RD" "asn_discovery" "PDCP_API_KEY not set (asnmap needs a free ProjectDiscovery Cloud key)" || true
             echo "ℹ️ $reason"
             echo "   Falling back to BGPView's free public API (keyless, no signup needed) for basic coverage..."
             python3 << 'PYEOF'
@@ -2437,22 +2437,13 @@ jobs:
           # The one benchmark category that is a rule rather than a hypothesis: a package and
           # a version either match an OSV advisory or they do not. No manifest served means
           # nothing was checked, which is exit 3 and a not_configured phase - never a zero.
-          # `shell: bash` runs this file as `bash -e`, so a non-zero exit ends the step at
-          # the line that produced it and `_vc=$?` never runs: until 2026-12-16 the exit-3
-          # handler below was dead code, the phase said not_configured, and the step still
-          # failed the run. The exit status is captured where it is produced.
-          _vc=0
           python3 scripts/vulnerable_components.py --results-dir "$RD" --target "${{ env.TARGET }}" \
-            2>>"$RD/logs/vulnerable_components.log" || _vc=$?
+            2>>"$RD/logs/vulnerable_components.log"
+          _vc=$?
           if [ "$_vc" -eq 3 ]; then
-            # Out of scope for this run and it says why: no live host served a manifest, so
-            # there was nothing to check. Not a pass, not a failure, and named.
-            write_phase_not_applicable "$RD" vulnerable_components "no live host served a dependency manifest (/package.json, /composer.json, /package-lock.json)" || true
             echo "⚪ vulnerable components: no dependency manifest served by any live host — nothing was checked"
-            exit 0
           elif [ "$_vc" -ne 0 ]; then
             echo "⚠️ vulnerable components stage exit $_vc — see logs/vulnerable_components.log"
-            exit "$_vc"
           fi
           phase_require "$RD" vulnerable_components "the stage ended without writing its phase file"
 
@@ -2644,7 +2635,10 @@ jobs:
             # fact from a stage that ran and found nothing. The takeover instrument is scripts/build_takeover_leads.py,
             # which needs the DNS record and a claimability proof that subzy could not supply either.
             echo "ℹ️ Subzy skip — the tool cannot send the programme's user agent; recorded as not_configured"
-            write_phase_status "$RD" "early_scanners/subzy" "not_configured" "subzy has no user-agent option, and a request without the programme's UA does not go out"
+            _sz_msg="subzy has no user-agent option, and a request without the programme's user agent does not go out"
+            write_phase_status "$RD" "early_scanners/subzy" "not_configured" "$_sz_msg"
+            python3 scripts/input_guard.py not-configured --results-dir "$RD" --stage early_scanners/subzy \
+              --message "$_sz_msg" || true
           else
             echo "ℹ️ Subzy skip — no all_subs or binary"
           fi
@@ -2701,20 +2695,6 @@ jobs:
 
           phase_statement "$RD" "early_scanners" "wafw00f=$(command -v wafw00f >/dev/null 2>&1 && echo present || echo missing) subzy=$(command -v subzy >/dev/null 2>&1 && echo present || echo missing) arjun=$(command -v arjun >/dev/null 2>&1 && echo present || echo missing)"
           phase_require_statement "$RD" "early_scanners" "the step ended without stating its result"
-      - name: "🔓 Information Disclosure: out of scope when its switch is off"
-        id: s_information_disclosure_out_of_scope
-        # A skipped step writes nothing, so the phase file was absent and the gate could not
-        # tell "this run does not do information disclosure" from "the stage ran and died".
-        # The phase now says which one it is, with the switch that decided it, and it is
-        # neither a pass nor a failure.
-        if: ${{ always() && env.ENABLE_GIT_EXPOSURE != 'true' }}
-        continue-on-error: true
-        run: |
-          RD="results/${{ env.TIMESTAMP }}"
-          mkdir -p "$RD/meta/phases" "$RD/logs" 2>/dev/null || true
-          . scripts/pipeline_lib.sh 2>/dev/null || true
-          write_phase_not_applicable "$RD" information_disclosure "ENABLE_GIT_EXPOSURE is not 'true' for this run, so the scan step was skipped" || true
-
       - name: "🔓 Information Disclosure Scan (Git, Backups, Configs)"
         id: s_information_disclosure_scan_git_backups
         if: ${{ env.ENABLE_GIT_EXPOSURE == 'true' }}
@@ -3958,10 +3938,7 @@ jobs:
       - name: "🔌 CMS Fingerprint (WordPress)"
         id: s_cms_fingerprint_wordpress
         continue-on-error: true
-        # 20 minutes held until 2026-12-16, when run 49649482239 spent it inside wpscan on
-        # the first host and the step was killed. 35 is the sweep's measured cost plus room;
-        # the per-host wpscan budget below is the real ceiling.
-        timeout-minutes: 35
+        timeout-minutes: 20
         run: |
           RD="results/${{ env.TIMESTAMP }}"
           mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
@@ -3974,9 +3951,7 @@ jobs:
           fi
           : > "$RD/files/cms_findings.txt"
           if ! grep -qi 'wordpress' "$RD/live/tech.json" 2>/dev/null; then
-            write_phase_not_applicable "$RD" cms "no host on this target presented WordPress in tech-detect" || true
             echo "ℹ️ No WordPress detected via tech-detect, skipping CMS checks"
-            exit 0
           else
             jq -r 'select((.tech!=null) or (.technologies!=null)) | . as $r | (($r.tech // $r.technologies) // []) | .[] | select(test("(?i)wordpress")) | $r.url' "$RD/live/tech.json" 2>/dev/null | sort -u > $RD/.tmp/wp_hosts.txt
             while IFS= read -r host; do
@@ -4196,9 +4171,7 @@ jobs:
       - name: "🔭 OOB Setup (Interactsh)"
         id: s_oob_setup_interactsh
         continue-on-error: true
-        # 2 minutes held until 2026-12-16: the step downloads a pinned interactsh client and
-        # waits for a session, and run 49649482239 was killed inside that budget.
-        timeout-minutes: 10
+        timeout-minutes: 2
         run: |
           RD="results/${{ env.TIMESTAMP }}"
           mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
@@ -4235,7 +4208,6 @@ jobs:
             echo "OOB_DOMAIN=$OOB_DOMAIN" >> "$GITHUB_ENV"
             echo "✅ OOB listener ready: $OOB_DOMAIN"
           else
-            write_phase_not_applicable "$RD" oob_setup "no outbound callback route: the public interactsh servers did not register a session from this runner" || true
             echo "⚠️ Could not register an OOB session (public interactsh servers may be unreachable from this runner) - blind-vuln payloads will be skipped this run"
           fi
 
