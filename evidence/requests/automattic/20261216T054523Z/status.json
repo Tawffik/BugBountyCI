@@ -1,0 +1,12 @@
+{
+  "schema": "bounty-targets.request-receipt.v1",
+  "url": "https://wordpress.com/xmlrpc.php",
+  "method": "POST",
+  "http_code": "200",
+  "duration_s": 0.191,
+  "body_sha256": "e78941eb90cdbf444cb5f865634c184edec449cc69867bd3924d78f02c744d60",
+  "body_bytes": 54297,
+  "sent_at": "2026-12-16T05:45:23+00:00",
+  "note": "multicall test arm: ten system.listMethods calls in one request, immediately after the single-call control",
+  "run_url": "https://github.com/Tawffik/BugBountyCI/actions/runs/49729004055"
+}
