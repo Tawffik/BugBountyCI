@@ -68,3 +68,30 @@ def test_partial_tree_does_not_flag_absence(tmp_path: Path):
             json.dumps({"phase": name, "status": "empty", "detail": "0 candidates"})
         )
     assert _mod().collect_phase_integrity_flags(str(tmp_path)) == []
+
+
+def test_not_applicable_with_a_precondition_is_informational(tmp_path: Path):
+    """The fourth status: out of scope, named, and neither a pass nor a failure."""
+    phases = tmp_path / "meta" / "phases"
+    phases.mkdir(parents=True)
+    (phases / "vulnerable_components.json").write_text(
+        json.dumps({"phase": "vulnerable_components", "status": "not_applicable",
+                    "precondition": "no host served a manifest"})
+    )
+    flags = _mod().collect_phase_integrity_flags(str(tmp_path))
+    assert len(flags) == 1
+    assert "not_applicable" in flags[0]
+    assert "no host served a manifest" in flags[0]
+    # it must not read as a defect: the phase gate refuses on markers, not on this word
+    assert "phase=not_applicable with no precondition" not in flags[0]
+
+
+def test_not_applicable_without_a_precondition_is_refused(tmp_path: Path):
+    """The word may not be used as a quiet pass: no precondition, no exemption."""
+    phases = tmp_path / "meta" / "phases"
+    phases.mkdir(parents=True)
+    (phases / "asn_discovery.json").write_text(
+        json.dumps({"phase": "asn_discovery", "status": "not_applicable"})
+    )
+    flags = _mod().collect_phase_integrity_flags(str(tmp_path))
+    assert any("not_applicable with no precondition" in f for f in flags), flags

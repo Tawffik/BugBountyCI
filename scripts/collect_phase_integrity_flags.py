@@ -74,6 +74,21 @@ def collect_phase_integrity_flags(results_dir: str) -> list[str]:
         st = str(data.get("status") or "")
         stu = st.upper()
         stl = st.lower()
+        if stl == "not_applicable":
+            precondition = str(data.get("precondition") or "").strip()
+            if not precondition:
+                flags.append(
+                    f"\u26a0\ufe0f **{name} phase=not_applicable with no precondition** \u2014 a stage may "
+                    f"only be declared out of scope when it names the precondition that is absent, "
+                    f"otherwise the word is a quiet pass."
+                )
+            else:
+                flags.append(
+                    f"\u2139\ufe0f **{name} phase=not_applicable** \u2014 precondition absent: {precondition}. "
+                    f"This stage was out of scope for this run and measured nothing; it is not a pass and "
+                    f"it is not a failure."
+                )
+            continue
         if stl == "not_configured":
             detail = data.get("detail") or ""
             flags.append(
@@ -102,6 +117,19 @@ def collect_phase_integrity_flags(results_dir: str) -> list[str]:
             flags.append(
                 f"⚠️ **{name} phase file unexpected type** — do not treat as clean empty."
             )
+            continue
+        if str(data.get("status") or "").lower() == "not_applicable":
+            precondition = str(data.get("precondition") or "").strip()
+            if not precondition:
+                flags.append(
+                    f"⚠️ **{name} phase=not_applicable with no precondition** — a stage may only be "
+                    f"declared out of scope when it names the precondition that is absent."
+                )
+            else:
+                flags.append(
+                    f"ℹ️ **{name} phase=not_applicable** — precondition absent: {precondition}. Out of "
+                    f"scope for this run; it measured nothing, which is neither a pass nor a failure."
+                )
             continue
         if str(data.get("status") or "").lower() == "not_configured":
             flags.append(

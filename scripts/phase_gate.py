@@ -41,6 +41,7 @@ DEFAULT_ADVISORY = {
 }
 
 PHASE_BAD_MARKERS = (
+    "not_applicable with no precondition",
     "phase file absent",
     "phase=not_configured",
     "phase=ERROR",
