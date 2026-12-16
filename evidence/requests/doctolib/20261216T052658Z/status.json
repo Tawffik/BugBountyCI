@@ -1,0 +1,11 @@
+{
+  "schema": "bounty-targets.request-receipt.v1",
+  "url": "https://partners-staging.doctolib.fr/rspack/creat3/",
+  "method": "GET",
+  "http_code": "401",
+  "duration_s": 0.604,
+  "body_sha256": "9371176869a945e2958e43b349397210a1b72b83f11c67e02e0be1f950254ef2",
+  "body_bytes": 172,
+  "sent_at": "2026-12-16T05:26:59+00:00",
+  "run_url": "https://github.com/Tawffik/BugBountyCI/actions/runs/49726510376"
+}

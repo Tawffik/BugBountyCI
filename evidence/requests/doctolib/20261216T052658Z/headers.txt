@@ -1,0 +1,10 @@
+HTTP/2 401 
+date: Wed, 16 Dec 2026 05:26:58 GMT
+content-type: text/html
+content-length: 172
+server: cloudflare
+cf-cache-status: DYNAMIC
+set-cookie: __cf_bm=n2xorV3mDfyDUF_002cATiV_e0b0m48zop2wIfNEl2s-1797398818.8421626-1.0.1.1-HWo15Cz4tf6xfTu0inT6YiOXYtIbh9izTdXDaj5G2vjiXhqUrtEMcGzfbbmFq8EPW08nGF5PbFJ4dNQtKfOHVp8AVpqGcdM3aA5GDt8qdL.nUanC_A3NNaz2AszF7O_aKOsY_jf.aoDgxC2OtR_f7A; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=doctolib.fr; Expires=Wed, 16 Dec 2026 05:56:58 GMT
+set-cookie: _cfuvid=QXyvUsgv4Wbd.HstptM2LPrjY6cAfbKCaA94kzWLkqQ-1797398818.8421626-1.0.1.1-7dO89p99YKdmytFN2p9Tjg4gFFEl0PzqOONpbmUjO9s; HttpOnly; SameSite=None; Secure; Path=/; Domain=doctolib.fr
+cf-ray: a6ab46b9cccdb21f-HAM
+
