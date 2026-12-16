@@ -62,9 +62,19 @@ TOOLS = REQUIRED_TOOLS + OPTIONAL_TOOLS
 # Passive discovery: these query third-party indexes, not the target, so they take no pacing flag.
 DISCOVERY = (
     ("subfinder", ["subfinder", "-d", "{domain}", "-silent"]),
+    ("assetfinder", ["assetfinder", "--subs-only", "{domain}"]),
     ("amass", ["amass", "enum", "-passive", "-d", "{domain}", "-silent"]),
     ("chaos", ["chaos", "-d", "{domain}", "-silent"]),
 )
+# On 2026-12-16 this stage discovered 50 names for doctolib.fr with its own subfinder while the workflow's own
+# enumeration found 138, so the stage that does the scope-checked measurement was measuring a third of the surface.
+# Certificate transparency is the cheapest way to close that gap: it is one query to a third-party index, it does not
+# touch the target, and it is where most of a programme's forgotten names are. assetfinder joined for the same reason.
+CRTSH_URL = "https://crt.sh/?q=%25.{domain}&output=json"
+CRTSH_TIMEOUT = 90
+# amass gets its own, shorter budget: on doctolib.fr it was given 420s, aborted at 420s, and contributed nothing while
+# holding the stage open. A source that cannot finish in the time a stage can afford is a source to bound, not to wait on.
+AMASS_TIMEOUT = 240
 # URL collection: these do reach the target's own archives or the host itself.
 URL_SOURCES = (
     ("gau", ["gau", "--threads", "1", "{domain}"]),
@@ -237,6 +247,42 @@ def scope_verdict(host: str, rows, path: str | None = None) -> tuple[bool, str, 
 
 # ---------------------------------------------------------------- running a tool
 
+def fetch_json(url: str, timeout: int = 60):
+    """(ok, text, err). A third-party index query; kept injectable so a test never touches the network."""
+    import urllib.error
+    import urllib.request
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "BugBountyCI/1.0 (+https://github.com/Tawffik/BugBountyCI)",
+                                                   "Accept": "application/json"})
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return True, r.read().decode("utf-8", "replace"), ""
+    except (urllib.error.URLError, OSError, ValueError) as exc:
+        return False, "", f"{type(exc).__name__}: {exc}"
+
+
+def crtsh_names(domain: str, fetcher=None):
+    """Names from certificate transparency for `domain` and its subdomains, deduplicated and lower-cased.
+
+    The response is a list of certificate rows whose `name_value` holds newline-separated names, including wildcards;
+    a wildcard is dropped because it names no host this stage can probe.
+    """
+    fetcher = fetcher or fetch_json
+    ok, text, err = fetcher(CRTSH_URL.format(domain=domain), CRTSH_TIMEOUT)
+    if not ok:
+        return [], err
+    try:
+        rows = json.loads(text)
+    except ValueError as exc:
+        return [], f"unparseable response: {exc}"
+    names: set[str] = set()
+    for row in rows if isinstance(rows, list) else []:
+        for raw in str((row or {}).get("name_value") or "").splitlines():
+            name = raw.strip().lower().lstrip("*.").strip(".")
+            if name.endswith("." + domain.lower()) or name == domain.lower():
+                names.add(name)
+    return sorted(names), ""
+
+
 def run(cmd, *, timeout=1800, stdin_text=None):
     """(ok, stdout, stderr, code). A crash is a failure with its code, never an empty success."""
     try:
@@ -298,6 +344,7 @@ def main(argv=None) -> int:
                           "detail": "missing required tools: " + ", ".join(missing)}))
         return 2
 
+    args.crtsh_fetcher = getattr(args, "crtsh_fetcher", None)
     date = args.date or today()
     out = args.out
     os.makedirs(out, exist_ok=True)
@@ -316,6 +363,21 @@ def main(argv=None) -> int:
 
     # 1. discovery
     found: dict[str, set[str]] = {}
+    # Certificate transparency first: it is one query, it costs the target nothing, and on doctolib.fr it is where most
+    # of the 138 names the workflow found later were sitting while this stage reported 50.
+    if os.environ.get("BBCI_NO_CRTSH"):
+        # Tests and offline runs: a stage must not reach the network to answer a question about its own logic.
+        coverage["not_searched"].append({"source": "crtsh",
+                                         "reason": "not searched: BBCI_NO_CRTSH is set, so the index was not queried"})
+    else:
+        ct_names, ct_err = crtsh_names(args.domain, fetcher=args.crtsh_fetcher)
+        for n in ct_names:
+            found.setdefault(n, set()).add("crtsh")
+        coverage["sources"].append({"stage": "S2", "source": "crtsh",
+                                    "command": "GET " + CRTSH_URL.format(domain=args.domain),
+                                    "status": "ok" if ct_names else ("failed" if ct_err else "empty"),
+                                    "exit": 0 if ct_names else (1 if ct_err else 0),
+                                    "count": len(ct_names), "stderr": ct_err[:400]})
     for name, template in DISCOVERY:
         if not shutil.which(name):
             coverage["not_searched"].append(
@@ -326,7 +388,7 @@ def main(argv=None) -> int:
                 {"source": name, "reason": "CHAOS_KEY is not set, so chaos was not searched"})
             continue
         cmd = [c.format(domain=args.domain) for c in template]
-        ok, stdout, stderr, code = run(cmd, timeout=args.tool_timeout)
+        ok, stdout, stderr, code = run(cmd, timeout=AMASS_TIMEOUT if name == "amass" else args.tool_timeout)
         names = [ln.strip().lower() for ln in stdout.splitlines() if ln.strip()]
         for n in names:
             found.setdefault(n, set()).add(name)
