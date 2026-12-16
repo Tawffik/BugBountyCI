@@ -36,6 +36,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+
+import yaml
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -269,6 +271,29 @@ def case_nonempty_rule(tmp: Path) -> Case:
     return c
 
 
+def case_continue_on_error(tmp: Path) -> Case:
+    c = Case(
+        id="continue_on_error.ledger",
+        check="python3 scripts/continue_on_error_ledger.py --check",
+        guards="a step allowed to fail that leaves no record of the failure",
+        mutation="append a step with continue-on-error: true and no record to the workflow",
+        run="python3 scripts/continue_on_error_ledger.py --check",
+    )
+    code_c, out_c = run([sys.executable, "scripts/continue_on_error_ledger.py", "--check"], tmp)
+    c.control = f"unmutated: exit {code_c}; {tail(out_c, 1)}"
+    d = fresh(tmp, "coe")
+    f = d / ".github/workflows/zero-track-hunter.yml"
+    data = yaml.safe_load(f.read_text(encoding="utf-8"))
+    data["jobs"]["full_scan"]["steps"].append(
+        {"name": "audit mutation: a step that may fail silently",
+         "continue-on-error": True, "run": "exit 1\n"})
+    f.write_text(yaml.safe_dump(data, sort_keys=False, width=4096), encoding="utf-8")
+    code, out = run([sys.executable, "scripts/continue_on_error_ledger.py", "--check"], d)
+    c.detail = tail(out, 2)
+    c.verdict = "PROVED" if code_c == 0 and code != 0 else "NOT-PROVED"
+    return c
+
+
 def case_scope_gate(tmp: Path) -> Case:
     c = Case(
         id="scope.check-lanes",
@@ -289,7 +314,8 @@ def case_scope_gate(tmp: Path) -> Case:
 
 
 CASES = [case_assemble_drift, case_contract_coverage, case_stage_io, case_phase_gate, case_nonempty_rule,
-         case_deprecated_pins, case_contents_write, case_workflow_shape, case_scope_gate]
+         case_deprecated_pins, case_contents_write, case_workflow_shape,
+         case_continue_on_error, case_scope_gate]
 
 
 # ---------------------------------------------------------------------------
