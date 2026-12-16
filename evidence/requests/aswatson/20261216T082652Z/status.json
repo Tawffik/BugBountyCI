@@ -1,0 +1,12 @@
+{
+  "schema": "bounty-targets.request-receipt.v1",
+  "url": "https://api.marionnaud.fr/api/v2/basesites?fields=baseSites(uid)",
+  "method": "GET",
+  "http_code": "403",
+  "duration_s": 0.264,
+  "body_sha256": "edae956e9bdb107c382bf3352f2f8e33d3b2019ce6aa5963364f2cb2a720b080",
+  "body_bytes": 400,
+  "sent_at": "2026-12-16T08:26:52+00:00",
+  "note": "Control for CORS test 1: the same request with no Origin header. If this also 403s Akamai, the edge refuses this client and the CORS reading came from a denial page, not from the OCC API - which closes the lead for a different reason than reflection.",
+  "run_url": "https://github.com/Tawffik/BugBountyCI/actions/runs/49753314661"
+}
