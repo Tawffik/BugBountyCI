@@ -1,0 +1,12 @@
+{
+  "schema": "bounty-targets.request-receipt.v1",
+  "url": "https://www.doctolib.fr/sessions/new?redirection=https://evil.example/path",
+  "method": "GET",
+  "http_code": "200",
+  "duration_s": 0.86,
+  "body_sha256": "82830d7e411c7094bf80ba5b162fcb256742c54f13b54639dbf8ec518ae3e715",
+  "body_bytes": 1656180,
+  "sent_at": "2026-12-16T18:57:51+00:00",
+  "note": "open-redirect candidate from queue row 21: falsifier - a Location header carrying our host means the redirection parameter is not validated; a Location to doctolib means it is",
+  "run_url": "https://github.com/Tawffik/BugBountyCI/actions/runs/49878307630"
+}
