@@ -1,0 +1,12 @@
+{
+  "schema": "bounty-targets.request-receipt.v1",
+  "url": "https://api.iciparisxl.nl/",
+  "method": "GET",
+  "http_code": "404",
+  "duration_s": 0.081,
+  "body_sha256": "e3ebaa16dd9d9b9fc107c42183fb6cf9d22927e1af03dbbdfa0ccc38e4e4ac31",
+  "body_bytes": 9,
+  "sent_at": "2026-12-16T17:13:52+00:00",
+  "note": "the Dutch API host: does the family answer here too, and does anything in the response name the OCC base site",
+  "run_url": "https://github.com/Tawffik/BugBountyCI/actions/runs/49856326883"
+}
