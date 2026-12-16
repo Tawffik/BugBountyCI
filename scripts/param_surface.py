@@ -28,6 +28,10 @@ import sys
 
 URLISH = re.compile(r"^(?:https?|wss?)://", re.I)
 HOSTISH = re.compile(r"^[a-z0-9][a-z0-9.-]*\.[a-z]{2,}(?::\d+)?$", re.I)
+# A parameter *name* shaped like an address consumer. It is not evidence, which is why a row built on it is a
+# hypothesis and not an actionable row: the name proposes the test, the falsifier closes it.
+ADDRESS_NAME = re.compile(r"(url|uri|next|redirect|return|callback|\bcb\b|continue|dest|target|link|host|domain|webhook|proxy|fetch|src)", re.I)
+HYPOTHESIS_CAP_PER_HOST = 5
 TAGGED = re.compile(r"^\[([a-z0-9_-]+)\]\s+(\S.*)$", re.I)
 
 
@@ -93,6 +97,18 @@ def parse(path):
     return rows
 
 
+def hypothesis_row(rec, relpath, n, cap):
+    """A name-only row: a test to spend one request on, never a finding, and never counted with the actionable rows."""
+    cite = "%s:%d" % (relpath, rec["line"])
+    return {"asset": rec["asset"], "what": "parameter %r is named like an address consumer (name only)" % rec["param"],
+            "exposes": "nothing yet - the name proposes a test and the test decides",
+            "why": "name-only hypothesis %d of at most %d planned for this host: send an address as this parameter's "
+                   "value and read whether the server fetches it. Not a finding; one request, then the falsifier closes "
+                   "or opens it" % (n, cap),
+            "class": "ssrf", "instrument": "manual request: send an address as this parameter's value",
+            "citation": cite, "state": "hypothesis", "rank": 30, "score": 30, "kind": "fetch_parameter"}
+
+
 def row_for(rec, relpath):
     """The queue row this record supports, or a NOT MEASURED row naming the field it is missing."""
     cite = "%s:%d" % (relpath, rec["line"])
@@ -135,6 +151,21 @@ def selftest():
           "rows=%d, actionable=%d" % ("PASS" if good else "FAIL", len(jrows), len(jact)))
     os.remove(joined)
     os.rmdir(jroot)
+    # The fourth state, and its cap: a name-shaped parameter with a host and a route becomes a hypothesis, never an
+    # actionable row, and one host never gets more than the cap.
+    hroot = tempfile.mkdtemp(prefix="param-hyp-")
+    hyp = os.path.join(hroot, "hyp.jsonl")
+    with open(hyp, "w") as fh:
+        for i in range(7):
+            fh.write(json.dumps({"url": "https://api.example/x?nextitemmodordre=%d" % i, "host": "api.example",
+                                 "route": "/x", "param": "nextitemmodordre%d" % i}) + "\n")
+    hr = main(["--params", hyp, "--out", os.path.join(hroot, "hyp.out")])
+    states = [json.loads(l)["state"] for l in open(os.path.join(hroot, "hyp.out"))]
+    good = hr == 0 and states.count("hypothesis") == HYPOTHESIS_CAP_PER_HOST and states.count("actionable") == 0
+    ok = ok and good
+    print("  %s  a name-shaped parameter with a route is a hypothesis, capped at %d per host: hypothesis=%d, "
+          "actionable=%d" % ("PASS" if good else "FAIL", HYPOTHESIS_CAP_PER_HOST,
+                             states.count("hypothesis"), states.count("actionable")))
     cases = [
         ("a bare name cannot cite a host", "[passive] lang\n", 0, 1),
         ("a name and a plain value still cannot decide a sink", "https://h.example/x?q=1\n", 0, 1),
@@ -174,7 +205,23 @@ def main(argv=None):
     import os
     rel = os.path.basename(a.params)
     parsed = parse_jsonl(a.params) if a.params.endswith(".jsonl") else parse(a.params)
-    rows = [row_for(r, rel) for r in parsed]
+    rows, planned = [], {}
+    for rec in parsed:
+        row = row_for(rec, rel)
+        # The fourth state: a route and a host, a name shaped like an address consumer, and the falsifier above. Capped
+        # per host, and the cap is written into the row so a reader can see why the queue stopped proposing.
+        if (row["state"] == "NOT MEASURED" and rec.get("asset") and rec.get("route")
+                and ADDRESS_NAME.search(rec["param"])):
+            host = rec["asset"]
+            planned[host] = planned.get(host, 0) + 1
+            if planned[host] <= HYPOTHESIS_CAP_PER_HOST:
+                row = hypothesis_row(rec, rel, planned[host], HYPOTHESIS_CAP_PER_HOST)
+            else:
+                row["why"] = ("a name-only lead past the cap of %d per host; %r is the %dth on %s and the queue does not "
+                              "propose more than %d tests for one host"
+                              % (HYPOTHESIS_CAP_PER_HOST, rec["param"], planned[host], host,
+                                 HYPOTHESIS_CAP_PER_HOST))
+        rows.append(row)
     out = a.out or "-"
     stream = sys.stdout if out == "-" else open(out, "w", encoding="utf-8")
     for r in rows:
@@ -182,8 +229,10 @@ def main(argv=None):
     if stream is not sys.stdout:
         stream.close()
     act = sum(1 for r in rows if r["state"] == "actionable")
-    print("param_surface: %d record(s), %d actionable, %d NOT MEASURED"
-          % (len(rows), act, len(rows) - act), file=sys.stderr)
+    hyp = sum(1 for r in rows if r["state"] == "hypothesis")
+    print("param_surface: %d record(s), %d actionable, %d hypothesis, %d NOT MEASURED - hypotheses are tests, not "
+          "findings, and are never added to the actionable count" % (len(rows), act, hyp, len(rows) - act - hyp),
+          file=sys.stderr)
     return 0
 
 
