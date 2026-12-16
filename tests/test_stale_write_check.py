@@ -156,3 +156,35 @@ def test_a_rename_named_in_the_message_passes(tmp_path):
     commit(repo, "rename removed_later to renamed_later")
     code, out = run_check(repo, "HEAD")
     assert code == 0, out
+
+
+# --- the refs rule --------------------------------------------------------
+# The non-Python version of the same loss: a commit removes the last thing that runs a file,
+# and the file stays in the tree looking like it is part of the pipeline. 891b66a did exactly
+# that to scripts/report_guard.py on 2026-12-16.
+
+def test_removing_the_last_runtime_reference_is_flagged(tmp_path):
+    repo = make_repo(tmp_path)
+    write(repo, "tools/helper.sh", "echo hi\n")
+    write(repo, "run.sh", "#!/bin/sh\ntools/helper.sh\n")
+    # a test mentions it, which must not be enough to keep it alive
+    write(repo, "tests/test_helper.py", "def test_x():\n    assert 'helper.sh'\n")
+    commit(repo, "base")
+    write(repo, "run.sh", "#!/bin/sh\necho nothing\n")
+    commit(repo, "tidy the runner")
+    code, out = run_check(repo, "HEAD")
+    assert code == 1, out
+    assert "report_guard" not in out
+    assert "removes the last reference" in out and "helper.sh" in out, out
+
+
+def test_a_reference_that_still_exists_elsewhere_is_not_flagged(tmp_path):
+    repo = make_repo(tmp_path)
+    write(repo, "tools/helper.sh", "echo hi\n")
+    write(repo, "run.sh", "#!/bin/sh\ntools/helper.sh\n")
+    write(repo, "other.sh", "#!/bin/sh\ntools/helper.sh\n")
+    commit(repo, "base")
+    write(repo, "run.sh", "#!/bin/sh\necho nothing\n")
+    commit(repo, "tidy one runner, other.sh still calls it")
+    code, out = run_check(repo, "HEAD")
+    assert code == 0, out
