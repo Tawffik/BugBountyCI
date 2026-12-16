@@ -116,6 +116,56 @@ def collectors(logdir):
     return found
 
 
+def _tsv_rows(path: str):
+    """Data rows in an S2/S3 TSV, header excluded. None when the file is not there - a missing file is not a zero."""
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            rows = [l for l in f if l.strip()]
+        return max(len(rows) - 1, 0)
+    except OSError:
+        return None
+
+
+def funnel_from_artifact(results: str) -> dict:
+    """The funnel numbers, each with the file that produced it and the definition it is a count of.
+
+    `live` has one definition here, because a run's tree holds three files that look like it: `recon/S2-live-*.tsv` (an
+    httpx answer matched to a host that passed the scope check), `live/verified.txt` (hosts counted before the scope
+    check) and `live/live.txt` (URLs httpx returned, including bare IP literals - 327 lines for 100 hosts on run
+    49649482239). The other two are carried under `named_not_live` with what they are, so nobody has to guess which
+    number a reader means, and the report script prints the same definition (defect 11).
+    """
+    recon = os.path.join(results, "recon")
+    out: dict = {}
+
+    def pick(prefix: str, suffix: str = ".tsv"):
+        if not os.path.isdir(recon):
+            return None
+        for f in sorted(os.listdir(recon)):
+            if f.startswith(prefix) and f.endswith(suffix):
+                return os.path.join(recon, f)
+        return None
+
+    for key, prefix, definition in (
+        ("hosts_in_scope", "S2-hosts", "a host that passed the programme's deny list and the scope check"),
+        ("live", "S2-live", "an httpx answer matched to a scope-passing host"),
+        ("endpoints", "S3-endpoints", "katana endpoint rows"),
+    ):
+        path = pick(prefix)
+        if path:
+            out[key] = {"value": _tsv_rows(path), "instrument": os.path.relpath(path, results),
+                        "definition": definition}
+
+    for rel, what in (("live/verified.txt", "hosts verified before the scope check - not the live count"),
+                      ("live/live.txt", "URLs httpx returned, including bare IP literals - not a host count")):
+        path = os.path.join(results, rel)
+        if os.path.isfile(path):
+            with open(path, encoding="utf-8", errors="replace") as f:
+                out.setdefault("named_not_live", {})[rel] = {
+                    "value": sum(1 for l in f if l.strip()), "what_it_is": what}
+    return out
+
+
 def measure(run_id, token, repo_dir=None):
     run = api(f"/repos/{REPO}/actions/runs/{run_id}", token)
     jobs = api(f"/repos/{REPO}/actions/runs/{run_id}/jobs", token)["jobs"]
@@ -175,6 +225,7 @@ def measure(run_id, token, repo_dir=None):
                     if os.path.exists(p):
                         d = json.load(open(p))
                         out.setdefault("triage", {})[name] = d.get("metrics") or d
+                out["funnel"] = funnel_from_artifact(results)
                 recon = os.path.join(results, "recon")
                 if os.path.isdir(recon):
                     cov = [f for f in os.listdir(recon) if f.startswith("COVERAGE") and f.endswith(".json")]
