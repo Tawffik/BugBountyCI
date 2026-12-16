@@ -231,4 +231,8 @@ def test_the_workflow_is_still_a_workflow():
     # ENABLE_GIT_EXPOSURE is off, so a skipped scan stops leaving an absent phase file that the
     # gate could not tell apart from a stage that ran and died.
     # A change here is meant to be a decision someone makes in a diff, not a drift.
-    assert len(steps) == 88, "step count changed: %d, expected 88" % len(steps)
+    # 88 -> 87 in 891b66a ("params: a parameter carries the request it came from, and arjun's
+    # record is arjun's"), which folded a step away. The pin was not moved with it, so CI went
+    # red on a deliberate change - the same class as a check that measures the data it happens
+    # to have, in the other direction: the number was right, the file moved.
+    assert len(steps) == 87, "step count changed: %d, expected 87" % len(steps)
