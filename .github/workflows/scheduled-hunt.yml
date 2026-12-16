@@ -42,7 +42,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - name: "📥 Checkout the estate record (the board lives there)"
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: Tawffik/bounty-targets
           token: ${{ secrets.HARNESS_TOKEN }}
