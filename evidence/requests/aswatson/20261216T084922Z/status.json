@@ -1,0 +1,12 @@
+{
+  "schema": "bounty-targets.request-receipt.v1",
+  "url": "https://folder.iciparisxl.nl/",
+  "method": "GET",
+  "http_code": "302",
+  "duration_s": 0.234,
+  "body_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "body_bytes": 0,
+  "sent_at": "2026-12-16T08:49:23+00:00",
+  "note": "application-shaped named host: does the root answer with a route list, an identity or a parameter",
+  "run_url": "https://github.com/Tawffik/BugBountyCI/actions/runs/49757123716"
+}

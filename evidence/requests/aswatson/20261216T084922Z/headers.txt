@@ -1,0 +1,20 @@
+HTTP/2 302 
+content-type: text/html; charset=utf-8
+content-length: 0
+cache-control: no-cache
+content-security-policy: script-src 'self' 'unsafe-inline' 'unsafe-eval' 'strict-dynamic' 'nonce-lQghkkJI8LJIKKXHD30jgg==' https: http:; object-src 'none'; base-uri 'self'
+date: Wed, 16 Dec 2026 08:49:22 GMT
+location: //folder.iciparisxl.nl/ici-paris-xl-nl-week-51-2026/
+referrer-policy: strict-origin-when-cross-origin
+server: nginx
+strict-transport-security: max-age=63113904
+x-content-type-options: nosniff
+x-frame-options: SAMEORIGIN
+x-permitted-cross-domain-policies: none
+x-request-id: 536f3df8-e083-4ba3-a4c0-0b318d4747c9
+x-runtime: 0.010805
+x-cache: Miss from cloudfront
+via: 1.1 3bbe2b9a1067c049fd5ff2d57048d36a.cloudfront.net (CloudFront)
+x-amz-cf-pop: HIO52-P5
+x-amz-cf-id: cLDGKb-8GVF-nU9Wn0ZUJK5WAC3rw1L5qZQkKp4u21maFAaEDQyWcA==
+
