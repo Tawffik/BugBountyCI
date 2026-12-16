@@ -48,12 +48,111 @@ def test_no_deprecated_action_pins():
     assert not offenders, "deprecated action pins:\n" + "\n".join(offenders)
 
 
+# A workflow that can write contents is allowed to stay active only if nothing fires it
+# by itself and it cannot commit anything but evidence. The blanket ban this replaces was
+# true until the transport landed: request.yml has to commit its own receipt, so "no active
+# workflow writes contents" became a rule that would either delete the transport or be
+# allowlisted into decoration. The invariant that matters is narrower and it is checkable.
+MUTATING_ALLOWED_TRIGGERS = {"workflow_dispatch"}
+MUTATING_ALLOWED_PREFIXES = ("evidence/",)
+
+
+def contents_write_offences(text: str) -> list[str]:
+    """Every reason a contents-writing workflow is not safe to keep active.
+
+    Two facts per workflow: what can start it, and what it can commit. A dispatch-only
+    workflow cannot fire by itself; a workflow whose `git add` targets are all under
+    evidence/ cannot rewrite the code, the gates or the workflow it runs under.
+    """
+    try:
+        data = yaml.safe_load(text)
+    except yaml.YAMLError as exc:
+        return [f"unparseable: {exc}"]
+    if not isinstance(data, dict):
+        return ["not a mapping"]
+    on = data.get("on", data.get(True))
+    triggers = set(on) if isinstance(on, dict) else ({on} if isinstance(on, str) else set())
+    offences = []
+    extra = sorted(triggers - MUTATING_ALLOWED_TRIGGERS)
+    if extra:
+        offences.append(f"triggered by {extra}; a contents writer must be dispatch-only")
+    if re.search(r"git\s+commit\s+(?:-[A-Za-z]*a[A-Za-z]*|--all)\b", text):
+        offences.append("git commit -a commits files it never named")
+    for match in re.finditer(r"git\s+add\s+([^\n&|;]+)", text):
+        for token in match.group(1).split():
+            if token.startswith("-"):
+                continue
+            if token in (".", "./", "*", ":/") or not token.startswith(MUTATING_ALLOWED_PREFIXES):
+                offences.append(f"commits {token}, which is outside evidence/")
+    return offences
+
+
 def test_active_workflows_cannot_write_contents():
-    """Mutation workflows belong in _legacy_disabled, not active CI."""
+    """Mutation workflows belong in _legacy_disabled, unless they are dispatch-only and
+    evidence-only - and then the two facts that make them safe are asserted, not assumed."""
+    offenders = []
     for path in ACTIVE:
-        data = yaml.safe_load(path.read_text(encoding="utf-8"))
-        perms = data.get("permissions") or {}
-        assert perms.get("contents") != "write", f"{path.name} can write contents"
+        text = path.read_text(encoding="utf-8")
+        data = yaml.safe_load(text)
+        perms = (data or {}).get("permissions") or {}
+        if perms.get("contents") == "write":
+            offenders += [f"{path.name}: {o}" for o in contents_write_offences(text)]
+    assert not offenders, (
+        "contents-writing workflows that are not dispatch-only and evidence-only:\n"
+        + "\n".join(offenders))
+
+
+def test_the_contents_write_rule_refuses_a_bad_workflow():
+    """The planted cases. A rule that has never refused anything is decoration, and this
+    one exists because the blanket version was about to be allowlisted instead of tested."""
+    push_trigger = """
+name: bad-push
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+jobs:
+  x:
+    runs-on: ubuntu-latest
+    steps:
+      - run: git add evidence/requests
+"""
+    commits_code = """
+name: bad-code
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  x:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          git add scripts/
+          git commit -m x
+"""
+    commits_everything = """
+name: bad-all
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  x:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          git commit -am x
+"""
+    assert contents_write_offences(push_trigger), "a push-triggered writer was accepted"
+    assert contents_write_offences(commits_code), "a writer that commits scripts/ was accepted"
+    assert contents_write_offences(commits_everything), "git commit -a was accepted"
+    for name in ("request.yml", "sweep.yml"):
+        path = WF / name
+        if path.is_file():
+            assert not contents_write_offences(path.read_text(encoding="utf-8")), (
+                f"{name} is dispatch-only and evidence-only and must pass")
 
 
 def test_main_workflow_secrets_declared_for_workflow_call():
