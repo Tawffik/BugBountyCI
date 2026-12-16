@@ -1,0 +1,12 @@
+{
+  "schema": "bounty-targets.request-receipt.v1",
+  "url": "https://gravatar.com/a957567ba0ce0106c0d1cfa646acdb71",
+  "method": "GET",
+  "http_code": "404",
+  "duration_s": 0.122,
+  "body_sha256": "2b84365d8d27f13191acdc4e41245b3b16898519872feace712b82f43d89463e",
+  "body_bytes": 51594,
+  "sent_at": "2026-12-16T05:34:15+00:00",
+  "note": "the same HTML path as the control, with the documented example hash: does a real profile answer differently",
+  "run_url": "https://github.com/Tawffik/BugBountyCI/actions/runs/49727496329"
+}

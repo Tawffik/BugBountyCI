@@ -1,0 +1,3 @@
+curl -sS -D headers.txt -o body.bin -w '%{http_code}' -X GET
+  ''
+  https://gravatar.com/a957567ba0ce0106c0d1cfa646acdb71
