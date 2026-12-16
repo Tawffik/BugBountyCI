@@ -1,0 +1,12 @@
+{
+  "schema": "bounty-targets.request-receipt.v1",
+  "url": "https://ably.com/admin/admin_users",
+  "method": "GET",
+  "http_code": "302",
+  "duration_s": 0.239,
+  "body_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "body_bytes": 0,
+  "sent_at": "2026-12-16T05:57:57+00:00",
+  "note": "authz, unauthenticated with no cookie: does this ActiveAdmin route answer with data before a session exists? Control is /admin/dashboard, which should redirect to /admin/login. Standard ActiveAdmin routes only, no wordlist - the programme prohibits brute force",
+  "run_url": "https://github.com/Tawffik/BugBountyCI/actions/runs/49730684206"
+}
