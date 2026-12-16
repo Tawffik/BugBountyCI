@@ -319,6 +319,10 @@ jobs:
     # Sengi (3k free min/mo) when GitHub App connected; else pick ubuntu-latest in workflow_dispatch.
     # Jobs with sengi label stay QUEUED forever if App is not installed on this repo.
     runs-on: ${{ github.event.inputs.runner_label || 'ubuntu-latest' }}
+    # THE JOB CEILING IS SIX HOURS AND EVERY 15/20/50-MINUTE VALUE BELOW IS A STEP'S OWN CLOCK - two different
+    # numbers, and reading one as the other is how a normal 3-hour run gets reported as a hung job (2026-12-16: I did
+    # exactly that, and the run's frozen `updated_at` was not evidence either, because that field does not move while
+    # steps complete). To tell a stalled run from a slow one, read the step list - never the run timestamp.
     timeout-minutes: 360  # job ceiling only; phase completion is budget/cap driven, not step clocks
     # Step timeout-minutes are SAFETY CEILINGS only. Real stop conditions are:
     #   budgets/caps (archive/derived/wayback), fuel queues, max endpoints, tool exit.
