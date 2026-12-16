@@ -1,0 +1,17 @@
+HTTP/2 301 
+date: Wed, 16 Dec 2026 05:55:48 GMT
+content-type: text/html; charset=UTF-8
+content-length: 0
+location: https://admin.cloudinary.com/
+status: 301 Moved Permanently
+cache-control: no-cache
+vary: Origin
+x-request-id: 7140112743b36f8535e83650558b88f2
+server: cloudflare
+strict-transport-security: max-age=86400
+cf-cache-status: DYNAMIC
+set-cookie: __cf_bm=1nu7pVlC7nrNshm2EX4mp29drjdC3H26S31qnR9aurQ-1797400548.2177527-1.0.1.1-g__.W0PaPMmCubR4oL3gsC4sJPKtCWDNDWJJyG4vbSmXXpLYcBom2FZEZ9MYdPRTdJsZaw1UGKpLV0JASVvJns1d10A8PIK1hbSNuoQMISXMHqTsiku7DroFp4lMFMQk; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=cloudinary.com; Expires=Wed, 16 Dec 2026 06:25:48 GMT
+set-cookie: _cfuvid=bBiT63CB5wkb6ckQbwHWvLHcsIpV9q2TWedlDeoMM.E-1797400548.2177527-1.0.1.1-clAM2J_20f8ziAhjuT735UP8Z4Rz6VCXaTUaVzPDBXQ; HttpOnly; SameSite=None; Secure; Path=/; Domain=cloudinary.com
+cf-ray: a6ab70f25f031dd5-IAD
+alt-svc: h3=":443"; ma=86400
+
