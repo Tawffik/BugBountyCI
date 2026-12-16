@@ -1,0 +1,12 @@
+{
+  "schema": "bounty-targets.request-receipt.v1",
+  "url": "https://www.doctolib.fr/",
+  "method": "GET",
+  "http_code": "200",
+  "duration_s": 1.361,
+  "body_sha256": "fcf2128f31f2da4024da004063edeb049336f2242cf528ec120810fec9773624",
+  "body_bytes": 1685050,
+  "sent_at": "2026-12-16T19:32:09+00:00",
+  "note": "CSP pile: script-src host allowlist with no nonce and no strict-dynamic is the pile where the JSONP bypass class exists at all",
+  "run_url": "https://github.com/Tawffik/BugBountyCI/actions/runs/49885504073"
+}

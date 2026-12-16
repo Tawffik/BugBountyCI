@@ -1,0 +1,27 @@
+HTTP/2 200 
+date: Wed, 16 Dec 2026 19:32:08 GMT
+content-type: text/html; charset=utf-8
+set-cookie: ssid=ub00unk-X7Fa-dOlzClE; path=/; expires=Sun, 16 Jan 2028 19:32:08 GMT; samesite=lax; secure
+set-cookie: locale=fr; path=/; expires=Tue, 16 Mar 2027 19:32:08 GMT; samesite=lax; secure
+set-cookie: esid=kr1H2-InfRHRr1e6dOTDZrNw; path=/; samesite=lax; secure
+set-cookie: _doctolib_session=%2Fh%2Fn77ITTT74wmeqUzLFTcNeyE8Fg1lYab1YUTpyHwH5PTdUvh%2FZ0yF8qc%2BdosYc3KEvhHGbfh0GsRmKYL8ZtX4%2FPlSzNkE1Yoq3%2Fb6rOvkVACrJkq%2BSO6EjgLx8dCUHBAwT4P6mcyZGCBt9Y%2BZzu89Ily3RjTFnvacnLIXXpwQJ2%2FtO%2FYVxTm1Tw7No8gS01nA%2BFVSWyEy28hErihZDtgRbjXu3EGYbEfIp9vE0qBCFlndhgicVAlrRHiQeKDwqA%2B02Cz%2BPy%2B83APgM9SV3p9Gsyirsj8EFQsOkqx4BOyVLLOoKgdLOH%2FSYq40S7G4hPoB3disWYp5Kn87%2BRbvY1WNL%2F5iRbUBb0w%3D%3D--4QsZyJCWY2Ps%2B9JJ--0a%2BA0ka%2Bci%2BaLYpfdlgdxA%3D%3D; path=/; secure; httponly; samesite=lax
+set-cookie: __cf_bm=XDGqFufbgju_ZCBJeyflY9d2d1yzDqIjy96S0Gt5lDU-1797449528.5716674-1.0.1.1-KN1zO5n2VSo4Qd5VyphdtH9DE_U.lWxswRgin._lW3ZUxmP3KvP755XTUjyo5vHOkfqQ2LiJBrI1mnNNZusKBXaT2RVEVxmkHP50M80jYJQcW6Ge25z7yl3Au6lox4tah5SHP1sTEbgDoMXNzHZVMg; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=doctolib.fr; Expires=Wed, 16 Dec 2026 20:02:08 GMT
+set-cookie: _cfuvid=zEMGZgg9VwAUOFxuCqmsCGz5j0TpRVdKjRAEtPuGoRU-1797449528.5716674-1.0.1.1-YcxLC2NaMfpBzWnf1SZjSggfOPhdrKTplwrLDKQk1ww; HttpOnly; SameSite=None; Secure; Path=/; Domain=doctolib.fr
+cf-ray: a6b01cc18fc562bc-HAM
+cf-cache-status: DYNAMIC
+cache-control: max-age=0, private, must-revalidate
+content-language: en
+etag: W/"fcf2128f31f2da4024da004063edeb04"
+server: cloudflare
+x-runtime: 0.094874
+strict-transport-security: max-age=63072000; includeSubDomains
+vary: Accept-Encoding,Accept, User-Agent
+content-security-policy: default-src 'self'; script-src report-sample 'self' blob: data: https://assets.doctolib.fr https://sdk.privacy-center.org https://www.datadoghq-browser-agent.com https://challenges.cloudflare.com https://*.walkme.com https://*.screeb.app https://maps.googleapis.com https://static.opentok.com https://sdk.onfido.com https://applepay.cdn-apple.com https://pay.google.com https://tok.doctolib.fr 'wasm-unsafe-eval' 'nonce-R5tOmLfyedbVdzv2h3FWgQ==' 'nonce-R5tOmLfyedbVdzv2h3FWgQ=='; style-src report-sample 'self' 'unsafe-inline' data: https://assets.doctolib.fr https://sdk.onfido.com https://www.gstatic.com https://fonts.googleapis.com https://*.walkme.com https://maxcdn.bootstrapcdn.com https://*.fontawesome.com; object-src 'none'; base-uri 'self'; connect-src 'self' blob: data: https://assets.doctolib.fr https://api.doctolib.fr https://tok.doctolib.fr wss://tok.doctolib.fr https://exceptions.doctolib.fr https://siilo-api.doctolib.fr https://*.siilo.com https://*.doctolibdata.com https://www.doctolib.fr https://api.privacy-center.org https://browser-intake-datadoghq.eu https://challenges.cloudflare.com https://*.walkme.com https://*.tokbox.com wss://*.tokbox.com https://*.opentok.com https://*.screeb.app https://maps.googleapis.com https://maps.gstatic.com https://*.sentry.io https://eu-api.friendlycaptcha.eu https://media.doctolib.com https://media-assets.doctolib.com https://api.eu.onfido.com wss://sync.onfido.com https://*.google.com https://google.com https://doctolib-pa-audio-production.s3.eu-central-1.amazonaws.com https://finos-qbf-prd-aws-de-fra-1.s3.eu-central-1.amazonaws.com https://finos-invoices-prd-aws-fr-par-1.s3.eu-west-3.amazonaws.com https://finos-invoices-prd-aws-de-fra-1.s3.eu-central-1.amazonaws.com https://doctolib-ehr-imports-prd-aws-de-fra-1.s3.eu-central-1.amazonaws.com https://checkoutshopper-live.cdn.adyen.com https://checkoutshopper-live.adyen.com https://checkoutanalytics-live.adyen.com https://events-logs.doctolib.com https://events-logs.doctolib.fr; font-src data: blob: *; frame-src blob: data: tel: *; img-src data: blob: *; manifest-src 'self'; media-src 'self' data: https://doctolib-pa-audio-production.s3.eu-central-1.amazonaws.com https://videos.eu.ctfassets.net; worker-src 'self' blob: data: https://assets.doctolib.fr https://pro.doctolib.fr/service-worker.js; report-uri https://api.doctolib.fr/__csp_report__
+dl-cf-account-type: false
+referrer-policy: strict-origin-when-cross-origin
+x-content-type-options: nosniff
+x-csrf-token: 40o6xfV7lO46PvxwrLcI5W_9V6aXhoXXWOIMrcYqiZq-sOUJ_u1rsl4C-Ubav5BP8BnrFZQpsKW5uDJeb6ELkw
+x-frame-options: SAMEORIGIN
+x-permitted-cross-domain-policies: none
+x-request-id: 73247716-b767-4294-9415-be61fe1d1427
+
