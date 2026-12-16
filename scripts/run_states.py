@@ -50,6 +50,11 @@ from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 NOT_CONFIGURED = "not_configured"
 BROKEN = "broken"
 EMPTY = "empty"
+# A fifth state (2026-12-16): the tool ran, declined the input, and said so. It is not empty -
+# nothing about the target was measured - and it is not broken either, because the tool worked
+# as designed. Corsy said " - No valid URLs to test." over a 23-URL feed and this module printed
+# "empty - the stage left its output file empty and recorded no failure".
+REFUSED = "refused"
 ABSENT = "absent"
 OK = "ok"
 
@@ -203,6 +208,7 @@ class RunStates:
         self.env = dict(os.environ if env is None else env)
         self._phases = self._load_phases()
         self._sources = self._load_json("meta/url_sources_health.json")
+        self._tool_results = self._load_tool_results()
         self._toolchain = self._load_json("meta/toolchain.json")
         self._auth = self._load_json("meta/auth_surface.json")
         self._ai = self._read("meta/ai_provider_used.txt").strip()
@@ -372,6 +378,22 @@ class RunStates:
         #    nothing there. It is the weakest of the four states, and the funnel's own
         #    reds (a stage that had input and produced nothing) still fire above it -
         #    but calling every such row "broken" would make the word useless.
+        # 6b. an empty file plus the tool's own record: a crash is not a measurement, and a
+        #     tool that said it tested nothing did not measure the target either.
+        for tool in (stage.tools if stage is not None else ()):
+            row = self._tool_results.get(tool)
+            if not row:
+                continue
+            if row.get("status") == "error":
+                return BROKEN, [], (
+                    "the tool exited %s over this stage's input - its empty file is not a "
+                    "result: %s" % (row.get("tool_exit"), (row.get("tool_said") or "").strip()[:200])
+                )
+            if row.get("status") == "refused":
+                return REFUSED, [], (
+                    "the tool refused its input and said so: \"%s\""
+                    % ((row.get("tool_said") or "").strip()[:200])
+                )
         return EMPTY, [], "the stage left its output file empty and recorded no failure"
 
     def cell_for(self, label: str, count: Optional[int] = None) -> str:
@@ -390,6 +412,36 @@ class RunStates:
             return f"ok ({n})"
         n = count if count is not None else self.artifact_count(stage)
         return f"ok ({n})" if n is not None else "ok"
+
+    def _load_tool_results(self) -> Dict[str, dict]:
+        """The last result row per tool, from the input guard's own ledger.
+
+        An empty output file plus "no recorded failure" was read as a measurement about the
+        target. The ledger is where the tool's exit status and its own refusal sentence live,
+        so a stage that crashed or refused is answered from there before the file is believed.
+        """
+        out: Dict[str, dict] = {}
+        path = self.rd / "meta" / "stage_inputs.jsonl"
+        if not path.is_file():
+            return out
+        try:
+            for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    row = json.loads(line)
+                except ValueError:
+                    continue
+                if row.get("kind") != "result":
+                    continue
+                stage = str(row.get("stage") or "")
+                tool = stage.rsplit("/", 1)[-1]
+                if tool:
+                    out[tool] = row
+        except OSError:
+            return out
+        return out
 
     def _toolchain_state(self) -> Tuple[str, List[str], str]:
         if not self._toolchain:
