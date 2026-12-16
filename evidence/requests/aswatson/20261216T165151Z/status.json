@@ -1,0 +1,12 @@
+{
+  "schema": "bounty-targets.request-receipt.v1",
+  "url": "https://api.iciparisxl.be/",
+  "method": "GET",
+  "http_code": "404",
+  "duration_s": 0.109,
+  "body_sha256": "e3ebaa16dd9d9b9fc107c42183fb6cf9d22927e1af03dbbdfa0ccc38e4e4ac31",
+  "body_bytes": 9,
+  "sent_at": "2026-12-16T16:51:51+00:00",
+  "note": "CORS falsifier, from the marionnaud hunt queue's rank-1 CORS signal applied to the host that answers us: a foreign Origin reflected in access-control-allow-origin is the break; a fixed same-origin value is not",
+  "run_url": "https://github.com/Tawffik/BugBountyCI/actions/runs/49851535499"
+}
