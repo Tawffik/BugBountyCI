@@ -2450,6 +2450,30 @@ jobs:
           fi
           stage_result "$RD" js_analysis/idor
           phase_require_statement "$RD" javascript_analysis "the step ended without stating its result"
+      - name: "🕸️ GraphQL Operations (served bundles and documents → 01b-inventory.json)"
+        id: s_graphql_operations_inventory
+        continue-on-error: true
+        # Reads what the target serves and writes one row per operation. Until 2026-12-16 nothing in
+        # the pipeline produced an inventory, so an app that is one path and many operations was
+        # invisible: js/graphql.txt was 0 lines in every artifact, no file carried operationName, and
+        # the only GraphQL output anywhere was the sentence "No GraphQL findings".
+        timeout-minutes: 10
+        run: |
+          RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD"/{graphql,js,files,logs,meta/phases}
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" graphql_inventory
+          _gi_rc=0
+          python3 scripts/graphql_inventory.py --results "$RD" --target "${{ env.TARGET }}" \
+            2>>"$RD/logs/graphql_inventory.log" || _gi_rc=$?
+          _gi_n=$(python3 -c "import json;print(json.load(open('$RD/graphql/01b-inventory.json'))['counts']['operations'])" 2>/dev/null || echo 0)
+          _gi_k=$(python3 -c "import json;print(json.load(open('$RD/graphql/01b-inventory.json'))['kind_of_zero'])" 2>/dev/null || echo "")
+          if [ "$_gi_rc" -ne 0 ]; then
+            phase_statement "$RD" graphql_inventory "the extractor exited ${_gi_rc}; the record says why in logs/graphql_inventory.log"
+          else
+            phase_statement "$RD" graphql_inventory "operations=${_gi_n}${_gi_k:+ kind_of_zero=${_gi_k}}"
+          fi
+          phase_require_file "$RD" graphql_inventory "graphql/01b-inventory.json" "the stage ended without writing graphql/01b-inventory.json"
       - name: "📦 Vulnerable Components (served manifest → OSV)"
         id: s_vulnerable_components
         continue-on-error: true

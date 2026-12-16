@@ -23,20 +23,24 @@
   },
   "phases": {
     "access_control": {
-      "status": "ok",
-      "detail": "harness seed"
+      "status": "not_run",
+      "detail": "the fault harness seeded this surface; the stage did not run"
+    },
+    "archive_sensitive_probe": {
+      "status": "error",
+      "detail": "run_archive_sensitive_probe.py exited 1; see logs/archive_sensitive_probe.log"
     },
     "arjun": {
-      "status": "ok",
-      "detail": "harness seed"
+      "status": "not_run",
+      "detail": "the fault harness seeded this surface; the stage did not run"
     },
     "cloud_exposure": {
       "status": "ok",
       "detail": ""
     },
     "dns_resolve": {
-      "status": "ok",
-      "detail": "harness seed"
+      "status": "not_run",
+      "detail": "the fault harness seeded this surface; the stage did not run"
     },
     "dorking_optional": {
       "status": "NOT_CONFIGURED",
@@ -47,12 +51,12 @@
       "detail": ""
     },
     "gate_live": {
-      "status": "ok",
-      "detail": "harness seed"
+      "status": "not_run",
+      "detail": "the fault harness seeded this surface; the stage did not run"
     },
     "gate_urls": {
-      "status": "ok",
-      "detail": "harness seed"
+      "status": "not_run",
+      "detail": "the fault harness seeded this surface; the stage did not run"
     },
     "github_exposure_slice": {
       "status": "NOT_CONFIGURED",
@@ -63,36 +67,36 @@
       "detail": "token missing"
     },
     "information_disclosure": {
-      "status": "ok",
-      "detail": "harness seed"
+      "status": "not_run",
+      "detail": "the fault harness seeded this surface; the stage did not run"
     },
     "live_probe": {
-      "status": "ok",
-      "detail": "harness seed"
+      "status": "not_run",
+      "detail": "the fault harness seeded this surface; the stage did not run"
     },
     "open_redirect": {
-      "status": "ok",
-      "detail": "harness seed"
+      "status": "not_run",
+      "detail": "the fault harness seeded this surface; the stage did not run"
     },
     "port_scan": {
-      "status": "ok",
-      "detail": "harness seed"
+      "status": "not_run",
+      "detail": "the fault harness seeded this surface; the stage did not run"
     },
     "smart_dork_board": {
       "status": "ok",
       "detail": "urls=31 api_cands=0"
     },
     "smart_fuzzing": {
-      "status": "ok",
-      "detail": "harness seed"
+      "status": "not_run",
+      "detail": "the fault harness seeded this surface; the stage did not run"
     },
     "ssrf": {
-      "status": "ok",
-      "detail": "harness seed"
+      "status": "not_run",
+      "detail": "the fault harness seeded this surface; the stage did not run"
     },
     "url_collection": {
-      "status": "ok",
-      "detail": "harness seed"
+      "status": "not_run",
+      "detail": "the fault harness seeded this surface; the stage did not run"
     }
   },
   "phase_failures": [],
@@ -100,6 +104,7 @@
   "expected_gate_exit": 1,
   "expected_gate_line": "critical phase: \u2139\ufe0f **github_recon phase=not_configured** \u2014 token missing. This stage was never invoked, which is not the same fact as a stage that ran and found nothing.",
   "gate_stdout": [
+    "bounded tool calls: no record (logs/timeouts.tsv missing)",
     "::error::this run did not measure what it reports:",
     "::error::critical phase: \u2139\ufe0f **github_recon phase=not_configured** \u2014 token missing. This stage was never invoked, which is not the same fact as a stage that ran and found nothing.",
     "::error::critical phase: \u2139\ufe0f **dorking_optional phase=not_configured** \u2014 no token. This stage was never invoked, which is not the same fact as a stage that ran and found nothing.",
@@ -107,9 +112,9 @@
     "phase failure gate: 3 reason(s) - see above"
   ],
   "recorded_on": "offline harness (no runner); steps context synthesized from the step's real exit code: failure if non-zero, cancelled if killed",
-  "workflow_sha256": "e7581aa0fd79f4d48674a88b07635510a37f2b14f6d7b1926bde121d734f748f",
+  "workflow_sha256": "0c021fac031c402283376f97b17c1e15c8fb9a2aa7a8b0274a567d5c3a85e04a",
   "workflow_pin": {
     "gate_step_sha256": "6e7d39eba44a1cd8855d0915bc1b249bb47ce47872bb85d832a5520740bf8db8",
-    "step_ids_sha256": "639d3b78de37391476da2410a9d7acbe5b5ebb398a8c0920f9053b234ddc4ddd"
+    "step_ids_sha256": "3e50c3fc3a5609666e60890fcd5d95f8d88c06c46ac93d140b3676593b269adc"
   }
 }

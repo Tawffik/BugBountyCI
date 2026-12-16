@@ -498,6 +498,11 @@ def build_contract(
             "commit": commit,
             "artifact": str(artifact) if artifact.exists() else None,
         },
+        # Whether the run's own steps payload was available when this contract was built. A
+        # stage missing from a payload that exists did not run; a stage with no payload at all is
+        # unknown, and unknown must not be read as "did not run" - that would switch the whole
+        # gate off for every caller that checks a tree without a steps payload (2026-12-16).
+        "run_steps_provided": bool(run_steps),
         "stages": stages,
     }
 
@@ -539,12 +544,44 @@ def _status_of(stage: dict) -> str:
     return str((stage.get("run") or {}).get("status") or "").lower()
 
 
-def _stage_ran(stage: dict) -> bool:
+def _ran_in_this_tree(stage: dict, phases: dict, require_evidence: bool) -> bool:
+    """Whether THIS results tree records the stage running.
+
+    The contract's own `run.status` is a snapshot from whenever the contract was generated, and
+    reading it as evidence about this tree is how a stage that never started was judged to have
+    run (2026-12-16, defect 17b). Evidence here means a phase record in this tree, or the run's own
+    step conclusion. With `require_evidence` the answer is no when neither exists.
+    """
+    rec = phases.get(str(stage.get("phase") or "")) or {}
+    status = str(rec.get("status") or "").lower()
+    if status in NOT_RUN_STATUSES:
+        return False
+    conclusion = str((stage.get("run") or {}).get("conclusion") or "").lower()
+    if conclusion in ("skipped", "cancelled"):
+        return False
+    if status or conclusion:
+        return True
+    return not require_evidence
+
+
+def _stage_ran(stage: dict, steps_provided: bool = False) -> bool:
+    """Did this stage run? Only a record of it running counts as yes (2026-12-16).
+
+    Until tonight the answer fell back to yes: any status not in NOT_RUN_STATUSES was "ran", and a
+    stage with no phase record and no step outcome has an empty status, so the gate demanded the
+    outputs of stages that never started. It showed in the fault harness, where only the step under
+    test is in the steps context, as "s_subdomain_enumeration declares subdomains/amass.txt as an
+    output; the file is absent at the end of the run" - a contradiction the run could not have
+    produced. Silence is not a record: a stage runs when a phase record says so, or when the run's
+    own steps payload gives it a conclusion other than skipped or cancelled.
+    """
     status = _status_of(stage)
     if status in NOT_RUN_STATUSES:
         return False
     conclusion = str((stage.get("run") or {}).get("conclusion") or "").lower()
     if conclusion in ("skipped", "cancelled"):
+        return False
+    if not status and not conclusion and steps_provided:
         return False
     return True
 
@@ -570,6 +607,7 @@ def check_stage_io(
     own blind spots), so the first runs can be triaged rather than turned red.
     """
     rd = Path(results_dir)
+    steps_provided = bool(contract.get("run_steps_provided"))
     index = artifact_index(rd)
     phases = phase_records(rd)
     failures: list[str] = []
@@ -599,12 +637,13 @@ def check_stage_io(
             stage["run"]["status"] = rec.get("status", stage["run"].get("status"))
             stage["run"]["detail"] = rec.get("detail", stage["run"].get("detail"))
 
-        ran = _stage_ran(stage)
+        ran = _stage_ran(stage, steps_provided)
+        ran_outputs = _ran_in_this_tree(stage, phases, require_evidence=True)
         status = _status_of(stage) or "no phase record"
         for out in stage.get("outputs") or []:
             path = out["path"]
             info = index.get(path)
-            if not ran:
+            if not ran_outputs:
                 continue
             checked_outputs += 1
             if info is None:

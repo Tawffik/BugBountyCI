@@ -4,9 +4,10 @@
   "generated_from": {
     "workflow": ".github/workflows/zero-track-hunter.yml",
     "run_id": "49736963090",
-    "commit": "0e55eb5",
+    "commit": "8d2f939",
     "artifact": "/tmp/art8/results/49736963090-60"
   },
+  "run_steps_provided": false,
   "stages": [
     {
       "order": 0,
@@ -3535,6 +3536,38 @@
     },
     {
       "order": 33,
+      "id": "s_graphql_operations_inventory",
+      "name": "\ud83d\udd78\ufe0f GraphQL Operations (served bundles and documents \u2192 01b-inventory.json)",
+      "phase": null,
+      "phase_source": null,
+      "continue_on_error": true,
+      "has_shell": true,
+      "uses": null,
+      "run": {
+        "status": null,
+        "detail": null,
+        "statement": null,
+        "conclusion": null
+      },
+      "outputs": [],
+      "inputs": [
+        {
+          "path": "graphql/01b-inventory.json",
+          "producer": null,
+          "kind": "phantom",
+          "enforce": "warn",
+          "evidence": "",
+          "counted": null,
+          "last_run": {
+            "bytes": 0,
+            "lines": 0,
+            "absent": true
+          }
+        }
+      ]
+    },
+    {
+      "order": 34,
       "id": "s_vulnerable_components",
       "name": "\ud83d\udce6 Vulnerable Components (served manifest \u2192 OSV)",
       "phase": null,
@@ -3606,7 +3639,7 @@
       ]
     },
     {
-      "order": 34,
+      "order": 35,
       "id": "s_js_deep_extraction_linkfinder_mantra_car",
       "name": "\ud83e\uddec JS Deep Extraction (LinkFinder + Mantra + Cariddi + TruffleHog + Gitleaks)",
       "phase": null,
@@ -3935,7 +3968,7 @@
       ]
     },
     {
-      "order": 35,
+      "order": 36,
       "id": "s_early_scanners_wafw00f_subzy_arjun_feed",
       "name": "\ud83c\udfaf Early scanners (wafw00f + Subzy + Arjun) \u2014 feed surface only",
       "phase": "early_scanners",
@@ -4106,7 +4139,7 @@
       ]
     },
     {
-      "order": 36,
+      "order": 37,
       "id": "s_information_disclosure_out_of_scope",
       "name": "\ud83d\udd13 Information Disclosure: out of scope when its switch is off",
       "phase": null,
@@ -4124,7 +4157,7 @@
       "inputs": []
     },
     {
-      "order": 37,
+      "order": 38,
       "id": "s_information_disclosure_scan_git_backups",
       "name": "\ud83d\udd13 Information Disclosure Scan (Git, Backups, Configs)",
       "phase": null,
@@ -4688,7 +4721,7 @@
       ]
     },
     {
-      "order": 38,
+      "order": 39,
       "id": "s_source_map_analysis",
       "name": "\ud83d\uddfa\ufe0f Source Map Analysis",
       "phase": "source_maps",
@@ -4908,7 +4941,7 @@
       ]
     },
     {
-      "order": 39,
+      "order": 40,
       "id": "s_ai_infrastructure_reconnaissance_strix_m",
       "name": "\ud83e\udd16 AI Infrastructure Reconnaissance (Strix Methodology)",
       "phase": "ai_infra",
@@ -5164,7 +5197,7 @@
       ]
     },
     {
-      "order": 40,
+      "order": 41,
       "id": "s_extended_recon_github_vhosts_cloud_stora",
       "name": "\ud83d\udd75\ufe0f Extended Recon (GitHub / VHosts / Cloud Storage)",
       "phase": "extended_recon",
@@ -5370,7 +5403,7 @@
       ]
     },
     {
-      "order": 41,
+      "order": 42,
       "id": "s_cloud_origin_discovery_cloudfail_cloakqu",
       "name": "\ud83c\udf29\ufe0f Cloud Origin Discovery (CloudFail + CloakQuest3r)",
       "phase": "cloud_origin",
@@ -5440,7 +5473,7 @@
       ]
     },
     {
-      "order": 42,
+      "order": 43,
       "id": "s_direct_to_origin_ip_probe_signals_only_n",
       "name": "\ud83c\udfaf Direct-to-Origin IP Probe (signals only \u2014 not confirmed bypass)",
       "phase": "origin_probe",
@@ -5511,7 +5544,7 @@
       ]
     },
     {
-      "order": 43,
+      "order": 44,
       "id": "s_ip_spoofing_header_bypass_optional_legac",
       "name": "\ud83c\udfad IP-Spoofing Header Bypass (optional/legacy \u2014 prefer Smart 403)",
       "phase": "ip_spoof",
@@ -5606,7 +5639,7 @@
       ]
     },
     {
-      "order": 44,
+      "order": 45,
       "id": "s_api_discovery",
       "name": "\ud83d\udd0c API Discovery",
       "phase": "api_discovery",
@@ -5762,7 +5795,7 @@
       ]
     },
     {
-      "order": 45,
+      "order": 46,
       "id": "s_content_discovery_fuzzing",
       "name": "\ud83d\udd0e Content Discovery Fuzzing",
       "phase": "smart_fuzzing",
@@ -5881,7 +5914,7 @@
       ]
     },
     {
-      "order": 46,
+      "order": 47,
       "id": "s_parameter_intelligence",
       "name": "\ud83d\uddfa\ufe0f Parameter Intelligence",
       "phase": null,
@@ -6023,7 +6056,7 @@
       ]
     },
     {
-      "order": 47,
+      "order": 48,
       "id": "s_late_fed_scanners_dalfox_corsy_crlfuzz_a",
       "name": "\ud83c\udfaf Late fed scanners (Dalfox + Corsy + CRLFuzz + Arjun API) \u2014 after PI/API",
       "phase": "late_scanners",
@@ -6263,7 +6296,7 @@
       ]
     },
     {
-      "order": 48,
+      "order": 49,
       "id": "s_priority_host_status_blocked_surface",
       "name": "\ud83d\udd10 Priority host status \u2192 blocked_surface",
       "phase": "blocked_surface",
@@ -6386,7 +6419,7 @@
       ]
     },
     {
-      "order": 49,
+      "order": 50,
       "id": "s_access_control_intelligence_v1",
       "name": "\ud83d\udd10 Access-Control Intelligence (V1)",
       "phase": null,
@@ -6404,7 +6437,7 @@
       "inputs": []
     },
     {
-      "order": 50,
+      "order": 51,
       "id": "s_smart_403_bypass_bounded_after_access_co",
       "name": "\ud83d\udee1\ufe0f Smart 403 Bypass (bounded, after Access-Control)",
       "phase": null,
@@ -6462,7 +6495,7 @@
       ]
     },
     {
-      "order": 51,
+      "order": 52,
       "id": "s_open_redirect_intelligence_v1",
       "name": "\ud83c\udf10 Open Redirect Intelligence (V1)",
       "phase": null,
@@ -6480,7 +6513,7 @@
       "inputs": []
     },
     {
-      "order": 52,
+      "order": 53,
       "id": "s_mass_assignment",
       "name": "\ud83e\uddec Mass Assignment & Body Authorization",
       "phase": "mass_assignment",
@@ -6525,7 +6558,7 @@
       ]
     },
     {
-      "order": 53,
+      "order": 54,
       "id": "s_security_analysis",
       "name": "\ud83d\udee1\ufe0f Security Analysis",
       "phase": "security_analysis",
@@ -6631,7 +6664,7 @@
       ]
     },
     {
-      "order": 54,
+      "order": 55,
       "id": "s_cms_fingerprint_wordpress",
       "name": "\ud83d\udd0c CMS Fingerprint (WordPress)",
       "phase": "cms",
@@ -6688,7 +6721,7 @@
       ]
     },
     {
-      "order": 55,
+      "order": 56,
       "id": "s_screenshots",
       "name": "\ud83d\udcf8 Screenshots",
       "phase": "screenshots",
@@ -6771,7 +6804,7 @@
       ]
     },
     {
-      "order": 56,
+      "order": 57,
       "id": "s_nuclei_vulnerability_scan",
       "name": "\u2622\ufe0f Nuclei Vulnerability Scan",
       "phase": null,
@@ -6816,7 +6849,7 @@
       "inputs": []
     },
     {
-      "order": 57,
+      "order": 58,
       "id": "s_nikto_scan",
       "name": "\ud83e\ude79 Nikto Scan",
       "phase": "nikto",
@@ -6897,7 +6930,7 @@
       ]
     },
     {
-      "order": 58,
+      "order": 59,
       "id": "s_oob_setup_interactsh",
       "name": "\ud83d\udd2d OOB Setup (Interactsh)",
       "phase": "oob_setup",
@@ -6915,7 +6948,7 @@
       "inputs": []
     },
     {
-      "order": 59,
+      "order": 60,
       "id": "s_ai_agent_phase_1_target_intelligence",
       "name": "\ud83e\udde0 AI Agent Phase 1: Target Intelligence",
       "phase": "ai_target_intel",
@@ -6960,7 +6993,7 @@
       "inputs": []
     },
     {
-      "order": 60,
+      "order": 61,
       "id": "s_ai_agent_phase_2_payload_injection",
       "name": "\u2622\ufe0f AI Agent Phase 2: Payload Injection",
       "phase": "ai_injection",
@@ -7104,7 +7137,7 @@
       ]
     },
     {
-      "order": 61,
+      "order": 62,
       "id": "s_ai_agent_phase_3_xxe_check",
       "name": "\ud83d\udd0d AI Agent Phase 3: XXE Check",
       "phase": "ai_xxe",
@@ -7174,7 +7207,7 @@
       ]
     },
     {
-      "order": 62,
+      "order": 63,
       "id": "s_ai_agent_phase_4_graphql_attacks",
       "name": "\ud83d\udd77\ufe0f AI Agent Phase 4: GraphQL Attacks",
       "phase": "ai_graphql",
@@ -7219,7 +7252,7 @@
       ]
     },
     {
-      "order": 63,
+      "order": 64,
       "id": "s_ai_agent_phase_5_idor_testing",
       "name": "\ud83d\udd04 AI Agent Phase 5: IDOR Testing",
       "phase": "ai_idor",
@@ -7264,7 +7297,7 @@
       ]
     },
     {
-      "order": 64,
+      "order": 65,
       "id": "s_ssrf_intelligence_v1",
       "name": "\ud83c\udfaf SSRF Intelligence (V1)",
       "phase": "ssrf",
@@ -7282,7 +7315,7 @@
       "inputs": []
     },
     {
-      "order": 65,
+      "order": 66,
       "id": "s_metrics_baseline",
       "name": "\ud83d\udcca Metrics Baseline",
       "phase": null,
@@ -7351,7 +7384,7 @@
       ]
     },
     {
-      "order": 66,
+      "order": 67,
       "id": "s_oob_check_interactsh",
       "name": "\ud83d\udd2d OOB Check (Interactsh)",
       "phase": "oob_check",
@@ -7397,7 +7430,7 @@
       ]
     },
     {
-      "order": 67,
+      "order": 68,
       "id": "s_ai_agent_phase_6_chain_analysis",
       "name": "\ud83e\uddec AI Agent Phase 6: Chain Analysis",
       "phase": "ai_chain",
@@ -7429,7 +7462,7 @@
       "inputs": []
     },
     {
-      "order": 68,
+      "order": 69,
       "id": "s_ai_final_security_report",
       "name": "\ud83d\udccb AI Final Security Report",
       "phase": "ai_report_statement",
@@ -7486,7 +7519,7 @@
       ]
     },
     {
-      "order": 69,
+      "order": 70,
       "id": "count_findings",
       "name": "\ud83d\udd22 Count Total Findings",
       "phase": "count_findings",
@@ -7721,7 +7754,7 @@
       ]
     },
     {
-      "order": 70,
+      "order": 71,
       "id": "s_diff_against_previous_scan",
       "name": "\ud83c\udd9a Diff Against Previous Scan",
       "phase": null,
@@ -7972,7 +8005,7 @@
       ]
     },
     {
-      "order": 71,
+      "order": 72,
       "id": "s_save_current_scan_snapshot",
       "name": "\ud83d\udcbe Save Current Scan Snapshot",
       "phase": "snapshot",
@@ -8120,7 +8153,7 @@
       ]
     },
     {
-      "order": 72,
+      "order": 73,
       "id": "s_save_snapshot_cache",
       "name": "\ud83d\udcbe Save Snapshot Cache",
       "phase": null,
@@ -8138,7 +8171,7 @@
       "inputs": []
     },
     {
-      "order": 73,
+      "order": 74,
       "id": "s_historical_404_url_pivot_offline_correla",
       "name": "\ud83d\udcdc Historical 404/URL Pivot (offline correlation)",
       "phase": null,
@@ -8195,7 +8228,7 @@
       ]
     },
     {
-      "order": 74,
+      "order": 75,
       "id": "s_historical_pivot_bounded_validation_hunt",
       "name": "\ud83d\udd17 Historical Pivot Bounded Validation \u2192 Hunter",
       "phase": null,
@@ -8432,7 +8465,7 @@
       ]
     },
     {
-      "order": 75,
+      "order": 76,
       "id": "s_representation_differential_accept_html",
       "name": "\ud83d\udd00 Representation Differential (Accept html vs json)",
       "phase": null,
@@ -8669,7 +8702,7 @@
       ]
     },
     {
-      "order": 76,
+      "order": 77,
       "id": "s_pipeline_health_report",
       "name": "\ud83c\udfe5 Pipeline Health Report",
       "phase": null,
@@ -8776,7 +8809,7 @@
       ]
     },
     {
-      "order": 77,
+      "order": 78,
       "id": "triage",
       "name": "\ud83d\udccb Triage & Prioritization",
       "phase": null,
@@ -8898,7 +8931,7 @@
       ]
     },
     {
-      "order": 78,
+      "order": 79,
       "id": "s_manual_follow_up_commands_credential_sql",
       "name": "\ud83d\udd11 Manual Follow-up Commands (credential/SQLi candidates)",
       "phase": "manual_followup",
@@ -8979,7 +9012,7 @@
       ]
     },
     {
-      "order": 79,
+      "order": 80,
       "id": "s_professional_report_export",
       "name": "\ud83d\udcc4 Professional Report Export",
       "phase": null,
@@ -9024,7 +9057,7 @@
       ]
     },
     {
-      "order": 80,
+      "order": 81,
       "id": "s_integration_quality_check_q_bar",
       "name": "\ud83d\udccf Integration quality check (Q-bar)",
       "phase": "qbar",
@@ -9165,7 +9198,7 @@
       ]
     },
     {
-      "order": 81,
+      "order": 82,
       "id": "s_redact_secret_shaped_values_before_artif",
       "name": "\ud83d\udd12 Redact secret-shaped values before artifact upload",
       "phase": "redact",
@@ -9256,7 +9289,7 @@
       ]
     },
     {
-      "order": 82,
+      "order": 83,
       "id": "s_prune_heavy_paths_before_artifact_upload",
       "name": "\ud83e\uddf9 Prune heavy paths before artifact upload",
       "phase": "prune",
@@ -9274,7 +9307,7 @@
       "inputs": []
     },
     {
-      "order": 83,
+      "order": 84,
       "id": "artifact_preflight",
       "name": "\ud83d\udce6 Artifact preflight (quota guard)",
       "phase": "artifact_preflight",
@@ -9292,7 +9325,7 @@
       "inputs": []
     },
     {
-      "order": 84,
+      "order": 85,
       "id": "s_export_agent_handoff",
       "name": "\ud83e\uddec Export Agent handoff",
       "phase": "export_handoff",
@@ -9324,7 +9357,7 @@
       "inputs": []
     },
     {
-      "order": 85,
+      "order": 86,
       "id": "s_upload_results_artifact",
       "name": "\ud83d\udce4 Upload Results Artifact",
       "phase": null,
@@ -9342,7 +9375,7 @@
       "inputs": []
     },
     {
-      "order": 86,
+      "order": 87,
       "id": "s_discord_notification",
       "name": "\ud83d\udce3 Discord Notification",
       "phase": "discord",
@@ -9529,7 +9562,7 @@
       ]
     },
     {
-      "order": 87,
+      "order": 88,
       "id": "s_phase_failure_gate",
       "name": "\ud83d\udea6 Phase Failure Gate",
       "phase": null,
