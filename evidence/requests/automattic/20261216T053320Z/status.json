@@ -1,0 +1,12 @@
+{
+  "schema": "bounty-targets.request-receipt.v1",
+  "url": "https://gravatar.com/e5b11dddb03a571bbe615dfb6d18aa6c",
+  "method": "GET",
+  "http_code": "404",
+  "duration_s": 0.109,
+  "body_sha256": "7b01ba5175a5bb05079389ad8577aaa01d936afa83a3108b55f849781156acfd",
+  "body_bytes": 51594,
+  "sent_at": "2026-12-16T05:33:20+00:00",
+  "note": "does the apex serve a profile page at all, and where does it point: control hash, HTML path",
+  "run_url": "https://github.com/Tawffik/BugBountyCI/actions/runs/49727376292"
+}
