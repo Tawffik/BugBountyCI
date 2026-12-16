@@ -1,0 +1,12 @@
+{
+  "schema": "bounty-targets.request-receipt.v1",
+  "url": "https://api.cloudinary.com/v1_1/",
+  "method": "GET",
+  "http_code": "404",
+  "duration_s": 0.215,
+  "body_sha256": "d783da3cdd3cadb8444112048c3eda26eb22da5fb1adf341d87c136cac0694b6",
+  "body_bytes": 147225,
+  "sent_at": "2026-12-16T05:28:28+00:00",
+  "note": "disclosure: does the bare /v1_1/ path disclose anything, and what does its 404 body say",
+  "run_url": "https://github.com/Tawffik/BugBountyCI/actions/runs/49726708656"
+}
