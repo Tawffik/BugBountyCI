@@ -1,0 +1,12 @@
+HTTP/2 404 
+date: Wed, 16 Dec 2026 18:58:07 GMT
+content-type: text/html; charset=utf-8
+server: cloudflare
+vary: Accept-Encoding
+x-request-id: 3800a325-9aa7-4197-9cdd-62a7310ebcc5
+x-runtime: 0.133187
+strict-transport-security: max-age=63072000; includeSubDomains
+set-cookie: __cf_bm=zGxmB6k52Yanpxk0z3YxLFrUeRfQCSl4L874DG3tf4o-1797447487.3578768-1.0.1.1-KZ.fOrcOHvp_BQ4g7oK9dYTmvMQTZNUX_P_psneoALqt7I2A5_6LcZsPSziJoAe0KyH1g2.jpTz6wC4zJ6EvflqsW0z6.eZ72IR86U856e.vrzujtZESq6k6DyClcHfzFt0XEyav_VfJ0Kguj07iYA; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=doctolib.fr; Expires=Wed, 16 Dec 2026 19:28:07 GMT
+cf-cache-status: MISS
+cf-ray: a6afeaebf989caad-HAM
+
