@@ -56,13 +56,17 @@ import tempfile
 # coverage file that lists four sources and silently omits the three tools it could not run is the same defect as
 # a green run that never ran a scanner.
 REQUIRED_TOOLS = ("subfinder", "httpx", "dnsx", "katana", "gau")
-OPTIONAL_TOOLS = ("chaos", "amass", "waybackurls")
+OPTIONAL_TOOLS = ("chaos", "amass", "waybackurls", "assetfinder", "findomain")
 TOOLS = REQUIRED_TOOLS + OPTIONAL_TOOLS
 
 # Passive discovery: these query third-party indexes, not the target, so they take no pacing flag.
 DISCOVERY = (
     ("subfinder", ["subfinder", "-d", "{domain}", "-silent"]),
     ("assetfinder", ["assetfinder", "--subs-only", "{domain}"]),
+    # findomain is where most of doctolib.fr's names came from: of the 69 names this stage still missed after
+    # certificate transparency, 63 are in the workflow's own findomain.txt. It is a passive index query, so it takes no
+    # pacing flag and costs the target nothing.
+    ("findomain", ["findomain", "-t", "{domain}", "-q"]),
     ("amass", ["amass", "enum", "-passive", "-d", "{domain}", "-silent"]),
     ("chaos", ["chaos", "-d", "{domain}", "-silent"]),
 )
