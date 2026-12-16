@@ -1,0 +1,4 @@
+{"text": "query as string first using `graphql.print(query)`", "why": "a sentence from dvga's documentation page"}
+{"text": "query to finish import time  start = time.time() requests.post('http://x')", "why": "a sentence with code in it"}
+{"text": "query { something } and then the sentence continues with a semicolon;", "why": "a document followed by prose"}
+{"text": "<p>query { a }</p>", "why": "markup around a query"}

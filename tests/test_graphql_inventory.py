@@ -134,7 +134,11 @@ def test_prose_that_contains_the_word_query_is_not_a_document():
         "query { something } and then the sentence continues with a semicolon;",
     ]
     for p in prose:
-        assert gi.operations_in_text(p, "docs.html") == [], p
+        # The text is not a document. A query embedded in it may still be cut out as one - what
+        # must not happen is a row whose document is the sentence itself.
+        assert not gi.looks_like_document(p), p
+        for row in gi.operations_in_text(p, "docs.html"):
+            assert gi.looks_like_document(row["document"]), row["document"]
 
 
 def test_a_document_whose_selection_set_is_bare_words_is_still_a_document():

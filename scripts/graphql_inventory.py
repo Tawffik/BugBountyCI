@@ -60,6 +60,9 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import graphql_parse  # noqa: E402  (the grammar, beside this file)
+
 # What counts as an input: the bundles a target serves, plus any document file it serves whole.
 SUFFIXES = (".js", ".mjs", ".jsx", ".ts", ".tsx", ".graphql", ".gql", ".html", ".htm")
 DOC_SUFFIXES = (".graphql", ".gql")
@@ -99,14 +102,13 @@ JUNK = re.compile(r"[`;]|//|=>|\bvar\b|\bfunction\b|\breturn\b|(?<!\.)\.(?!\.)\w
 
 
 def looks_like_document(doc: str) -> bool:
-    if not doc or HTMLISH.search(doc):
-        return False
-    body = doc[doc.find("{"):] if "{" in doc else ""
-    if not body or not FIELD.search(body):
-        return False
-    if JUNK.search(re.sub(r'"[^"]*"', "", body)):
-        return False
-    return True
+    """A candidate is a document when the grammar says so, not when a blacklist stays quiet.
+
+    Two corpora disagreed about the blacklist (2026-12-16): the sentences on dvga's documentation
+    page satisfied it and a fragment spread in spotify-showcase did not. Prose now fails because it
+    cannot tokenize into GraphQL, which is a reason rather than an exception.
+    """
+    return bool(doc) and graphql_parse.is_document(doc)
 
 
 def _group(text: str, open_at: int) -> int:

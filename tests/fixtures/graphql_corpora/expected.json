@@ -1,0 +1,19 @@
+{
+  "measured_on": "2026-12-16",
+  "dvga": {
+    "documents": 24,
+    "against": "22 documented defects in the app's /solutions page",
+    "from_bundles": 0,
+    "persisted_hash_only": 0,
+    "note": "every document came from served documentation HTML; dvga ships no gql literal in any bundle",
+    "definitions": 24
+  },
+  "spotify_showcase": {
+    "documents": 89,
+    "against": "89 gql literals in client/src, counted by grep",
+    "operations": 45,
+    "fragments": 44,
+    "note": "89 gql literals hold 95 definitions: six literals carry a query and a fragment in one document, so the extractor emits a row for each",
+    "definitions": 95
+  }
+}
