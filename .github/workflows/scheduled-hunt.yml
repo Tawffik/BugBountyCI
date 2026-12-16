@@ -4,9 +4,13 @@ name: Scheduled hunt - pick the top board row and dispatch the hunter
 # person or a lane clicked. The radar board had one consumer - `scripts/screen-round.py`, which writes a shortlist
 # nobody reads. Between them the estate had a page that ranks targets and no path from the page to a run.
 #
-# This workflow is that path and it is the only place that chooses a target on its own. It reads the board, takes
-# the first row a person could submit against today, checks it against the scope authority the hunter itself uses,
-# refuses to stack a second run behind one that is still going, and dispatches the hunter with that target.
+# This workflow is that path and it is the only place that chooses a target on its own - except that it does not
+# choose: the estate's marker, `_shared/ACTIVE-TARGET.json` in the record, names the programme the estate is working,
+# and this dispatches that one or nothing. The board is consulted for the facts that make a target dispatchable
+# (hosts, and whether a person could submit today) and for a note in the log when the board alone would have chosen
+# something else. Two choosers would mean two answers, and the one that cannot refuse a push would be the one nobody
+# follows. The scope authority is checked next, refuses a programme it has not approved, and refuses to stack a
+# second run behind one that is still going.
 #
 # A scheduled run that finds nothing eligible does not go green and quiet: it fails with the reason, because a
 # schedule that fires and does nothing looks exactly like automation and is worse than no schedule at all.
@@ -44,7 +48,7 @@ jobs:
           token: ${{ secrets.HARNESS_TOKEN }}
           path: estate
 
-      - name: "🗺️ Pick the first row a person could submit against today"
+      - name: "🗺️ Pick the programme the marker names, and refuse to pick anything else"
         id: pick
         run: |
           set -euo pipefail
@@ -59,38 +63,64 @@ jobs:
               cells = [c.strip() for c in line.strip().strip("|").split("|")]
               if len(cells) >= 4 and re.fullmatch(r"\d+", cells[0]):
                   ranked.append({"rank": int(cells[0]), "can_submit": cells[1], "programme": cells[2]})
-
+          can_submit = {r["programme"]: r for r in ranked}
           by_programme = {r.get("programme"): r for r in board.get("rows") or []}
-          chosen, why = None, []
-          for row in ranked:
-              if row["can_submit"].lower() != "yes":
-                  why.append("#%d %s: %s" % (row["rank"], row["programme"], row["can_submit"]))
-                  continue
-              meta = by_programme.get(row["programme"])
-              if not meta:
-                  why.append("#%d %s: not in board.json" % (row["rank"], row["programme"]))
-                  continue
-              if not (meta.get("hosts") or 0):
-                  why.append("#%d %s: no in-scope hosts named" % (row["rank"], row["programme"]))
-                  continue
-              chosen = meta
-              break
 
-          if not chosen:
-              print("no row on the board is open for submission today. The ranked table says:", file=sys.stderr)
-              for line in why[:20]:
-                  print("  " + line, file=sys.stderr)
-              print("This schedule does nothing until a row is eligible, and that is a fact about the board, "
-                    "not a green run.", file=sys.stderr)
+          # The marker is the answer to "what is the estate working on", and this is the end that dispatches.
+          # Choosing from the board here would make two answers to that question, and the one that cannot refuse
+          # a push would be the one nobody follows.
+          marker_path = "estate/_shared/ACTIVE-TARGET.json"
+          if not os.path.isfile(marker_path):
+              print("::error::no %s in the estate record. The marker is what says which programme the estate is "
+                    "working, so a schedule that picks from the board instead is a second answer. Nothing dispatched."
+                    % marker_path)
+              sys.exit(1)
+          try:
+              marker = json.load(open(marker_path, encoding="utf-8"))
+          except ValueError as exc:
+              print("::error::%s is not JSON (%s), so there is no answer to what the estate is working. Nothing "
+                    "dispatched." % (marker_path, exc))
+              sys.exit(1)
+          active = str(marker.get("programme") or "").strip()
+          if not active:
+              print("::error::%s names no programme. An empty marker is not permission to choose one." % marker_path)
               sys.exit(1)
 
-          slug = chosen.get("slug")
-          print("chose #%d %s (%s) - %s hosts, band: %s" % (
-              next(r["rank"] for r in ranked if r["programme"] == chosen.get("programme")),
-              chosen.get("programme"), slug, chosen.get("hosts"), chosen.get("band_class")))
+          meta = by_programme.get(active)
+          if not meta:
+              print("::error::the marker names `%s` and it is not in board.json, so nothing here can dispatch it. "
+                    "The marker and the board disagree and the disagreement has to be settled by a person." % active)
+              sys.exit(1)
+          if not (meta.get("hosts") or 0):
+              print("::error::the marker names `%s` and the board records no in-scope hosts for it. An empty host "
+                    "list is not permission." % active)
+              sys.exit(1)
+          row = can_submit.get(active)
+          if not row:
+              print("::error::the marker names `%s` and the ranked table has no row for it, so nobody has said "
+                    "whether he could submit today." % active)
+              sys.exit(1)
+          if row["can_submit"].lower() != "yes":
+              print("::error::the marker names `%s` and the board says `%s` for whether he could submit today. The "
+                    "marker wins on which programme is being worked, but it cannot make a blocked programme "
+                    "submittable, so this fails rather than hunting something the board says is closed."
+                    % (active, row["can_submit"]))
+              sys.exit(1)
+
+          # What the board alone would have chosen, printed so a divergence is visible in the log rather than
+          # discovered later. It is information, not a second chooser.
+          board_pick = next((r["programme"] for r in ranked
+                             if r["can_submit"].lower() == "yes" and (by_programme.get(r["programme"]) or {}).get("hosts")),
+                            None)
+          if board_pick and board_pick != active:
+              print("note: the board alone would have picked `%s`; the marker names `%s` and the marker wins"
+                    % (board_pick, active))
+
+          print("chose #%d %s (%s) - %s hosts, band: %s, from %s" % (
+              row["rank"], active, meta.get("slug"), meta.get("hosts"), meta.get("band_class"), marker_path))
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
-              fh.write("slug=%s\n" % slug)
-              fh.write("programme=%s\n" % chosen.get("programme"))
+              fh.write("slug=%s\n" % meta.get("slug"))
+              fh.write("programme=%s\n" % active)
           PY
 
       - name: "🔒 Check the chosen programme against the scope authority"
