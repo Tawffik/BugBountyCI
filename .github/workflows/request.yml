@@ -34,6 +34,11 @@ on:
         description: "evidence label (a programme slug, usually)"
         required: true
         type: string
+      note:
+        description: "what this request is for: the class, the falsifier, or the question it answers"
+        required: false
+        default: ""
+        type: string
 
 permissions:
   contents: write
@@ -56,6 +61,7 @@ jobs:
           METHOD: ${{ github.event.inputs.method }}
           HEADERS: ${{ github.event.inputs.headers }}
           LABEL: ${{ github.event.inputs.label }}
+          NOTE: ${{ github.event.inputs.note }}
         run: |
           set -euo pipefail
           stamp=$(date -u +%Y%m%dT%H%M%SZ)
@@ -83,7 +89,7 @@ jobs:
           sha=$(sha256sum "$dir/body.bin" | cut -d' ' -f1)
           bytes=$(wc -c < "$dir/body.bin")
           python3 - "$dir" "$code" "$start" "$end" "$sha" "$bytes" "$URL" "$METHOD" <<'PY'
-          import json, sys, datetime
+          import json, sys, datetime, os
           d, code, start, end, sha, size, url, method = sys.argv[1:9]
           doc = {
               "schema": "bounty-targets.request-receipt.v1",
@@ -94,6 +100,9 @@ jobs:
               "body_sha256": sha,
               "body_bytes": int(size),
               "sent_at": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
+              # A receipt without a question attached is a number nobody can use later. The note says what the request
+              # was for: the class, the falsifier, or the question it was meant to answer.
+              "note": os.environ.get("NOTE", ""),
               "run_url": "%s/%s/actions/runs/%s" % (
                   __import__("os").environ.get("GITHUB_SERVER_URL", ""),
                   __import__("os").environ.get("GITHUB_REPOSITORY", ""),
