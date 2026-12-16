@@ -207,6 +207,11 @@ def build(rd: Path) -> dict[str, Any]:
     seen: set = set()
     capped: dict = {}
     absent: List[str] = []
+    # An empty file and a missing file are two different facts. `_read_source` returns no lines for both, and until
+    # 2026-12-16 this loop recorded both as `absent` - so run 49736963090, whose information-disclosure and source-map
+    # stages ran and wrote their files with nothing in them, reported `sources_present: 0` and read as a run that never
+    # looked. The stage's own docstring says those are different numbers and only one of them is a result.
+    empty_sources: List[str] = []
     reasons: dict = {}
 
     def refuse(code: str, reason: str, **extra) -> None:
@@ -220,7 +225,10 @@ def build(rd: Path) -> dict[str, Any]:
     for rule in RULES:
         lines = _read_source(rd, rule.source)
         if not lines:
-            absent.append(rule.source)
+            if (rd / rule.source).is_file():
+                empty_sources.append(rule.source)   # the stage ran and held nothing
+            else:
+                absent.append(rule.source)          # nothing wrote it
             continue
         for i, (line_no, text) in enumerate(lines, start=1):
             if rule.cap is not None and i > rule.cap:
@@ -386,12 +394,15 @@ def build(rd: Path) -> dict[str, Any]:
         "populations": {
             "signal_lines": sum(1 for _ in signal_text),
             "endpoints": considered_endpoints,
+            # Present means the file was there to read, whether or not it held anything.
             "sources_present": len({r.source for r in RULES} - set(absent)),
+            "sources_empty": len(empty_sources),
             "takeover_candidates": tk.get("candidates", 0),
         },
         "capped": capped,
         "takeover_note": tk_note,
         "sources_absent": absent,
+        "sources_empty": empty_sources,
         "inventory": {"hosts": len(inv["hosts"]), "endpoints": considered_endpoints,
                       "files": inv["files"], "absent": inv["absent"]},
         "note": "CONFIRMED is reserved for human verification - not emitted by this script",

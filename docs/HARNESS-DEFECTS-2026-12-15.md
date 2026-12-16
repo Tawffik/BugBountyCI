@@ -1,4 +1,4 @@
-# Harness defects, 2026-12-15: fourteen instruments that were switched off
+# Harness defects, 2026-12-15: fifteen instruments that were switched off
 
 Written the night they were found, because the failure that has cost this project most is knowledge living in a
 chat instead of the repository. Every item below is a defect in the harness's own measurement path, not in a
@@ -274,6 +274,25 @@ zero. The subzy skip uses it.
 **What proves it fires.** `tests/test_a_skipped_stage_is_not_a_result.py`: an empty artefact from a stage that ran is
 `empty`, the same artefact plus the not-configured row is `not_run` with its reason, the result printer repeats the
 reason rather than "a real result", and a slashed phase name is written where it can be read.
+
+## 15. An empty file and a missing file were the same fact
+
+**Symptom.** Run 49736963090 ran with information disclosure and source maps on. Both stages ran - the disclosure stage
+probed 80 paths over 340 seconds - and both wrote their files with nothing in them. The lead stage recorded all fourteen
+signal sources as `absent`, so its summary read `sources_present: 0` and the run read as one that never looked at
+anything. The stage's own docstring says the opposite: "`nothing looked at` and `nothing found` are different numbers and
+only one of them is a result".
+
+**Cause.** `_read_source` returns no lines for an empty file and for a missing file alike, and the loop recorded both as
+`absent`.
+
+**Fix.** The loop now asks whether the file exists: a file that was read and held nothing is `sources_empty`, a file
+nobody wrote is `sources_absent`, and the summary carries both. `measure_funnel.py` reads the difference and its
+`kind_of_zero` says "nothing found: the stage read 14 source(s) and 14 of them held nothing" instead of "nothing looked
+at".
+
+**What proves it fires.** `tests/test_empty_source_is_not_an_absent_source.py` plants both cases and checks the summary
+and the funnel sentence for each.
 
 ## What the funnel looked like while the defects were being removed
 

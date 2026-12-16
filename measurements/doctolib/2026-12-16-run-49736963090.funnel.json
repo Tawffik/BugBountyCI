@@ -1,0 +1,292 @@
+{
+  "run": {
+    "id": "49736963090",
+    "status": "completed",
+    "conclusion": "failure",
+    "head_sha": "38bffe997",
+    "created_at": "2026-12-16T06:40:50Z",
+    "updated_at": "2026-12-16T11:25:10Z"
+  },
+  "steps": {
+    "total": 93,
+    "failed": [
+      "\ud83d\udea6 Phase Failure Gate"
+    ],
+    "skipped": 7
+  },
+  "stages": {
+    "subdomains_total": {
+      "value": [
+        "144"
+      ],
+      "step": "0_\ud83d\udee1\ufe0f Full Autonomous Scan - doctolib.fr.txt"
+    },
+    "dnsx_resolved": {
+      "value": [
+        "143",
+        "868"
+      ],
+      "step": "0_\ud83d\udee1\ufe0f Full Autonomous Scan - doctolib.fr.txt"
+    },
+    "scope_recheck": {
+      "value": [
+        "287",
+        "271",
+        "16"
+      ],
+      "step": "0_\ud83d\udee1\ufe0f Full Autonomous Scan - doctolib.fr.txt"
+    },
+    "live_hosts": {
+      "value": [
+        "127"
+      ],
+      "step": "0_\ud83d\udee1\ufe0f Full Autonomous Scan - doctolib.fr.txt"
+    },
+    "url_breakdown": {
+      "value": [
+        "wayback=25000 js_cdx=3 otx=0 urlscan=49 katana=8850 html=298 all=21060"
+      ],
+      "step": "0_\ud83d\udee1\ufe0f Full Autonomous Scan - doctolib.fr.txt"
+    },
+    "js_files": {
+      "value": [
+        "150"
+      ],
+      "step": "0_\ud83d\udee1\ufe0f Full Autonomous Scan - doctolib.fr.txt"
+    },
+    "js_endpoints": {
+      "value": [
+        "8",
+        "1"
+      ],
+      "step": "0_\ud83d\udee1\ufe0f Full Autonomous Scan - doctolib.fr.txt"
+    },
+    "triage": {
+      "value": [
+        "0",
+        "0",
+        "0",
+        "0"
+      ],
+      "step": "0_\ud83d\udee1\ufe0f Full Autonomous Scan - doctolib.fr.txt"
+    },
+    "recon_coverage": {
+      "value": "{\"phase\": \"recon_stage\", \"status\": \"degraded\", \"detail\": \"hosts=50 live=43 refused=4 not_searched=1 failed_sources=0 aborted_at_cap=1 empty_sources=1\"}",
+      "step": "0_\ud83d\udee1\ufe0f Full Autonomous Scan - doctolib.fr.txt"
+    }
+  },
+  "collectors": {
+    "Initialized": {
+      "status": "empty",
+      "count": "0"
+    },
+    "warning": {
+      "status": "ok",
+      "count": "0"
+    },
+    "gau": {
+      "status": "broken",
+      "count": "0"
+    },
+    "gospider": {
+      "status": "ok",
+      "count": "534"
+    },
+    "hakrawler": {
+      "status": "ok",
+      "count": "175"
+    },
+    "html_extract": {
+      "status": "ok",
+      "count": "298"
+    },
+    "katana": {
+      "status": "ok",
+      "count": "8850"
+    },
+    "otx": {
+      "status": "not_configured",
+      "count": "0"
+    },
+    "urlscan": {
+      "status": "ok",
+      "count": "49"
+    },
+    "wayback": {
+      "status": "ok",
+      "count": "25000"
+    },
+    "wayback_js": {
+      "status": "ok",
+      "count": "3"
+    },
+    "waymore": {
+      "status": "ok",
+      "count": "22"
+    },
+    "input": {
+      "status": "ok",
+      "count": "0"
+    }
+  },
+  "artifact": {
+    "id": 16993394750,
+    "name": "results-49736963090-60-doctolib.fr",
+    "bytes": 11627789,
+    "results": "/tmp/funnel-49736963090-ytqngw3k/art/results/49736963090-60"
+  },
+  "gate": [],
+  "leads": {
+    "rows": 0,
+    "with_host": 0,
+    "with_evidence_ref": 0,
+    "by_type": {}
+  },
+  "triage": {
+    "final_report.json": {
+      "total_candidates": 175,
+      "total_evidence": 168,
+      "raw_signal_count": 52,
+      "effective_signal_count_after_clustering": 39,
+      "duplicate_clusters": 4,
+      "classification_counts": {
+        "NOISE": 98,
+        "LEAD": 44,
+        "INTERESTING": 6,
+        "AUTH_REQUIRED": 2,
+        "DUPLICATE": 18
+      },
+      "signal_precision": 0.31
+    },
+    "triage_summary.json": {
+      "schema": "bugbci.lead_stage.v2",
+      "auto_confirmed": 0,
+      "considered": 298,
+      "leads": 0,
+      "validation_required": 0,
+      "observed": 0,
+      "refused": 298,
+      "refused_by_reason": {
+        "no_signal": 298
+      },
+      "populations": {
+        "signal_lines": 0,
+        "endpoints": 298,
+        "sources_present": 0,
+        "takeover_candidates": 0
+      },
+      "capped": {},
+      "takeover_note": "",
+      "sources_absent": [
+        "info_disclosure/git_exposure.txt",
+        "info_disclosure/backup_files.txt",
+        "info_disclosure/config_files.txt",
+        "info_disclosure/dir_listing.txt",
+        "info_disclosure/error_disclosure.txt",
+        "source_maps/found.txt",
+        "source_maps/endpoints.txt",
+        "waf_bypass/bypass_results.txt",
+        "waf_bypass/path_bypass.txt",
+        "waf_bypass/ip_spoof_bypass.txt",
+        "waf_bypass/origin_bypass.txt",
+        "waf_bypass/waf_fingerprint.txt",
+        "cors/vulnerable.txt",
+        "js/secrets_high.txt"
+      ],
+      "inventory": {
+        "hosts": 281,
+        "endpoints": 298,
+        "files": [
+          "recon/S2-hosts-2026-12-16.tsv",
+          "recon/S2-live-2026-12-16.tsv",
+          "live/hostname_targets.txt",
+          "live/live.txt",
+          "subdomains/all_subs.txt",
+          "subdomains/resolved.txt",
+          "subdomains/permutations_resolved.txt",
+          "urls/all.txt",
+          "recon/S3-endpoints-2026-12-16.tsv"
+        ],
+        "absent": [
+          "subdomains/all.txt"
+        ]
+      },
+      "note": "CONFIRMED is reserved for human verification - not emitted by this script"
+    }
+  },
+  "funnel": {
+    "hosts_in_scope": {
+      "value": 50,
+      "instrument": "recon/S2-hosts-2026-12-16.tsv",
+      "definition": "a host that passed the programme's deny list and the scope check"
+    },
+    "live": {
+      "value": 46,
+      "instrument": "recon/S2-live-2026-12-16.tsv",
+      "definition": "an httpx answer matched to a scope-passing host"
+    },
+    "endpoints": {
+      "value": 311,
+      "instrument": "recon/S3-endpoints-2026-12-16.tsv",
+      "definition": "katana endpoint rows"
+    },
+    "lead_stage": {
+      "considered": 298,
+      "leads": 0,
+      "refused_by_reason": {
+        "no_signal": 298
+      },
+      "populations": {
+        "signal_lines": 0,
+        "endpoints": 298,
+        "sources_present": 0,
+        "takeover_candidates": 0
+      },
+      "sources_absent": [
+        "info_disclosure/git_exposure.txt",
+        "info_disclosure/backup_files.txt",
+        "info_disclosure/config_files.txt",
+        "info_disclosure/dir_listing.txt",
+        "info_disclosure/error_disclosure.txt",
+        "source_maps/found.txt",
+        "source_maps/endpoints.txt",
+        "waf_bypass/bypass_results.txt",
+        "waf_bypass/path_bypass.txt",
+        "waf_bypass/ip_spoof_bypass.txt",
+        "waf_bypass/origin_bypass.txt",
+        "waf_bypass/waf_fingerprint.txt",
+        "cors/vulnerable.txt",
+        "js/secrets_high.txt"
+      ],
+      "kind_of_zero": "nothing looked at: the lead stage had no signal source to read, so its zero is about the dispatch and not about the target - sources_absent names every source it wanted",
+      "instrument": "triage/triage_summary.json"
+    },
+    "named_not_live": {
+      "live/verified.txt": {
+        "value": 127,
+        "what_it_is": "hosts verified before the scope check - not the live count"
+      },
+      "live/live.txt": {
+        "value": 337,
+        "what_it_is": "URLs httpx returned, including bare IP literals - not a host count"
+      }
+    }
+  },
+  "recon": {
+    "refusals": 4,
+    "refusal_kinds": {
+      "excluded": 4
+    },
+    "not_searched": [
+      "chaos"
+    ],
+    "notes": [
+      "no programme-supplied domain-ownership oracle is consulted: the published scope rows and each host's own answer are the only authorities this stage uses"
+    ]
+  },
+  "exporter": {
+    "exit": 0,
+    "last_line": "[+] handoff: /tmp/funnel-49736963090-ytqngw3k/handoff (assets=281, leads=0, refused=0, observed_rows=0)"
+  },
+  "work_dir": "/tmp/funnel-49736963090-ytqngw3k"
+}

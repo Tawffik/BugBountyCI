@@ -168,6 +168,7 @@ def funnel_from_artifact(results: str) -> dict:
         pop = ts.get("populations") or {}
         endpoints = pop.get("endpoints")
         sources = pop.get("sources_present")
+        empty_sources = ts.get("sources_empty") or []
         leads = ts.get("leads")
         if endpoints == 0:
             kind = ("nothing to look at: the lead stage considered no endpoints, so this run measured no surface "
@@ -175,6 +176,10 @@ def funnel_from_artifact(results: str) -> dict:
         elif sources == 0:
             kind = ("nothing looked at: the lead stage had no signal source to read, so its zero is about the "
                     "dispatch and not about the target - sources_absent names every source it wanted")
+        elif (pop.get("signal_lines") or 0) == 0 and empty_sources:
+            kind = ("nothing found: the stage read %d source(s) and %d of them held nothing, so the tools ran and "
+                    "the answer is that nothing of that kind was there"
+                    % (sources, len(empty_sources)))
         elif leads == 0:
             kind = ("nothing found: the lead stage read %s signal line(s) over %s endpoint(s) and no rule fired"
                     % (pop.get("signal_lines"), endpoints))
@@ -186,6 +191,7 @@ def funnel_from_artifact(results: str) -> dict:
             "refused_by_reason": ts.get("refused_by_reason") or {},
             "populations": pop,
             "sources_absent": ts.get("sources_absent") or [],
+            "sources_empty": empty_sources,
             "kind_of_zero": kind,
             "instrument": "triage/triage_summary.json",
         }
