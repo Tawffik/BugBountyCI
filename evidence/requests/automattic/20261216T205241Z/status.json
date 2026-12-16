@@ -1,0 +1,12 @@
+{
+  "schema": "bounty-targets.request-receipt.v1",
+  "url": "https://wpscan.com/submit/",
+  "method": "GET",
+  "http_code": "200",
+  "duration_s": 0.356,
+  "body_sha256": "b6c8ddc59f01b146bcd6f3acfe270894ce38cf3b3e7fd03edd2d923264904532",
+  "body_bytes": 148507,
+  "sent_at": "2026-12-16T20:52:42+00:00",
+  "note": "stage 4: the writer field. A public submission form whose content is read by WPScan staff is the writer-to-reader pair the pipeline needs; this reads the form fields, it does not submit",
+  "run_url": "https://github.com/Tawffik/BugBountyCI/actions/runs/49902113056"
+}
