@@ -118,3 +118,28 @@ def test_the_record_is_written_where_the_next_stage_reads_it(tmp_path):
     row = rec["operations"][0]
     assert set(row) >= {"name", "kind", "document", "required", "recovery", "source", "document_sha256"}
     assert row["source"]["file"].endswith("main.js")
+
+
+def test_prose_that_contains_the_word_query_is_not_a_document():
+    """The first run against dvga returned 25 operations and 20 of them were sentences.
+
+    The documentation page says things like "query to finish import time start = time.time()" and
+    "query as string first using graphql.print(query)", and a rule that only looked for the
+    keyword followed by a brace somewhere accepted them. A document carries code punctuation
+    nowhere outside its strings; a sentence does.
+    """
+    prose = [
+        'query to finish import time  start = time.time() requests.post("http://x")',
+        "query as string first using `graphql.print(query)`",
+        "query { something } and then the sentence continues with a semicolon;",
+    ]
+    for p in prose:
+        assert gi.operations_in_text(p, "docs.html") == [], p
+
+
+def test_a_document_whose_selection_set_is_bare_words_is_still_a_document():
+    # "{ title content format }" is a selection set, not a sentence - the opposite error of the
+    # one above, and the one that made the first fix reject a real query.
+    got = rows("gql`query P($id: ID!) { paste(id: $id) { title content format } }`")
+    assert len(got) == 1 and got[0]["name"] == "P"
+    assert got[0]["required"] == ["id"]

@@ -31,6 +31,18 @@ record says `nothing looked at`; if there were files and no operation came out o
 `nothing found`. A stage that cannot tell those apart reports the second as the first, which is
 how "GraphQL: 0 findings" was read as a fact about the target for a whole day.
 
+What it cannot find, measured on dvga (2026-12-16, served on 127.0.0.1:5013)
+---------------------------------------------------------------------------
+15 operations against the 22 the app documents, every one of them recovered from the served
+documentation HTML, and 0 from the three JS bundles it serves (jquery, bootstrap, graphql.js),
+because dvga ships no gql template literals. 0 persisted-hash-only rows: dvga does not use them.
+
+That is a fact about this target and a limit of this instrument: it finds the documents a target
+chooses to publish, in client code or in served pages. An application that builds its queries
+server-side, or sends only persisted hashes, will read as nothing found here - which is the right
+answer to "what did the bundles expose" and the wrong answer to "does this app have operations".
+The record's `kind_of_zero` says which of those two it is, so the reader is not left to guess.
+
 Usage
 -----
     python3 scripts/graphql_inventory.py --results results/123-4 --target dvga.example
@@ -61,6 +73,57 @@ VAR_DEF = re.compile(r"\$\{?([A-Za-z_][A-Za-z0-9_]*)\}?\s*:\s*(\[[^\]]*\]|[A-Za-
 HASH = re.compile(r'"sha256Hash"\s*:\s*"([0-9a-fA-F]{16,64})"')
 OPNAME = re.compile(r'"operationName"\s*:\s*"([A-Za-z_][A-Za-z0-9_]*)"')
 GRAPHQL_PATH = re.compile(r"/graphql\b", re.I)
+
+# A document is not prose that happens to contain the word "query". The first run of this
+# extractor against dvga found 25 "operations", and 20 of them were sentences from the app's
+# documentation pages ("query as string first using ..."), because the operation keyword appears
+# in ordinary English. These three tests are what separates a document from a sentence: no HTML,
+# a field selection, and no run of three bare words.
+HTMLISH = re.compile(r"<[A-Za-z/]|&lt;|&gt;|&amp;|&#\d+;")
+FIELD = re.compile(r"[A-Za-z_][A-Za-z0-9_]*\s*[{(]")
+# A selection set is bare words as well ("{ title content format }"), so "three words in a row" is
+# not the test. What a document never carries outside a string is code punctuation: backticks,
+# semicolons, assignment, arrows, `var`, and dotted property access. The dvga prose rows this
+# catches are the ones the first two rounds let through ("query to finish import time start =
+# time.time() ...", "query as string first using `graphql.print(query)`").
+JUNK = re.compile(r"[`;=]|//|=>|\bvar\b|\bfunction\b|\breturn\b|\.\w")
+
+
+def looks_like_document(doc: str) -> bool:
+    if not doc or HTMLISH.search(doc):
+        return False
+    body = doc[doc.find("{"):] if "{" in doc else ""
+    if not body or not FIELD.search(body):
+        return False
+    if JUNK.search(re.sub(r'"[^"]*"', "", body)):
+        return False
+    return True
+
+
+def _group(text: str, open_at: int) -> int:
+    """Index just past the bracketed group that starts at `open_at` (any of { ( [), or -1."""
+    closers = {"{": "}", "(": ")", "[": "]"}
+    stack: list = []
+    i = open_at
+    in_str = None
+    while i < len(text):
+        c = text[i]
+        if in_str:
+            if c == "\\":
+                i += 2
+                continue
+            if c == in_str:
+                in_str = None
+        elif c in ('"', "'"):
+            in_str = c
+        elif c in closers:
+            stack.append(closers[c])
+        elif stack and c == stack[-1]:
+            stack.pop()
+            if not stack:
+                return i + 1
+        i += 1
+    return -1
 
 
 def _braces(text: str, open_at: int) -> int:
@@ -137,19 +200,39 @@ def operations_in_text(text: str, source: str) -> list:
         body = m.group(2)
         if not OP_START.search(body) and not body.lstrip().startswith("{"):
             continue
+        if not looks_like_document(body):
+            continue
         start, end = m.start(2), m.end(2)
         taken.append((start, end))
         rows.append(_row(body, None, None, source, text.count("\n", 0, start) + 1))
 
     for m in OP_START.finditer(text):
         start = m.start()
-        brace = text.find("{", m.end())
-        if brace == -1 or overlaps(start, brace):
+        # Strict head: keyword, optional name, optional variable definitions, then the selection
+        # set. Prose such as "query as string first using ... {" satisfies a loose "keyword then
+        # somewhere a brace" rule, and two of the first 17 rows this extractor produced on dvga
+        # were exactly that.
+        pos = m.end()
+        while pos < len(text) and text[pos] in " \t\r\n":
+            pos += 1
+        if pos < len(text) and text[pos] in "([":
+            close = _group(text, pos)
+            if close == -1:
+                continue
+            pos = close
+            while pos < len(text) and text[pos] in " \t\r\n":
+                pos += 1
+        if pos >= len(text) or text[pos] != "{":
+            continue
+        brace = pos
+        if overlaps(start, brace):
             continue
         end = _braces(text, brace)
         if end == -1:
             continue
         if overlaps(start, end):
+            continue
+        if not looks_like_document(text[start:end]):
             continue
         taken.append((start, end))
         rows.append(_row(text[start:end], m.group(2), m.group(1), source,
