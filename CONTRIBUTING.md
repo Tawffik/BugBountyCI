@@ -26,7 +26,12 @@ Checklist:
 - [ ] Writes under `results/${TIMESTAMP}/...`
 - [ ] Uses Tor/proxy consistently with neighboring steps when contacting the target
 - [ ] Uses `scan_order.txt` when iterating hosts
-- [ ] Creates empty output files even on skip (so downstream `wc`/`cat` do not error)
+- [ ] On a skip, writes an explicit skip record naming the reason, not a bare empty file.
+      Downstream `wc`/`cat` must not error, so the file still exists - but it says
+      `skipped: <reason>` rather than reading as a zero. An empty file that looks like a
+      measured zero is the defect `stage_io.py` exists to catch: on run 49539146847
+      `urls/all.txt` held 661 URLs at 12:40 and was 0 bytes at 13:07, and every stage
+      downstream printed a zero that looked like a clean target.
 - [ ] Logs under `results/.../logs/`
 
 ## Code of conduct (short)
