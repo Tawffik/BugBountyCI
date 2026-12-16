@@ -1,0 +1,12 @@
+{
+  "schema": "bounty-targets.request-receipt.v1",
+  "url": "https://wordpress.com/xmlrpc.php",
+  "method": "POST",
+  "http_code": "200",
+  "duration_s": 0.221,
+  "body_sha256": "5c03b09062d2d7408793ef94da998aa6e2e35e5a7f830371f914468e68393fc9",
+  "body_bytes": 394,
+  "sent_at": "2026-12-16T05:39:33+00:00",
+  "note": "pingback.ping: falsifier written first - an inbound request arriving at our disposable listener with Automattic source address is the measurement; nothing in the window is the negative",
+  "run_url": "https://github.com/Tawffik/BugBountyCI/actions/runs/49728217883"
+}
