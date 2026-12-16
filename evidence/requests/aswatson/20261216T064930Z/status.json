@@ -1,0 +1,12 @@
+{
+  "schema": "bounty-targets.request-receipt.v1",
+  "url": "https://media.iciparisxl.be/robots.txt",
+  "method": "GET",
+  "http_code": "403",
+  "duration_s": 0.27,
+  "body_sha256": "3259a00d76628bcad212fb67a75e9bac68c25d615570b49ea10c429f890015de",
+  "body_bytes": 385,
+  "sent_at": "2026-12-16T06:49:31+00:00",
+  "note": "robots on the asset host: the cheapest map of what the host itself says exists",
+  "run_url": "https://github.com/Tawffik/BugBountyCI/actions/runs/49738206579"
+}

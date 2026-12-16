@@ -1,0 +1,6 @@
+curl -sS -D headers.txt -o body.bin -w '%{http_code}' -X GET
+  -H
+  User-Agent:\ Mozilla/5.0\ \(compatible\;\ intigriti-0xtefasoliman\)
+  -H
+  X-intigriti-Username:\ 0xtefasoliman
+  https://media.iciparisxl.be/robots.txt
