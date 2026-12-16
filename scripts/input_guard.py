@@ -472,6 +472,27 @@ def cmd_not_configured(args: argparse.Namespace) -> int:
     return 0
 
 
+# What a tool says when it declined to test the input at all. A tool that refuses its feed and
+# a tool that tested it and found nothing write the same empty file; only the tool's own words
+# tell them apart. Measured on run 49736963090: corsy printed " - No valid URLs to test." over a
+# 23-URL feed and the stage was recorded "empty - a real result over a non-empty input".
+REFUSAL_PATTERNS = (
+    "no valid url", "no valid urls", "nothing to test", "no urls to test", "no targets",
+    "no target to", "0 urls", "no input", "invalid input", "could not read",
+)
+
+
+def refusal_sentence(tool_output: str) -> str:
+    """The tool's own sentence saying it tested nothing, or "" when it said nothing like that."""
+    for line in (tool_output or "").splitlines():
+        low = line.strip().lower()
+        if not low:
+            continue
+        if any(pat in low for pat in REFUSAL_PATTERNS):
+            return line.strip()
+    return ""
+
+
 def cmd_result(args: argparse.Namespace) -> int:
     """Print a stage's result anchored to the input it ran over.
 
@@ -494,9 +515,28 @@ def cmd_result(args: argparse.Namespace) -> int:
 
     unit = row.get("unit") or entry.get("unit") or "items"
     in_n = int((row.get("inputs") or [{}])[0].get("count") or 0)
-    status = "not_run" if row.get("status") != "ok" else ("empty" if out_n == 0 else "findings")
+    # Four states, not two. `error` and `refused` exist because an empty file cannot tell you
+    # which of them happened, and calling either one "empty" asserts a fact about the target that
+    # the run never established.
+    said = refusal_sentence(getattr(args, "tool_said", "") or "")
+    tool_exit = getattr(args, "tool_exit", None)
+    if row.get("status") != "ok":
+        status = "not_run"
+    elif tool_exit is not None and tool_exit != 0:
+        status = "error"
+    elif said:
+        status = "refused"
+    elif out_n == 0:
+        status = "empty"
+    else:
+        status = "findings"
     if status == "not_run":
         print(f"⚪ {args.stage}: {row.get('message')}")
+    elif status == "error":
+        print(f"❌ {args.stage}: the tool exited {tool_exit} over {in_n} {unit} - {out_n} finding(s) "
+              f"is not a result; the run cannot say whether the input was tested")
+    elif status == "refused":
+        print(f"⛔ {args.stage}: the tool refused its input and said so: \"{said}\" - 0 of {in_n} {unit} were tested")
     elif status == "empty":
         print(f"✅ {args.stage}: 0 findings over {in_n} {unit} (empty - a real result over a non-empty input)")
     else:
@@ -514,6 +554,8 @@ def cmd_result(args: argparse.Namespace) -> int:
             "output": output,
             "output_count": out_n,
             "status": status,
+            "tool_exit": tool_exit,
+            "tool_said": said,
         },
     )
     return 0
@@ -666,6 +708,10 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--results-dir", required=True)
     p.add_argument("--stage", required=True)
     p.add_argument("--output", default=None)
+    p.add_argument("--tool-exit", type=int, default=None,
+                   help="the tool's own exit status; non-zero means error, never empty")
+    p.add_argument("--tool-said", default="",
+                   help="the tool's own output, so a refusal can be read as a refusal")
     p.set_defaults(func=cmd_result)
 
     p = sub.add_parser("anchor", help="the whole-run anchor check")
