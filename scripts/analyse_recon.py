@@ -171,14 +171,25 @@ def analyse(root, target):
     hp = p("detection", "hunter_queue_preview.txt")
     if os.path.isfile(hp):
         for n, line in enumerate(lines_of(hp), 1):
-            m = re.match(r"\s*\[(HIGH_SIGNAL|MEDIUM_SIGNAL|LOW_SIGNAL)\]\s+(\S+)", line)
+            # The preview carries four tags and this read three. `[LEAD]` is the producer saying the response
+            # changed and did not carry structured or sensitive content; measured 2026-12-16, dropping it lost 108
+            # entries across the four runs that otherwise pass (doctolib 19, ably 35, aiven 53, cloudinary 1) with
+            # no note anywhere. It is carried now, ranked below MEDIUM_SIGNAL because the producer said why.
+            m = re.match(r"\s*\[(HIGH_SIGNAL|MEDIUM_SIGNAL|LOW_SIGNAL|LEAD)\]\s+(\S+)", line)
             if m:
+                tag = m.group(1)
+                if tag == "LEAD":
+                    why = ("the recon's own shortlist kept it a LEAD: the response changed but carried no structured "
+                           "or sensitive content, so it is a signal and not a vulnerability")
+                    score = 45
+                else:
+                    why = ("the recon's own shortlist ranked it %s; a changed response is a signal, not a "
+                           "vulnerability" % tag)
+                    score = 85 if tag == "HIGH_SIGNAL" else 60
                 row(rows, kind="access_control", asset=m.group(2),
-                    what="%s in the access-control preview" % m.group(1),
+                    what="%s in the access-control preview" % tag,
                     exposes="a response that changed with the request shape",
-                    why="the recon's own shortlist ranked it %s; a changed response is a signal, not a vulnerability"
-                        % m.group(1),
-                    score=85 if m.group(1) == "HIGH_SIGNAL" else 60,
+                    why=why, score=score,
                     citation="%s:%d" % (rel(root, hp), n))
 
     # 5. sensitive files
@@ -209,14 +220,29 @@ def analyse(root, target):
     for name in ("cloudfail.txt", "cloakquest.txt"):
         cp = p("cloud", name)
         if os.path.isfile(cp):
+            found = 0
             for n, line in enumerate(lines_of(cp), 1):
                 m = re.search(r"Real IP Address of (\S+): (\d+\.\d+\.\d+\.\d+)", line)
                 if m:
+                    found += 1
                     row(rows, kind="origin", asset=m.group(1),
                         what="real origin IP %s found by %s" % (m.group(2), name.replace(".txt", "")),
                         exposes="the host behind the WAF, reachable directly",
                         why="signals only: a direct IP is not a confirmed bypass, and the recon said so",
                         score=50, citation="%s:%d" % (rel(root, cp), n))
+            # An instrument that wrote a file and yielded nothing is a hole, not a negative result. Measured
+            # 2026-12-16: cloudfail writes its log of fetching Cloudflare's ranges, the reader looks for a phrase that
+            # log never carries, and the branch produced 0 rows on all four runs that have the file, in silence.
+            if not found:
+                row(rows, kind="origin", asset="%s (whole instrument)" % name.replace(".txt", ""),
+                    what="%s wrote %d line(s) and none carries an origin address"
+                         % (name.replace(".txt", ""), len([l for l in lines_of(cp) if l.strip()])),
+                    exposes="nothing measured: this is a hole in the recon, not a negative result",
+                    why="NOT MEASURED - the file the recon wrote carries no line this reader can read as an origin "
+                        "address, so the branch that would have produced rows produced none and said nothing",
+                    score=0, state="NOT MEASURED", citation="%s#lines" % rel(root, cp))
+                notes.append("%s: %d line(s), no origin address in any of them -> recorded NOT MEASURED"
+                             % (name, len([l for l in lines_of(cp) if l.strip()])))
 
     # 8. js endpoints, with the junk the extractor also wrote
     js = p("js", "endpoints.txt")
@@ -242,7 +268,17 @@ def analyse(root, target):
     # operation with the document to send; this stage used to drop that field, so a `/graphql` row planned a bodyless
     # POST that answered and measured nothing. The document travels on the row now, and a mutation is recorded and not
     # sent: a mutation writes, and the sweep measures reads.
+    # The producer writes `<results>/graphql/01b-inventory.json` (scripts/graphql_inventory.py) and the harness writes
+    # `<run>/01b-inventory.json` (bin/crawl.py). This read the root of the directory it was handed and nothing else, so
+    # on every real run it found no inventory at all and the operation branch produced no rows in silence - measured
+    # 2026-12-16: 01b-inventory.json absent from all 8 real recon directories, while the harness's own lab runs hold
+    # six of them, one with nine operation rows. Both places are read now.
     inv = p("01b-inventory.json")
+    if not os.path.isfile(inv) and os.path.isfile(p("graphql", "01b-inventory.json")):
+        inv = p("graphql", "01b-inventory.json")
+    elif not os.path.isfile(inv):
+        notes.append("GraphQL: no 01b-inventory.json at the root of the recon directory or under graphql/, so no "
+                     "operation row was carried and this is a hole rather than a zero")
     if os.path.isfile(inv):
         try:
             idoc = json.load(open(inv, encoding="utf-8"))

@@ -109,8 +109,23 @@ The real plan (`evidence/analysis-stage/doctolib-plan-row1.json`) passes, includ
 row the queue contains. The chain holds end to end on doctolib's real recon output, queue and plan once the target is
 set by hand to `www.doctolib.fr`; the only link with no producer is the first.
 
-## What this does not do
+## The three reader holes this found, and the fixes
 
-It does not write the producer, and it does not fix the readers. It makes each seam checkable, and it puts the
-measurements above where a lane can re-run them. The next two pieces of work it names are the radar's request emitter
-and the two readers that open a path or a tag nobody writes.
+`scripts/analyse_recon.py` opened a path nobody writes and read three of the four tags its producer emits. Both were
+fixed after the measurements above, with a planted case per fix in `tests/test_analyse_recon_reads.py`:
+
+- `[LEAD]` entries are carried now, ranked below `MEDIUM_SIGNAL` (45 against 60) because the producer says why it kept
+them a lead. On doctolib's real recon directory that is 19 entries, 12 rows after the variant collapse.
+- a `cloud/cloudfail.txt` that yields no origin address is recorded as `NOT MEASURED` with the file and line count,
+instead of producing nothing and saying nothing.
+- `01b-inventory.json` is read from the root and from `graphql/`, which is where `scripts/graphql_inventory.py` writes
+it, and a directory with neither is noted as a hole rather than a zero.
+
+Measured on `programmes/doctolib/recon/extracted`: 450 rows before, 463 after - 12 `[LEAD]` rows and one cloudfail hole.
+
+## What this still does not do
+
+It does not write the producer. The radar's request emitter is the one link in the chain with nothing behind it, and it
+is the next piece of work this names. The two committed queue files under `measurements/fixtures/` were produced by the
+reader before these three fixes, so they are a snapshot of that reader: the shape contract still holds over them, and a
+fresh run over the same artefacts would carry the `[LEAD]` rows as well.
