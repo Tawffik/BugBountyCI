@@ -28,7 +28,9 @@ INPUT="$RD/subdomains/resolved.txt"
 : > /tmp/probe_input_urls.txt
 {
   echo "$TARGET"
-  echo "www.$TARGET"
+  # The seed names come from scripts/seed_hosts.py, which refuses to prepend a label to a target that already carries
+  # one (2026-12-16: www.marionnaud.fr produced api.www.marionnaud.fr, a name that cannot resolve).
+  python3 scripts/seed_hosts.py --target "$TARGET" 2>/dev/null || echo "www.$TARGET"
   cat "$INPUT"
 } | awk 'NF && !seen[$0]++' | while IFS= read -r h; do
   h="$(echo "$h" | tr -d '\r' | xargs)"; [ -z "$h" ] && continue

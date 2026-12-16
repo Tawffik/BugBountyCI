@@ -1534,12 +1534,14 @@ jobs:
           fi
 
           cat "$RD/subdomains/resolved.txt" "$RD/subdomains/permutations_resolved.txt" 2>/dev/null | grep -v '^\s*$' | sort -u > "$RD/subdomains/all_subs.txt" || true
-          # Always seed apex + common names so a DNS tooling failure cannot zero the whole pipeline
+          # Always seed apex + common names so a DNS tooling failure cannot zero the whole pipeline - but only names
+          # that can exist. Until 2026-12-16 this block prepended www/api/app unconditionally, so a run on
+          # www.marionnaud.fr seeded api.www.marionnaud.fr, app.www.marionnaud.fr and www.www.marionnaud.fr: six of its
+          # 824 URLs were hostnames that cannot resolve, and the real surface was never enumerated because the run
+          # treated `www.` as the root. scripts/seed_hosts.py prepends a label only to a registrable domain and writes
+          # every refused name to the record with its reason, so an impossible name is counted, not tested.
           {
-            echo "${{ env.TARGET }}"
-            echo "www.${{ env.TARGET }}"
-            echo "api.${{ env.TARGET }}"
-            echo "app.${{ env.TARGET }}"
+            python3 scripts/seed_hosts.py --target "${{ env.TARGET }}" --record "$RD/meta/seed-hostnames.jsonl" 2>>"$RD/logs/seed_hosts.log" || echo "${{ env.TARGET }}"
           } >> "$RD/subdomains/all_subs.txt"
           sort -u -o "$RD/subdomains/all_subs.txt" "$RD/subdomains/all_subs.txt"
           TOTAL_SUBS=$(wc -l < "$RD/subdomains/all_subs.txt" 2>/dev/null | tr -d ' ')
