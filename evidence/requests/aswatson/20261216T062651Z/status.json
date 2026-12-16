@@ -1,0 +1,12 @@
+{
+  "schema": "bounty-targets.request-receipt.v1",
+  "url": "https://api.iciparisxl.be/openapi.json",
+  "method": "GET",
+  "http_code": "404",
+  "duration_s": 0.266,
+  "body_sha256": "e3ebaa16dd9d9b9fc107c42183fb6cf9d22927e1af03dbbdfa0ccc38e4e4ac31",
+  "body_bytes": 9,
+  "sent_at": "2026-12-16T06:26:51+00:00",
+  "note": "spec discovery, one path, one dispatch at a time",
+  "run_url": "https://github.com/Tawffik/BugBountyCI/actions/runs/49734897308"
+}
