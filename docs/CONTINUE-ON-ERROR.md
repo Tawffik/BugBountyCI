@@ -7,12 +7,12 @@ A step with `continue-on-error: true` does not fail the job. It is visible only 
 writes to `logs/phase_failures.txt` (which `scripts/phase_gate.py` reads) or carries a
 written reason in its own run block (`# allowed-failure: <reason>`).
 
-- steps in the workflow: **89**
-- steps with `continue-on-error: true`: **80**
+- steps in the workflow: **90**
+- steps with `continue-on-error: true`: **81**
 - of those, visible: **10**
-- of those, invisible: **70**
+- of those, invisible: **71**
 
-`unrecorded: 70`
+`unrecorded: 71`
 
 ## The invisible ones
 
@@ -86,8 +86,9 @@ written reason in its own run block (`# allowed-failure: <reason>`).
 | 66 | 🧹 Prune heavy paths before artifact upload |
 | 67 | 📦 Artifact preflight (quota guard) |
 | 68 | 🧬 Export Agent handoff |
-| 69 | 📤 Upload Results Artifact |
-| 70 | 📣 Discord Notification |
+| 69 | 🚫 Refusal record (a refused run must leave a trace) |
+| 70 | 📤 Upload Results Artifact |
+| 71 | 📣 Discord Notification |
 
 ## The visible ones
 

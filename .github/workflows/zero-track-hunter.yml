@@ -6252,9 +6252,37 @@ jobs:
 
           phase_statement "$RD" "export_handoff" "done"
           phase_require_statement "$RD" "export_handoff" "the step ended without stating its result"
+      - name: "🚫 Refusal record (a refused run must leave a trace)"
+        id: s_refusal_record
+        # 2026-12-17, defect 18: the upload was gated on the scope step succeeding, and so was the
+        # handoff export that writes REFUSED.md - so a scope-refused run uploaded nothing, exported
+        # nothing, and downstream it read exactly like a run that found nothing. A refusal is a
+        # result about the run and it has to survive the run.
+        if: always() && steps.s_verify_target_is_in_authorized_scope.outcome != 'success'
+        continue-on-error: true
+        run: |
+          TARGET="${{ inputs.target }}"
+          OUT="agent-handoff/${TARGET}"
+          mkdir -p "$OUT"
+          _sv=$(python3 -c "import json,sys;d=json.load(open('results/${{ env.TIMESTAMP }}/meta/phases/scope_verify.json'));print(d.get('status','')+' :: '+d.get('detail',''))" 2>/dev/null || echo "refused :: the scope step did not pass and left no phase record")
+          printf '{"verdict":"refused","reason":"%s","programme":"%s","target":"%s","authorised":false,"written_at":"%s"}\n' \
+            "$_sv" "${{ inputs.programme }}" "$TARGET" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$OUT/scope-verdict.json"
+          {
+            echo "# No handoff: this run was not authorised"
+            echo
+            echo "Target: \`$TARGET\`  Programme: \`${{ inputs.programme }}\`  Run: ${{ github.run_id }}"
+            echo
+            echo "The scope step did not pass, so nothing in this artifact is work done on the target."
+            echo
+            echo "Why: $_sv"
+          } > "$OUT/REFUSED.md"
+          echo "refusal record written to $OUT/scope-verdict.json and $OUT/REFUSED.md"
+
       - name: "📤 Upload Results Artifact"
         id: s_upload_results_artifact
-        if: always() && steps.s_verify_target_is_in_authorized_scope.outcome == 'success'  # a refused scope produces no artifact a lane can read as work done
+        # Uploads whether or not the scope passed (2026-12-17, defect 18). A refused run carries the
+        # refusal record above; a normal run carries its results. Either way the run is visible.
+        if: always()
         continue-on-error: true
         uses: actions/upload-artifact@v7
         with:

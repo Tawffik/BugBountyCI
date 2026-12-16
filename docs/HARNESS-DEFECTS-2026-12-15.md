@@ -388,3 +388,24 @@ a stage present with outcome success and a missing declared output is still a fa
 
 Also changed here: `seed_surface` in the fault harness wrote `status: ok` for the phases it seeds, which is a claim
 that a stage ran when the harness only seeded a file. It writes `not_run` with the sentence saying what happened.
+
+## 18. A scope-refused run left no trace, so downstream it read as a run that found nothing
+
+**Symptom.** The upload step carried `if: always() && steps.s_verify_target_is_in_authorized_scope.outcome ==
+'success'`, and so did the handoff export that writes `REFUSED.md`. A run refused by the scope check therefore uploaded
+no artifact and exported no handoff: the only record of it was the job log, which no lane reads.
+
+**Measured 2026-12-17** by reading the workflow at 0791b8d: the condition appears on five steps, including
+`s_upload_results_artifact` and `s_export_agent_handoff`. Run 49734662723 on 2026-12-16 is the shape it produces - a
+refused scope, `assets=0 leads=0 refused=0`, and nothing in the artifact set to say the run had been refused rather
+than having found nothing.
+
+**Why it matters.** "Nothing found" and "never looked" are the two facts this whole lane exists to keep apart, and this
+made them the same fact downstream. A lane reading the artifact list saw no artifact for a refused run and could not
+tell that from a run whose artifact had expired.
+
+**Fix, in this commit.** A step of its own, `s_refusal_record`, runs when the scope step did not succeed and writes
+`agent-handoff/<target>/scope-verdict.json` (`verdict: refused`, `authorised: false`, the scope step's own sentence)
+and `REFUSED.md`. The upload step now runs `always()`, so a refused run uploads that record and a normal run uploads its
+results. Step count 89 -> 90; the fault transcripts pin the id list and were regenerated in the same commit, with the
+control still green and the five fault cases still red on their own faults.

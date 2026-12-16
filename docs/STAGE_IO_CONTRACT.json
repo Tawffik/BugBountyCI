@@ -1,10 +1,10 @@
 {
   "schema": "bugbountyci.stage_io.v1",
-  "generated_at": "2026-12-16",
+  "generated_at": "2026-12-17",
   "generated_from": {
     "workflow": ".github/workflows/zero-track-hunter.yml",
     "run_id": "49736963090",
-    "commit": "8d2f939",
+    "commit": "0791b8d",
     "artifact": "/tmp/art8/results/49736963090-60"
   },
   "run_steps_provided": false,
@@ -9358,6 +9358,24 @@
     },
     {
       "order": 86,
+      "id": "s_refusal_record",
+      "name": "\ud83d\udeab Refusal record (a refused run must leave a trace)",
+      "phase": null,
+      "phase_source": null,
+      "continue_on_error": true,
+      "has_shell": true,
+      "uses": null,
+      "run": {
+        "status": null,
+        "detail": null,
+        "statement": null,
+        "conclusion": null
+      },
+      "outputs": [],
+      "inputs": []
+    },
+    {
+      "order": 87,
       "id": "s_upload_results_artifact",
       "name": "\ud83d\udce4 Upload Results Artifact",
       "phase": null,
@@ -9375,7 +9393,7 @@
       "inputs": []
     },
     {
-      "order": 87,
+      "order": 88,
       "id": "s_discord_notification",
       "name": "\ud83d\udce3 Discord Notification",
       "phase": "discord",
@@ -9562,7 +9580,7 @@
       ]
     },
     {
-      "order": 88,
+      "order": 89,
       "id": "s_phase_failure_gate",
       "name": "\ud83d\udea6 Phase Failure Gate",
       "phase": null,
