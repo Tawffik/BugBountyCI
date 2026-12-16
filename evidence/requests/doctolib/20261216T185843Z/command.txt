@@ -1,0 +1,4 @@
+curl -sS -D headers.txt -o body.bin -w '%{http_code}' -X GET
+  -H
+  User-Agent:\ BugBounty/42\ \(YWH\)
+  https://doctolib.fr/mss-msg-services/services/Annuaire/soap/v1/listEmails

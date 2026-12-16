@@ -1,0 +1,9 @@
+HTTP/2 301 
+date: Wed, 16 Dec 2026 18:58:43 GMT
+content-type: text/html; charset=UTF-8
+content-length: 167
+location: https://www.doctolib.fr/mss-msg-services/services/Annuaire/soap/v1/listEmails
+set-cookie: __cf_bm=p6PAiCvQBmOD1BHlw4KFeGW064mLzo6BKbMD.0Z61sA-1797447523.4231856-1.0.1.1-gHfmawrkQcKYRbVeZ81xjq3BOvdnQAdVOKzThxJaKa8.xAjP0GugK8CrC07G34fA6OYzJ2ztGD06Cfhk3pUQeKS_eBzxKji0PMDnOAeAv8s_lD0FZKryf.m_6JDSLAW312UZud9UYAxVzpmWqRQ9fA; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=doctolib.fr; Expires=Wed, 16 Dec 2026 19:28:43 GMT
+server: cloudflare
+cf-ray: a6afebcd6aa850e3-BOD
+
