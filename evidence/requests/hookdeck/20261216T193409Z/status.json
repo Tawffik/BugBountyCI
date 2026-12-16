@@ -1,0 +1,12 @@
+{
+  "schema": "bounty-targets.request-receipt.v1",
+  "url": "https://hookdeck.com/",
+  "method": "GET",
+  "http_code": "200",
+  "duration_s": 0.191,
+  "body_sha256": "e3f904b98b3119fcc4c46e8a5800cb7444f98ad189ac80bff0bff0e8ff9b71eb",
+  "body_bytes": 924910,
+  "sent_at": "2026-12-16T19:34:10+00:00",
+  "note": "CSP pile: script-src host allowlist with no nonce and no strict-dynamic is the pile where the JSONP bypass class exists at all",
+  "run_url": "https://github.com/Tawffik/BugBountyCI/actions/runs/49885667760"
+}

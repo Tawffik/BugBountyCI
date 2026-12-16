@@ -1,0 +1,19 @@
+HTTP/2 200 
+accept-ranges: bytes
+access-control-allow-origin: *
+age: 2596
+cache-control: public, max-age=0, must-revalidate
+content-disposition: inline
+content-security-policy: frame-ancestors 'none';
+content-type: text/html; charset=utf-8
+date: Wed, 16 Dec 2026 19:34:09 GMT
+etag: "5718177817989ff93cc05d7fba07ab85"
+last-modified: Wed, 16 Dec 2026 18:50:53 GMT
+link: </.well-known/api-catalog>; rel="api-catalog", </docs/api.md>; rel="service-doc"; type="text/markdown", </docs/api>; rel="service-doc"; type="text/html", </docs/outpost/api.md>; rel="service-doc"; type="text/markdown", </docs/outpost/api>; rel="service-doc"; type="text/html", </docs/inspect/api.md>; rel="service-doc"; type="text/markdown", </docs/inspect/api>; rel="service-doc"; type="text/html", </docs/platform/api.md>; rel="service-doc"; type="text/markdown", </docs/platform/api>; rel="service-doc"; type="text/html", </llms.txt>; rel="describedby"; type="text/plain"
+server: Vercel
+strict-transport-security: max-age=63072000
+x-frame-options: DENY
+x-vercel-cache: HIT
+x-vercel-id: iad1::mb5cv-1797449649918-46d23316e146
+content-length: 924910
+
