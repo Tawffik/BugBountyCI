@@ -33,6 +33,9 @@ import os
 import re
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import attempt_memory  # noqa: E402  the hunt's own memory of what it already tried
+
 REQUIRED = ("id", "queue_class", "request", "falsifier", "source")
 
 # What each transport the estate has can actually do, measured rather than assumed: `_shared/UA-ATTRIBUTION.md`
@@ -151,6 +154,9 @@ def main(argv=None):
     ap.add_argument("--programme", help="the programme's scope object (scope.json); its user-agent rule is enforced")
     ap.add_argument("--transports", help="JSON registry merged over the built-in transport table")
     ap.add_argument("--out", required=True)
+    ap.add_argument("--memory", help="JSONL of prior attempts: the hunt asks it before it plans, and writes to it "
+                                     "after. Without it the hunt cannot answer whether it has been here before, "
+                                     "which is how a duplicate gets found twice.")
     a = ap.parse_args(argv)
     rows = load_queue(a.queue)
     mapdoc, by_class = load_map(a.class_map)
@@ -193,6 +199,18 @@ def main(argv=None):
     if refusal:
         print("hunt_plan: REFUSED - " + refusal, file=sys.stderr)
         return 1
+    # The one question the hunt asks before it sends anything: has this surface been tried, for this class, and
+    # what happened. A surface that already reached a verdict is refused here, not discovered in a report later.
+    if a.memory:
+        ans = attempt_memory.ask(attempt_memory.load(a.memory), p["request"]["url"], p["class"]["id"])
+        if ans["state"] == "duplicate":
+            print("hunt_plan: REFUSED - " + ans["reads"] + ". Sending it again adds a second record of one "
+                  "surface, which is the duplicate this memory exists to stop.", file=sys.stderr)
+            return 1
+        print("memory: " + ans["reads"])
+    p["artifact"] = a.out + ".json"
+    if a.memory:
+        attempt_memory.record(a.memory, p)
     json.dump(p, open(a.out + ".json", "w", encoding="utf-8"), indent=2)
     open(a.out + ".md", "w", encoding="utf-8").write(md(p, mapdoc))
     print("planned %s %s" % (p["request"]["method"], p["request"]["url"]))
