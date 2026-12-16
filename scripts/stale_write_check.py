@@ -23,7 +23,19 @@ added two commits before the commit that deleted it, with a receipt commit in be
     python3 scripts/stale_write_check.py --repo . --range origin/main~30..origin/main
     python3 scripts/stale_write_check.py --repo . --commit HEAD
 
-Exit 1 when a commit removes a line its own parent added.
+Two rules, and they answer different questions:
+
+  block  a commit that drops five or more recently-added lines from one file. This is a shape,
+         and a shape fires on innocent commits too - a deliberate revert is flagged, and so is
+         a lane rewriting a file it has been iterating on. It is kept because a person can read
+         the flag and say "that was me, on purpose", and because the shape is what a stale copy
+         looks like from outside.
+  names  a commit where a top-level name (function, class, module-level assignment) disappears
+         from a Python file and the commit message does not name it. This is the rule that
+         catches the actual loss rather than the shape: a rename passes because the message
+         says so, and a silent removal fails whether or not the diff was a whole-file rewrite.
+
+Exit 1 when either rule fires.
 """
 from __future__ import annotations
 
@@ -123,6 +135,54 @@ def check(repo: str, rev_range: str | None, commit: str | None, window: int = 10
     return findings
 
 
+def top_level_names(source: str) -> set[str]:
+    """The names a Python file offers to its importers: functions, classes, module assignments."""
+    import ast
+    try:
+        tree = ast.parse(source)
+    except SyntaxError:
+        return set()
+    names: set[str] = set()
+    for node in tree.body:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            names.add(node.name)
+        elif isinstance(node, ast.Assign):
+            for target in node.targets:
+                if isinstance(target, ast.Name):
+                    names.add(target.id)
+        elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
+            names.add(node.target.id)
+    return names
+
+
+def blob(repo: str, rev: str, path: str) -> str | None:
+    proc = subprocess.run(["git", "-C", repo, "show", f"{rev}:{path}"],
+                          capture_output=True, text=True)
+    return proc.stdout if proc.returncode == 0 else None
+
+
+def name_losses(repo: str, rev_range: str | None, commit: str | None) -> list[dict]:
+    """A top-level name that disappeared, with nothing in the message to say it should have."""
+    findings = []
+    for sha in commits(repo, rev_range, commit):
+        par = parent(repo, sha)
+        if not par:
+            continue
+        message = git(repo, "log", "-1", "--format=%B", sha).lower()
+        for path in git(repo, "diff", "--name-only", "--diff-filter=M", f"{sha}^", sha).split():
+            if not path.endswith(".py"):
+                continue
+            before, after = blob(repo, par, path), blob(repo, sha, path)
+            if before is None or after is None:
+                continue
+            gone = top_level_names(before) - top_level_names(after)
+            for name in sorted(gone):
+                if name.lower() in message:
+                    continue
+                findings.append({"commit": sha, "file": path, "name": name})
+    return findings
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -136,14 +196,19 @@ def main(argv: list[str] | None = None) -> int:
     a = ap.parse_args(argv)
 
     findings = check(a.repo, a.range, a.commit, a.window, a.min_lines)
+    losses = name_losses(a.repo, a.range, a.commit)
     for f in findings:
-        print(f"::error::stale write: {f['commit'][:9]} removes a line {f['introduced_by'][:9]} "
+        print(f"::error::stale write (block): {f['commit'][:9]} drops a line {f['introduced_by'][:9]} "
               f"added {f['commits_since']} commit(s) earlier, in {f['file']}: {f['line']}")
-    if not findings:
-        print("stale_write_check: no commit removes a line its own parent added")
+    for f in losses:
+        print(f"::error::stale write (names): {f['commit'][:9]} removes `{f['name']}` from "
+              f"{f['file']} and the commit message does not name it")
+    if not findings and not losses:
+        print("stale_write_check: no block dropped and no top-level name lost without a word")
         return 0
-    print(f"stale_write_check: {len(findings)} line(s) across "
-          f"{len({f['commit'] for f in findings})} commit(s) revert the commit before them")
+    print(f"stale_write_check: {len(findings)} line(s) in {len({f['commit'] for f in findings})} "
+          f"commit(s) drop recent work; {len(losses)} name(s) in "
+          f"{len({f['commit'] for f in losses})} commit(s) disappear unnamed")
     return 1
 
 
