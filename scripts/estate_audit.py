@@ -415,6 +415,18 @@ def measured_facts(tmp: Path) -> dict:
         facts["outputs_named_nowhere"] = nowhere
         facts["stages_with_no_declared_io"] = sum(
             1 for s in stages if not s.get("outputs") and not s.get("inputs"))
+    red = tmp / "scripts/red_list.py"
+    if red.is_file():
+        # The standing number, printed every pass even when it is zero: a zero nobody prints
+        # is a zero nobody believes. It costs one suite run.
+        code, out = run([sys.executable, str(red)], tmp, timeout=600)
+        for line in out.splitlines():
+            line = line.strip()
+            head = line.split()[0].rstrip(":") if line.split() else ""
+            if head == "red" and "red gates:" in line:
+                facts["red_list.gates"] = line.split(":")[1].strip()
+            elif head in ("RECORD", "CALLER", "CHECK", "UNLOOKED"):
+                facts[f"red_list.{head}"] = line.split()[-1]
     if wf_path.is_file():
         wf = wf_path.read_text(encoding="utf-8")
         facts["steps"] = wf.count("\n      - name:")
