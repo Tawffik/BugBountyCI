@@ -29,4 +29,8 @@ python3 pipeline/detection/run_access_control.py \
   --timeout 10 \
   --max-endpoints 30 || echo "⚠️ Access-Control Engine failed — continuing, this does not affect the rest of the run"
 
+# The evidence the engines produce has to reach the lead stage, or a lead the engine named is invisible to the ledger.
+# One JSONL line per item; the lead stage decides what each is worth (2026-12-17, defect 22).
+python3 scripts/export_engine_signals.py --results-dir "$RD" >>"$RD/logs/access_control.log" 2>&1 || true
+
 exit 0

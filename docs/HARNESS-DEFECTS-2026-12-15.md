@@ -458,3 +458,21 @@ that file is the only trace a refused run leaves - the record whose entire purpo
 loud when the phase record is missing instead of leaving the reason blank. The step calls it.
 `tests/test_write_refusal_record.py` holds a detail with quotes, a newline, an em dash and a backslash, and a missing
 phase file.
+
+## 22. The engines' 31 leads were all artifacts, and none of them reached the ledger
+
+**Symptom.** On run 49923903214 `detection/engine_results.json` held 2 access-control LEADs and 29 ssrf LEADs. The lead
+stage read 15 files and none of them was this one, so the ledger reported 0 leads with no reason for any of the 31.
+
+**Measured 2026-12-17** (`docs/MEASUREMENT-2026-12-17-engine-leads.md`): the 2 access-control leads compared 400
+against 403 - two rejections; 28 of the 29 ssrf leads compared a 403 with a 429 - a rate limit; the last 2 were
+unstable across replay and said so in their own reason. Real candidates among the 31: 0. The ledger now carries all
+170 engine rows, 0 as leads, each refusal naming its class and reason.
+
+**Fix, in the lead stage.** `scripts/export_engine_signals.py` writes `detection/engine_signals.jsonl` from the
+engine's own evidence, carrying both statuses whichever shape the engine used; a rule in the lead stage classifies
+from those statuses and the replay result, not from the engine's label, and every class carries its falsifier.
+
+**Still open, and recorded as the next fix.** `pipeline/detection/` should not classify a 429 differential or a
+rejection-vs-rejection as LEAD. The lead stage is now a filter in front of a wrong promotion rule, which is the wrong
+place to hold it.

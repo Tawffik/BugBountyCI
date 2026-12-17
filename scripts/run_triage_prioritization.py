@@ -66,7 +66,8 @@ class Rule:
 
     def __init__(self, source: str, klass: str, severity: str, bucket: str, why: str,
                  next_action: str = "verify scope and reproduce", cap: Optional[int] = None,
-                 variant: Optional[Callable[[str], Optional[Tuple[str, str, str]]]] = None):
+                 variant: Optional[Callable[[str], Optional[Tuple[str, str, str]]]] = None,
+                 next_action_of: Optional[Callable[[str], str]] = None):
         self.source = source
         self.klass = klass
         self.severity = severity
@@ -75,6 +76,8 @@ class Rule:
         self.next_action = next_action
         self.cap = cap
         self.variant = variant
+        # One source can carry several classes, and a class that cannot say what would kill it is not a lead.
+        self.next_action_of = next_action_of
 
 
 def _path_bypass(line: str):
@@ -103,6 +106,65 @@ def _nikto_line(line: str):
     if not line.strip():
         return None
     return ("Nikto Observation", "info", "observed")
+
+
+def _engine_signal(line: str):
+    """A detection-engine evidence line, judged on the two responses it carries rather than on its label.
+
+    On run 49923903214 the engine called 2 access-control items and 29 ssrf items a LEAD. The two access-control
+    leads compared a 400 against a 403 - two rejections, which is a difference between two refusals and not a
+    bypass. The 29 ssrf leads carried "unstable across replay - NOT promoted" in their own reason. A label is not
+    evidence, so the class is decided from the statuses and the replay result.
+    """
+    try:
+        row = json.loads(line)
+    except ValueError:
+        return None
+    klass = (row.get("class") or "").lower()
+    engine_class = (row.get("engine_classification") or "").upper()
+    base = row.get("baseline_status")
+    mut = row.get("mutation_status")
+    if engine_class == "NOISE":
+        return ("Engine Noise", "info", "observed")
+    if klass == "access control":
+        try:
+            both_rejections = int(base) >= 400 and int(mut) >= 400
+        except (TypeError, ValueError):
+            both_rejections = False
+        if both_rejections:
+            return ("Access Control Rejection", "info", "observed")
+        return ("Access Control Bypass Candidate", "medium", "validation_required")
+    if klass == "ssrf":
+        # A 429 in either answer is a rate limit, not a fetch: the difference is how fast we asked, and 25 of the 29
+        # ssrf leads on run 49923903214 were a 403 compared against a 429.
+        if 429 in (base, mut):
+            return ("SSRF Rate-Limit Artifact", "info", "observed")
+        # `stable: null` is not "stable": it is "the replay never measured it", which is the state 25 of the 29 ssrf
+        # leads were in on run 49923903214 while their own reason said they had not been promoted.
+        if row.get("stable") is False:
+            return ("SSRF Differential Unstable", "info", "observed")
+        if row.get("stable") is not True:
+            return ("SSRF Differential Unmeasured", "info", "observed")
+        return ("SSRF Candidate", "medium", "validation_required")
+    return ("Engine Signal", "info", "observed")
+
+
+def _engine_next_action(line: str) -> str:
+    """What would kill this candidate. A class that cannot say is not ready to be a lead."""
+    try:
+        row = json.loads(line)
+    except ValueError:
+        return "verify scope and reproduce"
+    klass = (row.get("class") or "").lower()
+    if klass == "ssrf":
+        return ("send the same request with a benign payload and with a payload pointing at a listener you control; "
+                "the candidate dies unless the listener receives the request and the benign payload produces no "
+                "difference - a response difference alone is not proof the server fetched anything")
+    if klass == "access control":
+        return ("replay the unmutated and the mutated request three times each, then repeat with a second identity "
+                "that does not own the object; the candidate dies if the mutated path answers the same for both "
+                "identities, or if the only difference is between two rejections")
+    return "verify scope and reproduce"
 
 
 RULES: List[Rule] = [
@@ -154,6 +216,10 @@ RULES: List[Rule] = [
     Rule("nuclei/nikto_findings.txt", "Nikto Observation", "info", "observed",
          "A scanner's sentence about a header or a banner. It names no request that fails and no data that leaked, "
          "so it is a fact about the edge and not work for a lane.", variant=_nikto_line),
+    Rule("detection/engine_signals.jsonl", "Engine Signal", "info", "observed",
+         "A detection engine's differential. Whether it is a finding depends on the two responses and on whether it "
+         "survived replay, both of which the line carries.", variant=_engine_signal,
+         next_action_of=_engine_next_action),
 ]
 
 
@@ -299,7 +365,7 @@ def build(rd: Path) -> dict[str, Any]:
                 "evidence_sha256": sha,
                 "evidence": text[:2000],
                 "why": rule.why,
-                "next_action": rule.next_action,
+                "next_action": (rule.next_action_of(text) if rule.next_action_of else rule.next_action),
                 "dedupe_key": dedupe,
                 "never_auto_confirmed": True,
             }
