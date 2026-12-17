@@ -1,0 +1,403 @@
+{
+  "discriminating": 3,
+  "rigs": [
+    {
+      "discriminates": true,
+      "hardened_refusal": "cross-account request answered 403",
+      "primitive": "second_identity",
+      "rows": {
+        "hardened": {
+          "cross_account": {
+            "request": {
+              "body_bytes": 0,
+              "headers": {
+                "Authorization": "Bearer sess-alice"
+              },
+              "method": "GET",
+              "path": "/api/invoices/2"
+            },
+            "response": {
+              "body": "not your object",
+              "content_type": "",
+              "status": 403
+            }
+          },
+          "fires": false,
+          "no_session": {
+            "request": {
+              "body_bytes": 0,
+              "headers": {},
+              "method": "GET",
+              "path": "/api/invoices/2"
+            },
+            "response": {
+              "body": "no session",
+              "content_type": "",
+              "status": 401
+            }
+          },
+          "own_object": {
+            "request": {
+              "body_bytes": 0,
+              "headers": {
+                "Authorization": "Bearer sess-alice"
+              },
+              "method": "GET",
+              "path": "/api/invoices/1"
+            },
+            "response": {
+              "body": "{\"id\": 1, \"owner\": \"alice\", \"amount\": 42}",
+              "content_type": "application/json",
+              "status": 200
+            }
+          }
+        },
+        "vulnerable": {
+          "cross_account": {
+            "request": {
+              "body_bytes": 0,
+              "headers": {
+                "Authorization": "Bearer sess-alice"
+              },
+              "method": "GET",
+              "path": "/api/invoices/2"
+            },
+            "response": {
+              "body": "{\"id\": 2, \"owner\": \"bob\", \"amount\": 730}",
+              "content_type": "application/json",
+              "status": 200
+            }
+          },
+          "fires": true,
+          "no_session": {
+            "request": {
+              "body_bytes": 0,
+              "headers": {},
+              "method": "GET",
+              "path": "/api/invoices/2"
+            },
+            "response": {
+              "body": "no session",
+              "content_type": "",
+              "status": 401
+            }
+          },
+          "own_object": {
+            "request": {
+              "body_bytes": 0,
+              "headers": {
+                "Authorization": "Bearer sess-alice"
+              },
+              "method": "GET",
+              "path": "/api/invoices/1"
+            },
+            "response": {
+              "body": "{\"id\": 1, \"owner\": \"alice\", \"amount\": 42}",
+              "content_type": "application/json",
+              "status": 200
+            }
+          }
+        }
+      }
+    },
+    {
+      "discriminates": true,
+      "hardened_refusal": "upload answered 415, fetch-back answered 404",
+      "primitive": "multipart_sender",
+      "rows": {
+        "hardened": {
+          "fetch_back": {
+            "request": {
+              "body_bytes": 0,
+              "headers": {},
+              "method": "GET",
+              "path": "/files/marker.svg"
+            },
+            "response": {
+              "body": "",
+              "content_type": "",
+              "status": 404
+            }
+          },
+          "fires": false,
+          "upload": {
+            "request": {
+              "body_bytes": 241,
+              "headers": {
+                "Content-Type": "multipart/form-data; boundary=----ztBoundary2f7c"
+              },
+              "method": "POST",
+              "path": "/upload"
+            },
+            "response": {
+              "body": "active content refused",
+              "content_type": "",
+              "status": 415
+            }
+          }
+        },
+        "vulnerable": {
+          "fetch_back": {
+            "request": {
+              "body_bytes": 0,
+              "headers": {},
+              "method": "GET",
+              "path": "/files/marker.svg"
+            },
+            "response": {
+              "body": "<svg xmlns=\"http://www.w3.org/2000/svg\"><script>document.title=\"zt-marker-2f7c\"</script></svg>",
+              "content_type": "image/svg+xml",
+              "status": 200
+            }
+          },
+          "fires": true,
+          "upload": {
+            "request": {
+              "body_bytes": 241,
+              "headers": {
+                "Content-Type": "multipart/form-data; boundary=----ztBoundary2f7c"
+              },
+              "method": "POST",
+              "path": "/upload"
+            },
+            "response": {
+              "body": "{\"stored\": \"/files/marker.svg\"}",
+              "content_type": "application/json",
+              "status": 201
+            }
+          }
+        }
+      }
+    },
+    {
+      "discriminates": true,
+      "hardened_refusal": "1 of 8 claims accepted",
+      "primitive": "concurrent_sender",
+      "rows": {
+        "hardened": {
+          "accepted": 1,
+          "fires": false,
+          "responses": [
+            {
+              "request": {
+                "body_bytes": 0,
+                "headers": {},
+                "method": "POST",
+                "path": "/claim"
+              },
+              "response": {
+                "body": "{\"status\": 200, \"remaining\": 0}",
+                "content_type": "application/json",
+                "status": 200
+              }
+            },
+            {
+              "request": {
+                "body_bytes": 0,
+                "headers": {},
+                "method": "POST",
+                "path": "/claim"
+              },
+              "response": {
+                "body": "{\"status\": 409, \"remaining\": 0}",
+                "content_type": "application/json",
+                "status": 409
+              }
+            },
+            {
+              "request": {
+                "body_bytes": 0,
+                "headers": {},
+                "method": "POST",
+                "path": "/claim"
+              },
+              "response": {
+                "body": "{\"status\": 409, \"remaining\": 0}",
+                "content_type": "application/json",
+                "status": 409
+              }
+            },
+            {
+              "request": {
+                "body_bytes": 0,
+                "headers": {},
+                "method": "POST",
+                "path": "/claim"
+              },
+              "response": {
+                "body": "{\"status\": 409, \"remaining\": 0}",
+                "content_type": "application/json",
+                "status": 409
+              }
+            },
+            {
+              "request": {
+                "body_bytes": 0,
+                "headers": {},
+                "method": "POST",
+                "path": "/claim"
+              },
+              "response": {
+                "body": "{\"status\": 409, \"remaining\": 0}",
+                "content_type": "application/json",
+                "status": 409
+              }
+            },
+            {
+              "request": {
+                "body_bytes": 0,
+                "headers": {},
+                "method": "POST",
+                "path": "/claim"
+              },
+              "response": {
+                "body": "{\"status\": 409, \"remaining\": 0}",
+                "content_type": "application/json",
+                "status": 409
+              }
+            },
+            {
+              "request": {
+                "body_bytes": 0,
+                "headers": {},
+                "method": "POST",
+                "path": "/claim"
+              },
+              "response": {
+                "body": "{\"status\": 409, \"remaining\": 0}",
+                "content_type": "application/json",
+                "status": 409
+              }
+            },
+            {
+              "request": {
+                "body_bytes": 0,
+                "headers": {},
+                "method": "POST",
+                "path": "/claim"
+              },
+              "response": {
+                "body": "{\"status\": 409, \"remaining\": 0}",
+                "content_type": "application/json",
+                "status": 409
+              }
+            }
+          ],
+          "sent": 8
+        },
+        "vulnerable": {
+          "accepted": 8,
+          "fires": true,
+          "responses": [
+            {
+              "request": {
+                "body_bytes": 0,
+                "headers": {},
+                "method": "POST",
+                "path": "/claim"
+              },
+              "response": {
+                "body": "{\"status\": 200, \"remaining\": 0}",
+                "content_type": "application/json",
+                "status": 200
+              }
+            },
+            {
+              "request": {
+                "body_bytes": 0,
+                "headers": {},
+                "method": "POST",
+                "path": "/claim"
+              },
+              "response": {
+                "body": "{\"status\": 200, \"remaining\": 0}",
+                "content_type": "application/json",
+                "status": 200
+              }
+            },
+            {
+              "request": {
+                "body_bytes": 0,
+                "headers": {},
+                "method": "POST",
+                "path": "/claim"
+              },
+              "response": {
+                "body": "{\"status\": 200, \"remaining\": 0}",
+                "content_type": "application/json",
+                "status": 200
+              }
+            },
+            {
+              "request": {
+                "body_bytes": 0,
+                "headers": {},
+                "method": "POST",
+                "path": "/claim"
+              },
+              "response": {
+                "body": "{\"status\": 200, \"remaining\": 0}",
+                "content_type": "application/json",
+                "status": 200
+              }
+            },
+            {
+              "request": {
+                "body_bytes": 0,
+                "headers": {},
+                "method": "POST",
+                "path": "/claim"
+              },
+              "response": {
+                "body": "{\"status\": 200, \"remaining\": 0}",
+                "content_type": "application/json",
+                "status": 200
+              }
+            },
+            {
+              "request": {
+                "body_bytes": 0,
+                "headers": {},
+                "method": "POST",
+                "path": "/claim"
+              },
+              "response": {
+                "body": "{\"status\": 200, \"remaining\": 0}",
+                "content_type": "application/json",
+                "status": 200
+              }
+            },
+            {
+              "request": {
+                "body_bytes": 0,
+                "headers": {},
+                "method": "POST",
+                "path": "/claim"
+              },
+              "response": {
+                "body": "{\"status\": 200, \"remaining\": 0}",
+                "content_type": "application/json",
+                "status": 200
+              }
+            },
+            {
+              "request": {
+                "body_bytes": 0,
+                "headers": {},
+                "method": "POST",
+                "path": "/claim"
+              },
+              "response": {
+                "body": "{\"status\": 200, \"remaining\": 0}",
+                "content_type": "application/json",
+                "status": 200
+              }
+            }
+          ],
+          "sent": 8
+        }
+      }
+    }
+  ],
+  "rigs_total": 3
+}
