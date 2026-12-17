@@ -4331,6 +4331,38 @@ jobs:
 
           phase_statement "$RD" "oob_setup" "oob=${OOB_DOMAIN:-none}"
           phase_require_statement "$RD" "oob_setup" "the step ended without stating its result"
+      - name: "🧱 Data fence gate (before any AI phase reads a target)"
+        id: s_data_fence_pre_ai
+        # 2026-12-17: the fence's gate used to sit at the end of the run, which made it a post-mortem - it told you a
+        # run had been unfenced instead of stopping it. This one runs before the first AI phase, and it stops the run:
+        # the AI phases read target content and send it to a model, and they do it with urllib inside their own
+        # heredocs, not through scripts/fence_http.py. Until they do, a run whose target reads left no fence log does
+        # not get to reach a model at all.
+        # It sits before phase 1 rather than before phase 2 because phase 1 is itself a model read: gating one step
+        # later would leave the first phase unfenced and call the run gated.
+        if: always() && steps.s_verify_target_is_in_authorized_scope.outcome == 'success'
+        timeout-minutes: 5
+        run: |
+          RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD/meta" "$RD/logs"
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" data_fence_pre_ai
+          LOG="$RD/meta/fence-events.jsonl"
+          READS=0; REFUSED=0
+          if [ -s "$LOG" ]; then
+            READS=$(grep -c '"kind": "read_target"' "$LOG" 2>/dev/null || true)
+            REFUSED=$(grep -c '"finding_candidate": true' "$LOG" 2>/dev/null || true)
+          fi
+          TARGET_URLS=0
+          [ -s "$RD/urls/all.txt" ] && TARGET_URLS=$(wc -l < "$RD/urls/all.txt" | tr -d ' ')
+          if [ "${TARGET_URLS:-0}" -gt 0 ] && [ "${READS:-0}" -eq 0 ]; then
+            echo "phase data_fence_pre_ai/none: $TARGET_URLS target URL(s) collected and the run wrote no fence read - the AI phases do not run unfenced" >> "$RD/logs/phase_failures.txt"
+            phase_statement "$RD" data_fence_pre_ai "reads=0 target_urls=$TARGET_URLS verdict=stopped (no fenced read behind the collected surface)"
+            phase_require_statement "$RD" data_fence_pre_ai "the step ended without stating its result"
+            exit 1
+          fi
+          phase_statement "$RD" data_fence_pre_ai "reads=$READS refused=$REFUSED target_urls=$TARGET_URLS verdict=proceed"
+          phase_require_statement "$RD" data_fence_pre_ai "the step ended without stating its result"
       - name: "🧠 AI Agent Phase 1: Target Intelligence"
         id: s_ai_agent_phase_1_target_intelligence
         continue-on-error: true

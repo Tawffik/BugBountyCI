@@ -1,43 +1,14 @@
-# Stage evidence, 2026-12-17: which stages have a test, which have only a gate
+# Stage evidence, unstated
 
-Asked of every stage in `docs/STAGE_IO_CONTRACT.json`: would anything go red if this stage stopped producing what it
-declares? Four answers, strongest first: a test names it (`asserted`), a fault-injection case pins its gate
-(`fault-pinned`), the step or the script it calls requires its output to be present (`gate-only`), or nothing does
-(`no-gate`).
-
-**The counts:** 5 asserted, 5 fault-pinned, 71 gate-only, 9 no-gate, out of 90 stages. The JSON beside this file is
-the machine-readable form; `scripts/stage_evidence.py --check` exits non-zero if a stage declares an output that its
-own step never names (currently 0).
-
-**This number was wrong twice before it was right, and both corrections are the point of the exercise.**
-
-1. The first pass looked for three gate calls (`phase_require_file`, `phase_require_statement`, `require_tools`) and
-   read only the step body. It reported 63 gate-only and 17 no-gate, and 8 stages whose declared outputs their step
-   never names. `s_vulnerable_components` was one of the 8: it ends with `phase_require`, a fourth spelling.
-2. The second pass added `phase_require(`, `phase_statement(`, `write_phase_status` and
-   `write_phase_not_applicable`, and followed `scripts/*.sh` and `scripts/*.py` references inside a step body.
-   `s_pipeline_health_report` is `run: bash scripts/pipeline_health_report.sh`, and that script ends with
-   `phase_require_file ... meta/pipeline_health.md`. The 8 "declared but unnamed" stages went to 0.
-
-So the honest statement is: no stage declares an output that nothing names, and 80 of 90 stages have no test that
-would fail if their contents were wrong. A gate says the file is there. It does not say what is in it.
-
-**The nine `no-gate` stages** are the infrastructure steps with no declared outputs: checkout, the two toolchain
-setups, the tool cache, snapshot save and restore, the artifact upload, the phase failure gate, and the refusal
-record. The refusal record is the exception worth naming: it writes `scope-verdict.json` and `REFUSED.md` and declares
-nothing in the contract, which is why defect 21 below was invisible to this instrument.
-
-# Stage evidence, 2026-12-17
-
-90 stages in `docs/STAGE_IO_CONTRACT.json`. Instrument: `scripts/stage_evidence.py`, which reads the
+92 stages in `docs/STAGE_IO_CONTRACT.json`. Instrument: `scripts/stage_evidence.py`, which reads the
 contract for the ids and declared outputs, the workflow for the gate calls inside each step, `tests/`
 for a test that names the stage, and `tests/fault_transcripts/` for a fault case that pins it.
 
 | evidence | stages |
 | --- | --- |
-| asserted | 5 |
+| asserted | 6 |
 | fault-pinned | 5 |
-| gate-only | 71 |
+| gate-only | 72 |
 | no-gate | 9 |
 
 A gate is a claim that a file is present. It is not a claim that its contents are right, which is
@@ -91,7 +62,7 @@ why it is counted apart from a test and never added to it.
 | `s_api_discovery` | gate-only | yes | `js/admin.txt`, `js/graphql.txt`, `js/swagger.txt` (+1) |
 | `s_content_discovery_fuzzing` | gate-only | yes | `fuzzing/discovered.txt`, `smart-fuzzing/fallback_status.json` |
 | `s_parameter_intelligence` | gate-only | yes | `detection/parameter_intelligence.json`, `meta/parameters.jsonl` |
-| `s_late_fed_scanners_dalfox_corsy_crlfuzz_a` | gate-only | yes | `targeted/arjun_params.txt`, `targeted/corsy_findings.txt`, `targeted/crlfuzz_findings.txt` (+1) |
+| `s_late_fed_scanners_dalfox_corsy_crlfuzz_a` | gate-only | yes | `feed/corsy_urls.txt`, `targeted/arjun_params.txt`, `targeted/corsy_findings.txt` (+2) |
 | `s_priority_host_status_blocked_surface` | gate-only | yes | `live/blocked_surface.txt`, `live/blocked_surface_summary.json`, `live/priority_host_status_summary.json` (+2) |
 | `s_access_control_intelligence_v1` | fault-pinned | yes | none |
 | `s_smart_403_bypass_bounded_after_access_co` | gate-only | yes | `detection/smart_403_summary.json`, `detection/smart_403_findings.jsonl` |
@@ -103,6 +74,7 @@ why it is counted apart from a test and never added to it.
 | `s_nuclei_vulnerability_scan` | gate-only | yes | `nuclei/findings.jsonl`, `nuclei/skipped.txt` |
 | `s_nikto_scan` | gate-only | yes | `nuclei/nikto_findings.txt` |
 | `s_oob_setup_interactsh` | gate-only | yes | none |
+| `s_data_fence_pre_ai` | gate-only | yes | none |
 | `s_ai_agent_phase_1_target_intelligence` | gate-only | yes | `ai_agent/attack_plan.json`, `meta/ai_provider_used.txt` |
 | `s_ai_agent_phase_2_payload_injection` | gate-only | yes | `ai_agent/injection_findings.json`, `ai_agent/injection_findings.txt`, `meta/injection_test_summary.txt` |
 | `s_ai_agent_phase_3_xxe_check` | gate-only | yes | `ai_agent/xxe_findings.txt` |
@@ -120,7 +92,7 @@ why it is counted apart from a test and never added to it.
 | `s_historical_404_url_pivot_offline_correla` | gate-only | yes | `info_disclosure/historical_pivot_summary.json` |
 | `s_historical_pivot_bounded_validation_hunt` | gate-only | yes | `info_disclosure/historical_validation_summary.json` |
 | `s_representation_differential_accept_html` | gate-only | yes | `info_disclosure/representation_summary.json` |
-| `s_pipeline_health_report` | gate-only | yes | `meta/anchor_check.json`, `meta/pipeline_health.md` |
+| `s_data_fence` | gate-only | yes | `meta/data_fence_gate.json` |
 | `s_manual_follow_up_commands_credential_sql` | gate-only | yes | `manual_followup/commands.md` |
 | `s_professional_report_export` | gate-only | yes | `report/final_report.html` |
 | `s_integration_quality_check_q_bar` | gate-only | yes | `meta/integration_quality.json` |
