@@ -3856,7 +3856,13 @@ jobs:
             python3 pipeline/detection/parameter_intelligence.py --results-dir "$RD" || true
           fi
 
-          phase_statement "$RD" "late_scanners" "dalfox=$(command -v dalfox >/dev/null 2>&1 && echo present || echo missing) corsy=$(command -v corsy >/dev/null 2>&1 && echo present || echo missing) crlfuzz=$(command -v crlfuzz >/dev/null 2>&1 && echo present || echo missing)"
+          # The statement used to be `dalfox=present corsy=present crlfuzz=present`: what is installed, which
+          # is true of a run where all three never touched the target. Presence is not coverage (2026-12-17,
+          # run 50057082301). The line now comes from the phase record, and for a tool stopped at its budget
+          # it carries both numbers: `dalfox=cut_short(12.0m, 240/4000 URLs)`.
+          if [ -s "$RD/meta/phases/late_fed_scanners.line" ]; then
+            phase_statement "$RD" "late_scanners" "$(cat "$RD/meta/phases/late_fed_scanners.line")"
+          fi
           phase_require_statement "$RD" "late_scanners" "the step ended without stating its result"
       - name: "🔐 Priority host status → blocked_surface"
         id: s_priority_host_status_blocked_surface

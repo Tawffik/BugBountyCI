@@ -215,6 +215,37 @@ def bounded_call_report(rd: Path) -> tuple[list[str], str]:
     return warnings, line
 
 
+def cut_short_report(rd: Path) -> list[str]:
+    """Phases whose stage was stopped at its budget, with the fraction it covered.
+
+    A truncation is neither a pass nor a failure - the stage did work and says how much of it - so this
+    is a warning, not an error. What it must never be is silent: on run 50057082301 the only possible end
+    to a slow dalfox was a kill at the step ceiling, which would have read as a broken run rather than as
+    a scanner that covered part of a feed.
+    """
+    warnings = []
+    phases = rd / "meta" / "phases"
+    if not phases.is_dir():
+        return warnings
+    for pj in sorted(phases.glob("*.json")):
+        try:
+            data = json.loads(pj.read_text(encoding="utf-8", errors="replace"))
+        except (OSError, ValueError):
+            continue
+        if not isinstance(data, dict):
+            continue
+        cuts = data.get("cut_short") or {}
+        if isinstance(cuts, dict):
+            items = [(k, v) for k, v in cuts.items() if v]
+        elif isinstance(cuts, list):
+            items = [(pj.stem, str(v)) for v in cuts if v]
+        else:
+            items = []
+        for tool, sentence in items:
+            warnings.append(f"cut short: {pj.stem}/{tool} - {sentence}")
+    return warnings
+
+
 def stage_io_errors(rd: Path, contract: str | None) -> list[str]:
     """Check 5: what each stage declares against what is on disk.
 
@@ -291,6 +322,10 @@ def main(argv: list[str] | None = None) -> int:
             errors += subject_errors
 
     warnings, bounded_line = bounded_call_report(rd)
+    # A stage stopped at its budget declared the truncation. It is printed with the other warnings and it
+    # does not change the verdict: the run is not broken by a scanner that ran out of the time it was given.
+    cut_short = cut_short_report(rd)
+    warnings = cut_short + warnings
     print(bounded_line)
     summary = os.environ.get("GITHUB_STEP_SUMMARY")
     if summary:
@@ -309,7 +344,7 @@ def main(argv: list[str] | None = None) -> int:
                else run_outcome.NO_INPUT if no_input
                else run_outcome.PASS)
     record = {"verdict": verdict, "run_state": run, "never_reached": never, "observed_failures": errors,
-              "no_input": no_input,
+              "no_input": no_input, "cut_short": cut_short,
               "steps_cancelled": sum(1 for st in (_steps or {}).values()
                                      if isinstance(st, dict)
                                      and str(st.get("outcome") or st.get("conclusion") or "").lower() == "cancelled")}

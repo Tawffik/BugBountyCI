@@ -539,8 +539,14 @@ def cmd_result(args: argparse.Namespace) -> int:
     # the run never established.
     said = refusal_sentence(getattr(args, "tool_said", "") or "")
     tool_exit = getattr(args, "tool_exit", None)
+    cut_short = (getattr(args, "cut_short", None) or "").strip()
     if row.get("status") != "ok":
         status = "not_run"
+    elif cut_short:
+        # A fifth state (2026-12-17): the runner stopped the tool at its wall-clock budget, so the tool
+        # covered part of the input. It is not `empty` (which is a measurement over the whole input) and
+        # not `error` (the tool did not break - `timeout` returns 124 for a kill, which is not a crash).
+        status = "cut_short"
     elif tool_exit is not None and tool_exit != 0:
         status = "error"
     elif said:
@@ -551,6 +557,8 @@ def cmd_result(args: argparse.Namespace) -> int:
         status = "findings"
     if status == "not_run":
         print(f"⚪ {args.stage}: {row.get('message')}")
+    elif status == "cut_short":
+        print(f"⏳ {args.stage}: {cut_short} - {out_n} finding(s) so far is not a result over the whole feed")
     elif status == "error":
         print(f"❌ {args.stage}: the tool exited {tool_exit} over {in_n} {unit} - {out_n} finding(s) "
               f"is not a result; the run cannot say whether the input was tested")
@@ -575,6 +583,7 @@ def cmd_result(args: argparse.Namespace) -> int:
             "status": status,
             "tool_exit": tool_exit,
             "tool_said": said,
+            "cut_short": cut_short or None,
         },
     )
     return 0
@@ -731,6 +740,9 @@ def main(argv: list[str] | None = None) -> int:
                    help="the tool's own exit status; non-zero means error, never empty")
     p.add_argument("--tool-said", default="",
                    help="the tool's own output, so a refusal can be read as a refusal")
+    p.add_argument("--cut-short", default=None,
+                   help="the runner stopped the tool at its budget, covering part of the input: the "
+                        "sentence carries both numbers and this is neither empty nor an error")
     p.set_defaults(func=cmd_result)
 
     p = sub.add_parser("anchor", help="the whole-run anchor check")

@@ -55,10 +55,14 @@ EMPTY = "empty"
 # as designed. Corsy said " - No valid URLs to test." over a 23-URL feed and this module printed
 # "empty - the stage left its output file empty and recorded no failure".
 REFUSED = "refused"
+# A sixth state (2026-12-17): the runner stopped the tool at its wall-clock budget, so it covered part of
+# its input. It is not `empty` - that word is a measurement over the whole input - and it is not `broken`,
+# because the tool did what it was given time to do. The sentence carries both numbers.
+CUT_SHORT = "cut_short"
 ABSENT = "absent"
 OK = "ok"
 
-STATES = (NOT_CONFIGURED, BROKEN, EMPTY, ABSENT, OK)
+STATES = (NOT_CONFIGURED, BROKEN, EMPTY, CUT_SHORT, ABSENT, OK)
 
 # Phase-record statuses that mean "this stage ran and did not finish its job".
 BROKEN_STATUSES = {"error", "partial", "failed", "failure", "aborted", "timeout", "timed_out"}
@@ -69,6 +73,7 @@ ICON = {
     NOT_CONFIGURED: "\u26aa",  # white circle: nothing was measured
     BROKEN: "\U0001f534",      # red: a stage that had input produced nothing
     EMPTY: "\u2705",           # green: measured, and the answer is nothing here
+    CUT_SHORT: "\u23f3",      # hourglass: part of the input covered, and the stage says how much
     ABSENT: "\u26aa",
     OK: "\u2705",
 }
@@ -384,6 +389,11 @@ class RunStates:
             row = self._tool_results.get(tool)
             if not row:
                 continue
+            if row.get("status") == "cut_short":
+                return CUT_SHORT, [], (
+                    row.get("cut_short")
+                    or "the tool was stopped at its budget before it finished the input"
+                )
             if row.get("status") == "error":
                 return BROKEN, [], (
                     "the tool exited %s over this stage's input - its empty file is not a "
@@ -562,15 +572,15 @@ class RunStates:
         for label, row in rows.items():
             n[row["state"]].append(label)
         lines = [
-            "**Run states: not_configured %d \u00b7 broken %d \u00b7 empty %d \u00b7 absent %d "
-            "\u00b7 measured %d**" % (
-                len(n[NOT_CONFIGURED]), len(n[BROKEN]), len(n[EMPTY]),
+            "**Run states: not_configured %d \u00b7 broken %d \u00b7 empty %d \u00b7 cut short %d "
+            "\u00b7 absent %d \u00b7 measured %d**" % (
+                len(n[NOT_CONFIGURED]), len(n[BROKEN]), len(n[EMPTY]), len(n[CUT_SHORT]),
                 len(n[ABSENT]), len(n[OK])),
             "",
             "A clean run is not one where every count is zero. It is one where nothing "
             "is not_configured or broken: `empty` is a measurement, the other two are not.",
         ]
-        for state in (NOT_CONFIGURED, BROKEN, EMPTY, ABSENT):
+        for state in (NOT_CONFIGURED, BROKEN, CUT_SHORT, EMPTY, ABSENT):
             if not n[state]:
                 continue
             named = []

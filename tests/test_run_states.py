@@ -44,8 +44,11 @@ def lines(rd: Path, rel: str, n: int) -> None:
     p.write_text("".join(f"x{i}\n" for i in range(n)))
 
 
-def test_the_four_states_are_the_vocabulary():
-    assert run_states.STATES == ("not_configured", "broken", "empty", "absent", "ok")
+def test_the_states_are_the_vocabulary():
+    # cut_short joined on 2026-12-17 (run 50057082301): a scanner stopped at its wall-clock budget had
+    # covered part of its input, which is neither `empty` (a measurement over the whole input) nor
+    # `broken` (the tool did what it was given time to do). The sentence it carries has both numbers.
+    assert run_states.STATES == ("not_configured", "broken", "empty", "cut_short", "absent", "ok")
     assert run_states.render("not_configured", ["PDCP_API_KEY"]) == "not_configured (PDCP_API_KEY)"
     assert run_states.render("broken") == "broken"
 
