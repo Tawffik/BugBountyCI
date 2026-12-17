@@ -1,0 +1,24 @@
+--- a/.github/workflows/scheduled-hunt.yml
++++ b/.github/workflows/scheduled-hunt.yml
+@@ -64,7 +64,20 @@
+               if len(cells) >= 4 and re.fullmatch(r"\d+", cells[0]):
+                   ranked.append({"rank": int(cells[0]), "can_submit": cells[1], "programme": cells[2]})
+           can_submit = {r["programme"]: r for r in ranked}
+-          by_programme = {r.get("programme"): r for r in board.get("rows") or []}
++          # The marker may name a programme by its slug rather than its display name - the Intigriti rows
++          # do (`aswatson` against `A.S. Watson`). Alias every ranked row under the slug board.json records
++          # for the same programme, so a slug marker resolves without renaming a single display name. The
++          # ranked table has no slug column of its own, so the alias comes from board.json, which has both.
++          by_programme = {}
++          for _row in board.get("rows") or []:
++              for _key in ((_row.get("programme") or "").strip(), (_row.get("slug") or "").strip()):
++                  if _key:
++                      by_programme.setdefault(_key, _row)
++          for _row in ranked:
++              _meta = by_programme.get(_row["programme"]) or {}
++              _slug = (_meta.get("slug") or "").strip()
++              if _slug and _slug not in can_submit:
++                  can_submit[_slug] = _row
+ 
+           # The marker is the answer to "what is the estate working on", and this is the end that dispatches.
+           # Choosing from the board here would make two answers to that question, and the one that cannot refuse
