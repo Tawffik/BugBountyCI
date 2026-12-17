@@ -319,7 +319,7 @@ def active_probe(url: str, timeout: float = 8.0) -> Dict[str, Any]:
 def run(
     results_dir: str,
     target: str,
-    enable_active: bool = True,
+    enable_active: bool = False,
     max_probes: int = MAX_ACTIVE_PROBES,
 ) -> Dict[str, Any]:
     in_scope_host, in_scope_url, resolve_target_domain = _scope_funcs()
@@ -397,22 +397,31 @@ def run(
         final = "provider_clue"
         execution = "passive_only"
 
-        # Active GET allowed on in_scope AND on name_guess when hostname embeds target label
-        # (e.g. target.s3.amazonaws.com) — still read-only, never CONFIRMED.
-        host_l = (rec.get("host") or "").lower()
-        target_l = (target or "").lower().split(".")[0]
-        name_guess_ok = (
-            rec["scope_disposition"] == "name_guess"
-            and target_l
-            and len(target_l) >= 3
-            and target_l in host_l
-        )
+        # Active GET is allowed only on a host the scope authority names. A name guessed from the programme's
+        # name is not a scope entry, so it is never probed - not "not probed today", never, whatever the target
+        # string happens to be. The old rule allowed a probe when the target's first label appeared in the
+        # bucket's hostname, which made the refusal depend on how the operator typed the target: run
+        # 50057082301 dispatched `www.ifood.com.br`, so the label was `www` and nothing was probed; dispatched
+        # `ifood.com.br` the same code probes twelve third-party buckets. A rule whose safety is a coincidence
+        # of the input is not a rule.
         allow_active = (
             enable_active
             and probes_done < max_probes
             and rec["provider_hypothesis"] in ("s3", "gcs", "azure_blob", "r2", "s3_ambiguous")
-            and (rec["scope_disposition"] == "in_scope" or name_guess_ok)
+            and rec["scope_disposition"] == "in_scope"
         )
+        probe_refused = None
+        if not allow_active and rec["provider_hypothesis"] in ("s3", "gcs", "azure_blob", "r2", "s3_ambiguous"):
+            if rec["scope_disposition"] == "name_guess":
+                probe_refused = ("name_guess is not a scope entry: the bucket name was composed from the "
+                                 "programme's name, so nothing is requested")
+            elif rec["scope_disposition"] != "in_scope":
+                probe_refused = ("%s is not named by the scope authority for this programme, so nothing is "
+                                 "requested" % (rec.get("host") or "the host"))
+            elif not enable_active:
+                probe_refused = "active probing is off for this run"
+            else:
+                probe_refused = "the probe budget for this run is spent"
         if allow_active:
             # probe root only
             probe_url = rec["asset_normalized"]
@@ -449,6 +458,7 @@ def run(
             "never_auto_confirmed": True,
             "dedupe_key": dedupe,
             "probe": probe_result,
+            "probe_refused": probe_refused,
             "observed_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         }
         findings.append(finding)
@@ -488,6 +498,15 @@ def run(
         "by_provider": {},
         "auto_confirmed": 0,
         "note": "403/AccessDenied is existence clue only — not a vulnerability. CONFIRMED never emitted.",
+        # What a reader of the findings file must know before treating a row as a fact about the programme.
+        # Run 50057082301 wrote 20 rows like this and every one was a name composed from the programme's name;
+        # none had been requested and none was confirmed. Saying it here is cheaper than a reader inferring it
+        # from `probe: null`, and it survives a future edit that forgets why the field is null.
+        "what_this_is": (
+            "Candidate cloud assets. A `name_guess` row is a bucket name composed from the programme's name - "
+            "it is not a scope entry and nothing was requested for it (`probe: null`, `probe_refused` says why). "
+            "No row here is a confirmed finding: `never_auto_confirmed` is true on every one."
+        ),
     }
     for row in findings:
         summary["by_disposition"][row["final_disposition"]] = summary["by_disposition"].get(row["final_disposition"], 0) + 1
