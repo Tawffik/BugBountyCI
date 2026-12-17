@@ -15,13 +15,40 @@ name: Scheduled hunt - pick the top board row and dispatch the hunter
 # A scheduled run that finds nothing eligible does not go green and quiet: it fails with the reason, because a
 # schedule that fires and does nothing looks exactly like automation and is worse than no schedule at all.
 
-# The schedule trigger does not fire on this account (control test: 92 minutes, 18
-# scheduled opportunities, 0 runs, 2026-12-17). This workflow starts only by
-# workflow_dispatch or push. Do not depend on the cron.
+# THE SCHEDULE HAS NEVER FIRED ON THIS ACCOUNT, AND THE CADENCE IS APPROXIMATE ANYWAY.
+# Measured 2026-12-17: the repository has 721 workflow runs, 553 of them on push and the rest on
+# workflow_dispatch, and exactly 0 with event=schedule - not "few", zero, across every workflow.
+# An earlier control test in this file recorded the same thing from the other side: 92 minutes of a
+# frequent cron, 18 scheduled opportunities, 0 runs. So the cron below is kept because it costs
+# nothing and may start working, but nothing may depend on it. What actually starts this workflow on
+# this account is a push or a manual dispatch, which is why push is a trigger here.
+#
+# Two properties of GitHub's scheduler that hold even where it does work, recorded so a later reader
+# does not mistake a gap for coverage: fires are best-effort, commonly five to thirty minutes late
+# and dropped at peak, and a scheduled workflow is disabled automatically after sixty days without
+# repository activity. A schedule that silently stops is worse than no schedule, because a run count
+# then looks like coverage.
+#
+# The concurrency guard below is what makes an hourly cron and a push trigger safe together: a fire
+# that finds a hunter already in progress or queued dispatches nothing. A hunter run takes roughly
+# four hours, so most hourly fires will skip by design - the point of the cadence is that the next
+# hunt starts within an hour of the previous one finishing, instead of waiting for the next 03:17.
 on:
   schedule:
-    # 03:17 UTC - 05:17 in Cairo, ahead of the working day, and not on the hour where every other cron lands.
-    - cron: "17 3 * * *"
+    # Hourly at :07, off the hour so it does not collide with the crons that land on :00. Replaces the
+    # single daily 03:17 UTC fire, which subsumed nothing: one run a day cannot keep a machine running,
+    # and the hourly fire is what restarts the hunt within an hour of the last one finishing.
+    - cron: "7 * * * *"
+  # The trigger that actually runs on this account. It is filtered to one path on purpose: a sentinel
+  # file, `.hunt/next-target`, which a lane writes when it wants a hunt and which nothing else writes.
+  # A file is harder to create by accident than a word in a commit message, and an ordinary commit
+  # during the day therefore cannot start a four-hour run. To ask for a hunt, write the file with a
+  # line saying what the run is for, commit it, and push; the guard below still refuses to stack a
+  # second hunter behind a live one, so a sentinel pushed during a run costs a few seconds.
+  push:
+    branches: [main]
+    paths:
+      - ".hunt/next-target"
   workflow_dispatch:
     inputs:
       dry_run:
