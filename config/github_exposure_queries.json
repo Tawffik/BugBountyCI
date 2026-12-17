@@ -79,7 +79,7 @@
       "query_id": "gh-openapi",
       "family": "api_definitions",
       "hypothesis": "OpenAPI/Swagger + domain",
-      "template": "\"{target}\" (openapi OR swagger OR api-docs)",
+      "template": "\"{target}\" (\"openapi\" OR \"swagger\" OR \"api-docs\")",
       "provider": "github_code_search",
       "evidence_type": "documentation_lead",
       "priority": 1
