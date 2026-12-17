@@ -1,7 +1,7 @@
 {
   "schema": "bugbountyci.scope_authority_pin.v3",
   "read_me": "One entry per version of the scope authority, keyed by the sha256 of authoritative_scope.yaml. Each entry carries its own identity: sha256, records_ref (the bounty-targets commit the records were read at), authority_repo and authority_commit (the repository and commit that hold that exact file - Tawffik/BugBountyCI until 2026-12-13, Tawffik/scope-data from then on), plus built_on, bbci_commit (where the pin was published from) and published_at. Look up entries[<sha256 of your copy>], entries[by_records_ref[<ref>]], entries[by_authority_commit[<commit>]] or entries[current] for the newest. A value that is not an index key has no attestation: report that you could not measure rather than comparing against your own copy.",
-  "current": "8252e5b03619ce81980e4c2151717e13e3a29a0b4949586d964e5e340f441085",
+  "current": "a7b01eff4c77bde7a0110bca9beaad9056f66c9ee5654b837502a223ab4cd939",
   "entries": {
     "2e514fd48a5e4350361010625e6513e02e09648106009c96e7e854f8d91cd9e9": {
       "sha256": "2e514fd48a5e4350361010625e6513e02e09648106009c96e7e854f8d91cd9e9",
@@ -38,24 +38,36 @@
       "authority_commit": "1cc5ed3e7351e732fb428fa0cdec66a4f6671238",
       "bbci_commit": "d6bb6d19523ec4e5431b1ee30997543e63648eb1",
       "published_at": "2026-12-17T09:18:33+00:00"
+    },
+    "a7b01eff4c77bde7a0110bca9beaad9056f66c9ee5654b837502a223ab4cd939": {
+      "sha256": "a7b01eff4c77bde7a0110bca9beaad9056f66c9ee5654b837502a223ab4cd939",
+      "records_ref": "7c0b85b",
+      "built_on": "2026-12-17",
+      "authority_repo": "Tawffik/scope-data",
+      "authority_commit": "40e2525713ad8e1dd6f4913a905c24e09fce56fe",
+      "bbci_commit": "372afa185321500b7837e3cc230eb124fc2086fd",
+      "published_at": "2026-12-17T09:20:41+00:00"
     }
   },
   "by_records_ref": {
     "3465b9d": "2e514fd48a5e4350361010625e6513e02e09648106009c96e7e854f8d91cd9e9",
     "6d40de020": "fe7bf7d552edc28b8edaf77dcbd3da7b1e48a5e0a188d7786231f4478eaa7953",
     "db497af": "7f862977957d467e9db35d7c40347d95b0200949a1c83e174d5d0311b26f9f15",
-    "b514ec2": "8252e5b03619ce81980e4c2151717e13e3a29a0b4949586d964e5e340f441085"
+    "b514ec2": "8252e5b03619ce81980e4c2151717e13e3a29a0b4949586d964e5e340f441085",
+    "7c0b85b": "a7b01eff4c77bde7a0110bca9beaad9056f66c9ee5654b837502a223ab4cd939"
   },
   "by_authority_commit": {
     "a78986971f501fad70b2c199a7b7e7953f21875d": "2e514fd48a5e4350361010625e6513e02e09648106009c96e7e854f8d91cd9e9",
     "f8f8df75d9ebd62e3773fe926f923ef4909bbaa8": "fe7bf7d552edc28b8edaf77dcbd3da7b1e48a5e0a188d7786231f4478eaa7953",
     "6e6f5e29ea5b3e139f6ed27ed52177fa9ececf0a": "7f862977957d467e9db35d7c40347d95b0200949a1c83e174d5d0311b26f9f15",
-    "1cc5ed3e7351e732fb428fa0cdec66a4f6671238": "8252e5b03619ce81980e4c2151717e13e3a29a0b4949586d964e5e340f441085"
+    "1cc5ed3e7351e732fb428fa0cdec66a4f6671238": "8252e5b03619ce81980e4c2151717e13e3a29a0b4949586d964e5e340f441085",
+    "40e2525713ad8e1dd6f4913a905c24e09fce56fe": "a7b01eff4c77bde7a0110bca9beaad9056f66c9ee5654b837502a223ab4cd939"
   },
   "by_bbci_commit": {
     "a78986971f501fad70b2c199a7b7e7953f21875d": "2e514fd48a5e4350361010625e6513e02e09648106009c96e7e854f8d91cd9e9",
     "310be17e0b51f526489de364a8f7212fb4722aad": "fe7bf7d552edc28b8edaf77dcbd3da7b1e48a5e0a188d7786231f4478eaa7953",
     "d072b41fd16a425be6f324148706d7a63332608d": "7f862977957d467e9db35d7c40347d95b0200949a1c83e174d5d0311b26f9f15",
-    "d6bb6d19523ec4e5431b1ee30997543e63648eb1": "8252e5b03619ce81980e4c2151717e13e3a29a0b4949586d964e5e340f441085"
+    "d6bb6d19523ec4e5431b1ee30997543e63648eb1": "8252e5b03619ce81980e4c2151717e13e3a29a0b4949586d964e5e340f441085",
+    "372afa185321500b7837e3cc230eb124fc2086fd": "a7b01eff4c77bde7a0110bca9beaad9056f66c9ee5654b837502a223ab4cd939"
   }
 }
