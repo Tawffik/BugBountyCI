@@ -167,7 +167,12 @@ states = {
   'corsy': state('corsy', os.environ.get('CY_RC'), os.environ.get('CY_SAID'), nlines('targeted/corsy_findings.txt', 'corsy')),
   'crlfuzz': state('crlfuzz', os.environ.get('CF_RC'), os.environ.get('CF_SAID'), nlines('targeted/crlfuzz_findings.txt', 'crlfuzz')),
 }
-said = {k: (os.environ.get(k.upper()[:2] + '_SAID') or '').strip().splitlines()[-1:] for k in states}
+# The env var names do not derive from the tool names: DF_SAID, CY_SAID, CF_SAID. Deriving them
+# (k.upper()[:2] + '_SAID') produced DA_SAID/CO_SAID/CR_SAID, so run 49923903214's record carried the
+# right states with an empty tool_said for all three - the sentences were in the logs and not in the
+# record, which is where the next reader looks (2026-12-17).
+_SAID_ENV = {'dalfox': 'DF_SAID', 'corsy': 'CY_SAID', 'crlfuzz': 'CF_SAID'}
+said = {k: (os.environ.get(_SAID_ENV.get(k, ''), '') or '').strip().splitlines()[-1:] for k in states}
 summary = {
   'phase': 'late_fed_scanners',
   'states': states,
