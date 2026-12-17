@@ -17,6 +17,7 @@ The cases are the ones that decide whether the guard is a guard:
  11 a programme recorded unread is refused by name
  12 a programme with a quote but no basis is unread: words without a basis are not a basis
  13 a policy that says nothing, with the terms searched and the date, is paced at the estate default
+ 15 a header whose value is not held refuses the run by name, even where a rate is published
  14 the same with no terms searched is refused: a silent record has to say where it looked
 """
 import os
@@ -100,6 +101,18 @@ programs:
   - 'User-Agent: BugBountyCI-fixture/1.0'
   in_scope:
   - pattern: unreadnamed.example
+- id: fixture-header-unknown
+  approved: true
+  live: true
+  automation: allowed
+  rate_limit_rps: 5
+  rate_limit_basis: published
+  required_headers:
+  - 'User-Agent: BugBountyCI-fixture/1.0'
+  required_headers_unknown:
+  - 'X-fixture-Username: the researcher handle; not held'
+  in_scope:
+  - pattern: headerunknown.example
 - id: fixture-silent
   approved: true
   live: true
@@ -247,6 +260,17 @@ def main():
                 ok("none_published without quote and date refused")
             else:
                 no("none_published without quote and date refused", str(e))
+
+        # 15 a header whose value is not held refuses the run, by name, even with a published rate
+        try:
+            g.headers_for("headerunknown.example", authority=auth)
+            no("unknown header value refused", "it was allowed")
+        except g.ScopeTermsError as e:
+            v = g.state("headerunknown.example", authority=auth)
+            if "X-fixture-Username" in str(e) and v["state"] == "header_unknown":
+                ok("unknown header value refused by name")
+            else:
+                no("unknown header value refused", repr((str(e), v["state"])))
 
         # 13 a policy that says nothing, with the search that found nothing, is paced like none_published
         try:

@@ -187,6 +187,7 @@ def migrate(authority_path, out_path):
             "rate_limit_terms_searched": prog.get("rate_limit_terms_searched"),
             "automation": prog.get("automation"),
             "required_headers": prog.get("required_headers") or [],
+            "required_headers_unknown": prog.get("required_headers_unknown") or [],
             "records": [],          # filled by hand after the migration: which records this approval covers
             "records_missing": [],
             "enabled": [{"pattern": e["pattern"], "note": e.get("note", "")} for e in prog.get("in_scope", [])],
@@ -295,7 +296,7 @@ def build(approvals_path, records_dir, records_ref=None):
         # number without its basis cannot be told from the estate default, and `unread` without a name cannot be
         # told from `none published` - the two states this field used to carry at once.
         for field in ("rate_limit_basis", "rate_limit_quote", "rate_limit_as_of", "rate_limit_note",
-                      "rate_limit_terms_searched", "automation"):
+                      "rate_limit_terms_searched", "automation", "required_headers_unknown"):
             if prog.get(field) is not None:
                 entry[field] = prog[field]
         headers, ua_source = effective_headers(prog.get("required_headers"))

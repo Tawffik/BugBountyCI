@@ -18,6 +18,7 @@ request is allowed. So this module refuses rather than defaulting:
   basis none_published without quote and date -> refuse: the claim has nothing behind it
   basis none_published, quote and date there  -> allow, paced at the estate default (DEFAULT_RPS)
   programme with a published rate             -> allow, at that rate
+  a required header whose value is not held    -> refuse, naming the header (a placeholder is worse)
   programme with no required_headers          -> refuse, naming the programme and the field
   no User-Agent among the required headers    -> refuse
   a User-Agent that is a description          -> refuse (a value that cannot be sent verbatim is
@@ -119,6 +120,7 @@ def terms(target: str, authority: str | None = None) -> dict:
             "rate_limit_as_of": info.get("rate_limit_as_of"),
             "rate_limit_note": info.get("rate_limit_note"),
             "rate_limit_terms_searched": info.get("rate_limit_terms_searched"),
+            "required_headers_unknown": list(info.get("required_headers_unknown") or []),
             "automation": info.get("automation")}
 
 
@@ -153,6 +155,12 @@ def require_terms(target: str, authority: str | None = None) -> dict:
         raise ScopeTermsError(
             f"{h}: {label} is manual_only - {_quote(t)} No automated run, at any rate: the programme's own "
             f"words forbid the thing, and a slow scan is still the thing.", state="manual_only")
+    unknown = list(t.get("required_headers_unknown") or [])
+    if unknown:
+        raise ScopeTermsError(
+            f"{h}: {label} requires a header whose value this estate does not hold: {'; '.join(unknown)}. "
+            f"A placeholder in an identification header identifies nobody, so the run is refused until the value "
+            f"is recorded.", state="header_unknown")
     basis = t.get("rate_limit_basis") or ("published" if t["rate_limit_rps"] is not None else "unread")
     if basis == "unread":
         raise ScopeTermsError(

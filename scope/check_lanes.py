@@ -116,6 +116,7 @@ def limits_for(host, path=None):
     d = yaml.safe_load(open(path, encoding="utf-8"))
     h = host.strip().lower()
     rps, headers, programs = None, [], []
+    unknown_headers = []
     bases, automations = [], []
     for p in d.get("programs", []):
         if not p.get("live"):
@@ -130,18 +131,21 @@ def limits_for(host, path=None):
             if r is not None:
                 rps = r if rps is None else min(rps, r)
             headers += p.get("required_headers", [])
+            unknown_headers += list(p.get("required_headers_unknown") or [])
             bases.append((p.get("rate_limit_basis"), p.get("rate_limit_quote"), p.get("rate_limit_as_of")))
             automations.append(p.get("automation"))
     basis, quote, as_of = _aggregate_basis(bases, rps)
     automation = ("manual_only" if "manual_only" in automations
                   else ("allowed" if "allowed" in automations else "unknown"))
+    unknown_headers = list(dict.fromkeys(unknown_headers))  # two programmes sharing one unheld header say it once
     note = next((q.get("rate_limit_note") for q in d.get("programs", [])
                  if q.get("id") in programs and q.get("rate_limit_note")), None)
     searched = next((q.get("rate_limit_terms_searched") for q in d.get("programs", [])
                      if q.get("id") in programs and q.get("rate_limit_terms_searched")), None)
     return {"programs": programs, "rate_limit_rps": rps, "required_headers": headers,
             "rate_limit_basis": basis, "rate_limit_quote": quote, "rate_limit_as_of": as_of,
-            "rate_limit_note": note, "rate_limit_terms_searched": searched, "automation": automation}
+            "rate_limit_note": note, "rate_limit_terms_searched": searched, "automation": automation,
+            "required_headers_unknown": unknown_headers}
 
 
 BASIS_RANK = {"published": 0, "none_published": 1, "silent": 1, "unread": 2}
