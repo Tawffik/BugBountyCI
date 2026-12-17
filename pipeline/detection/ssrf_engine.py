@@ -247,6 +247,7 @@ class SSRFEngine(DetectionEngine):
         # at least 2 distinctive real-metadata markers, not a bare
         # "metadata"/"169.254..." substring — see METADATA_MARKERS'
         # comment for the real false positive this closes.
+        rate_limited = 0
         for internal_payload in INTERNAL_PAYLOADS:
             result = self._fetch(candidate.target, internal_payload)
             if result is None:
@@ -270,6 +271,12 @@ class SSRFEngine(DetectionEngine):
             # response for both is NOT evidence — plenty of apps just
             # 400 on any malformed/unrecognized URL regardless of
             # target. Only a *difference* is worth a LEAD.
+            # A 429 in either answer is the server saying "you are asking too fast". On run 49923903214, 28 of the 29
+            # ssrf leads were a 403 compared against a 429 - the difference was how fast we asked, not what the
+            # server fetched. Rate-limited comparisons are skipped and counted, never promoted.
+            if 429 in (result.get("status"), baseline.get("status")):
+                rate_limited += 1
+                continue
             if (result.get("status") != baseline.get("status")
                     or abs(result.get("elapsed_ms", 0) - baseline.get("elapsed_ms", 0)) > 3000):
                 return Evidence(
@@ -290,10 +297,11 @@ class SSRFEngine(DetectionEngine):
                     },
                 )
 
-        return Evidence(
-            candidate=candidate, classification="NOISE",
-            reason="internal-range payloads behaved identically to the baseline — no signal",
-        )
+        reason = "internal-range payloads behaved identically to the baseline — no signal"
+        if rate_limited:
+            reason += (f"; {rate_limited} comparison(s) were skipped because one side answered 429, which is a rate "
+                       "limit and not a statement about what the server fetched")
+        return Evidence(candidate=candidate, classification="NOISE", reason=reason)
 
     def adapter(self, candidate: Candidate, detect_evidence: Evidence) -> Optional[Evidence]:
         """Escalate a LEAD to the pipeline's existing Interactsh session

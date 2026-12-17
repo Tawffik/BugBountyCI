@@ -57,16 +57,6 @@ jobs:
           set -euo pipefail
           python3 - <<'PY'
           import json, os, re, sys
-
-          def norm(value):
-              """Letters and digits only, lowercased: 'A.S. Watson - Marionnaud' -> 'aswatsonmarionnaud'."""
-              return re.sub(r"[^a-z0-9]+", "", (value or "").lower())
-
-          def verdict(column):
-              """The column's leading word. 'yes - report can be produced today' reads as 'yes'."""
-              words = re.split(r"[^A-Za-z]+", (column or "").strip())
-              return (words[0] if words and words[0] else "").lower()
-
           board_md = open("estate/radar/BOARD.md", encoding="utf-8").read()
           board = json.load(open("estate/radar/board.json", encoding="utf-8"))
 
@@ -76,53 +66,21 @@ jobs:
               cells = [c.strip() for c in line.strip().strip("|").split("|")]
               if len(cells) >= 4 and re.fullmatch(r"\d+", cells[0]):
                   ranked.append({"rank": int(cells[0]), "can_submit": cells[1], "programme": cells[2]})
-
-          # Every name a programme answers to, from board.json, in three forms: the programme string as
-          # written, the slug, and the letters-and-digits form of each. The third form is what makes a
-          # marker or a table that writes the same programme with different punctuation resolve instead of
-          # failing, and the ranked table below is indexed the same way.
+          can_submit = {r["programme"]: r for r in ranked}
+          # The marker may name a programme by its slug rather than its display name - the Intigriti rows
+          # do (`aswatson` against `A.S. Watson`). Alias every ranked row under the slug board.json records
+          # for the same programme, so a slug marker resolves without renaming a single display name. The
+          # ranked table has no slug column of its own, so the alias comes from board.json, which has both.
           by_programme = {}
           for _row in board.get("rows") or []:
               for _key in ((_row.get("programme") or "").strip(), (_row.get("slug") or "").strip()):
                   if _key:
                       by_programme.setdefault(_key, _row)
-                      by_programme.setdefault(norm(_key), _row)
-
-          def resolve(name):
-              """board.json's row for a name, tolerating the ways the same programme gets written.
-
-              Exact, then letters-and-digits, then the longest board name that is a prefix of the ranked
-              table's longer display name ('A.S. Watson' against 'A.S. Watson - Marionnaud'). Longest wins,
-              so a programme whose name is a prefix of another's cannot steal the row.
-              """
-              if not name:
-                  return None
-              hit = by_programme.get(name) or by_programme.get(norm(name))
-              if hit:
-                  return hit
-              target = norm(name)
-              best, best_len = None, 0
-              for key, row in by_programme.items():
-                  k = norm(key)
-                  if k and len(k) > best_len and target.startswith(k):
-                      best, best_len = row, len(k)
-              return best
-
-          can_submit = {}
           for _row in ranked:
-              can_submit.setdefault(_row["programme"], _row)
-              can_submit.setdefault(norm(_row["programme"]), _row)
-          # The marker may name a programme by its slug rather than its display name - the Intigriti rows
-          # do (`aswatson` against `A.S. Watson`). Alias every ranked row under the slug board.json records
-          # for the same programme, resolved through the same resolver as everything else. Before this, the
-          # alias was built only when the two spellings matched exactly, so a marker naming a slug failed
-          # with "the ranked table has no row for it" while the row was sitting there under another name.
-          for _row in ranked:
-              _meta = resolve(_row["programme"]) or {}
+              _meta = by_programme.get(_row["programme"]) or {}
               _slug = (_meta.get("slug") or "").strip()
-              if _slug:
-                  can_submit.setdefault(_slug, _row)
-                  can_submit.setdefault(norm(_slug), _row)
+              if _slug and _slug not in can_submit:
+                  can_submit[_slug] = _row
 
           # The marker is the answer to "what is the estate working on", and this is the end that dispatches.
           # Choosing from the board here would make two answers to that question, and the one that cannot refuse
@@ -144,7 +102,7 @@ jobs:
               print("::error::%s names no programme. An empty marker is not permission to choose one." % marker_path)
               sys.exit(1)
 
-          meta = resolve(active)
+          meta = by_programme.get(active)
           if not meta:
               print("::error::the marker names `%s` and it is not in board.json, so nothing here can dispatch it. "
                     "The marker and the board disagree and the disagreement has to be settled by a person." % active)
@@ -153,15 +111,12 @@ jobs:
               print("::error::the marker names `%s` and the board records no in-scope hosts for it. An empty host "
                     "list is not permission." % active)
               sys.exit(1)
-          row = can_submit.get(active) or can_submit.get(norm(active))
+          row = can_submit.get(active)
           if not row:
               print("::error::the marker names `%s` and the ranked table has no row for it, so nobody has said "
                     "whether he could submit today." % active)
               sys.exit(1)
-          # The column is read by its leading word: the question it answers is "can he submit today", and the
-          # estate now records that as a phrase ("yes - report can be produced today"), not a bare token. A
-          # column that starts with anything else - blocked, no, pending - still refuses.
-          if verdict(row["can_submit"]) != "yes":
+          if row["can_submit"].lower() != "yes":
               print("::error::the marker names `%s` and the board says `%s` for whether he could submit today. The "
                     "marker wins on which programme is being worked, but it cannot make a blocked programme "
                     "submittable, so this fails rather than hunting something the board says is closed."
@@ -171,9 +126,9 @@ jobs:
           # What the board alone would have chosen, printed so a divergence is visible in the log rather than
           # discovered later. It is information, not a second chooser.
           board_pick = next((r["programme"] for r in ranked
-                             if verdict(r["can_submit"]) == "yes" and (resolve(r["programme"]) or {}).get("hosts")),
+                             if r["can_submit"].lower() == "yes" and (by_programme.get(r["programme"]) or {}).get("hosts")),
                             None)
-          if board_pick and norm(board_pick) != norm(active):
+          if board_pick and board_pick != active:
               print("note: the board alone would have picked `%s`; the marker names `%s` and the marker wins"
                     % (board_pick, active))
 
