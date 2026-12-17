@@ -28,7 +28,7 @@ jobs:
       - name: Install test deps
         run: |
           python3 -m pip install -q --upgrade pip
-          python3 -m pip install -q pytest pyyaml
+          python3 -m pip install -q -r requirements-dev.txt
 
       - name: Fetch the scope records
         env:

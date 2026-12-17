@@ -1,0 +1,5 @@
+# What the test suite imports, in one place, so the suite can be set up from the tree.
+# Until 2026-12-17 this list existed only inside .github/workflows/ci-tests.yml: a fresh clone had no
+# way to know what to install, and collection died on `import yaml` (tests/test_authoritative_scope.py).
+pytest
+pyyaml
