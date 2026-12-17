@@ -16,6 +16,8 @@ The cases are the ones that decide whether the guard is a guard:
  10 the same claim without the quote and the date is refused
  11 a programme recorded unread is refused by name
  12 a programme with a quote but no basis is unread: words without a basis are not a basis
+ 13 a policy that says nothing, with the terms searched and the date, is paced at the estate default
+ 14 the same with no terms searched is refused: a silent record has to say where it looked
 """
 import os
 import subprocess
@@ -98,6 +100,28 @@ programs:
   - 'User-Agent: BugBountyCI-fixture/1.0'
   in_scope:
   - pattern: unreadnamed.example
+- id: fixture-silent
+  approved: true
+  live: true
+  automation: allowed
+  rate_limit_basis: silent
+  rate_limit_terms_searched:
+  - rate limit
+  - automated tooling
+  rate_limit_as_of: '2026-12-17'
+  required_headers:
+  - 'User-Agent: BugBountyCI-fixture/1.0'
+  in_scope:
+  - pattern: silent.example
+- id: fixture-silent-bare
+  approved: true
+  live: true
+  automation: allowed
+  rate_limit_basis: silent
+  required_headers:
+  - 'User-Agent: BugBountyCI-fixture/1.0'
+  in_scope:
+  - pattern: silentbare.example
 - id: fixture-quote-no-basis
   approved: true
   live: true
@@ -223,6 +247,27 @@ def main():
                 ok("none_published without quote and date refused")
             else:
                 no("none_published without quote and date refused", str(e))
+
+        # 13 a policy that says nothing, with the search that found nothing, is paced like none_published
+        try:
+            paced = g.pace("silent.example", authority=auth)
+            v = g.state("silent.example", authority=auth)
+            if paced == g.DEFAULT_RPS and v["state"] == "silent" and v["allowed"]:
+                ok("silent paced at the estate default, and the state says silent")
+            else:
+                no("silent paced at the estate default, and the state says silent", repr((paced, v)))
+        except g.ScopeTermsError as e:
+            no("silent paced at the estate default, and the state says silent", str(e))
+
+        # 14 silent with no list of terms searched is unread: "we looked" has to say where
+        try:
+            g.headers_for("silentbare.example", authority=auth)
+            no("silent without terms searched refused", "it was allowed")
+        except g.ScopeTermsError as e:
+            if "terms searched" in str(e):
+                ok("silent without terms searched refused")
+            else:
+                no("silent without terms searched refused", str(e))
 
         # 12 words without a basis are not a basis: the state is unread, whatever the quote says
         try:

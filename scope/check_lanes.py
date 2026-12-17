@@ -137,12 +137,14 @@ def limits_for(host, path=None):
                   else ("allowed" if "allowed" in automations else "unknown"))
     note = next((q.get("rate_limit_note") for q in d.get("programs", [])
                  if q.get("id") in programs and q.get("rate_limit_note")), None)
+    searched = next((q.get("rate_limit_terms_searched") for q in d.get("programs", [])
+                     if q.get("id") in programs and q.get("rate_limit_terms_searched")), None)
     return {"programs": programs, "rate_limit_rps": rps, "required_headers": headers,
             "rate_limit_basis": basis, "rate_limit_quote": quote, "rate_limit_as_of": as_of,
-            "rate_limit_note": note, "automation": automation}
+            "rate_limit_note": note, "rate_limit_terms_searched": searched, "automation": automation}
 
 
-BASIS_RANK = {"published": 0, "none_published": 1, "unread": 2}
+BASIS_RANK = {"published": 0, "none_published": 1, "silent": 1, "unread": 2}
 
 
 def _aggregate_basis(bases, rps):
@@ -170,6 +172,9 @@ def _aggregate_basis(bases, rps):
     for basis, quote, as_of in bases:
         if basis == "none_published":
             return "none_published", quote, as_of
+    for basis, quote, as_of in bases:
+        if basis == "silent":
+            return "silent", quote, as_of
     return "unread", None, None
 
 

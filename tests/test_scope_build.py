@@ -151,10 +151,13 @@ def test_a_rate_basis_is_always_one_of_the_three_states():
             continue
         basis = prog.get("rate_limit_basis")
         if basis is not None:
-            assert basis in ("published", "none_published", "unread"), (prog["id"], basis)
+            assert basis in ("published", "none_published", "silent", "unread"), (prog["id"], basis)
         if basis == "none_published":
             assert prog.get("rate_limit_quote") and prog.get("rate_limit_as_of"), (
                 "%s: none published needs the words and the date" % prog["id"])
+        if basis == "silent":
+            assert prog.get("rate_limit_terms_searched") and prog.get("rate_limit_as_of"), (
+                "%s: silent needs the terms searched and the date" % prog["id"])
         if basis == "published":
             assert prog.get("rate_limit_rps") is not None, prog["id"]
         assert prog.get("automation") in ("manual_only", "allowed", "unknown", None), (
@@ -174,7 +177,13 @@ def test_the_seven_refused_programmes_now_state_their_basis():
         "classdojo": ("allowed", "none_published"),
         "perlego": ("allowed", "none_published"),
         "coinbase": ("unknown", "unread"),
-        "bbci-measurement": ("unknown", "unread"),
+        # the aggregate bbci-measurement was split into its six members on 2026-12-17, each read on its own page
+        "superdrug": ("allowed", "published"),
+        "capital": ("allowed", "published"),
+        "ably": ("allowed", "none_published"),
+        "aiven": ("allowed", "none_published"),
+        "cloudinary": ("manual_only", "none_published"),
+        "shopify": ("unknown", "silent"),
     }
     for pid, (automation, basis) in expect.items():
         prog = by_id[pid]

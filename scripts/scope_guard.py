@@ -13,6 +13,8 @@ request is allowed. So this module refuses rather than defaulting:
   host not in the authority                   -> refuse
   programme recorded manual_only              -> refuse: the policy forbids the run, at any rate
   programme recorded rate_limit_basis unread  -> refuse, saying unread and not "no limit"
+  basis silent without the terms searched     -> refuse as unread: "we looked" needs to say where
+  basis silent, terms and date there          -> allow, paced like none_published
   basis none_published without quote and date -> refuse: the claim has nothing behind it
   basis none_published, quote and date there  -> allow, paced at the estate default (DEFAULT_RPS)
   programme with a published rate             -> allow, at that rate
@@ -116,6 +118,7 @@ def terms(target: str, authority: str | None = None) -> dict:
             "rate_limit_quote": info.get("rate_limit_quote"),
             "rate_limit_as_of": info.get("rate_limit_as_of"),
             "rate_limit_note": info.get("rate_limit_note"),
+            "rate_limit_terms_searched": info.get("rate_limit_terms_searched"),
             "automation": info.get("automation")}
 
 
@@ -156,19 +159,25 @@ def require_terms(target: str, authority: str | None = None) -> dict:
             f"{h}: {label} records rate_limit_basis unread - its policy has not been read, and unread is not "
             f"'no limit'. Read the programme's own page, then record the basis, the quote and the date in "
             f"scope/authoritative_scope.yaml before probing.", state="unread")
+    if basis == "silent" and not (t.get("rate_limit_terms_searched") and t.get("rate_limit_as_of")):
+        raise ScopeTermsError(
+            f"{h}: {label} records rate_limit_basis silent with no list of terms searched and the date. A policy "
+            f"that says nothing cannot be quoted, so what stands in for the quote is the search that found nothing; "
+            f"without it the basis is unread.", state="unread")
     if basis == "none_published":
         if not (t.get("rate_limit_quote") and t.get("rate_limit_as_of")):
             raise ScopeTermsError(
                 f"{h}: {label} records rate_limit_basis none_published with no quote and date. A claim that a "
                 f"policy publishes no number is only as good as the words it was read from; record both, or the "
                 f"basis is unread.", state="unread")
+    if basis in ("none_published", "silent"):
         # The programme publishes no number. If the owner recorded a pacing anyway, that pacing stands - the guard
         # does not change a number someone chose. Otherwise the estate default applies, and the terms say so.
         if t["rate_limit_rps"] is None:
             t = dict(t, rate_limit_rps=DEFAULT_RPS,
-                     paced_by=f"estate default {DEFAULT_RPS} rps, none published")
+                     paced_by=f"estate default {DEFAULT_RPS} rps, {basis.replace('_', ' ')}")
         else:
-            t = dict(t, paced_by="the owner's recorded pacing, none published")
+            t = dict(t, paced_by=f"the owner's recorded pacing, {basis.replace('_', ' ')}")
     elif t["rate_limit_rps"] is None:
         raise ScopeTermsError(
             f"{h}: {label} records no rate_limit_rps and no basis. Record the pacing the policy allows, or the "
@@ -246,12 +255,14 @@ def state(target: str, authority: str | None = None) -> dict:
     except ScopeTermsError as e:
         return {"host": host_of(target), "allowed": False, "state": getattr(e, "state", "refused"),
                 "rps": None, "paced_by": None, "programs": [], "quote": None, "as_of": None,
+                "terms_searched": None,
                 "message": str(e)}
     return {"host": t["host"], "allowed": True,
             "state": t.get("rate_limit_basis") or "published",
             "rps": t["rate_limit_rps"], "paced_by": t.get("paced_by"),
             "programs": t["programs"], "quote": t.get("rate_limit_quote"),
-            "as_of": t.get("rate_limit_as_of"), "message": None}
+            "as_of": t.get("rate_limit_as_of"), "terms_searched": t.get("rate_limit_terms_searched"),
+            "message": None}
 
 
 def headers_or_exit(target: str, base: dict | None = None, authority: str | None = None) -> dict:
