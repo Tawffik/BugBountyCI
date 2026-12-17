@@ -156,3 +156,52 @@ def test_a_producer_that_said_zero_makes_the_empty_file_no_input(tmp_path):
     (rd / "live").mkdir()
     (rd / "live" / "live.txt").write_text("", encoding="utf-8")
     assert require_input.check(str(rd), spec)[0] == require_input.NO_INPUT
+
+
+def test_the_producers_word_comes_from_the_ledger_not_from_this_file(tmp_path):
+    """The merge: require_input asks input_guard.producer_count, which reads the run's own ledger."""
+    spec = require_input.BY_STEP["s_export_agent_handoff"]
+    rd = tmp_path / "results"
+    (rd / "meta").mkdir(parents=True)
+    (rd / "live").mkdir()
+    (rd / "live" / "live.txt").write_text("", encoding="utf-8")
+    (rd / "meta" / "stage_inputs.jsonl").write_text(
+        json.dumps({"kind": "record", "path": "live/live.txt", "count": 42, "stage": "live_probe"}) + "\n",
+        encoding="utf-8")
+    outcome, lines, records = require_input.check(str(rd), spec)
+    assert outcome == require_input.FAILURE, (outcome, records)
+    assert records[0]["expected_rows"] == 42
+    assert "42" in records[0]["reason"]
+
+
+def test_a_phase_detail_is_also_a_producers_word(tmp_path):
+    spec = require_input.BY_STEP["s_export_agent_handoff"]
+    rd = tmp_path / "results"
+    (rd / "meta" / "phases").mkdir(parents=True)
+    (rd / "live").mkdir()
+    (rd / "live" / "live.txt").write_text("", encoding="utf-8")
+    # input_guard matches a phase detail `key=N` where the key is the path's stem, so `live=42`
+    (rd / "meta" / "phases" / "live_probe.json").write_text(json.dumps({"phase": "live_probe", "detail": "live=42"}),
+                                                           encoding="utf-8")
+    outcome, _lines, records = require_input.check(str(rd), spec)
+    assert outcome == require_input.FAILURE, records
+    assert records[0]["expected_rows"] == 42
+
+
+def test_with_no_producer_record_the_empty_input_is_no_input_not_a_failure(tmp_path):
+    spec = require_input.BY_STEP["s_export_agent_handoff"]
+    rd = tmp_path / "results"
+    (rd / "live").mkdir(parents=True)
+    (rd / "live" / "live.txt").write_text("", encoding="utf-8")
+    outcome, _lines, records = require_input.check(str(rd), spec)
+    assert outcome == require_input.NO_INPUT, records
+    assert records[0]["expected_rows"] is None
+
+
+def test_the_whole_tree_specs_have_no_producer_to_ask():
+    """Redact, prune, preflight and upload take the results tree, so `failure` is unreachable for them by design."""
+    for step in ("s_redact_secret_shaped_values_before_artif", "s_prune_heavy_paths_before_artifact_upload",
+                 "artifact_preflight", "s_upload_results_artifact"):
+        spec = require_input.BY_STEP[step]
+        assert spec.inputs[0][0] == "."
+        assert require_input.expected_rows("/nonexistent", spec, ".") is None

@@ -18,6 +18,14 @@ And an empty input has two meanings, which is the whole point of this file:
   failure    the stage that produces this input said it produced rows and the file does not have them. That is a
              defect in this run and the step fails. Red stays reserved for it.
 
+WHERE THE PRODUCER'S WORD COMES FROM, and when `failure` is reachable at all: `input_guard.producer_count()` - the
+stage registry this file now imports instead of keeping its own idea of what a stage read. It reads the run's
+`meta/stage_inputs.jsonl` ledger and any phase record whose detail carries `key=N` for the path. So `failure` is live
+exactly where a producer recorded a count, and an empty input that no producer ever counted is `no_input`. That means
+a run's `no_input` is NOT proof the producer was fine - it says nobody spoke for that file. The steps whose subject is
+the whole results tree (redact, prune, preflight, upload) have no single producer to ask, so for them `failure` is
+unreachable by design and the tree's emptiness is the sum of the other records.
+
     python3 scripts/require_input.py --results-dir results/123-4 --spec s_export_agent_handoff
 
 Exit: 0 the input is there (or the spec only observes), 1 the producer said rows and the file has none, 3 nothing to
@@ -31,6 +39,11 @@ import os
 import sys
 from pathlib import Path
 from typing import Iterable, List, NamedTuple, Optional, Tuple
+
+try:  # the stage facts live in one place, and this is that place
+    import input_guard
+except Exception:  # noqa: BLE001 - a missing sibling must not stop a step from saying what it read
+    input_guard = None
 
 REQUIRED = "required"
 OBSERVE = "observe"
@@ -102,10 +115,20 @@ def count_rows(path: Path) -> Tuple[str, int]:
     return ("empty" if rows == 0 else "rows"), rows
 
 
-def expected_rows(results_dir: str, spec: Spec) -> Optional[int]:
-    """What the stage that was supposed to produce this input said it produced, if it said anything."""
+def expected_rows(results_dir: str, spec: Spec, rel: str = "") -> Optional[int]:
+    """What the stage that was supposed to produce this input said it produced, if it said anything.
+
+    An explicit `expect_from` on the spec wins. Otherwise the answer comes from `input_guard.producer_count`, which is
+    the ledger plus the phase records - derived from the run, not guessed here.
+    """
     if not spec.expect_from:
-        return None
+        if input_guard is None or not rel:
+            return None
+        try:
+            found = input_guard.producer_count(Path(results_dir), rel)
+        except Exception:  # noqa: BLE001 - a producer lookup that fails is "nobody spoke", not a crash
+            return None
+        return found[0] if found else None
     phase, key = spec.expect_from
     try:
         data = json.loads((Path(results_dir) / phase).read_text(encoding="utf-8", errors="replace"))
@@ -127,8 +150,8 @@ def check(results_dir: str, spec: Spec) -> Tuple[str, List[str], List[dict]]:
     rd = Path(results_dir)
     lines, records = [], []
     outcome = OK
-    expected = expected_rows(results_dir, spec)
     for rel, minimum in spec.inputs:
+        expected = expected_rows(results_dir, spec, rel)
         state, rows = count_rows(rd if rel == "." else rd / rel)
         label = "the results tree" if rel == "." else rel
         unit = "file(s)" if rel == "." else "row(s)"
