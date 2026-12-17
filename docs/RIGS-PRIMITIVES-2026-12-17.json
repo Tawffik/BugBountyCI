@@ -176,6 +176,8 @@
       "rows": {
         "hardened": {
           "accepted": 1,
+          "error_kinds": [],
+          "errors": 0,
           "fires": false,
           "responses": [
             {
@@ -286,7 +288,9 @@
           "sent": 8
         },
         "vulnerable": {
-          "accepted": 8,
+          "accepted": 7,
+          "error_kinds": [],
+          "errors": 0,
           "fires": true,
           "responses": [
             {
@@ -388,9 +392,9 @@
                 "path": "/claim"
               },
               "response": {
-                "body": "{\"status\": 200, \"remaining\": 0}",
+                "body": "{\"status\": 409, \"remaining\": 0}",
                 "content_type": "application/json",
-                "status": 200
+                "status": 409
               }
             }
           ],

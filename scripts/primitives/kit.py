@@ -30,6 +30,9 @@ ACTIVE_SVG = (b'<svg xmlns="http://www.w3.org/2000/svg"><script>document.title="
 
 def _serve(handler_cls) -> tuple:
     srv = ThreadingHTTPServer(("127.0.0.1", 0), handler_cls)
+    # 8 simultaneous claims against the default listen backlog of 5 is a refused connection, not a refusal by the
+    # server - and a refused connection used to vanish from `results`, so it read as "the hardened build said no".
+    srv.request_queue_size = 64
     t = threading.Thread(target=srv.serve_forever, daemon=True)
     t.start()
     return srv, srv.server_address[1]
@@ -217,8 +220,16 @@ def concurrent_sender(n: int = 8) -> dict:
         results: list = []
         try:
             threads = []
+            def _one():
+                # A transport failure is its own fact: recorded as an error, never as a non-acceptance, because
+                # "the connection was refused" and "the server answered 409" are different answers and only one of
+                # them is about the primitive.
+                try:
+                    results.append(_request(port, "POST", "/claim"))
+                except Exception as exc:  # noqa: BLE001 - the rig reports the transport, it does not hide it
+                    results.append({"error": type(exc).__name__, "response": {"status": 0}})
             for _ in range(n):
-                t = threading.Thread(target=lambda: results.append(_request(port, "POST", "/claim")))
+                t = threading.Thread(target=_one)
                 threads.append(t)
             for t in threads:
                 t.start()
@@ -227,8 +238,10 @@ def concurrent_sender(n: int = 8) -> dict:
         finally:
             srv.shutdown(); srv.server_close()
         accepted = [r for r in results if r["response"]["status"] == 200]
+        errors = [r for r in results if r.get("error")]
         rows[label] = {"responses": sorted(results, key=lambda r: r["response"]["status"]),
-                       "accepted": len(accepted), "sent": n,
+                       "accepted": len(accepted), "sent": n, "errors": len(errors),
+                       "error_kinds": sorted({r["error"] for r in errors}),
                        "fires": len(accepted) > 1}
     return {"primitive": "concurrent_sender", "rows": rows,
             "discriminates": rows["vulnerable"]["fires"] and not rows["hardened"]["fires"]}

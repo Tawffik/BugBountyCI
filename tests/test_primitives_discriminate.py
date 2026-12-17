@@ -41,7 +41,12 @@ def test_the_hardened_twins_refuse_for_the_reason_the_primitive_is_about():
     assert up["hardened"]["fetch_back"]["response"]["status"] == 404
 
     conc = r["concurrent_sender"]["rows"]
-    assert conc["vulnerable"]["accepted"] == conc["vulnerable"]["sent"] > 1
+    # What the primitive is: one slot can be claimed more than once when the claims race. How many of the eight win
+    # is a fact about the scheduler, not about the bug - asserting all eight made this test fail on a loaded CI
+    # runner (run 50036970843: 7 accepted of 8 sent), which is the rig measuring the machine.
+    assert conc["vulnerable"]["accepted"] > 1, conc["vulnerable"]
+    assert conc["vulnerable"]["errors"] == 0, conc["vulnerable"]
+    assert conc["hardened"]["errors"] == 0, conc["hardened"]
     assert conc["hardened"]["accepted"] == 1
     assert sorted(x["response"]["status"] for x in conc["hardened"]["responses"]).count(409) == conc["hardened"]["sent"] - 1
 

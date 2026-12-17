@@ -536,3 +536,21 @@ it never wrote, and reports `verdict=cancelled` with the steps it never reached 
 stop, written to `meta/run_outcome.json`. Everything else keeps `failure`, and
 `tests/test_run_outcome.py::test_the_same_failures_in_a_run_that_finished_are_a_failure` is the failing twin: the
 identical failure log without the cancel still fails the run.
+
+## 27. The concurrency rig asserted a property of the scheduler and called it a primitive
+
+**Symptom.** CI Tests failed on `3ef93d5` at
+`tests/test_primitives_discriminate.py::test_the_hardened_twins_refuse_for_the_reason_the_primitive_is_about`:
+`assert 7 == 8`, on `conc["vulnerable"]["accepted"] == conc["vulnerable"]["sent"]`. The vulnerable twin's handler reads
+the slot, sleeps 50ms, then writes it, so all eight racers should see it free - but a thread that arrives more than
+50ms late sees the slot already taken and gets a 409, which is correct behaviour for the bug being demonstrated.
+
+**How it was found.** By CI on a loaded runner, not locally: twelve consecutive local runs passed. The rig was
+measuring the machine, and the machine was faster locally than in CI.
+
+**Fix.** The assertion is about the primitive now: the vulnerable twin accepts more than one claim, and the hardened
+twin accepts exactly one. How many of the eight win is not the claim. Two more things came out of it:
+- a transport failure in the racer is recorded as `error`, never as a non-acceptance, because "the connection was
+  refused" and "the server answered 409" are different answers and only one of them is about the primitive;
+- `_serve` sets `request_queue_size = 64`, because eight simultaneous connections against the default listen backlog
+  of five is a refused connection, and a refused connection used to vanish from the results entirely.
