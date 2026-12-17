@@ -77,12 +77,42 @@ def host_of(target: str) -> str:
 
 def terms(target: str, authority: str | None = None) -> dict:
     authority = authority or authority_path()
-    """The authority's terms for a host, unmodified. No defaults are applied."""
+    """The authority's terms for a host, unmodified. No defaults are applied.
+
+    A programme id is accepted where a host is not given, and that is not a convenience: 2026-12-17, the scheduled
+    hunt dispatched `target=ifood` - the programme the marker names - and this module answered `ifood: not in the
+    authority`, because `ifood` is not a host and the terms belong to the programme. The user agent a run must send is
+    the programme's term, not the host's, so an id that resolves to an entry with `required_headers` is a legitimate
+    lookup and the run that dies for want of one is a run the estate approved.
+    """
     h = host_of(target)
     info = _check_lanes().limits_for(h, authority)
+    if not (info.get("programs") or []) and "." not in h:
+        by_id = _terms_by_programme(h, authority)
+        if by_id:
+            info = by_id
     return {"host": h, "programs": info.get("programs") or [],
             "rate_limit_rps": info.get("rate_limit_rps"),
             "required_headers": list(info.get("required_headers") or [])}
+
+
+def _terms_by_programme(pid: str, authority: str) -> dict:
+    """The terms for a programme id, when the caller passed an id instead of a host.
+
+    Read from the same authority the host path reads, and only by exact id or by a `records` entry naming it - never by
+    a prefix or a fuzzy match, because a near-miss here would attach one programme's user agent to another's requests.
+    """
+    try:
+        import yaml
+        doc = yaml.safe_load(open(authority, encoding="utf-8")) or {}
+    except Exception:  # noqa: BLE001 - an unreadable authority is "not found", and the caller refuses on that
+        return {}
+    for e in doc.get("programs") or []:
+        if e.get("id") == pid or pid in (e.get("records") or []):
+            return {"programs": [e.get("id") or pid],
+                    "rate_limit_rps": e.get("rate_limit_rps"),
+                    "required_headers": list(e.get("required_headers") or [])}
+    return {}
 
 
 def require_terms(target: str, authority: str | None = None) -> dict:
