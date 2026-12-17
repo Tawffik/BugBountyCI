@@ -91,6 +91,20 @@ def _origin_bypass(line: str):
     return ("Origin IP Note", "info", "observed")
 
 
+def _nikto_line(line: str):
+    """A nikto finding line, as the nikto step writes it: `[https://host] + GET /path: what it saw`.
+
+    Every line this source has produced so far is an opinion about a header or a banner, so the whole source is
+    `observed`: it asserts nothing checkable and ships nothing. It is a rule rather than a silence because 8 lines
+    naming 4 hosts sat in `nuclei/nikto_findings.txt` of run 49923903214 and the ledger said nothing about them - a
+    reader could not tell a source nobody read from a source that found nothing. If nikto ever reports a path that
+    answered with content, that line needs a variant of its own; it does not get to ride in on this one.
+    """
+    if not line.strip():
+        return None
+    return ("Nikto Observation", "info", "observed")
+
+
 RULES: List[Rule] = [
     Rule("info_disclosure/git_exposure.txt", "Git Exposure", "high", "validation_required",
          "A path that only a git repository serves answered. That says the path is reachable; it does not say "
@@ -137,6 +151,9 @@ RULES: List[Rule] = [
          "A secret-shaped string was found in client code. Whether it is live, and what it grants, is unproven.",
          "identify the issuing service from the string's shape and make one read-only call with it",
          cap=40),
+    Rule("nuclei/nikto_findings.txt", "Nikto Observation", "info", "observed",
+         "A scanner's sentence about a header or a banner. It names no request that fails and no data that leaked, "
+         "so it is a fact about the edge and not work for a lane.", variant=_nikto_line),
 ]
 
 

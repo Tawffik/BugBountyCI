@@ -4247,9 +4247,22 @@ jobs:
             done < "$NIKTO_LIST"
           fi
           NIKTO_HITS=$(wc -l < "$RD/nuclei/nikto_findings.txt" 2>/dev/null || echo 0)
+          # 2026-12-17, defect 20: run 49923903214's nikto answered for 4 hosts and none of them appear in the recon
+          # probe file or the endpoint inventory. Two lists that disagree are a fact about the lists, not about the
+          # hosts, and it has to be recorded by the step that saw it - a reader of the artifact could not tell whether
+          # those 4 hosts were live, refused, or never probed at all.
+          PROBE_FILE="$(ls "$RD"/recon/S2-live-*.tsv 2>/dev/null | head -1)"
+          IN_PROBE=0; LISTED=0
+          if [ -n "${PROBE_FILE:-}" ] && [ -s "${NIKTO_LIST:-}" ]; then
+            while IFS= read -r _h; do
+              _h="$(echo "$_h" | tr -d '\r' | xargs)"; [ -z "$_h" ] && continue
+              LISTED=$((LISTED+1))
+              awk -F'\t' -v h="$_h" '$1==h{f=1} END{exit !f}' "$PROBE_FILE" && IN_PROBE=$((IN_PROBE+1))
+            done < "$NIKTO_LIST"
+          fi
           echo "✅ Nikto findings: $NIKTO_HITS (from $i/$total host(s) - time-budget driven, not a fixed count; ${capped:-0} host(s) ended at their ${per_host:-90}s -maxtime cap)"
 
-          phase_statement "$RD" "nikto" "findings=${NIKTO_HITS:-0} hosts=$i/$total tool=$(command -v nikto >/dev/null 2>&1 && echo present || echo missing)"
+          phase_statement "$RD" "nikto" "findings=${NIKTO_HITS:-0} hosts=$i/$total list=$(basename "${NIKTO_LIST:-none}") in_recon_probe=$IN_PROBE/$LISTED tool=$(command -v nikto >/dev/null 2>&1 && echo present || echo missing)"
           phase_require_statement "$RD" "nikto" "the step ended without stating its result"
       - name: "🔭 OOB Setup (Interactsh)"
         id: s_oob_setup_interactsh

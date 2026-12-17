@@ -431,3 +431,16 @@ nothing - the same distinction the rest of this lane exists to keep.
 
 **Fix.** `invocation`, `host_status` and `endpoint_kind` columns; `measure_funnel.endpoint_split()` counts paths, host
 roots and never-probed hosts apart and says which is which in the definition.
+
+## 20. Nikto's findings were in the artifact and in no rule, and its hosts were in no probe file
+
+**Symptom.** `nuclei/nikto_findings.txt` of run 49923903214 held 8 lines naming 4 hosts. The lead stage read 14 other
+sources, so the ledger carried nothing about these 8 and could not tell a source nobody read from one that found
+nothing. The 4 hosts appear in neither `recon/S2-live-2026-12-16.tsv` nor the endpoint inventory.
+
+**Measured 2026-12-17** (`docs/MEASUREMENT-2026-12-17-nikto-ledger.md`): ledger rows from nikto 0 -> 8 (all
+`observed_only`, each naming its host), leads 0 -> 0, refused 124 -> 132, and the step's own phase record now states
+`in_recon_probe=0/4`.
+
+**Fix.** A `Rule` for the file with bucket `observed` and a variant that classifies its lines; the nikto step states
+which list it used and how much of it the recon probe file covers.
