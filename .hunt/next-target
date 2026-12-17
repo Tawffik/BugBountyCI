@@ -1,1 +1,2 @@
-aswatson
+vinted
+Run for: the Vinted handover already written - sandbox target argued from their own rules, throttle 1 req/s because their policy says throttle without a number. Marker _shared/ACTIVE-TARGET.json now says vinted; can_submit is yes in the ranked table.
