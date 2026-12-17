@@ -30,6 +30,14 @@ def _jload(path: Path):
         return None
 
 
+def _stopped_at(outcome) -> str:
+    """The step the run stopped at, from the gate's record or from the steps context. "" when it did not stop."""
+    if not isinstance(outcome, dict):
+        return ""
+    never = outcome.get("never_reached") or []
+    return str(outcome.get("stopped_step") or "") or (_step_id(never[0]) if never else "")
+
+
 def _step_id(message: str) -> str:
     """The step id out of a gate message like 'step s_scope outcome=failure - ...'."""
     parts = str(message or "").split()
@@ -61,11 +69,13 @@ def run_state(phase_health: dict, phase_failures: list, engine_health_overall, o
                     f"target. A zero in this artifact is the stop, not the target.")
         if verdict == "failure":
             observed = [x for x in (outcome.get("observed_failures") or []) if str(x).strip()]
-            first = f" - {observed[0]}" if observed else ""
+            first = observed[0] if observed else ""
+            first = first.split(" - ", 1)[-1] if first.startswith("step ") else first
+            stop = str(outcome.get("stopped_step") or "") or _step_id(never[0]) if never else ""
             return ("FAILED",
-                    f"the run stopped{where}{first}. {len(never)} stage(s) never ran, so nothing in this artifact "
-                    f"measures the target: read a zero here as a run that did not get that far, not as an empty "
-                    f"target.")
+                    f"the run stopped at `{stop}`{': ' + first if first else ''}. {len(never)} stage(s) never ran, so "
+                    f"nothing in this artifact measures the target: read a zero here as a run that did not get that "
+                    f"far, not as an empty target.")
     # Two shapes carry the same fact: `meta/engine_health.json` holds `phases` as {name: {status, ...}} and
     # `run_meta.json` holds `phase_health` as {name: "STATUS"}. Normalising here is the difference between reading the
     # record and reading a field that happens to be absent - an absent field answers NOT_RUN for a run that ran.
@@ -89,7 +99,49 @@ def run_state(phase_health: dict, phase_failures: list, engine_health_overall, o
     return "COMPLETED", "the scan completed and every phase that ran produced its records"
 
 
-def build(results_dir: str, target: str = "") -> dict:
+def stopped_from_steps(steps, allowlist: str = ".github/phase_gate_allowlist.txt"):
+    """The gate's verdict, derived from the steps context, for the steps that run before the gate itself.
+
+    The report is built at step 80 and the phase failure gate writes `meta/run_outcome.json` at step 94, after the
+    artifact upload - so reading that file alone meant this report never carried a verdict on a real run. Measured on
+    run 50057082301: stopped by the fence gate at step 62, and its triage/final_report.md still said "the scan
+    completed and the collection was incomplete". The steps context is in every step, so the report asks the same
+    question the gate asks, through the same instrument (`phase_gate.step_states`), and gets the same answer.
+    """
+    if not isinstance(steps, dict) or not steps:
+        return None
+    import json as _json
+    import tempfile
+    import phase_gate
+
+    outcomes = {sid: str((st or {}).get("outcome") or (st or {}).get("conclusion") or "").lower()
+                for sid, st in steps.items() if isinstance(st, dict)}
+    if "cancelled" in outcomes.values():
+        cancelled = [sid for sid, o in outcomes.items() if o == "cancelled"]
+        return {"verdict": "cancelled", "never_reached": [], "observed_failures": [], "stopped_step": cancelled[0]}
+    try:
+        allow = phase_gate.load_allowlist(allowlist)
+    except Exception:  # noqa: BLE001 - an unreadable allowlist must not invent a failure
+        allow = set()
+    with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False, encoding="utf-8") as fh:
+        _json.dump(steps, fh)
+        path = fh.name
+    try:
+        states = phase_gate.step_states(path, allow)
+    finally:
+        try:
+            os.unlink(path)
+        except OSError:
+            pass
+    failures = [msg for state, msg in states if state == "failure"]
+    never = [msg for state, msg in states if state == "never_ran"]
+    if not failures:
+        return None
+    return {"verdict": "failure", "never_reached": never, "observed_failures": failures,
+            "stopped_step": _step_id(failures[0])}
+
+
+def build(results_dir: str, target: str = "", steps=None) -> dict:
     rd = Path(results_dir)
     triage = rd / "triage"
     meta = rd / "meta"
@@ -106,7 +158,11 @@ def build(results_dir: str, target: str = "") -> dict:
     phase_health = phase_health if isinstance(phase_health, dict) else {}
     pf = meta / "phase_failures.txt"
     phase_failures = pf.read_text(encoding="utf-8", errors="replace").splitlines() if pf.is_file() else []
+    # The gate's own record when it exists (a lane re-running this over a finished artifact), and otherwise the
+    # steps context, which is the same evidence the gate reads and is available at every step of the run.
     outcome = _jload(meta / "run_outcome.json")
+    if not isinstance(outcome, dict):
+        outcome = stopped_from_steps(steps)
     _state = run_state(phase_health, phase_failures, eh.get("overall") if isinstance(eh, dict) else None,
                        outcome if isinstance(outcome, dict) else None)
 
@@ -123,7 +179,7 @@ def build(results_dir: str, target: str = "") -> dict:
         "run_state": _state[0],
         "run_state_sentence": _state[1],
         "verdict": (outcome or {}).get("verdict") if isinstance(outcome, dict) else None,
-        "stopped_at": _step_id((outcome or {}).get("never_reached", [""])[0]) if isinstance(outcome, dict) else "",
+        "stopped_at": _stopped_at(outcome),
         "never_reached": len((outcome or {}).get("never_reached") or []) if isinstance(outcome, dict) else 0,
         "quality_gate": qg.get("verdict") if isinstance(qg, dict) else None,
         "metrics": {
@@ -215,11 +271,18 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--results-dir", required=True)
     ap.add_argument("--target", default="")
+    ap.add_argument("--steps-json", default="", help="JSON of the GitHub steps context (toJSON(steps))")
     args = ap.parse_args()
     rd = Path(args.results_dir)
     triage = rd / "triage"
     triage.mkdir(parents=True, exist_ok=True)
-    report = build(args.results_dir, args.target)
+    steps = None
+    if args.steps_json:
+        try:
+            steps = json.loads(args.steps_json)
+        except ValueError:
+            steps = None
+    report = build(args.results_dir, args.target, steps=steps)
     (triage / "final_report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     (triage / "final_report.md").write_text(render_md(report, args.results_dir), encoding="utf-8")
     print(f"[final_report] wrote triage/final_report.md + .json under {rd}")

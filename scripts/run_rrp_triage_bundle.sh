@@ -43,6 +43,9 @@ echo "[rrp] triage bundle done under $RESULTS_DIR/triage"
 # Operator final rollup (aggregation only — no new active scans)
 # ROOT_DIR/RD were previously unset under `set -u` and aborted the bundle here.
 if [ -f "$SCRIPT_DIR/build_run_final_report.py" ]; then
+  # --steps-json carries the GitHub steps context when the caller has it: the gate's own verdict file is written
+  # after this bundle runs, so the steps context is the only place the report can learn the run stopped.
   python3 "$SCRIPT_DIR/build_run_final_report.py" --results-dir "$RESULTS_DIR" --target "${TARGET:-}" \
+    ${STEPS_JSON:+--steps-json "$STEPS_JSON"} \
     || echo "[rrp] final_report non-zero (ignored)"
 fi

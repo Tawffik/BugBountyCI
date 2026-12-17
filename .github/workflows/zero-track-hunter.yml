@@ -5930,6 +5930,11 @@ jobs:
         if: always()
         continue-on-error: true
         timeout-minutes: 15
+        env:
+          # The report this step builds is the one a lane reads first, and the phase failure gate that decides the
+          # run's verdict runs twelve steps later. Handing the steps context in is what lets the report say the run
+          # stopped instead of "the scan completed" (run 50057082301: stopped at step 62, report said completed).
+          STEPS_JSON: ${{ toJSON(steps) }}
         run: |
           python3 scripts/require_input.py --results-dir "results/${{ env.TIMESTAMP }}" --spec s_pipeline_health_report
           bash scripts/pipeline_health_report.sh
