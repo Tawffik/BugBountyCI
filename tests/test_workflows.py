@@ -166,6 +166,15 @@ def test_main_workflow_secrets_declared_for_workflow_call():
 
 
 def test_payload_matches_committed_workflow():
+    """A green here means the workflow and its embedded `_payload` agree. That is all it means.
+
+    `assemble_workflow.py --check` compares two artefacts inside the same commit: zero-track-hunter.yml and the
+    `_payload` regenerated from it. So this is a drift detector, and consistency is not correctness - a drifted pair
+    can be re-drifted into agreement by regenerating against a workflow that is itself wrong. Nothing here shows that
+    the payload describes what the workflow actually does; that is a parser-level proof and it does not exist yet
+    (gap list, 2026-12-17). Read a green as "these two files were assembled together", never as "the payload is
+    true".
+    """
     proc = subprocess.run(
         [sys.executable, str(REPO / "scripts" / "assemble_workflow.py"), "--check"],
         cwd=str(REPO), capture_output=True, text=True,
