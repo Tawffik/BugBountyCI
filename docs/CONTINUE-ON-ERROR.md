@@ -7,9 +7,9 @@ A step with `continue-on-error: true` does not fail the job. It is visible only 
 writes to `logs/phase_failures.txt` (which `scripts/phase_gate.py` reads) or carries a
 written reason in its own run block (`# allowed-failure: <reason>`).
 
-- steps in the workflow: **90**
-- steps with `continue-on-error: true`: **81**
-- of those, visible: **10**
+- steps in the workflow: **91**
+- steps with `continue-on-error: true`: **82**
+- of those, visible: **11**
 - of those, invisible: **71**
 
 `unrecorded: 71`
@@ -103,4 +103,5 @@ written reason in its own run block (`# allowed-failure: <reason>`).
 | 7 | 🔎 Content Discovery Fuzzing |
 | 8 | 🩹 Nikto Scan |
 | 9 | 📋 AI Final Security Report |
-| 10 | 📄 Professional Report Export |
+| 10 | 🧱 Data fence (a target's words are data, and the run says so) |
+| 11 | 📄 Professional Report Export |

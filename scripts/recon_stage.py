@@ -561,12 +561,15 @@ def main(argv=None) -> int:
             coverage["refusals"].append({"host": _host_of(b), "url": b, "reason": reason, "kind": kind,
                                          "sources": ["client code"], "sent": 0})
             continue
+        # 2026-12-17: the bundle read goes through the fence. A target's body is the target's words, and a JS bundle is
+        # the easiest place to hide a sentence aimed at whoever reads it. The fence wraps it and records the read in
+        # meta/fence-events.jsonl, which the s_data_fence step judges at the end of the run.
         cmd = ["curl", "-sS", "-L", "--max-time", "30", "-o", "-", b]
-        ok, body, err, code = run(cmd, timeout=120)
-        if not ok or not body.strip():
+        body = _fenced_get(b, out, allowed)
+        if not body:
             coverage["sources"].append({"stage": "S3", "source": "curl (bundle)", "command": " ".join(cmd),
-                                        "status": "failed", "exit": code, "count": 0,
-                                        "stderr": (err or "").strip()[:400]})
+                                        "status": "failed", "exit": 0, "count": 0,
+                                        "stderr": "the fenced read returned nothing (refused, or the host did not answer)"})
             continue
         digest = hashlib.sha256(body.encode("utf-8", "replace")).hexdigest()
         paths = _paths_in(body, _host_of(b), rows)
@@ -683,6 +686,32 @@ def _host_status(host: str, live_hosts, probed_hosts) -> str:
         return "probed, no live answer"
     return "not probed"
 
+
+
+_FENCE = None
+
+
+def _fence(allowed):
+    """One fence for the whole stage: the plan is the host list that passed the scope check."""
+    global _FENCE
+    if _FENCE is None:
+        import data_fence
+        _FENCE = data_fence.Fence(plan_hosts=set(allowed))
+    return _FENCE
+
+
+def _fenced_get(url: str, results_dir: str, allowed) -> str:
+    """A target body read through the fence, or "" when the fence refused it. The refusal is already recorded."""
+    try:
+        import fence_http
+    except ImportError:  # the fence is part of this tree; a missing module is a broken checkout, not a fallback
+        raise
+    def _curl(u):
+        ok, out, err, code = run(["curl", "-sS", "-L", "--max-time", "30", "-o", "-", u], timeout=120)
+        return ok, out, err, code
+
+    body = fence_http.fetch(url, _fence(allowed), results_dir=results_dir, action="http", timeout=30, runner=_curl)
+    return body or ""
 
 def _takes(url: str) -> str:
     try:

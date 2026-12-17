@@ -5929,6 +5929,34 @@ jobs:
         continue-on-error: true
         timeout-minutes: 15
         run: bash scripts/pipeline_health_report.sh
+      - name: "🧱 Data fence (a target's words are data, and the run says so)"
+        id: s_data_fence
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 5
+        run: |
+          RD="results/${{ env.TIMESTAMP }}"
+          mkdir -p "$RD/meta" "$RD/logs"
+          . scripts/pipeline_lib.sh 2>/dev/null || true
+          phase_begin "$RD" data_fence
+          LOG="$RD/meta/fence-events.jsonl"
+          READS=0; REFUSED=0
+          if [ -s "$LOG" ]; then
+            READS=$(grep -c '"kind": "read_target"' "$LOG" 2>/dev/null || true)
+            REFUSED=$(grep -c '"finding_candidate": true' "$LOG" 2>/dev/null || true)
+          fi
+          GATE_RC=0
+          python3 scripts/data_fence_gate.py --events "$LOG" --json > "$RD/meta/data_fence_gate.json" 2>>"$RD/logs/data_fence.log" || GATE_RC=$?
+          # Fail closed, 2026-12-17: a lane that produced no fence log is not a clean lane. If the run collected target
+          # URLs and left no fence events, the fence was not in the path and this step says so rather than passing.
+          if [ "$GATE_RC" = "2" ] && [ -s "$RD/urls/all.txt" ]; then
+            echo "phase data_fence/none: the run read target URLs and wrote no fence log" >> "$RD/logs/phase_failures.txt"
+            phase_statement "$RD" data_fence "reads=0 refused=0 gate=nothing_to_judge target_urls_present=yes"
+            phase_require_statement "$RD" data_fence "the step ended without stating its result"
+            exit 1
+          fi
+          phase_statement "$RD" data_fence "reads=$READS refused=$REFUSED gate_rc=$GATE_RC"
+          phase_require_statement "$RD" data_fence "the step ended without stating its result"
       - name: "📋 Triage & Prioritization"
         id: triage
         if: always() && steps.s_verify_target_is_in_authorized_scope.outcome == 'success'  # a refused scope produces no artifact a lane can read as work done
