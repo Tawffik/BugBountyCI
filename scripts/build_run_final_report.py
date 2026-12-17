@@ -30,14 +30,42 @@ def _jload(path: Path):
         return None
 
 
-def run_state(phase_health: dict, phase_failures: list, engine_health_overall) -> tuple:
+def _step_id(message: str) -> str:
+    """The step id out of a gate message like 'step s_scope outcome=failure - ...'."""
+    parts = str(message or "").split()
+    return parts[1] if len(parts) > 1 else ""
+
+
+def run_state(phase_health: dict, phase_failures: list, engine_health_overall, outcome: dict | None = None) -> tuple:
     """The one word for this run, and the sentence that goes with it.
+
+    The phase failure gate's own verdict comes first when it exists. Run 50055378509 was refused at its scope step
+    ("Target is not a valid domain name: 'ifood'"), 76 of its 98 steps were skipped, and its artifact still said
+    `run_state: COMPLETED_WITH_COLLECTION_GAPS - the scan completed and the collection was incomplete`. Nothing about
+    that run completed a scan, and a lane reading the headline would take it for a target with gaps in collection.
+    A run that stopped is `FAILED` or `CANCELLED`, says where it stopped, and says that nothing in the artifact
+    measures the target.
 
     Until 2026-12-15 a run carried three different words for one state: the workflow conclusion `failure` (a phase gate
     tripped by a timed-out passive tool), `meta/pipeline_health.md` "Overall: BROKEN", and `engine_health: BROKEN` in
     the final report. None of them said the true thing - the scan completed, the collection was incomplete - so a
     reader had to hold three records and reconcile them.
     """
+    if isinstance(outcome, dict):
+        verdict = str(outcome.get("verdict") or "").strip().lower()
+        never = outcome.get("never_reached") or []
+        where = f" at `{_step_id(never[0])}`" if never else ""
+        if verdict == "cancelled":
+            return ("CANCELLED",
+                    f"the run was cancelled{where}: {len(never)} stage(s) never ran and nothing here measures the "
+                    f"target. A zero in this artifact is the stop, not the target.")
+        if verdict == "failure":
+            observed = [x for x in (outcome.get("observed_failures") or []) if str(x).strip()]
+            first = f" - {observed[0]}" if observed else ""
+            return ("FAILED",
+                    f"the run stopped{where}{first}. {len(never)} stage(s) never ran, so nothing in this artifact "
+                    f"measures the target: read a zero here as a run that did not get that far, not as an empty "
+                    f"target.")
     # Two shapes carry the same fact: `meta/engine_health.json` holds `phases` as {name: {status, ...}} and
     # `run_meta.json` holds `phase_health` as {name: "STATUS"}. Normalising here is the difference between reading the
     # record and reading a field that happens to be absent - an absent field answers NOT_RUN for a run that ran.
@@ -78,7 +106,9 @@ def build(results_dir: str, target: str = "") -> dict:
     phase_health = phase_health if isinstance(phase_health, dict) else {}
     pf = meta / "phase_failures.txt"
     phase_failures = pf.read_text(encoding="utf-8", errors="replace").splitlines() if pf.is_file() else []
-    _state = run_state(phase_health, phase_failures, eh.get("overall") if isinstance(eh, dict) else None)
+    outcome = _jload(meta / "run_outcome.json")
+    _state = run_state(phase_health, phase_failures, eh.get("overall") if isinstance(eh, dict) else None,
+                       outcome if isinstance(outcome, dict) else None)
 
     scope_rejected = 0
     sa = _jload(meta / "scope_audit.json")
@@ -92,6 +122,9 @@ def build(results_dir: str, target: str = "") -> dict:
         "engine_health_overall": (eh.get("overall") if isinstance(eh, dict) else None),
         "run_state": _state[0],
         "run_state_sentence": _state[1],
+        "verdict": (outcome or {}).get("verdict") if isinstance(outcome, dict) else None,
+        "stopped_at": _step_id((outcome or {}).get("never_reached", [""])[0]) if isinstance(outcome, dict) else "",
+        "never_reached": len((outcome or {}).get("never_reached") or []) if isinstance(outcome, dict) else 0,
         "quality_gate": qg.get("verdict") if isinstance(qg, dict) else None,
         "metrics": {
             "total_candidates": overall.get("total_candidates"),
@@ -132,6 +165,12 @@ def render_md(report: dict, results_dir: str) -> str:
         f"- **Generated:** `{report.get('generated_at')}`",
         f"- **engine_health.overall:** `{report.get('engine_health_overall')}`",
         f"- **run_state:** `{report.get('run_state')}` - {report.get('run_state_sentence')}",
+    ]
+    if report.get("verdict"):
+        lines.append(f"- **verdict (phase failure gate):** `{report.get('verdict')}`"
+                     + (f" - stopped at `{report.get('stopped_at')}`, {report.get('never_reached')} stage(s) never ran"
+                        if report.get("stopped_at") else ""))
+    lines += [
         f"- **Quality gate:** `{report.get('quality_gate')}`",
         "",
         "## Metrics (detection)",
@@ -147,6 +186,17 @@ def render_md(report: dict, results_dir: str) -> str:
     for lim in report.get("limitations") or []:
         lines.append(f"- {lim}")
     lines += ["", "## Next steps", ""]
+    if report.get("run_state") in ("FAILED", "CANCELLED"):
+        lines += [
+            "1. Fix the stage that stopped the run and re-dispatch: nothing in this artifact is a lead, and none of "
+            "the surfaces below carries a measurement of the target.",
+            "2. Do not read an empty surface as an empty target - the run did not reach it.",
+            "",
+        ]
+        gate = _read(rd / "triage" / "GATE_0.md", 4000)
+        if gate:
+            lines += ["## GATE_0 (excerpt)", "", "```", gate[:3500], "```", ""]
+        return "\n".join(lines)
     lines += [
         "1. Open `triage/GATE_0.md`",
         "2. Open `triage/EASY_WINS.md` / `triage/EXPOSURE_SIGNATURES.md` if present",

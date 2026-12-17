@@ -83,7 +83,8 @@ SPECS: Tuple[Spec, ...] = (
     Spec("s_pipeline_health_report", OBSERVE, (), "no single input: it reads every phase record"),
     Spec("s_data_fence", OBSERVE, (("meta/fence-events.jsonl", 1),)),
     Spec("s_context_budget", OBSERVE, (("meta/fence-events.jsonl", 1),),
-         "the budget script itself exits 1 when there are no call events"),
+         "the budget script exits 3 (never_ran) when no model-carrying step ran, and 1 when one did and the door "
+         "left no event"),
     Spec("triage", OBSERVE, (("nuclei/findings.jsonl", 1),)),
     Spec("s_professional_report_export", OBSERVE, (("ai/security_report.md", 1),)),
     Spec("s_redact_secret_shaped_values_before_artif", REQUIRED, ((".", 1),),

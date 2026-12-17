@@ -87,25 +87,37 @@ def step_states(steps_path: str | None, allow: set[str]) -> list[tuple[str, str]
         return [(run_outcome.FAILURE, "steps context is not an object")]
     run = run_outcome.run_state(data)
     out = []
+    # A step skipped after the run stopped is `never_ran`, not a pass. Until this flag existed, a run that failed at
+    # step 7 of 92 reported the 68 steps behind it as clean - the same confusion the cancel case was fixed for, one
+    # state over. A step skipped by its own condition *before* anything stopped is not applicable and stays quiet:
+    # the estate switches whole stages off on purpose, and calling those never_ran would put sixty lines on every
+    # green run.
+    stopped = run == run_outcome.CANCELLED
     for sid, st in data.items():
         if not isinstance(st, dict):
             continue
         outcome = str(st.get("outcome") or st.get("conclusion") or "").lower()
+        ran_and_failed = outcome not in ("success", "skipped", "neutral", "", "cancelled")
         if sid in allow:
+            # Advisory, so it is not reported - but the runner still skipped what came after it.
+            if ran_and_failed or outcome == "cancelled":
+                stopped = True
             continue
-        state = run_outcome.stage_state(outcome, run)
-        if state == run_outcome.PASS:
+        if outcome == "success":
             continue
-        if state == run_outcome.NEVER_RAN:
-            out.append((state, f"step {sid} was never reached - the run stopped before it, so do not read the "
-                               f"stage as clean or as broken"))
+        if ran_and_failed:
+            # A step killed at timeout-minutes arrives here as outcome=failure,
+            # not cancelled: proved on run 49166801434, where a step under a 60s
+            # ceiling was killed and the steps context said outcome=failure. The
+            # gate cannot see why a step failed, so it names the step and leaves
+            # the cause to that step's log.
+            stopped = True
+            out.append((run_outcome.FAILURE,
+                        f"step {sid} outcome=failure - the step did not finish, so do not read its stage as clean"))
             continue
-        # A step killed at timeout-minutes arrives here as outcome=failure,
-        # not cancelled: proved on run 49166801434, where a step under a 60s
-        # ceiling was killed and the steps context said outcome=failure. The
-        # gate cannot see why a step failed, so it names the step and leaves
-        # the cause to that step's log.
-        out.append((state, f"step {sid} outcome=failure - the step did not finish, so do not read its stage as clean"))
+        if outcome == "cancelled" or stopped:
+            out.append((run_outcome.NEVER_RAN, f"step {sid} was never reached - the run stopped before it, so do "
+                                               f"not read the stage as clean or as broken"))
     return out
 
 
@@ -337,7 +349,13 @@ def main(argv: list[str] | None = None) -> int:
     print("::error::this run did not measure what it reports:")
     for err in errors:
         print(f"::error::{err}")
-    print(f"phase failure gate: verdict=failure {len(errors)} reason(s) - see above")
+    if never:
+        # One line, not one per step: a run that stopped at step 7 leaves 68 of them, and the reader needs the shape
+        # (where it stopped and how much is behind that) rather than the list.
+        first = never[0].split()[1] if len(never[0].split()) > 1 else never[0]
+        print(f"::notice::{len(never)} step(s) were never reached, from {first} onward - the run stopped before them, "
+              f"so they are neither passes nor failures")
+    print(f"phase failure gate: verdict=failure {len(errors)} reason(s) never_reached={len(never)} - see above")
     return 1
 
 

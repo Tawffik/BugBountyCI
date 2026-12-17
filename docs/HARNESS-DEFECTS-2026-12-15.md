@@ -646,3 +646,74 @@ names were the thing doing the claiming, and a reader who stops at the step list
 fails if a step name claims model work the step does not do. The rename broke a positive control that grepped the old
 display name (`lab-positive-control.yml:77`), which is what that control is for; it now greps `id:
 s_ai_agent_phase_5_idor_testing`, which does not move when a name does.
+
+## 33. The scheduled hunt passed a programme's slug where the hunter wants a host (found here, fixed on another lane)
+
+**Symptom.** Run 50055378509, the second unattended start and the first to get past provisioning: the dispatcher
+(run 50055315900) printed `target: ifood (ifood)` and dispatched `-f target=ifood -f programme=ifood`. The hunter's
+scope step refused it in twenty seconds - `##[error]Target is not a valid domain name: 'ifood'` - and 76 of the job's
+98 steps were skipped behind that refusal. No request left the runner.
+
+**Cause.** `scheduled-hunt.yml` resolved a *programme* from the estate marker and used its slug for both the
+`programme` input (a slug, correct) and the `target` input (a host, so not a name it could pass through). Its first
+dispatch failed the other way, with `programme` missing, and the hunter refused in 19 seconds - so the unattended
+path had never started a hunt.
+
+**Fixed on another lane, while this cycle was measuring it.** `scripts/pick_host.py` resolves the host from the
+authority by a written rule - the apex when every concrete host is it or a subdomain of it, else `www.`, else fewest
+labels then alphabetical, never a wildcard - and the job now checks itself out so the script is there (`6a0f875`).
+The rule picks `www.ifood.com.br` for ifood: the entry carries 16 in-scope patterns, 10 excluded, and no apex.
+
+**Withdrawn, not landed.** This cycle wrote `scripts/dispatch_target.py`, which answered differently: dispatch only
+when the record names a host (`hunt_target` in the marker, a single in-scope host, or one in-scope apex) and refuse
+with the host and domain counts otherwise. It was written and tested and then not committed, because the other lane's
+resolution was already on `main` and two choosers is the failure this workflow's own header names. The fact it was
+built on still stands and is worth keeping in view: a run seeds one `-d` target, so an unattended hunt of ifood covers
+`www.ifood.com.br` and its own subdomains - one host of the programme's eighteen concrete hosts - and the artifact
+says `target: www.ifood.com.br`, which is a true statement about what was hunted, not a claim about the programme.
+
+## 34. `s_context_budget` called a stage the run never reached a failure
+
+**Symptom.** Same run: step 82 failed with `no fence events ...: this run made no fenced model call, so there is no
+context figure`, and the phase failure gate listed it beside the scope step that actually refused the run - two red
+stages where one stage failed and one was never reached.
+
+**Cause.** The step's own comment said "a run whose model steps all skipped and a run that made no calls are both
+worth seeing in red", which collapses `never_ran` into `failure` - the state the vocabulary exists to keep apart, and
+the same collapse run 50032674405 was fixed for at a cancel.
+
+**Fix.** `scripts/context_budget.py` takes the steps context and answers three ways: events with calls report the
+number; no events and no model-carrying step finished is `never_ran` (exit 3, green, and the file says which model
+steps were skipped); no events with a model step that did finish is exit 1, because then the door was in the path and
+recorded nothing. The step passes `toJSON(steps)` and treats 3 as non-fatal.
+`tests/test_context_budget_never_ran.py` covers all three, including the failure case that must stay red.
+
+## 35. The phase failure gate reported the stages behind a stop as clean
+
+**Symptom.** The same run failed at step 7 of 98 and the gate said nothing about steps 8 to 75 - they were `skipped`,
+and `stage_state` reads `skipped` as `pass` unless the run was cancelled. A reader of the gate's record could not
+tell a stage that passed from a stage the run never got to.
+
+**Fix.** `phase_gate.step_states` tracks whether the run has stopped: a step skipped after the first failure (or
+after a cancel) is `never_ran`; a step skipped by its own condition *before* anything stopped is not applicable and
+stays quiet, because the estate switches whole stages off on purpose and calling those never_ran would put sixty
+lines on every green run. The failure verdict now also prints one line naming where the run stopped and how many
+stages are behind it, and `never_reached=N` in the verdict line.
+`tests/test_gate_a_stage_behind_a_stop_is_never_ran.py` pins both directions.
+
+## 36. A refused run's final report said the scan completed
+
+**Symptom.** Run 50055378509 was refused at its scope step and probed nothing, and its artifact's
+`triage/final_report.md` read `run_state: COMPLETED_WITH_COLLECTION_GAPS - the scan completed and the collection was
+incomplete`, under a target printed as `ifood`. Its next steps told the reader to open `GATE_0.md` and `EASY_WINS.md`
+- surfaces from a run that never reached them. This is the artefact that looks like work, at the top of the file a
+lane reads first.
+
+**Cause.** `build_run_final_report.run_state()` derives its word from `engine_health` phase statuses and the phase
+failure log. It never read the phase failure gate's own verdict, which was `failure` in `meta/run_outcome.json` on
+the same disk.
+
+**Fix.** The gate's verdict comes first: `failure` renders `FAILED` and `cancelled` renders `CANCELLED`, each naming
+the first stage never reached, the count behind it, and the sentence that nothing in the artifact measures the
+target; the next-steps section says to fix the stopping stage and re-dispatch, and says an empty surface is not an
+empty target. A run with no gate record keeps the old sentence, so nothing that worked before changes.

@@ -5953,14 +5953,22 @@ jobs:
         id: s_context_budget
         if: always()
         timeout-minutes: 2
+        env:
+          STEPS_JSON: ${{ toJSON(steps) }}
         run: |
           # The method work measured 8% true positives at 27k tokens against 1% at 100k on the same model and target,
           # so a unit should carry 25-30k and be split past 40k. The door records context_tokens on every call; this is
-          # where the run says the number out loud. Being over the threshold is a fact to report, not a reason to stop,
-          # so only the missing-events case (exit 1) is allowed to fail the step: a run whose model steps all skipped and
-          # a run that made no calls are both worth seeing in red.
-          python3 scripts/require_input.py --results-dir "results/${{ env.TIMESTAMP }}" --spec s_context_budget
-          python3 scripts/context_budget.py --results "results/${{ env.TIMESTAMP }}" || exit $?
+          # where the run says the number out loud. Being over the threshold is a fact to report, not a reason to stop.
+          #
+          # A run that stopped before the model steps has no context figure, and that is never_ran: on run 50055378509
+          # the scope step refused, steps 62-71 were skipped, and this step went red for a stage the run never
+          # reached, which put it beside the one stage that did refuse. The steps context is what tells the two apart,
+          # so it is passed in: no events and no model step finished is exit 3 and green; no events with a model step
+          # that did finish is exit 1 and red, because then the door was in the path and recorded nothing.
+          _ri=0; python3 scripts/require_input.py --results-dir "results/${{ env.TIMESTAMP }}" --spec s_context_budget || _ri=$?; if [ "$_ri" -ne 0 ] && [ "$_ri" -ne 3 ]; then exit "$_ri"; fi
+          _cb=0; python3 scripts/context_budget.py --results "results/${{ env.TIMESTAMP }}" --steps-json "$STEPS_JSON" || _cb=$?
+          if [ "$_cb" -eq 3 ]; then echo "context budget: never_ran - no model-carrying step ran in this run, so there is no context figure to report"; exit 0; fi
+          exit "$_cb"
 
       - name: "📋 Triage & Prioritization"
         id: triage
