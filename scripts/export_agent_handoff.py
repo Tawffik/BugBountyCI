@@ -182,7 +182,9 @@ def refusal_summary(refused: list) -> str:
 
 def build(results: Path, target: str, platform: str, program: str,
           scope_file: Path | None, technologies: list[dict], run_url: str,
-          authorized: bool = False, refused_out: list | None = None) -> dict:
+          authorized: bool = False, refused_out: list | None = None,
+          out_of_scope_out: list | None = None,
+          unresolved_out: list | None = None) -> dict:
     lead_path = find_first(results, LEAD_CANDIDATES)
     raw_rows = read_jsonl(lead_path) if lead_path else []
     # Triage writes its `observed` rows into the same file as its leads. An observed row is the stage saying "I saw
@@ -208,22 +210,48 @@ def build(results: Path, target: str, platform: str, program: str,
     # scope is still decided by the programme's written scope, and an empty scope file is no scope data rather than
     # a verdict of out-of-scope.
     inv = inventory.read(results)
-    assets = []
+    has_scope = bool(scope)
+    # 2026-12-17, run 50019432970: the handoff shipped 83 assets, of which 73 were raw CDN edge addresses the
+    # programme's written scope does not cover, in the same file and the same row shape as the 10 hosts it did
+    # authorise. A handoff is what the next lane reads before it acts, so that file is how a machine ends up
+    # probing something nobody approved. Scope now decides what enters `assets.jsonl`. Everything else is kept,
+    # out of the target list, in `assets-out-of-scope.txt`, whose first lines say it is not a list of targets.
+    in_handoff: list = []
+    out_of_scope: list = []
+    unresolved: list = []
     for host in sorted(inv["hosts"]):
         row = inv["hosts"][host]
-        assets.append({
+        status = asset_scope_status(host, scope_file, has_scope)
+        asset = {
             "host": host,
             "source": row["sources"][0],
             "first_seen": datetime.now(timezone.utc).date().isoformat(),
-            "scope_status": ("in_scope" if host_matches_scope(host, scope_file)
-                             else "out_of_scope") if scope else "unknown",
+            "scope_status": status,
             "x": {"state": row["state"], "inventory": row["sources"]},
-        })
-        if len(assets) >= ASSET_LIMIT:
-            break
-    assets_truncated = len(inv["hosts"]) > len(assets)
-    known_hosts = {a["host"] for a in assets}
-    has_scope = bool(scope)
+        }
+        if status == "out_of_scope":
+            out_of_scope.append(asset)
+        elif row["state"] == "endpoint":
+            # 2026-12-17, run 50019432970: onlinedoctor, photo and www were counted as in-scope assets while the only
+            # thing that had ever named them was a URL string inside a page. `endpoint` is the inventory's word for a
+            # host the run only ever met as the host part of a URL: no subdomain file, no resolve, no probe. Counting
+            # those beside a host that answered is how a surface of 7 becomes a surface of 10. They are kept, with
+            # the reason, in `assets-unresolved.txt`, and a lead that names one is refused by name below.
+            unresolved.append(asset)
+        else:
+            in_handoff.append(asset)
+    assets = in_handoff[:ASSET_LIMIT]
+    # Truncation is about the assets we would have shipped, not about the hosts we deliberately left out: counting
+    # the excluded ones here would mark the inventory PARTIAL on every run that sees a CDN edge.
+    assets_truncated = len(in_handoff) > len(assets)
+    # Every host the run discovered, whatever its scope. A lead's host is checked against the inventory, and a
+    # takeover lead points at a host that by definition does not answer.
+    known_hosts = set(inv["hosts"])
+    unresolved_hosts = {a["host"] for a in unresolved}
+    if out_of_scope_out is not None:
+        out_of_scope_out.extend(out_of_scope)
+    if unresolved_out is not None:
+        unresolved_out.extend(unresolved)
     evidence = []
     kept: list = []
     refused: list = refused_out if refused_out is not None else []
@@ -296,7 +324,16 @@ def build(results: Path, target: str, platform: str, program: str,
                             "had_host": True, "had_evidence": bool(lead.get("evidence_ref")),
                             "reason": f"host out of scope: {host}"})
             continue
-        if assets and host not in known_hosts:
+        if host in unresolved_hosts:
+            # A host the run never resolved cannot be the subject of a reproducible lead, and shipping it would put
+            # it back in the asset list through the shared validator, which refuses a lead whose host is not an
+            # asset of the run.
+            refused.append({"stage": "handoff", "code": "unresolved_host",
+                            "dedupe_key": lead.get("dedupe_key"), "class": lead.get("class"),
+                            "had_host": True, "had_evidence": bool(lead.get("evidence_ref")),
+                            "reason": f"host never resolved: the run only ever saw it as a string in a URL: {host}"})
+            continue
+        if known_hosts and host not in known_hosts:
             refused.append({"stage": "handoff", "code": "not_an_asset",
                             "dedupe_key": lead.get("dedupe_key"), "class": lead.get("class"),
                             "had_host": True, "had_evidence": bool(lead.get("evidence_ref")),
@@ -357,11 +394,24 @@ def build(results: Path, target: str, platform: str, program: str,
             "phase_health": phase_health,
             # run_meta allows no keys beyond the schema's own, so the counts travel in `x`.
             "x": {"observed_rows": observed_rows, "lead_stage": triage,
-                  "assets_truncated": assets_truncated, "refused_by_reason": refused_by_reason},
+                  "assets_truncated": assets_truncated, "refused_by_reason": refused_by_reason,
+                  "assets_out_of_scope": len(out_of_scope),
+                  "assets_unresolved": len(unresolved)},
             "run_url": run_url,
             "artifact": str(results),
         },
     }
+
+
+def asset_scope_status(host: str, scope_file: Path | None, has_scope: bool) -> str:
+    """`in_scope`, `out_of_scope`, or `unknown` when the run carries no scope data at all.
+
+    An empty scope file is no scope data, not a verdict of out-of-scope, so `unknown` hosts stay in the handoff:
+    dropping them would be a different bug wearing this one's clothes.
+    """
+    if not has_scope:
+        return "unknown"
+    return "in_scope" if host_matches_scope(host, scope_file) else "out_of_scope"
 
 
 def host_matches_scope(host: str, scope_file: Path) -> bool:
@@ -386,6 +436,16 @@ def validate(handoff: dict, scope_file: Path | None = None) -> None:
     problems = shared_validate(handoff, local)
     if problems:
         raise ValueError("; ".join(f"{c}: {d}" for c, d in problems))
+
+
+def no_authorised_asset(handoff: dict, out_of_scope: list) -> bool:
+    """True when the run saw hosts and every one of them was outside the programme's written scope.
+
+    Owner's decision, 2026-12-17: refuse rather than ship an empty asset list. Downstream, an empty
+    `assets.jsonl` does not read as a refusal, it reads as "nothing to do", and something will treat that as a
+    finished run. A refusal with a named cause is a fact; an empty file is a shrug.
+    """
+    return bool(out_of_scope) and not handoff["assets"]
 
 
 def scope_verdict_block(verdict: str, reason: str, program: str, target: str) -> dict:
@@ -438,9 +498,29 @@ def main() -> int:
         technologies.append({"vendor": vendor.strip(), "product": product.strip()})
 
     refused: list = []
+    out_of_scope: list = []
+    unresolved: list = []
     handoff = build(results, args.target, args.platform, args.program,
                     Path(args.scope_file) if args.scope_file else None,
-                    technologies, args.run_url, args.authorized, refused_out=refused)
+                    technologies, args.run_url, args.authorized, refused_out=refused,
+                    out_of_scope_out=out_of_scope, unresolved_out=unresolved)
+    if no_authorised_asset(handoff, out_of_scope):
+        out = Path(args.out)
+        out.mkdir(parents=True, exist_ok=True)
+        reason = ("the inventory resolved only hosts the programme's written scope does not cover, "
+                  "so there is no authorised asset to hand off")
+        # The refusal leaves a file, because the next lane opens the directory and not the job log. It is not a
+        # handoff: no assets, no leads, no handoff.json.
+        (out / "REFUSED.md").write_text(
+            "# No handoff: nothing in scope to hand off\n\n"
+            f"Target: `{args.target}`\n\n"
+            f"Reason: {reason}.\n\n"
+            f"{len(out_of_scope)} host(s) were seen and every one of them is outside the programme's written "
+            "scope. Nothing in this directory is work done on the target, and an empty asset list here is a "
+            "refusal rather than an empty run.\n",
+            encoding="utf-8")
+        print(f"handoff refused: {reason}", file=sys.stderr)
+        return 2
     validate(handoff, Path(args.scope_file) if args.scope_file else None)
 
     triage = handoff["run_meta"]["x"].get("lead_stage") or {}
@@ -466,6 +546,25 @@ def main() -> int:
     (out / "run_meta.json").write_text(json.dumps(handoff["run_meta"], indent=2) + "\n", encoding="utf-8")
     (out / "evidence.json").write_text(json.dumps(handoff["evidence"], indent=2) + "\n", encoding="utf-8")
     (out / "assets.jsonl").write_text("".join(json.dumps(a) + "\n" for a in handoff["assets"]), encoding="utf-8")
+    if out_of_scope:
+        # A separate file, not a flag on a row: a consumer that globs *.jsonl must not pick these up at all, and a
+        # human opening it reads the first line before the first host.
+        (out / "assets-out-of-scope.txt").write_text(
+            "# NOT TARGETS: hosts this run saw that the programme's written scope does not cover.\n"
+            "# They are kept out of assets.jsonl on purpose and are not part of this run's surface.\n"
+            "# Do not probe them, do not pass them to a scanner, and do not count them as assets.\n"
+            f"# {len(out_of_scope)} host(s). The count also travels in run_meta.json x.assets_out_of_scope.\n"
+            + "".join(f"{a['host']}\n" for a in out_of_scope),
+            encoding="utf-8")
+    if unresolved:
+        (out / "assets-unresolved.txt").write_text(
+            "# NOT ASSETS: hosts this run only ever saw as a string inside a URL.\n"
+            "# No subdomain file named them, nothing resolved them, and no probe touched them. They are not\n"
+            "# part of this run's surface, and a lead that names one is refused in leads-refused.jsonl as\n"
+            "# unresolved_host. Kept here so the inventory stays auditable without inflating the asset count.\n"
+            f"# {len(unresolved)} host(s). The count also travels in run_meta.json x.assets_unresolved.\n"
+            + "".join(f"{a['host']}\n" for a in unresolved),
+            encoding="utf-8")
     (out / "leads.jsonl").write_text("".join(json.dumps(l) + "\n" for l in handoff["leads"]), encoding="utf-8")
     if refused:
         (out / "leads-refused.jsonl").write_text("".join(json.dumps(r) + "\n" for r in refused), encoding="utf-8")
@@ -474,7 +573,11 @@ def main() -> int:
         f"- producer: BugBountyCI\n- run: {results.name}\n"
         f"- assets: {len(handoff['assets'])}\n- leads: {len(handoff['leads'])}\n"
         f"- evidence: {len(handoff['evidence'])}\n"
-        f"- observed rows (recorded, not claimed): {handoff['run_meta']['x']['observed_rows']}\n"
+        + (f"- hosts seen and kept out of the asset list (out of scope, not targets): {len(out_of_scope)}, "
+           f"in `assets-out-of-scope.txt`\n" if out_of_scope else "")
+        + (f"- hosts seen only as a URL string and never resolved, not counted as assets: {len(unresolved)}, "
+           f"in `assets-unresolved.txt`\n" if unresolved else "")
+        + f"- observed rows (recorded, not claimed): {handoff['run_meta']['x']['observed_rows']}\n"
         + (f"- considered by the lead stage: {triage.get('considered')} "
            f"(leads {triage.get('leads')}, refused {triage.get('refused')})\n"
            if triage.get("considered") is not None else "")
@@ -487,7 +590,8 @@ def main() -> int:
         encoding="utf-8",
     )
     print(f"[+] handoff: {out} (assets={len(handoff['assets'])}, leads={len(handoff['leads'])}, "
-          f"refused={len(refused)}, observed_rows={handoff['run_meta']['x']['observed_rows']})")
+          f"refused={len(refused)}, observed_rows={handoff['run_meta']['x']['observed_rows']}, "
+          f"out_of_scope_excluded={len(out_of_scope)}, unresolved_excluded={len(unresolved)})")
     if refused:
         print(f"[!] {refusal_summary(refused)} - a lead the hunt cannot reproduce is not shipped")
     return 0

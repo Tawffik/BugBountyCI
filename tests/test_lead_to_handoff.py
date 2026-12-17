@@ -93,10 +93,15 @@ def test_the_lead_ships_with_an_evidence_row_hashed_from_the_artefact(tmp_path):
 
 def test_a_lead_whose_host_is_not_an_asset_is_refused_by_name(tmp_path):
     """The gate has to refuse something, or it is not known to be on."""
-    rd = _results(tmp_path, live_lines=("someone-else.example",))
+    # The fixture needs an in-scope resolved host AND a written scope, or the inventory-level gate
+    # refuses before the per-lead path this test is about is reached. The lead still names a host
+    # the inventory does not hold, which is the refusal being pinned.
+    rd = _results(tmp_path, live_lines=("someone-else.example", "www.example.com"))
     assert _run(str(TRIAGE), "--results-dir", str(rd)).returncode == 0
     out = tmp_path / "handoff"
+    scope = tmp_path / "scope.txt"
+    scope.write_text("*.example.com\nexample.com\n", encoding="utf-8")
     r = _run(str(EXPORT), "--results", str(rd), "--target", "example.com", "--out", str(out),
-             "--program", "demo", "--scope-verdict", "ok")
+             "--program", "demo", "--scope-file", str(scope), "--authorized", "--scope-verdict", "ok")
     assert "refused" in r.stdout, r.stdout
     assert "leads=0" in r.stdout, r.stdout
