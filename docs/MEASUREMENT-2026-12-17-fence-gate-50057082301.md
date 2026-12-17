@@ -111,3 +111,19 @@ Not changed yet, on instruction. The shape I would land:
 
 The migration of the recon layer onto `fence_http.py` is a separate question and should not be a precondition for a
 model call: it would buy taint tracking for reads the binaries perform, and it would not change what a model sees.
+
+## Landed, 2026-12-17
+
+All three changes in "What I would change" are in the tree:
+
+1. `scripts/data_fence_gate.py --pre-ai` asks whether the readers in the path wrote their reads and whether the model
+   steps are routed through the door. Red when `BB_RECON_STAGE=true`, the recon step did not skip, and it left no
+   `read_target`; red when `model_door_audit --check` is not green, or was not run, or found no model step at all.
+   Green carries the statement of what was checked.
+2. The end-of-run gate at step 81 is unchanged: it is the sequence judge, and it now has the door's `read_target` and
+   `call` rows to read the wrapped/plan-named shape out of. `tests/test_model_call.py` pins that shape.
+3. `model_call.find_unfenced_target_text` refuses a prompt whose target-derived content is outside a claimed block,
+   by artifact provenance and by the marks of a response body. Its docstring says what it does not catch.
+
+The recon migration is on the backlog in `docs/BACKLOG.md` with the sentence that it would buy taint tracking for the
+binaries' reads and would not change what a model sees.

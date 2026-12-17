@@ -4376,11 +4376,15 @@ jobs:
           phase_require_statement "$RD" "oob_setup" "the step ended without stating its result"
       - name: "🧱 Data fence gate (before any AI phase reads a target)"
         id: s_data_fence_pre_ai
-        # 2026-12-17: the fence's gate used to sit at the end of the run, which made it a post-mortem - it told you a
-        # run had been unfenced instead of stopping it. This one runs before the first AI phase, and it stops the run:
-        # the AI phases read target content and send it to a model, and they do it with urllib inside their own
-        # heredocs, not through scripts/fence_http.py. Until they do, a run whose target reads left no fence log does
-        # not get to reach a model at all.
+        # 2026-12-17, second correction. This gate used to ask whether the run had written any fence read at all, and
+        # the only two writers of a `read_target` row sit on either side of it: the model door, inside the AI steps
+        # (63-72), and the recon stage, which is off by default. On run 50057082301 neither was in the path, so the
+        # gate stopped the run for a row that only a later step could have written - a question that could never
+        # have been answered, which is a gate that judged nothing. It now asks the question that has an answer: did
+        # the readers that WERE in this path write their reads, and do the model steps reach a model through the
+        # door (`scripts/model_call`, the one place a prompt reaches a model)? The phases no longer call a provider
+        # from inside their own heredocs; all three go through the door, and `scripts/model_door_audit.py --check`
+        # is what proves that rather than a sentence in a comment.
         # It sits before phase 1 rather than before phase 2 because phase 1 is itself a model read: gating one step
         # later would leave the first phase unfenced and call the run gated.
         if: always() && steps.s_verify_target_is_in_authorized_scope.outcome == 'success'
@@ -4393,22 +4397,27 @@ jobs:
           mkdir -p "$RD/meta" "$RD/logs"
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" data_fence_pre_ai
-          LOG="$RD/meta/fence-events.jsonl"
-          READS=0; REFUSED=0
-          if [ -s "$LOG" ]; then
-            READS=$(grep -c '"kind": "read_target"' "$LOG" 2>/dev/null || true)
-            REFUSED=$(grep -c '"finding_candidate": true' "$LOG" 2>/dev/null || true)
-          fi
-          TARGET_URLS=0
-          [ -s "$RD/urls/all.txt" ] && TARGET_URLS=$(wc -l < "$RD/urls/all.txt" | tr -d ' ')
-          if [ "${TARGET_URLS:-0}" -gt 0 ] && [ "${READS:-0}" -eq 0 ]; then
-            echo "phase data_fence_pre_ai/none: $TARGET_URLS target URL(s) collected and the run wrote no fence read - the AI phases do not run unfenced" >> "$RD/logs/phase_failures.txt"
-            phase_statement "$RD" data_fence_pre_ai "reads=0 target_urls=$TARGET_URLS verdict=stopped (no fenced read behind the collected surface)"
-            phase_require_statement "$RD" data_fence_pre_ai "the step ended without stating its result"
+          # Which model steps still reach a model without the door. The exit code is kept and passed on: a stale or
+          # truncated JSON must not talk a red audit back to green.
+          DOOR_RC=0
+          python3 scripts/model_door_audit.py --check --json > "$RD/meta/model_door_audit.json" 2>>"$RD/logs/data_fence.log" || DOOR_RC=$?
+          # The judgement lives in the script so the test suite can pin it. A missing fence log is zero reads here,
+          # not `nothing to judge`: this gate is asking whether the readers in the path wrote anything, and an
+          # absent log answers that question.
+          GATE_RC=0
+          GATE_OUT=$(python3 scripts/data_fence_gate.py --pre-ai --events "$RD/meta/fence-events.jsonl" \
+            --target-urls-file "$RD/urls/all.txt" \
+            --recon-requested "${BB_RECON_STAGE:-false}" \
+            --recon-outcome "${{ steps.s_recon_stage.outcome }}" \
+            --door-audit "$RD/meta/model_door_audit.json" --door-audit-rc "$DOOR_RC" \
+            --out "$RD/meta/data_fence_pre_ai.json") || GATE_RC=$?
+          echo "$GATE_OUT"
+          phase_statement "$RD" data_fence_pre_ai "$GATE_OUT"
+          phase_require_statement "$RD" data_fence_pre_ai "the step ended without stating its result"
+          if [ "$GATE_RC" -ne 0 ]; then
+            echo "phase data_fence_pre_ai/refused: $GATE_OUT" >> "$RD/logs/phase_failures.txt"
             exit 1
           fi
-          phase_statement "$RD" data_fence_pre_ai "reads=$READS refused=$REFUSED target_urls=$TARGET_URLS verdict=proceed"
-          phase_require_statement "$RD" data_fence_pre_ai "the step ended without stating its result"
       - name: "🧠 AI Agent Phase 1: Target Intelligence"
         id: s_ai_agent_phase_1_target_intelligence
         continue-on-error: true
