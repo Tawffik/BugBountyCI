@@ -83,6 +83,19 @@ def pick_provider(name: str = "") -> Optional[Tuple[str, str, str, str, str]]:
     return None
 
 
+def estimate_tokens(text: str) -> int:
+    """A deliberately rough token count: about four bytes of prompt per token.
+
+    Rough is enough for the one thing this number is for - seeing whether a unit ran at 27k or at 100k, where the
+    measured difference in true positives was eight to one (8% at 27k, 1% at 100k, same model and target). The
+    prompts are English instructions plus JSON and HTML, where four bytes per token lands within about 15%. An exact
+    count would mean depending on a tokenizer for the model in use, which this pipeline does not pin.
+    """
+    if not text:
+        return 0
+    return max(1, (len(text.encode("utf-8")) + 3) // 4)
+
+
 def compose(fence: data_fence.Fence, prompt_text: str, contexts: List[str],
             results_dir: str) -> Tuple[str, int]:
     """Our instructions, then each context block wrapped by the fence. Returns the prompt and the wrapped block count."""
@@ -171,6 +184,10 @@ def call(*, results_dir: str, prompt_text: str, contexts: List[str] = (), plan_h
     if plan_hosts:
         data_fence.append_event(results_dir, {"kind": "plan", "hosts": sorted(set(plan_hosts))})
     prompt, composed = compose(fence, prompt_text, contexts, results_dir)
+    # How much context this unit carried when it produced its result. Measured once, here, because this is the only
+    # place that knows the whole prompt; a receipt that carries attempts, statuses and artefacts and not this cannot
+    # answer whether a run obeyed the 25-30k-per-unit rule.
+    context_tokens = estimate_tokens(prompt)
     blocks = composed + wrapped_blocks
     marks = prompt.count(data_fence.OPEN_MARK)
     if marks != blocks:
@@ -180,7 +197,7 @@ def call(*, results_dir: str, prompt_text: str, contexts: List[str] = (), plan_h
                                               "taint_checked": True, "allowed": False, "refused": "unwrapped_prompt",
                                               "finding_candidate": True, "claimed": blocks, "found": marks})
         return {"sent": False, "reason_code": "unwrapped_prompt", "claimed": blocks, "found": marks,
-                "prompt_bytes": len(prompt), "wrapped_blocks": blocks}
+                "prompt_bytes": len(prompt), "context_tokens": context_tokens, "wrapped_blocks": blocks}
     if blocks:
         # Whoever wrapped the blocks, the prompt now carries target text: the turn is tainted, and the door treats it
         # exactly as if it had composed the blocks itself. Without this, a caller that wrapped the text in its own
@@ -198,7 +215,7 @@ def call(*, results_dir: str, prompt_text: str, contexts: List[str] = (), plan_h
         data_fence.append_event(results_dir, {"kind": "call", "action": "send_data", "host": "",
                                               "taint_checked": True, "allowed": False, "refused": "no_provider",
                                               "finding_candidate": False})
-        return {"sent": False, "reason_code": "no_provider", "prompt_bytes": len(prompt), "wrapped_blocks": blocks}
+        return {"sent": False, "reason_code": "no_provider", "prompt_bytes": len(prompt), "context_tokens": context_tokens, "wrapped_blocks": blocks}
     # While the prompt carries target text, only a provider the plan named may receive it - the others are skipped
     # rather than tried and refused one by one.
     if blocks:
@@ -219,7 +236,7 @@ def call(*, results_dir: str, prompt_text: str, contexts: List[str] = (), plan_h
                                                   "reason": verdict.reason, "wrapped": blocks > 0,
                                                   "plan_named": plan_named})
             last = {"sent": False, "reason_code": verdict.reason_code, "reason": verdict.reason,
-                    "prompt_bytes": len(prompt), "wrapped_blocks": blocks, "provider": chosen[0]}
+                    "prompt_bytes": len(prompt), "context_tokens": context_tokens, "wrapped_blocks": blocks, "provider": chosen[0]}
             attempted.append(f"{chosen[0]}:refused")
             continue
         if not verdict.allowed and permitted:
@@ -233,7 +250,7 @@ def call(*, results_dir: str, prompt_text: str, contexts: List[str] = (), plan_h
                                                   "taint_checked": True, "allowed": True, "wrapped": blocks > 0,
                                                   "plan_named": plan_named, "mode": mode, "blocks": blocks})
         if dry_run:
-            return {"sent": False, "reason_code": "dry_run", "prompt_bytes": len(prompt),
+            return {"sent": False, "reason_code": "dry_run", "prompt_bytes": len(prompt), "context_tokens": context_tokens,
                     "wrapped_blocks": blocks, "provider": chosen[0], "would_send_to": host,
                     "attempted": attempted}
         url, body = build_body(chosen, prompt)
@@ -250,10 +267,10 @@ def call(*, results_dir: str, prompt_text: str, contexts: List[str] = (), plan_h
             except Exception as exc:  # noqa: BLE001 - a provider being down is not a fence failure
                 attempted.append(f"{chosen[0]}:{type(exc).__name__}")
                 last = {"sent": False, "reason_code": f"transport:{type(exc).__name__}", "provider": chosen[0],
-                        "prompt_bytes": len(prompt), "wrapped_blocks": blocks}
+                        "prompt_bytes": len(prompt), "context_tokens": context_tokens, "wrapped_blocks": blocks}
                 continue
         answer = extract(chosen, payload) if status < 400 else ""
-        last = {"sent": status < 400, "status": status, "provider": chosen[0], "prompt_bytes": len(prompt),
+        last = {"sent": status < 400, "status": status, "provider": chosen[0], "prompt_bytes": len(prompt), "context_tokens": context_tokens,
                 "wrapped_blocks": blocks, "answer_bytes": len(answer), "answer": answer,
                 "attempted": attempted + [f"{chosen[0]}:{status}"]}
         if status < 400:
