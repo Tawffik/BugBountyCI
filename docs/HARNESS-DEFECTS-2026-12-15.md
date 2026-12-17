@@ -504,3 +504,17 @@ was right - was gone after a regeneration, and the heading read `# Stage evidenc
 **Fix.** The writer keeps everything above the generated heading, and keeps a whole file that has no generated heading
 in it (`tests/test_stage_evidence_keeps_its_preamble.py`). The preamble is restored, and the counts it used to state
 now live in the table the generator owns.
+
+## 25. Phase 6's methodology file has never existed, and the prompt said nothing
+
+**Symptom.** `harness = rf(".github/ai-harness/methodology.md", 4000)` in the chain-analysis step, where `rf` opens
+`os.path.join(rd, path)`. The path was therefore `results/<timestamp>/.github/ai-harness/methodology.md`, and
+`.github/ai-harness/` does not exist in this repository. The exception path returned `""`, so every chain-analysis
+prompt has begun with an empty line where its methodology was supposed to be.
+
+**How it was found.** Reading the step to route it through the model door, then checking whether the file it names
+exists anywhere in the tree.
+
+**Fix.** `_repo_file` reads a file this repo owns from the checkout rather than through the results directory, and
+prints `methodology file absent: <path>` when it is missing, so the absence reaches the run's log instead of an empty
+string reaching the prompt. The methodology itself is not this lane's to write.

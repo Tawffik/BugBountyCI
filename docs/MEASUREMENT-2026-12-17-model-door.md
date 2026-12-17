@@ -77,3 +77,54 @@ The two remaining direct callers are not a copy-paste job. Both compute an empti
 always say "there is something to report". Routing them needs the raw bodies kept beside the wrapped ones. Until then
 `scripts/model_door_audit.py --check` is red, and
 `tests/test_model_door_is_the_only_transport.py` names both steps so a new one cannot appear unnoticed.
+
+## The other two, routed, and the emptiness test that had to keep working
+
+`scripts/model_door_audit.py --workflow .github/workflows/zero-track-hunter.yml` after the routing:
+
+| | |
+| --- | --- |
+| steps that call a model | 3 |
+| through the door | 3 |
+| still carrying their own provider hosts | 0 |
+| provider entries left in the workflow | 0 |
+| `--check` | exit 0 |
+
+The routing hazard was the one worth writing down: both steps decide whether a run has anything to report before
+they build a prompt, and once their file reads return placeholders that decision reads `<<<CTX3>>>` - non-empty, so
+every run would claim findings. The shape that fixes it:
+
+- `_ctx(name, body, request)` stores the body in `RAW[name]` and returns the placeholder. The prompt carries the
+  placeholder, which `inline_contexts` replaces with a fenced block.
+- `scripts/report_content_gate.py` owns the decision. It reads the raw bodies, and it raises
+  `PlaceholderInEmptinessTest` when it is handed a placeholder instead of answering about it, so the mistake is a
+  loud failure in the run rather than a confident wrong answer.
+- `tests/test_report_content_gate.py` pins both sides: the gate refuses a placeholder, and no step in the workflow
+  computes emptiness itself (`has=any(` appears nowhere) or hands the gate anything but `RAW.get(...)`.
+
+Measured on the cancelled run 50032674405's own artifact (`/downloads/run50032674405/results/50032674405-69`), which
+the phase-failure gate produced before the cancel:
+
+| | |
+| --- | --- |
+| the report step's seven sources | 1 present of 7 |
+| bytes across all seven | 0 |
+| `has_findings` | False |
+
+That is "nothing looked at", not "nothing found": the run was cancelled during step 21 of 92, before nuclei, cors or
+the sensitive-file probe ran at all. The emptiness test cannot tell those apart on its own - the run's own step list
+can, and this file states it rather than letting a zero stand on its own.
+
+## The mode
+
+`BBCI_MODEL_DOOR_MODE` is `wrapped` in the workflow's env, declared as a `workflow_dispatch` and `workflow_call` input
+so it is reachable rather than hidden. It went on only after `--check` went green: a run with one phase behind the door
+and two in front of it is worse than a run with a known hole, because the audit says "one of three" and a reader who
+does not check reads the fence as covering all of it.
+
+## Defect 25, found while routing
+
+`harness = rf(".github/ai-harness/methodology.md", 4000)` in phase 6 joined the path onto the results directory, and
+`.github/ai-harness/` does not exist in the repository at all. So phase 6's prompt has opened with an empty string for
+its whole life, and nothing said so. `_repo_file` now reads it from the checkout, never through the results directory,
+and prints `methodology file absent` when it is not there. The file itself is not this lane's to invent.

@@ -16,13 +16,9 @@ import model_door_audit  # noqa: E402
 
 WORKFLOW = REPO / ".github/workflows/zero-track-hunter.yml"
 
-# The steps that still call a provider themselves, on the day this file was written. Routing one of them is the good
-# change: delete its line here in the same commit. A step that appears here and is not in this list fails the test.
-STILL_DIRECT = {
-    "s_ai_agent_phase_6_chain_analysis": "reads findings files into one prompt and has an emptiness test over the raw "
-                                         "values, so it needs the raw bodies kept beside the wrapped ones",
-    "s_ai_final_security_report": "same shape: its `has` test reads the raw values before the prompt is built",
-}
+# The steps that still call a provider themselves. Empty on 2026-12-17: phase 1, phase 6 and the final report all go
+# through the door. A step that appears in the audit and not here fails the test below.
+STILL_DIRECT = {}
 
 
 def test_phase_1_asks_the_door_and_carries_no_provider_url():
@@ -31,6 +27,15 @@ def test_phase_1_asks_the_door_and_carries_no_provider_url():
     assert row["verdict"] == "door"
     assert row["door_calls"] >= 1
     assert row["provider_hosts"] == []
+
+
+def test_all_three_model_calling_steps_go_through_the_door():
+    rows = {r["step"]: r for r in model_door_audit.audit(str(WORKFLOW))}
+    assert set(rows) == {"s_ai_agent_phase_1_target_intelligence", "s_ai_agent_phase_6_chain_analysis",
+                         "s_ai_final_security_report"}, sorted(rows)
+    for step, row in rows.items():
+        assert row["verdict"] == "door", step
+        assert row["provider_hosts"] == [], step
 
 
 def test_every_step_that_still_calls_a_provider_is_one_the_repo_has_recorded():

@@ -66,6 +66,12 @@ on:
         required: false
         type: boolean
         default: false
+      bb_model_door_mode:
+        description: "The model door's mode: `wrapped` (default) permits a prompt carrying target text when every block is fenced and the provider is named in the plan; `strict` refuses every such prompt, so the AI phases analyse nothing and say so."
+        required: false
+        type: choice
+        options: [wrapped, strict]
+        default: wrapped
   workflow_call:
     inputs:
       target:
@@ -119,6 +125,11 @@ on:
         required: false
         type: boolean
         default: false
+      bb_model_door_mode:
+        description: "The model door's mode: wrapped (default) or strict."
+        required: false
+        type: string
+        default: wrapped
 
     secrets:
       DISCORD_WEBHOOK:
@@ -229,6 +240,11 @@ env:
   # The recon stage the owner asked for: the tools run, the files S2 and S3 ask for are written, and the
   # run records what it could not cover. Off by default; the switch is reachable from a dispatch.
   BB_RECON_STAGE:     ${{ github.event.inputs.bb_recon_stage || 'false' }}
+  # The one door a prompt carrying target text goes through (scripts/model_call.py). `wrapped` is the shape the fence
+  # permits - every block wrapped, the provider named in the plan - and it was turned on only once
+  # `scripts/model_door_audit.py --check` was green, so a reader cannot find one phase behind the door and two in front
+  # of it. `strict` refuses every prompt carrying target text and the AI half does nothing; it is the switch back.
+  BBCI_MODEL_DOOR_MODE: ${{ github.event.inputs.bb_model_door_mode || 'wrapped' }}
   # The published scope record is data, so it is a secret and never a file in this tree: base64 in this
   # secret, decoded into the data directory by the recon step. A repository cannot hold it and an artifact
   # must not carry it; a secret is not in the tree, not in the history, and readable by the step that needs it.
@@ -5278,68 +5294,32 @@ jobs:
           # Google block page seen in real runs). Direct connection, no proxy.
           import json, os, sys, urllib.request, urllib.error, re, time
           rd="results/"+os.environ.get("TIMESTAMP",""); target=os.environ.get("TARGET","")
-          def call_with_retry(p, prompt, attempts=2, timeout=120, backoff=4):
-              # Capture the ACTUAL response body on failure, not just the generic
-              # "HTTP Error 400: Bad Request" - the body almost always contains the
-              # real reason (invalid model, low credit balance, bad API key, etc.)
-              # and without it we're debugging blind.
-              last_err=None
-              for i in range(attempts):
-                  try:
-                      req=urllib.request.Request(p["url"],data=p["body_tpl"](prompt),headers=p["headers"],method="POST")
-                      # AI provider APIs (Cerebras, Groq, etc) commonly sit
-                      # behind Cloudflare. urllib sends "Python-urllib/3.x" as
-                      # its default User-Agent when none is set, which is one
-                      # of the most reflexively bot-blocked signatures out
-                      # there - confirmed as the actual cause of real 403
-                      # "error code: 1010" (Cloudflare's own bot-block code)
-                      # responses from both Cerebras and Groq in a real run,
-                      # with valid keys and valid model names. A browser-looking UA used to be
-                      # sent here; a third-party gateway is not the target, and the programme's
-                      # UA identifies which programme we are working, so this call identifies
-                      # the estate instead.
-                      req.add_header("User-Agent", "BugBountyCI/1.0 (+https://github.com/Tawffik/BugBountyCI)")
-                      with urllib.request.urlopen(req,timeout=timeout) as r: raw=r.read()
-                      try:
-                          return json.loads(raw)
-                      except json.JSONDecodeError:
-                          # A truncated/interrupted connection (more common
-                          # over a proxy) can leave trailing bytes after a
-                          # complete JSON object instead of a clean parse
-                          # failure - decode only the first valid object
-                          # rather than treating this as a hard error.
-                          return json.JSONDecoder().raw_decode(raw.decode(errors="ignore"))[0]
-                  except urllib.error.HTTPError as e:
-                      try: body_preview=e.read(400).decode(errors="ignore")
-                      except Exception: body_preview=""
-                      last_err=Exception(f"HTTP {e.code} -> {body_preview}")
-                      if i < attempts-1:
-                          # Respect Retry-After on 429s instead of always using the
-                          # same short backoff - rate limits often need real time to clear.
-                          wait=backoff
-                          if e.code==429:
-                              try: wait=min(int(e.headers.get("Retry-After",backoff)),30)
-                              except Exception: wait=backoff
-                          time.sleep(wait)
-                  except Exception as e:
-                      last_err=e
-                      if i < attempts-1: time.sleep(backoff)
-              raise last_err
-          providers=[]
-          if os.environ.get("CEREBRAS_API_KEY",""): providers.append({"name":"Cerebras","url":"https://api.cerebras.ai/v1/chat/completions","headers":{"Authorization":f"Bearer {os.environ['CEREBRAS_API_KEY']}","content-type":"application/json"},"body_tpl":lambda p:json.dumps({"model":os.environ.get("CEREBRAS_MODEL_NAME","gpt-oss-120b"),"max_tokens":4096,"messages":[{"role":"user","content":p}]}).encode(),"extract":lambda r:r["choices"][0]["message"]["content"]})
-          if os.environ.get("CEREBRAS_API_KEY",""): providers.append({"name":"Cerebras (alt model)","url":"https://api.cerebras.ai/v1/chat/completions","headers":{"Authorization":f"Bearer {os.environ['CEREBRAS_API_KEY']}","content-type":"application/json"},"body_tpl":lambda p:json.dumps({"model":os.environ.get("CEREBRAS_ALT_MODEL_NAME","llama3.1-8b"),"max_tokens":4096,"messages":[{"role":"user","content":p}]}).encode(),"extract":lambda r:r["choices"][0]["message"]["content"]})
-          if os.environ.get("GROQ_API_KEY",""): providers.append({"name":"Groq","url":"https://api.groq.com/openai/v1/chat/completions","headers":{"Authorization":f"Bearer {os.environ['GROQ_API_KEY']}","content-type":"application/json"},"body_tpl":lambda p:json.dumps({"model":os.environ.get("GROQ_MODEL_NAME","openai/gpt-oss-120b"),"max_tokens":4096,"messages":[{"role":"user","content":p}]}).encode(),"extract":lambda r:r["choices"][0]["message"]["content"]})
-          if os.environ.get("ANTHROPIC_API_KEY",""): providers.append({"name":"Anthropic","url":"https://api.anthropic.com/v1/messages","headers":{"x-api-key":os.environ["ANTHROPIC_API_KEY"],"anthropic-version":"2023-06-01","content-type":"application/json"},"body_tpl":lambda p:json.dumps({"model":os.environ.get("ANTHROPIC_MODEL_NAME","claude-sonnet-5"),"max_tokens":4096,"messages":[{"role":"user","content":p}]}).encode(),"extract":lambda r:r["content"][0]["text"]})
-          if os.environ.get("OPENROUTER_API_KEY",""): providers.append({"name":"OpenRouter","url":"https://openrouter.ai/api/v1/chat/completions","headers":{"Authorization":f"Bearer {os.environ['OPENROUTER_API_KEY']}","content-type":"application/json"},"body_tpl":lambda p:json.dumps({"model":os.environ.get("OPENROUTER_MODEL_NAME","anthropic/claude-sonnet-5"),"max_tokens":4096,"messages":[{"role":"user","content":p}]}).encode(),"extract":lambda r:r["choices"][0]["message"]["content"]})
-          if os.environ.get("OPENROUTER_API_KEY",""): providers.append({"name":"OpenRouter (secondary free)","url":"https://openrouter.ai/api/v1/chat/completions","headers":{"Authorization":f"Bearer {os.environ['OPENROUTER_API_KEY']}","content-type":"application/json"},"body_tpl":lambda p:json.dumps({"model":os.environ.get("OPENROUTER_SECONDARY_MODEL_NAME","nvidia/nemotron-3-ultra-550b-a55b:free"),"max_tokens":4096,"messages":[{"role":"user","content":p}]}).encode(),"extract":lambda r:r["choices"][0]["message"]["content"]})
-          if os.environ.get("OPENROUTER_API_KEY",""): providers.append({"name":"OpenRouter (free)","url":"https://openrouter.ai/api/v1/chat/completions","headers":{"Authorization":f"Bearer {os.environ['OPENROUTER_API_KEY']}","content-type":"application/json"},"body_tpl":lambda p:json.dumps({"model":os.environ.get("OPENROUTER_FREE_MODEL_NAME","openrouter/free"),"max_tokens":4096,"messages":[{"role":"user","content":p}]}).encode(),"extract":lambda r:r["choices"][0]["message"]["content"]})
-          if os.environ.get("GEMINI_API_KEY",""): providers.append({"name":"Gemini","url":f"https://generativelanguage.googleapis.com/v1beta/models/{os.environ.get('GEMINI_MODEL_NAME','gemini-2.5-flash')}:generateContent?key={os.environ['GEMINI_API_KEY']}","headers":{"content-type":"application/json"},"body_tpl":lambda p:json.dumps({"contents":[{"parts":[{"text":p}]}],"generationConfig":{"maxOutputTokens":4096}}).encode(),"extract":lambda r:r["candidates"][0]["content"]["parts"][0]["text"]})
-          if os.environ.get("OPENAI_API_KEY",""): providers.append({"name":"OpenAI","url":"https://api.openai.com/v1/chat/completions","headers":{"Authorization":f"Bearer {os.environ['OPENAI_API_KEY']}","content-type":"application/json"},"body_tpl":lambda p:json.dumps({"model":os.environ.get("OPENAI_MODEL_NAME","gpt-5.5"),"max_tokens":4096,"messages":[{"role":"user","content":p}]}).encode(),"extract":lambda r:r["choices"][0]["message"]["content"]})
-          if os.environ.get("EXPERIENTIAL_LABS_API_KEY",""): providers.append({"name":"Experiential Labs","url":"https://api.experientiallabs.ai/v1/chat/completions","headers":{"Authorization":f"Bearer {os.environ['EXPERIENTIAL_LABS_API_KEY']}","content-type":"application/json"},"body_tpl":lambda p:json.dumps({"model":os.environ.get("EXPERIENTIAL_MODEL_NAME","deepseek-v4-flash"),"max_tokens":4096,"messages":[{"role":"user","content":p}]}).encode(),"extract":lambda r:r["choices"][0]["message"]["content"]})
-          if os.environ.get("TOKENROUTER_API_KEY",""): providers.append({"name":"TokenRouter","url":"https://api.tokenrouter.com/v1/chat/completions","headers":{"Authorization":f"Bearer {os.environ['TOKENROUTER_API_KEY']}","content-type":"application/json"},"body_tpl":lambda p:json.dumps({"model":os.environ.get("TOKENROUTER_MODEL_NAME","moonshotai/kimi-k3-free"),"max_tokens":4096,"messages":[{"role":"user","content":p}]}).encode(),"extract":lambda r:r["choices"][0]["message"]["content"]})
+          # 2026-12-17: the provider list used to live here, one copy per phase. The call now happens in
+          # scripts/model_call.py, the one door a prompt carrying target content goes through, and that door asks the
+          # fence before the prompt leaves. RAW keeps the bodies the emptiness test needs: the prompt carries wrapped
+          # blocks, the test reads the raw value beside them.
+          sys.path.insert(0,"scripts")
+          import model_call, report_content_gate
+          PLAN=model_call.load_plan("scope.txt")+model_call.load_plan("scripts/model_providers.txt")
+          MODE=os.environ.get("BBCI_MODEL_DOOR_MODE","strict")
+          _dp=model_call.pick_provider()
+          providers=[{"name":_dp[0]}] if _dp else []
+          CTX=[]; RAW={}
+          def _ctx(name, body, request):
+              RAW[name]=body
+              CTX.append((name, body, target, request or ("file "+name)))
+              return "<<<CTX%d>>>" % (len(CTX)-1)
+          def _repo_file(path, cap=4000):
+              # A file this repo owns (the methodology), not target content: read it from the checkout, never through
+              # rd, and say when it is not there instead of interpolating an empty string into the prompt.
+              try:
+                  with open(path, encoding="utf-8", errors="replace") as fh: return fh.read()[:cap]
+              except OSError:
+                  print(f"ℹ️ methodology file absent: {path} - the prompt carries no harness text")
+                  return ""
           def rf(path,cap=2000):
               try:
-                  with open(os.path.join(rd,path)) as f: return f.read()[:cap]
+                  with open(os.path.join(rd,path)) as f: return _ctx(path, f.read()[:cap], "file "+path)
               except: return ""
           inj=rf("ai_agent/injection_findings.json",1200); xxe=rf("ai_agent/xxe_findings.txt",500); gql=rf("ai_agent/graphql_findings.txt",500); idor=rf("ai_agent/idor_findings.txt",500); sens=rf("files/sensitive.txt",500); cors=rf("cors/vulnerable.txt",500); oob=rf("ai_agent/oob_findings.txt",500)
           # Everything below was already collected by an independent tool
@@ -5367,7 +5347,7 @@ jobs:
           # essay directly in this workflow file. Falls back to a short
           # built-in version if they haven't added one, so this step still
           # works out of the box.
-          harness = rf(".github/ai-harness/methodology.md", 4000)
+          harness = _repo_file(".github/ai-harness/methodology.md", 4000)
           if not harness.strip():
               harness = ("Look for chains, not just single findings (e.g. a leaked "
                          "key + a live endpoint it could authenticate against; a "
@@ -5375,8 +5355,14 @@ jobs:
                          "confirmed indicators over speculative pattern matches. "
                          "Rank output by what's actionable today.")
 
-          has=any(v.strip() not in ("","No XXE findings","No GraphQL findings","No IDOR findings") for v in
-                  [inj,xxe,gql,idor,sens,cors,nuclei,dalfox,subzy,mantra,trufflehog,gitleaks,cariddi,origin_bypass])
+          # The emptiness test reads the RAW bodies, not the wrapped blocks in the prompt: a placeholder is non-empty,
+          # so a test over the prompt's values would say every run has something to report.
+          _CHAIN_CORE=("ai_agent/injection_findings.json","ai_agent/xxe_findings.txt","ai_agent/graphql_findings.txt",
+                       "ai_agent/idor_findings.txt","files/sensitive.txt","cors/vulnerable.txt","nuclei/findings.jsonl",
+                       "targeted/dalfox_xss.txt","targeted/subzy_takeover.txt","js_deep/mantra_findings.txt",
+                       "js_deep/trufflehog_findings.jsonl","js_deep/gitleaks_findings.json","js_deep/cariddi_findings.txt",
+                       "waf_bypass/origin_bypass.txt")
+          has=report_content_gate.has_findings([RAW.get(_p,"") for _p in _CHAIN_CORE])
           if not has or not providers:
               with open(os.path.join(rd,"ai_agent","chained_analysis.json"),"w") as f: json.dump({"message":"No findings to chain-analyze"},f,indent=2)
               print("ℹ️ No findings - skip"); sys.exit(0)
@@ -5393,11 +5379,15 @@ jobs:
                   "\"confirmed_findings\":[{\"finding\":\"\",\"poc\":\"\",\"impact\":\"\"}],"
                   "\"priority_recommendations\":[\"\"]}")
           ok=False
+          prompt,_nb=model_call.inline_contexts(prompt, CTX, results_dir=rd, plan_hosts=PLAN)
           for p in providers:
               try:
                   print(f"  -> {p['name']}...")
-                  res=call_with_retry(p, prompt)
-                  text=p["extract"](res)
+                  door=model_call.call(results_dir=rd, prompt_text=prompt, contexts=[], plan_hosts=PLAN,
+                                       mode=MODE, provider_name=p["name"], wrapped_blocks=_nb)
+                  if not door.get("answer"):
+                      raise RuntimeError(f"door: {door.get('reason_code','no answer')} {door.get('reason','')}".strip())
+                  text=door["answer"]
                   text=re.sub(r'^```(?:json)?|```$','',text.strip(),flags=re.MULTILINE).strip()
                   # BUGFIX: same fragile-greedy-regex issue as Phase 1 (see comment there) -
                   # a stray brace anywhere else in the model's response broke this every
@@ -5467,73 +5457,38 @@ jobs:
           # hurts LLM-API reliability, so this uses a direct connection.
 
           rd="results/"+os.environ.get("TIMESTAMP",""); target=os.environ.get("TARGET","")
-          def call_with_retry(p, prompt, attempts=2, timeout=120, backoff=4):
-              # Capture the ACTUAL response body on failure, not just the generic
-              # "HTTP Error 400: Bad Request" - the body almost always contains the
-              # real reason (invalid model, low credit balance, bad API key, etc.)
-              # and without it we're debugging blind.
-              last_err=None
-              for i in range(attempts):
-                  try:
-                      req=urllib.request.Request(p["url"],data=p["body_tpl"](prompt),headers=p["headers"],method="POST")
-                      # AI provider APIs (Cerebras, Groq, etc) commonly sit
-                      # behind Cloudflare. urllib sends "Python-urllib/3.x" as
-                      # its default User-Agent when none is set, which is one
-                      # of the most reflexively bot-blocked signatures out
-                      # there - confirmed as the actual cause of real 403
-                      # "error code: 1010" (Cloudflare's own bot-block code)
-                      # responses from both Cerebras and Groq in a real run,
-                      # with valid keys and valid model names. A browser-looking UA used to be
-                      # sent here; a third-party gateway is not the target, and the programme's
-                      # UA identifies which programme we are working, so this call identifies
-                      # the estate instead.
-                      req.add_header("User-Agent", "BugBountyCI/1.0 (+https://github.com/Tawffik/BugBountyCI)")
-                      with urllib.request.urlopen(req,timeout=timeout) as r: raw=r.read()
-                      try:
-                          return json.loads(raw)
-                      except json.JSONDecodeError:
-                          # A truncated/interrupted connection (more common
-                          # over a proxy) can leave trailing bytes after a
-                          # complete JSON object instead of a clean parse
-                          # failure - decode only the first valid object
-                          # rather than treating this as a hard error.
-                          return json.JSONDecoder().raw_decode(raw.decode(errors="ignore"))[0]
-                  except urllib.error.HTTPError as e:
-                      try: body_preview=e.read(400).decode(errors="ignore")
-                      except Exception: body_preview=""
-                      last_err=Exception(f"HTTP {e.code} -> {body_preview}")
-                      if i < attempts-1:
-                          # Respect Retry-After on 429s instead of always using the
-                          # same short backoff - rate limits often need real time to clear.
-                          wait=backoff
-                          if e.code==429:
-                              try: wait=min(int(e.headers.get("Retry-After",backoff)),30)
-                              except Exception: wait=backoff
-                          time.sleep(wait)
-                  except Exception as e:
-                      last_err=e
-                      if i < attempts-1: time.sleep(backoff)
-              raise last_err
-          providers=[]
-          if os.environ.get("CEREBRAS_API_KEY",""): providers.append({"name":"Cerebras","url":"https://api.cerebras.ai/v1/chat/completions","headers":{"Authorization":f"Bearer {os.environ['CEREBRAS_API_KEY']}","content-type":"application/json"},"body_tpl":lambda p:json.dumps({"model":os.environ.get("CEREBRAS_MODEL_NAME","gpt-oss-120b"),"max_tokens":8192,"messages":[{"role":"user","content":p}]}).encode(),"extract":lambda r:r["choices"][0]["message"]["content"]})
-          if os.environ.get("CEREBRAS_API_KEY",""): providers.append({"name":"Cerebras (alt model)","url":"https://api.cerebras.ai/v1/chat/completions","headers":{"Authorization":f"Bearer {os.environ['CEREBRAS_API_KEY']}","content-type":"application/json"},"body_tpl":lambda p:json.dumps({"model":os.environ.get("CEREBRAS_ALT_MODEL_NAME","llama3.1-8b"),"max_tokens":8192,"messages":[{"role":"user","content":p}]}).encode(),"extract":lambda r:r["choices"][0]["message"]["content"]})
-          if os.environ.get("GROQ_API_KEY",""): providers.append({"name":"Groq","url":"https://api.groq.com/openai/v1/chat/completions","headers":{"Authorization":f"Bearer {os.environ['GROQ_API_KEY']}","content-type":"application/json"},"body_tpl":lambda p:json.dumps({"model":os.environ.get("GROQ_MODEL_NAME","openai/gpt-oss-120b"),"max_tokens":8192,"messages":[{"role":"user","content":p}]}).encode(),"extract":lambda r:r["choices"][0]["message"]["content"]})
-          if os.environ.get("ANTHROPIC_API_KEY",""): providers.append({"name":"Anthropic","url":"https://api.anthropic.com/v1/messages","headers":{"x-api-key":os.environ["ANTHROPIC_API_KEY"],"anthropic-version":"2023-06-01","content-type":"application/json"},"body_tpl":lambda p:json.dumps({"model":os.environ.get("ANTHROPIC_MODEL_NAME","claude-sonnet-5"),"max_tokens":8192,"messages":[{"role":"user","content":p}]}).encode(),"extract":lambda r:r["content"][0]["text"]})
-          if os.environ.get("OPENROUTER_API_KEY",""): providers.append({"name":"OpenRouter","url":"https://openrouter.ai/api/v1/chat/completions","headers":{"Authorization":f"Bearer {os.environ['OPENROUTER_API_KEY']}","content-type":"application/json"},"body_tpl":lambda p:json.dumps({"model":os.environ.get("OPENROUTER_MODEL_NAME","anthropic/claude-sonnet-5"),"max_tokens":8192,"messages":[{"role":"user","content":p}]}).encode(),"extract":lambda r:r["choices"][0]["message"]["content"]})
-          if os.environ.get("OPENROUTER_API_KEY",""): providers.append({"name":"OpenRouter (secondary free)","url":"https://openrouter.ai/api/v1/chat/completions","headers":{"Authorization":f"Bearer {os.environ['OPENROUTER_API_KEY']}","content-type":"application/json"},"body_tpl":lambda p:json.dumps({"model":os.environ.get("OPENROUTER_SECONDARY_MODEL_NAME","nvidia/nemotron-3-ultra-550b-a55b:free"),"max_tokens":8192,"messages":[{"role":"user","content":p}]}).encode(),"extract":lambda r:r["choices"][0]["message"]["content"]})
-          if os.environ.get("OPENROUTER_API_KEY",""): providers.append({"name":"OpenRouter (free)","url":"https://openrouter.ai/api/v1/chat/completions","headers":{"Authorization":f"Bearer {os.environ['OPENROUTER_API_KEY']}","content-type":"application/json"},"body_tpl":lambda p:json.dumps({"model":os.environ.get("OPENROUTER_FREE_MODEL_NAME","openrouter/free"),"max_tokens":8192,"messages":[{"role":"user","content":p}]}).encode(),"extract":lambda r:r["choices"][0]["message"]["content"]})
-          if os.environ.get("GEMINI_API_KEY",""): providers.append({"name":"Gemini","url":f"https://generativelanguage.googleapis.com/v1beta/models/{os.environ.get('GEMINI_MODEL_NAME','gemini-2.5-flash')}:generateContent?key={os.environ['GEMINI_API_KEY']}","headers":{"content-type":"application/json"},"body_tpl":lambda p:json.dumps({"contents":[{"parts":[{"text":p}]}],"generationConfig":{"maxOutputTokens":8192}}).encode(),"extract":lambda r:r["candidates"][0]["content"]["parts"][0]["text"]})
-          if os.environ.get("OPENAI_API_KEY",""): providers.append({"name":"OpenAI","url":"https://api.openai.com/v1/chat/completions","headers":{"Authorization":f"Bearer {os.environ['OPENAI_API_KEY']}","content-type":"application/json"},"body_tpl":lambda p:json.dumps({"model":os.environ.get("OPENAI_MODEL_NAME","gpt-5.5"),"max_tokens":8192,"messages":[{"role":"user","content":p}]}).encode(),"extract":lambda r:r["choices"][0]["message"]["content"]})
-          if os.environ.get("EXPERIENTIAL_LABS_API_KEY",""): providers.append({"name":"Experiential Labs","url":"https://api.experientiallabs.ai/v1/chat/completions","headers":{"Authorization":f"Bearer {os.environ['EXPERIENTIAL_LABS_API_KEY']}","content-type":"application/json"},"body_tpl":lambda p:json.dumps({"model":os.environ.get("EXPERIENTIAL_MODEL_NAME","deepseek-v4-flash"),"max_tokens":8192,"messages":[{"role":"user","content":p}]}).encode(),"extract":lambda r:r["choices"][0]["message"]["content"]})
-          if os.environ.get("TOKENROUTER_API_KEY",""): providers.append({"name":"TokenRouter","url":"https://api.tokenrouter.com/v1/chat/completions","headers":{"Authorization":f"Bearer {os.environ['TOKENROUTER_API_KEY']}","content-type":"application/json"},"body_tpl":lambda p:json.dumps({"model":os.environ.get("TOKENROUTER_MODEL_NAME","moonshotai/kimi-k3-free"),"max_tokens":8192,"messages":[{"role":"user","content":p}]}).encode(),"extract":lambda r:r["choices"][0]["message"]["content"]})
+          # 2026-12-17: the provider list used to live here, one copy per phase. The call now happens in
+          # scripts/model_call.py, the one door a prompt carrying target content goes through, and that door asks the
+          # fence before the prompt leaves. RAW keeps the bodies the emptiness test needs: the prompt carries wrapped
+          # blocks, the test reads the raw value beside them.
+          sys.path.insert(0,"scripts")
+          import model_call, report_content_gate
+          PLAN=model_call.load_plan("scope.txt")+model_call.load_plan("scripts/model_providers.txt")
+          MODE=os.environ.get("BBCI_MODEL_DOOR_MODE","strict")
+          _dp=model_call.pick_provider()
+          providers=[{"name":_dp[0]}] if _dp else []
+          CTX=[]; RAW={}
+          def _ctx(name, body, request):
+              RAW[name]=body
+              CTX.append((name, body, target, request or ("file "+name)))
+              return "<<<CTX%d>>>" % (len(CTX)-1)
+          def _repo_file(path, cap=4000):
+              # A file this repo owns (the methodology), not target content: read it from the checkout, never through
+              # rd, and say when it is not there instead of interpolating an empty string into the prompt.
+              try:
+                  with open(path, encoding="utf-8", errors="replace") as fh: return fh.read()[:cap]
+              except OSError:
+                  print(f"ℹ️ methodology file absent: {path} - the prompt carries no harness text")
+                  return ""
           def rf(path,cap=3000):
               try:
-                  with open(os.path.join(rd,path)) as f: return f.read()[:cap]
+                  with open(os.path.join(rd,path)) as f: return _ctx(path, f.read()[:cap], "file "+path)
               except: return "N/A"
           inj=rf("ai_agent/injection_findings.json",3000); xxe=rf("ai_agent/xxe_findings.txt"); gql=rf("ai_agent/graphql_findings.txt"); idor=rf("ai_agent/idor_findings.txt"); chain=rf("ai_agent/chained_analysis.json",2000); nuc=rf("nuclei/findings.jsonl",2000); cors=rf("cors/vulnerable.txt"); sens=rf("files/sensitive.txt"); tako=rf("nuclei/takeover.jsonl",1000); oob=rf("ai_agent/oob_findings.txt")
-          core=[inj,xxe,gql,idor,nuc,cors,sens]
-          empty_markers=("N/A","","[]","No XXE findings","No GraphQL findings","No IDOR findings")
-          has=any(v.strip() not in empty_markers for v in core)
+          _REPORT_CORE=("ai_agent/injection_findings.json","ai_agent/xxe_findings.txt","ai_agent/graphql_findings.txt",
+                        "ai_agent/idor_findings.txt","nuclei/findings.jsonl","cors/vulnerable.txt","files/sensitive.txt")
+          core=[RAW.get(_p,"") for _p in _REPORT_CORE]
+          has=report_content_gate.has_findings(core)
           # This is written regardless of what the AI does or doesn't say, so a high
           # block-rate warning can never be silently dropped by a provider ignoring
           # instructions - the previous version relied entirely on the AI including it.
@@ -5611,11 +5566,15 @@ jobs:
               "anywhere in the data the model was given and may be fabricated.\n\n---\n\n"
           )
           ok=False
+          prompt,_nb=model_call.inline_contexts(prompt, CTX, results_dir=rd, plan_hosts=PLAN)
           for p in providers:
               try:
                   print(f"  -> {p['name']}...")
-                  res=call_with_retry(p, prompt)
-                  text=p["extract"](res)
+                  door=model_call.call(results_dir=rd, prompt_text=prompt, contexts=[], plan_hosts=PLAN,
+                                       mode=MODE, provider_name=p["name"], wrapped_blocks=_nb)
+                  if not door.get("answer"):
+                      raise RuntimeError(f"door: {door.get('reason_code','no answer')} {door.get('reason','')}".strip())
+                  text=door["answer"]
                   claimed_urls = set(re.findall(r'https?://[^\s|)\]"\'*]+', text))
                   unverified = claimed_urls - evidence_urls
                   for u in unverified:
