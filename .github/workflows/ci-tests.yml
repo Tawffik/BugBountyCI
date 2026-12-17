@@ -43,8 +43,24 @@ jobs:
           printf '%s\n' "$DEPLOY_KEY" > "$HOME/.ssh/scope_data"
           chmod 600 "$HOME/.ssh/scope_data"
           ssh-keyscan -H github.com >> "$HOME/.ssh/known_hosts" 2>/dev/null
-          GIT_SSH_COMMAND="ssh -i $HOME/.ssh/scope_data -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes" \
-            git clone --depth 1 git@github.com:Tawffik/scope-data.git "$RUNNER_TEMP/scope"
+          # The records are judged at the commit scope/scope-data.pin names, not at whatever the other repository's
+          # head happens to be when this job starts. A test whose verdict moves when another repository moves turned
+          # this job red on four consecutive commits on 2026-12-17 with three different errors, none of them fixable
+          # here. Bumping the pin is a deliberate commit in this repository.
+          PIN="$(sed -n 's/^[[:space:]]*\([0-9a-f]\{40\}\)[[:space:]]*$/\1/p' scope/scope-data.pin | head -1)"
+          if [ -z "$PIN" ]; then
+            echo "::error::scope/scope-data.pin names no commit; the assertions that read the records cannot say which state they judged"
+            exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/scope"
+          git init -q "$RUNNER_TEMP/scope"
+          export GIT_SSH_COMMAND="ssh -i $HOME/.ssh/scope_data -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes"
+          git -C "$RUNNER_TEMP/scope" fetch -q --depth 1 git@github.com:Tawffik/scope-data.git "$PIN" || {
+            echo "::error::could not fetch scope-data at the pinned commit $PIN; bump scope/scope-data.pin deliberately rather than reading the head"
+            exit 1
+          }
+          git -C "$RUNNER_TEMP/scope" checkout -q FETCH_HEAD
+          echo "scope records at $PIN ($(git -C "$RUNNER_TEMP/scope" rev-parse HEAD))"
           test -f "$RUNNER_TEMP/scope/authoritative_scope.yaml" || {
             echo "::error::the scope data clone has no authoritative_scope.yaml; failing closed rather than skipping the assertions"
             exit 1

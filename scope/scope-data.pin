@@ -1,0 +1,18 @@
+# The commit of Tawffik/scope-data that this repository's assertions judge.
+#
+# Why a pin and not "the head": tests/test_scope_build.py asserts what the authority says about named programmes, so
+# its verdict moved whenever that other repository moved. On 2026-12-17 it failed on four consecutive commits here
+# with three different errors - ('paypal', None), then KeyError: 'superdrug' - and no commit in this repository could
+# fix any of them. A test whose verdict moves when another repository moves is not a test; it is a reading of a moving
+# head that turns CI red for reasons nobody here can act on.
+#
+# The pin is a state, chosen on purpose: 61 programmes, with the aggregate `bbci-measurement` split into the six pages
+# it was read from (superdrug, ably, aiven, cloudinary, capital, shopify) and the fourth basis `silent` present.
+# Verified at this commit: BB_SCOPE_DATA=<clone at this sha> python3 -m pytest tests/test_scope_build.py -q -> 29
+# passed.
+#
+# Bumping it is a deliberate commit here, not a side effect of someone else's push:
+#   git -C <a clone of scope-data> fetch && git -C <clone> rev-parse origin/main
+# replace the sha below, run the suite with BB_SCOPE_DATA pointing at that commit, and say in the commit message what
+# changed in the records and which assertions you re-read.
+1b0d4f80b357db77a8fde0c3ee4a5d9b08eec6f9
