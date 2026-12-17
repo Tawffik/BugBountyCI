@@ -83,8 +83,8 @@ def verdict(host, scope=None, inputs=INPUTS, published=None):
         # gate and UNCONFIRMED here. The reason is taken from the gate; only the published row is added on top.
         _allow, _deny = cl.load(scope)
         _x = cl.explain(host, _allow, _deny, scope)
-        if _x["kind"] == "config-defect":
-            s["state"] = "config_defect"
+        if _x["kind"] in ("config-defect", "not-approved"):
+            s["state"] = "config_defect" if _x["kind"] == "config-defect" else "not_approved"
             row["verdict"] = "KILL"
             row["why"].append(_x["reason"])
             return row
@@ -160,6 +160,8 @@ def _ar(w):
         return "قواعد البرنامج (الحد، الأتمتة، الحسابات) لم تُقرأ"
     if w.startswith("program published scope excludes"):
         return "نطاق البرنامج المنشور لا يشمله"
+    if w.startswith("the record is not an approval"):
+        return "السجل مش اعتماد: البرنامج مش موافَق عليه، فكل مضيف في سجله مرفوض لحد ما صاحب المشروع يعتمده"
     if w.startswith("CONFIGURATION DEFECT"):
         return "عيب عندنا مش رفض نطاق: البرنامج موافَق عليه ومفيش مضيفين مسجّلين ليه"
     if w.startswith("the authority does not name this host"):

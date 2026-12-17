@@ -215,6 +215,19 @@ def explain(host, allow, deny, path=DEFAULT):
     for p in programs:
         hosts = [h.lower() for h in (p.get("record_hosts") or [])]
         if any(h == e or (h.startswith("*.") and fnmatch.fnmatch(e, h)) for h in hosts):
+            # An unapproved record is not a configuration defect. Both were printed with the same sentence until
+            # 2026-12-17, so a lane refused on a record nobody approved went hunting a misconfiguration inside an
+            # approved programme - and there was none, because the programme was never approved at all. The refusal
+            # is the same refusal; only the explanation is now the true one.
+            if not p.get("live"):
+                out.update(kind="not-approved", programme=p["id"],
+                           reason=(f"the record is not an approval: programme {p['id']} is not approved "
+                                   f"(approved: {str(p.get('approved')).lower()}, status: {p.get('status')}), so "
+                                   f"every one of the {len(hosts)} host(s) its record names is refused until the "
+                                   f"owner approves it. This is not a configuration defect and not a refusal by "
+                                   f"the programme"),
+                           would_pass=[])
+                return out
             out.update(kind="config-defect", programme=p["id"],
                        reason=(f"CONFIGURATION DEFECT, not a scope refusal: programme {p['id']} is approved with "
                                f"{len(p.get('in_scope') or [])} pattern(s) enabled, so the estate cannot say which "

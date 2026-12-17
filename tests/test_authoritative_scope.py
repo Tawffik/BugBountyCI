@@ -100,6 +100,30 @@ def test_apex_allowed_by_the_wildcard_is_not_reported_as_refused():
     assert x["would_pass"] == []
 
 
+def test_an_unapproved_record_is_never_reported_as_a_configuration_defect():
+    """The register itself: any programme the authority carries as not live and whose record names hosts must
+    come back as not-approved, never as "approved with 0 pattern(s) enabled". Asked of the register, so it
+    cannot go stale on an example."""
+    a, deny = c.load()
+    checked = 0
+    for prog in _programmes():
+        if prog.get("live"):
+            continue
+        for host in (prog.get("record_hosts") or [])[:3]:
+            if "*" in host:
+                continue  # a wildcard is a pattern, not a host, and explain() is asked about hosts
+            x = c.explain(host, a, deny)
+            if x.get("programme") != prog.get("id"):
+                continue  # another programme's entry answered first, which is a different rule
+            assert x["kind"] != "config-defect", (prog.get("id"), host, x)
+            if x["kind"] == "not-approved":
+                assert "is approved with" not in x["reason"], x
+                checked += 1
+    if not checked:
+        _pytest.skip("the register carries no unapproved record with hosts today, so there is no subject "
+                     "for this rule; tests/test_scope_explain_fixture.py proves it without the register")
+
+
 def test_a_candidate_must_pass_through_this_programme_not_another_programmes_allow():
     """A refusal must not send the next lane to a host it cannot use, and the rule is tested
     over whatever the register holds rather than over a named example.

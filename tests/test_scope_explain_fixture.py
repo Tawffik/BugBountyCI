@@ -87,3 +87,29 @@ def test_an_offline_programme_does_not_allow_anything(register):
     allow, deny, path = register
     x = c.explain("gamma.example", allow, deny, path)
     assert x["kind"] != "allowed", x
+
+
+def test_an_unapproved_record_is_refused_as_unapproved_and_not_as_a_config_defect(register):
+    """The sentence a lane acts on. Until 2026-12-17 an unapproved record and a live programme with no enabled
+    pattern printed the same words - "is approved with 0 pattern(s) enabled" - so a lane refused on a record
+    nobody had approved went looking for a misconfiguration inside an approved programme. The refusal is
+    unchanged; only the explanation must be true, and a future edit must not be able to restore the old one.
+    """
+    allow, deny, path = register
+    x = c.explain("gamma.example", allow, deny, path)
+    assert x["kind"] == "not-approved", x
+    assert "not approved" in x["reason"], x
+    assert "not a configuration defect" in x["reason"], x
+    assert "CONFIGURATION DEFECT" not in x["reason"], x
+    assert "is approved with" not in x["reason"], x
+    assert x["programme"] == "gamma", x
+    assert x["would_pass"] == [], "nothing in an unapproved record can pass"
+    assert not c.allowed("gamma.example", allow, deny), "an unapproved record must never allow its hosts"
+
+
+def test_a_live_programme_with_no_patterns_keeps_the_config_defect_sentence(register):
+    """The other half: the distinction is only worth having if the configuration case still says so."""
+    allow, deny, path = register
+    x = c.explain("beta.example", allow, deny, path)
+    assert x["kind"] == "config-defect", x
+    assert "is approved with" in x["reason"], x
