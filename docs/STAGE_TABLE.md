@@ -80,10 +80,10 @@ Four facts per stage, read from that run rather than from the YAML's intentions:
 | 59 | 🔭 OOB Setup (Interactsh) | — | no declared IO | — | `oob_setup`: no record | n/a |
 | 60 | 🧱 Data fence gate (before any AI phase reads … | — | no declared IO | — | — | n/a |
 | 61 | 🧠 AI Agent Phase 1: Target Intelligence | 2 | ABSENT ×2 | s_ai_agent_phase_2_payload_injection | `ai_target_intel`: no record | n/a |
-| 62 | ☢️ AI Agent Phase 2: Payload Injection | 3 | ABSENT ×3 | count_findings | `ai_injection`: no record | n/a |
-| 63 | 🔍 AI Agent Phase 3: XXE Check | 1 | ABSENT ×1 | count_findings | `ai_xxe`: no record | n/a |
-| 64 | 🕷️ AI Agent Phase 4: GraphQL Attacks | 1 | ABSENT ×1 | count_findings | `ai_graphql`: no record | n/a |
-| 65 | 🔄 AI Agent Phase 5: IDOR Testing | 1 | ABSENT ×1 | count_findings | `ai_idor`: no record | n/a |
+| 62 | ☢️ Phase 2: Payload Injection (deterministic … | 3 | ABSENT ×3 | count_findings | `ai_injection`: no record | n/a |
+| 63 | 🔍 Phase 3: XXE Check (deterministic probes - … | 1 | ABSENT ×1 | count_findings | `ai_xxe`: no record | n/a |
+| 64 | 🕷️ Phase 4: GraphQL Attacks (deterministic pr… | 1 | ABSENT ×1 | count_findings | `ai_graphql`: no record | n/a |
+| 65 | 🔄 Phase 5: IDOR Testing (deterministic probes… | 1 | ABSENT ×1 | count_findings | `ai_idor`: no record | n/a |
 | 66 | 🎯 SSRF Intelligence (V1) | — | no declared IO | — | `ssrf`: no record | n/a |
 | 67 | 📊 Metrics Baseline | 1 | ABSENT ×1 | — | — | n/a |
 | 68 | 🔭 OOB Check (Interactsh) | 1 | ABSENT ×1 | s_historical_pivot_bounded_validation_h… | `oob_check`: no record | n/a |

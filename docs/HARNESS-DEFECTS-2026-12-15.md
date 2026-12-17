@@ -630,3 +630,19 @@ failure to `logs/ai_infra_jq.log` and a `::warning::`, and the annotated list pr
 quotes inside a jq interpolation are legal and the program compiles. Either the file was written before
 `endpoints.json` had rows and nothing rewrote it, or something later emptied it; neither is established.
 `scripts/ai_infra_section.py` removes the summary's dependency on this file, which is not the same as explaining it.
+
+## 32. Four steps were named "AI Agent Phase" while making no model call
+
+**Symptom.** CI went red on my own door test with seven model-calling steps where the audit reported three. The audit
+had been improved by another lane to flag a step whose *name* says it is a model step while it neither calls the door
+nor names a provider host (`unrouted`), and phases 2-5 - "AI Agent Phase 2: Payload Injection" and its three
+siblings - were exactly that. They are urllib probes that write files; they have never called a model.
+
+**Why it matters beyond the test.** The parent read the artefact as six AI phases and had to be told it was three. The
+names were the thing doing the claiming, and a reader who stops at the step list sees six.
+
+**Fix.** The four are now "Phase 2: Payload Injection (deterministic probes - no model call)" and so on, ids unchanged.
+`tests/test_model_door_is_the_only_transport.py::test_no_step_is_named_like_a_model_step_without_going_through_the_door`
+fails if a step name claims model work the step does not do. The rename broke a positive control that grepped the old
+display name (`lab-positive-control.yml:77`), which is what that control is for; it now greps `id:
+s_ai_agent_phase_5_idor_testing`, which does not move when a name does.

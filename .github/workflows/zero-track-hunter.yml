@@ -4572,7 +4572,7 @@ jobs:
           PYEOF
           phase_statement "$RD" "ai_target_intel" "providers=$(grep -qE"No AI keys|All providers failed|no provider|door: " "$RD/logs/ai_target_intel.log" 2>/dev/null && echo none || echo ok) door_mode=${BBCI_MODEL_DOOR_MODE:-strict}"
           phase_require_statement "$RD" "ai_target_intel" "the step ended without stating whether its provider answered"
-      - name: "☢️ AI Agent Phase 2: Payload Injection"
+      - name: "☢️ Phase 2: Payload Injection (deterministic probes - no model call)"
         id: s_ai_agent_phase_2_payload_injection
         continue-on-error: true
         timeout-minutes: 35
@@ -4887,7 +4887,7 @@ jobs:
           PYEOF
           phase_statement "$RD" "ai_injection" "providers=$(grep -qE"No AI keys|All providers failed|no provider" "$RD/logs/ai_injection.log" 2>/dev/null && echo none || echo ok)"
           phase_require_statement "$RD" "ai_injection" "the step ended without stating whether its provider answered"
-      - name: "🔍 AI Agent Phase 3: XXE Check"
+      - name: "🔍 Phase 3: XXE Check (deterministic probes - no model call)"
         id: s_ai_agent_phase_3_xxe_check
         continue-on-error: true
         timeout-minutes: 20
@@ -4988,7 +4988,7 @@ jobs:
           PYEOF
           phase_statement "$RD" "ai_xxe" "providers=$(grep -qE"No AI keys|All providers failed|no provider" "$RD/logs/ai_xxe.log" 2>/dev/null && echo none || echo ok)"
           phase_require_statement "$RD" "ai_xxe" "the step ended without stating whether its provider answered"
-      - name: "🕷️ AI Agent Phase 4: GraphQL Attacks"
+      - name: "🕷️ Phase 4: GraphQL Attacks (deterministic probes - no model call)"
         id: s_ai_agent_phase_4_graphql_attacks
         continue-on-error: true
         timeout-minutes: 20
@@ -5044,7 +5044,7 @@ jobs:
           PYEOF
           phase_statement "$RD" "ai_graphql" "providers=$(grep -qE"No AI keys|All providers failed|no provider" "$RD/logs/ai_graphql.log" 2>/dev/null && echo none || echo ok)"
           phase_require_statement "$RD" "ai_graphql" "the step ended without stating whether its provider answered"
-      - name: "🔄 AI Agent Phase 5: IDOR Testing"
+      - name: "🔄 Phase 5: IDOR Testing (deterministic probes - no model call)"
         id: s_ai_agent_phase_5_idor_testing
         continue-on-error: true
         timeout-minutes: 25

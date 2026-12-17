@@ -38,9 +38,21 @@ def test_all_three_model_calling_steps_go_through_the_door():
         assert row["provider_hosts"] == [], step
 
 
+def test_no_step_is_named_like_a_model_step_without_going_through_the_door():
+    """The audit's own new rule: a step whose name says it is a model step must call the door or name a provider.
+
+    Phases 2-5 were called "AI Agent Phase 2: Payload Injection" and so on while making no model call at all - they
+    are urllib probes. On 2026-12-17 they were renamed to say so, which is what makes this assertion pass: the name
+    was the thing claiming AI work, not the step.
+    """
+    rows = model_door_audit.audit(str(WORKFLOW))
+    unrouted = [r["step"] for r in rows if r["verdict"] == "unrouted"]
+    assert unrouted == [], unrouted
+
+
 def test_every_step_that_still_calls_a_provider_is_one_the_repo_has_recorded():
     rows = {r["step"]: r for r in model_door_audit.audit(str(WORKFLOW))}
-    direct = {k for k, v in rows.items() if v["verdict"] != "door"}
+    direct = {k for k, v in rows.items() if v["verdict"] in ("direct", "both")}
     assert direct == set(STILL_DIRECT), (
         f"steps calling a provider directly: {sorted(direct)}; recorded: {sorted(STILL_DIRECT)}. "
         f"A new one is a model call no gate can see; a routed one means this list is stale.")

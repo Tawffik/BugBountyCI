@@ -1544,7 +1544,7 @@ Writes:
 - `ai_agent/attack_plan.json` → s_ai_agent_phase_2_payload_injection (absent; expect present; not seen in run n/a)
 - `meta/ai_provider_used.txt` → NOBODY READS IT (absent; expect present; not seen in run n/a)
 
-### 62. ☢️ AI Agent Phase 2: Payload Injection
+### 62. ☢️ Phase 2: Payload Injection (deterministic probes - no model call)
 
 id `s_ai_agent_phase_2_payload_injection` · phase `ai_injection` · continue-on-error
 
@@ -1562,7 +1562,7 @@ Writes:
 - `ai_agent/injection_findings.txt` → count_findings (absent; expect present; not seen in run n/a)
 - `meta/injection_test_summary.txt` → NOBODY READS IT (absent; expect present; not seen in run n/a)
 
-### 63. 🔍 AI Agent Phase 3: XXE Check
+### 63. 🔍 Phase 3: XXE Check (deterministic probes - no model call)
 
 id `s_ai_agent_phase_3_xxe_check` · phase `ai_xxe` · continue-on-error
 
@@ -1574,7 +1574,7 @@ Reads:
 Writes:
 - `ai_agent/xxe_findings.txt` → count_findings (absent; expect present; not seen in run n/a)
 
-### 64. 🕷️ AI Agent Phase 4: GraphQL Attacks
+### 64. 🕷️ Phase 4: GraphQL Attacks (deterministic probes - no model call)
 
 id `s_ai_agent_phase_4_graphql_attacks` · phase `ai_graphql` · continue-on-error
 
@@ -1584,7 +1584,7 @@ Reads:
 Writes:
 - `ai_agent/graphql_findings.txt` → count_findings (absent; expect present; not seen in run n/a)
 
-### 65. 🔄 AI Agent Phase 5: IDOR Testing
+### 65. 🔄 Phase 5: IDOR Testing (deterministic probes - no model call)
 
 id `s_ai_agent_phase_5_idor_testing` · phase `ai_idor` · continue-on-error
 

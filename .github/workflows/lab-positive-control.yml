@@ -73,8 +73,11 @@ jobs:
           # Tooling gap: the late scanners must still say so when the tool is absent.
           grep -q 'require_any_tool "$RD" "late_scanners" dalfox corsy crlfuzz' .github/workflows/zero-track-hunter.yml \
             || { echo "::error::the late scanners no longer declare a tooling gap - a missing Dalfox would read as a clean scan"; exit 1; }
-          # Configuration gap: the IDOR step must still exist and say when it had no provider.
-          grep -q 'AI Agent Phase 5: IDOR Testing' .github/workflows/zero-track-hunter.yml \
+          # Configuration gap: the IDOR step must still exist and say when it had no provider. The step was renamed on
+          # 2026-12-17 from "AI Agent Phase 5: IDOR Testing" to "Phase 5: IDOR Testing (deterministic probes - no model
+          # call)": it never called a model, and the name said it did. This control greps the id, which does not move
+          # when a display name does.
+          grep -q 'id: s_ai_agent_phase_5_idor_testing' .github/workflows/zero-track-hunter.yml \
             || { echo "::error::the IDOR step is gone; the BOLA miss is now a missing build, not a configuration gap"; exit 1; }
           # And the health artefact must still split not_configured by cause. It lives in the report script, not the
           # workflow: commit 923fcb7 moved it out because a step over 21,000 characters is not a workflow. This

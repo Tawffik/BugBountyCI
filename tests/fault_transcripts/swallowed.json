@@ -80,7 +80,7 @@
     }
   },
   "phase_failures": [
-    "phase access_control started at 2026-12-17T12:31:21Z and never reported (step ended without writing meta/phases/access_control.json)"
+    "phase access_control started at 2026-12-17T12:34:08Z and never reported (step ended without writing meta/phases/access_control.json)"
   ],
   "health_overall": "## Overall: \ud83d\udfe1 DEGRADED \u2014 see engine_health / flags",
   "expected_gate_exit": 1,
@@ -90,12 +90,12 @@
     "bounded tool calls: no record (logs/timeouts.tsv missing)",
     "::error::this run did not measure what it reports:",
     "::error::step s_access_control_intelligence_v1 outcome=failure - the step did not finish, so do not read its stage as clean",
-    "::error::phase failure: phase access_control started at 2026-12-17T12:31:21Z and never reported (step ended without writing meta/phases/access_control.json)",
+    "::error::phase failure: phase access_control started at 2026-12-17T12:34:08Z and never reported (step ended without writing meta/phases/access_control.json)",
     "::error::critical phase: \u26a0\ufe0f **access_control phase file absent** \u2014 this stage did not report, so do not read the stage as EMPTY_VALID. A missing file means the step either never ran or died before it could write one; check the step log for that name.",
     "phase failure gate: verdict=failure 3 reason(s) - see above"
   ],
   "recorded_on": "offline harness (no runner); steps context synthesized from the step's real exit code: failure if non-zero, cancelled if killed",
-  "workflow_sha256": "50a4fb0287650c95c4d9fa3b15f37eb367950ac3bb20d41e28bddea33f5ea38d",
+  "workflow_sha256": "f021f47f119dc5e44244780dd7ee22774ee6c5226234a4a4601fe96cba685c87",
   "workflow_pin": {
     "gate_step_sha256": "620780f40252ff19909b9e24e36fd24ad045bf0c80776f6818c74482db0d2006",
     "step_ids_sha256": "127f43e2b058ab9864dc3c2802c8330aff1f241b746d6984fa8aa7b759a73a5d"

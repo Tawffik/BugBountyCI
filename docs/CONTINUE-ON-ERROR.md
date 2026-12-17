@@ -63,10 +63,10 @@ written reason in its own run block (`# allowed-failure: <reason>`).
 | 43 | ☢️ Nuclei Vulnerability Scan |
 | 44 | 🔭 OOB Setup (Interactsh) |
 | 45 | 🧠 AI Agent Phase 1: Target Intelligence |
-| 46 | ☢️ AI Agent Phase 2: Payload Injection |
-| 47 | 🔍 AI Agent Phase 3: XXE Check |
-| 48 | 🕷️ AI Agent Phase 4: GraphQL Attacks |
-| 49 | 🔄 AI Agent Phase 5: IDOR Testing |
+| 46 | ☢️ Phase 2: Payload Injection (deterministic probes - no model call) |
+| 47 | 🔍 Phase 3: XXE Check (deterministic probes - no model call) |
+| 48 | 🕷️ Phase 4: GraphQL Attacks (deterministic probes - no model call) |
+| 49 | 🔄 Phase 5: IDOR Testing (deterministic probes - no model call) |
 | 50 | 🎯 SSRF Intelligence (V1) |
 | 51 | 📊 Metrics Baseline |
 | 52 | 🔭 OOB Check (Interactsh) |

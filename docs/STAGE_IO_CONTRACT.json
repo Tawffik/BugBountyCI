@@ -7484,7 +7484,7 @@
     {
       "order": 62,
       "id": "s_ai_agent_phase_2_payload_injection",
-      "name": "\u2622\ufe0f AI Agent Phase 2: Payload Injection",
+      "name": "\u2622\ufe0f Phase 2: Payload Injection (deterministic probes - no model call)",
       "phase": "ai_injection",
       "phase_source": "workflow",
       "continue_on_error": true,
@@ -7637,7 +7637,7 @@
     {
       "order": 63,
       "id": "s_ai_agent_phase_3_xxe_check",
-      "name": "\ud83d\udd0d AI Agent Phase 3: XXE Check",
+      "name": "\ud83d\udd0d Phase 3: XXE Check (deterministic probes - no model call)",
       "phase": "ai_xxe",
       "phase_source": "workflow",
       "continue_on_error": true,
@@ -7710,7 +7710,7 @@
     {
       "order": 64,
       "id": "s_ai_agent_phase_4_graphql_attacks",
-      "name": "\ud83d\udd77\ufe0f AI Agent Phase 4: GraphQL Attacks",
+      "name": "\ud83d\udd77\ufe0f Phase 4: GraphQL Attacks (deterministic probes - no model call)",
       "phase": "ai_graphql",
       "phase_source": "workflow",
       "continue_on_error": true,
@@ -7757,7 +7757,7 @@
     {
       "order": 65,
       "id": "s_ai_agent_phase_5_idor_testing",
-      "name": "\ud83d\udd04 AI Agent Phase 5: IDOR Testing",
+      "name": "\ud83d\udd04 Phase 5: IDOR Testing (deterministic probes - no model call)",
       "phase": "ai_idor",
       "phase_source": "workflow",
       "continue_on_error": true,
