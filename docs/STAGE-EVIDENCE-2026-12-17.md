@@ -1,4 +1,29 @@
-# Stage evidence, unstated
+# Stage evidence, 2026-12-17: which stages have a test, which have only a gate
+
+Asked of every stage in `docs/STAGE_IO_CONTRACT.json`: would anything go red if this stage stopped producing what it
+declares? Four answers, strongest first: a test names it (`asserted`), a fault-injection case pins its gate
+(`fault-pinned`), the step or the script it calls requires its output to be present (`gate-only`), or nothing does
+(`no-gate`).
+
+**This number was wrong twice before it was right, and both corrections are the point of the exercise.**
+
+1. The first pass looked for three gate calls (`phase_require_file`, `phase_require_statement`, `require_tools`) and
+   read only the step body. It reported 63 gate-only and 17 no-gate, and 8 stages whose declared outputs their step
+   never names. `s_vulnerable_components` was one of the 8: it ends with `phase_require`, a fourth spelling.
+2. The second pass added `phase_require(`, `phase_statement(`, `write_phase_status` and
+   `write_phase_not_applicable`, and followed `scripts/*.sh` and `scripts/*.py` references inside a step body.
+   `s_pipeline_health_report` is `run: bash scripts/pipeline_health_report.sh`, and that script ends with
+   `phase_require_file ... meta/pipeline_health.md`. The 8 "declared but unnamed" stages went to 0.
+
+So the honest statement is: no stage declares an output that nothing names, and 80 of 90 stages have no test that
+would fail if their contents were wrong. A gate says the file is there. It does not say what is in it.
+
+**The nine `no-gate` stages** are the infrastructure steps with no declared outputs: checkout, the two toolchain
+setups, the tool cache, snapshot save and restore, the artifact upload, the phase failure gate, and the refusal
+record. The refusal record is the exception worth naming: it writes `scope-verdict.json` and `REFUSED.md` and declares
+nothing in the contract, which is why defect 21 below was invisible to this instrument.
+
+# Stage evidence, 2026-12-17
 
 92 stages in `docs/STAGE_IO_CONTRACT.json`. Instrument: `scripts/stage_evidence.py`, which reads the
 contract for the ids and declared outputs, the workflow for the gate calls inside each step, `tests/`
@@ -6,9 +31,9 @@ for a test that names the stage, and `tests/fault_transcripts/` for a fault case
 
 | evidence | stages |
 | --- | --- |
-| asserted | 6 |
+| asserted | 9 |
 | fault-pinned | 5 |
-| gate-only | 72 |
+| gate-only | 69 |
 | no-gate | 9 |
 
 A gate is a claim that a file is present. It is not a claim that its contents are right, which is
@@ -75,7 +100,6 @@ why it is counted apart from a test and never added to it.
 | `s_nikto_scan` | gate-only | yes | `nuclei/nikto_findings.txt` |
 | `s_oob_setup_interactsh` | gate-only | yes | none |
 | `s_data_fence_pre_ai` | gate-only | yes | none |
-| `s_ai_agent_phase_1_target_intelligence` | gate-only | yes | `ai_agent/attack_plan.json`, `meta/ai_provider_used.txt` |
 | `s_ai_agent_phase_2_payload_injection` | gate-only | yes | `ai_agent/injection_findings.json`, `ai_agent/injection_findings.txt`, `meta/injection_test_summary.txt` |
 | `s_ai_agent_phase_3_xxe_check` | gate-only | yes | `ai_agent/xxe_findings.txt` |
 | `s_ai_agent_phase_4_graphql_attacks` | gate-only | yes | `ai_agent/graphql_findings.txt` |
@@ -83,8 +107,6 @@ why it is counted apart from a test and never added to it.
 | `s_ssrf_intelligence_v1` | gate-only | yes | none |
 | `s_metrics_baseline` | gate-only | yes | `detection/metrics.json` |
 | `s_oob_check_interactsh` | gate-only | yes | `ai_agent/oob_findings.txt` |
-| `s_ai_agent_phase_6_chain_analysis` | gate-only | yes | `ai_agent/chained_analysis.json` |
-| `s_ai_final_security_report` | gate-only | yes | `ai/security_report.md` |
 | `count_findings` | gate-only | yes | none |
 | `s_diff_against_previous_scan` | gate-only | yes | `diff/diff.md`, `diff/new_nuclei.txt`, `meta/previous_run_counts.json` |
 | `s_save_current_scan_snapshot` | gate-only | yes | `js/files.txt`, `js/secrets_high.txt`, `live/interesting.txt` (+5) |

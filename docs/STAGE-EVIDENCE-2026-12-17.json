@@ -1,8 +1,8 @@
 {
   "counts": {
-    "asserted": 6,
+    "asserted": 9,
     "fault-pinned": 5,
-    "gate-only": 72,
+    "gate-only": 69,
     "no-gate": 9
   },
   "rows": [
@@ -952,9 +952,9 @@
       "fault_cases": [],
       "gated": true,
       "id": "s_ai_agent_phase_1_target_intelligence",
-      "kind": "gate-only",
+      "kind": "asserted",
       "name": "\ud83e\udde0 AI Agent Phase 1: Target Intelligence",
-      "named_in_tests": false,
+      "named_in_tests": true,
       "phase": "ai_target_intel"
     },
     {
@@ -1056,9 +1056,9 @@
       "fault_cases": [],
       "gated": true,
       "id": "s_ai_agent_phase_6_chain_analysis",
-      "kind": "gate-only",
+      "kind": "asserted",
       "name": "\ud83e\uddec AI Agent Phase 6: Chain Analysis",
-      "named_in_tests": false,
+      "named_in_tests": true,
       "phase": "ai_chain"
     },
     {
@@ -1069,9 +1069,9 @@
       "fault_cases": [],
       "gated": true,
       "id": "s_ai_final_security_report",
-      "kind": "gate-only",
+      "kind": "asserted",
       "name": "\ud83d\udccb AI Final Security Report",
-      "named_in_tests": false,
+      "named_in_tests": true,
       "phase": "ai_report_statement"
     },
     {

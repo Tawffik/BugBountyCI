@@ -476,3 +476,31 @@ from those statuses and the replay result, not from the engine's label, and ever
 **Still open, and recorded as the next fix.** `pipeline/detection/` should not classify a 429 differential or a
 rejection-vs-rejection as LEAD. The lead stage is now a filter in front of a wrong promotion rule, which is the wrong
 place to hold it.
+
+## 23. The model door sent a prompt carrying target text while in strict mode (found by measuring it)
+
+**Symptom.** `scripts/model_call.py` in `strict` mode is supposed to refuse any prompt carrying target text. Measured
+on the artifact of run 49923903214, it sent one: 16 wrapped blocks, 11,434 bytes of target text, 14,252 bytes of
+prompt. The blocks had been wrapped by `inline_contexts` through its own `Fence`, and `call` built a second, clean
+`Fence`, so the door saw an untainted turn.
+
+**How it was found.** By running the door against a real artifact instead of a fixture. Every unit test passed: they
+all let the door compose the contexts itself, which is the path where the fence is tainted. The path the workflow
+uses, a caller that wraps first, was the one path the tests did not cover.
+
+**Fix.** `call` taints itself when the prompt carries blocks, whoever wrapped them
+(`tests/test_model_call.py::test_a_prewrapped_prompt_is_tainted_so_strict_mode_refuses_it`, and the two cases beside
+it for the plan-named and not-plan-named provider). A caller that claims blocks its prompt does not carry is refused
+with `unwrapped_prompt` rather than sent.
+
+## 24. Regenerating the stage-evidence doc deleted the paragraph that recorded its own history
+
+**Symptom.** `scripts/stage_evidence.py --md` overwrote the whole file. The hand-written preamble in
+`docs/STAGE-EVIDENCE-2026-12-17.md` - the paragraph recording the two wrong counts this instrument produced before it
+was right - was gone after a regeneration, and the heading read `# Stage evidence, unstated`.
+
+**How it was found.** In the diff of the file against the previous commit, while preparing an unrelated change.
+
+**Fix.** The writer keeps everything above the generated heading, and keeps a whole file that has no generated heading
+in it (`tests/test_stage_evidence_keeps_its_preamble.py`). The preamble is restored, and the counts it used to state
+now live in the table the generator owns.

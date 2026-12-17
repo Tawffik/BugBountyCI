@@ -95,7 +95,7 @@
     "phase failure gate: every step outcome clean, every critical phase reported, health not BROKEN, every declared stage output on disk"
   ],
   "recorded_on": "offline harness (no runner); steps context synthesized from the step's real exit code: failure if non-zero, cancelled if killed",
-  "workflow_sha256": "f1bf36564fa34c91ae52d55b0b27fe096ddec45b04fc11d18d3c69db122b9621",
+  "workflow_sha256": "8f4fb4bd5cd3e746eae6c1a633695ee436764a852c6c7b309e01c646d9d988c6",
   "workflow_pin": {
     "gate_step_sha256": "6e7d39eba44a1cd8855d0915bc1b249bb47ce47872bb85d832a5520740bf8db8",
     "step_ids_sha256": "ddec9650be2cc6e3ca38f6daf1a39343f56a822c54b18a07cd9c0406e796673e"

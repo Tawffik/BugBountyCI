@@ -4382,70 +4382,25 @@ jobs:
           rd = "results/" + os.environ.get("TIMESTAMP", "")
           target = os.environ.get("TARGET", "")
           mode = os.environ.get("HUNTING_MODE", "normal").lower()
-          def call_with_retry(p, prompt, attempts=2, timeout=120, backoff=4):
-              # Capture the ACTUAL response body on failure, not just the generic
-              # "HTTP Error 400: Bad Request" - the body almost always contains the
-              # real reason (invalid model, low credit balance, bad API key, etc.)
-              # and without it we're debugging blind.
-              last_err=None
-              for i in range(attempts):
-                  try:
-                      req=urllib.request.Request(p["url"],data=p["body_tpl"](prompt),headers=p["headers"],method="POST")
-                      # AI provider APIs (Cerebras, Groq, etc) commonly sit
-                      # behind Cloudflare. urllib sends "Python-urllib/3.x" as
-                      # its default User-Agent when none is set, which is one
-                      # of the most reflexively bot-blocked signatures out
-                      # there - confirmed as the actual cause of real 403
-                      # "error code: 1010" (Cloudflare's own bot-block code)
-                      # responses from both Cerebras and Groq in a real run,
-                      # with valid keys and valid model names. A browser-looking UA used to be
-                      # sent here; a third-party gateway is not the target, and the programme's
-                      # UA identifies which programme we are working, so this call identifies
-                      # the estate instead.
-                      req.add_header("User-Agent", "BugBountyCI/1.0 (+https://github.com/Tawffik/BugBountyCI)")
-                      with urllib.request.urlopen(req,timeout=timeout) as r: raw=r.read()
-                      try:
-                          return json.loads(raw)
-                      except json.JSONDecodeError:
-                          # A truncated/interrupted connection (more common
-                          # over a proxy) can leave trailing bytes after a
-                          # complete JSON object instead of a clean parse
-                          # failure - decode only the first valid object
-                          # rather than treating this as a hard error.
-                          return json.JSONDecoder().raw_decode(raw.decode(errors="ignore"))[0]
-                  except urllib.error.HTTPError as e:
-                      try: body_preview=e.read(400).decode(errors="ignore")
-                      except Exception: body_preview=""
-                      last_err=Exception(f"HTTP {e.code} -> {body_preview}")
-                      if i < attempts-1:
-                          # Respect Retry-After on 429s instead of always using the
-                          # same short backoff - rate limits often need real time to clear.
-                          wait=backoff
-                          if e.code==429:
-                              try: wait=min(int(e.headers.get("Retry-After",backoff)),30)
-                              except Exception: wait=backoff
-                          time.sleep(wait)
-                  except Exception as e:
-                      last_err=e
-                      if i < attempts-1: time.sleep(backoff)
-              raise last_err
-          providers = []
-          if os.environ.get("CEREBRAS_API_KEY",""): providers.append({"name":"Cerebras","url":"https://api.cerebras.ai/v1/chat/completions","headers":{"Authorization":f"Bearer {os.environ['CEREBRAS_API_KEY']}","content-type":"application/json"},"body_tpl":lambda p:json.dumps({"model":os.environ.get("CEREBRAS_MODEL_NAME","gpt-oss-120b"),"max_tokens":4096,"messages":[{"role":"user","content":p}]}).encode(),"extract":lambda r:r["choices"][0]["message"]["content"]})
-          if os.environ.get("CEREBRAS_API_KEY",""): providers.append({"name":"Cerebras (alt model)","url":"https://api.cerebras.ai/v1/chat/completions","headers":{"Authorization":f"Bearer {os.environ['CEREBRAS_API_KEY']}","content-type":"application/json"},"body_tpl":lambda p:json.dumps({"model":os.environ.get("CEREBRAS_ALT_MODEL_NAME","llama3.1-8b"),"max_tokens":4096,"messages":[{"role":"user","content":p}]}).encode(),"extract":lambda r:r["choices"][0]["message"]["content"]})
-          if os.environ.get("GROQ_API_KEY",""): providers.append({"name":"Groq","url":"https://api.groq.com/openai/v1/chat/completions","headers":{"Authorization":f"Bearer {os.environ['GROQ_API_KEY']}","content-type":"application/json"},"body_tpl":lambda p:json.dumps({"model":os.environ.get("GROQ_MODEL_NAME","openai/gpt-oss-120b"),"max_tokens":4096,"messages":[{"role":"user","content":p}]}).encode(),"extract":lambda r:r["choices"][0]["message"]["content"]})
-          if os.environ.get("ANTHROPIC_API_KEY",""): providers.append({"name":"Anthropic","url":"https://api.anthropic.com/v1/messages","headers":{"x-api-key":os.environ["ANTHROPIC_API_KEY"],"anthropic-version":"2023-06-01","content-type":"application/json"},"body_tpl":lambda p:json.dumps({"model":os.environ.get("ANTHROPIC_MODEL_NAME","claude-sonnet-5"),"max_tokens":4096,"messages":[{"role":"user","content":p}]}).encode(),"extract":lambda r:r["content"][0]["text"]})
-          if os.environ.get("OPENROUTER_API_KEY",""): providers.append({"name":"OpenRouter","url":"https://openrouter.ai/api/v1/chat/completions","headers":{"Authorization":f"Bearer {os.environ['OPENROUTER_API_KEY']}","content-type":"application/json"},"body_tpl":lambda p:json.dumps({"model":os.environ.get("OPENROUTER_MODEL_NAME","anthropic/claude-sonnet-5"),"max_tokens":4096,"messages":[{"role":"user","content":p}]}).encode(),"extract":lambda r:r["choices"][0]["message"]["content"]})
-          if os.environ.get("OPENROUTER_API_KEY",""): providers.append({"name":"OpenRouter (secondary free)","url":"https://openrouter.ai/api/v1/chat/completions","headers":{"Authorization":f"Bearer {os.environ['OPENROUTER_API_KEY']}","content-type":"application/json"},"body_tpl":lambda p:json.dumps({"model":os.environ.get("OPENROUTER_SECONDARY_MODEL_NAME","nvidia/nemotron-3-ultra-550b-a55b:free"),"max_tokens":4096,"messages":[{"role":"user","content":p}]}).encode(),"extract":lambda r:r["choices"][0]["message"]["content"]})
-          if os.environ.get("OPENROUTER_API_KEY",""): providers.append({"name":"OpenRouter (free)","url":"https://openrouter.ai/api/v1/chat/completions","headers":{"Authorization":f"Bearer {os.environ['OPENROUTER_API_KEY']}","content-type":"application/json"},"body_tpl":lambda p:json.dumps({"model":os.environ.get("OPENROUTER_FREE_MODEL_NAME","openrouter/free"),"max_tokens":4096,"messages":[{"role":"user","content":p}]}).encode(),"extract":lambda r:r["choices"][0]["message"]["content"]})
-          if os.environ.get("GEMINI_API_KEY",""): providers.append({"name":"Gemini","url":f"https://generativelanguage.googleapis.com/v1beta/models/{os.environ.get('GEMINI_MODEL_NAME','gemini-2.5-flash')}:generateContent?key={os.environ['GEMINI_API_KEY']}","headers":{"content-type":"application/json"},"body_tpl":lambda p:json.dumps({"contents":[{"parts":[{"text":p}]}],"generationConfig":{"maxOutputTokens":4096}}).encode(),"extract":lambda r:r["candidates"][0]["content"]["parts"][0]["text"]})
-          if os.environ.get("OPENAI_API_KEY",""): providers.append({"name":"OpenAI","url":"https://api.openai.com/v1/chat/completions","headers":{"Authorization":f"Bearer {os.environ['OPENAI_API_KEY']}","content-type":"application/json"},"body_tpl":lambda p:json.dumps({"model":os.environ.get("OPENAI_MODEL_NAME","gpt-5.5"),"max_tokens":4096,"messages":[{"role":"user","content":p}]}).encode(),"extract":lambda r:r["choices"][0]["message"]["content"]})
-          if os.environ.get("EXPERIENTIAL_LABS_API_KEY",""): providers.append({"name":"Experiential Labs","url":"https://api.experientiallabs.ai/v1/chat/completions","headers":{"Authorization":f"Bearer {os.environ['EXPERIENTIAL_LABS_API_KEY']}","content-type":"application/json"},"body_tpl":lambda p:json.dumps({"model":os.environ.get("EXPERIENTIAL_MODEL_NAME","deepseek-v4-flash"),"max_tokens":4096,"messages":[{"role":"user","content":p}]}).encode(),"extract":lambda r:r["choices"][0]["message"]["content"]})
-          if os.environ.get("TOKENROUTER_API_KEY",""): providers.append({"name":"TokenRouter","url":"https://api.tokenrouter.com/v1/chat/completions","headers":{"Authorization":f"Bearer {os.environ['TOKENROUTER_API_KEY']}","content-type":"application/json"},"body_tpl":lambda p:json.dumps({"model":os.environ.get("TOKENROUTER_MODEL_NAME","moonshotai/kimi-k3-free"),"max_tokens":4096,"messages":[{"role":"user","content":p}]}).encode(),"extract":lambda r:r["choices"][0]["message"]["content"]})
+          # 2026-12-17: the provider list used to live here, one copy per phase (33 entries across the phase
+          # heredocs), each called with urllib from inside this heredoc where no gate at a step number could see
+          # it. The call now happens in scripts/model_call.py, the one door a prompt carrying target content goes
+          # through, and that door asks the fence before the prompt leaves.
+          sys.path.insert(0,"scripts")
+          import model_call
+          PLAN=model_call.load_plan("scope.txt")+model_call.load_plan("scripts/model_providers.txt")
+          MODE=os.environ.get("BBCI_MODEL_DOOR_MODE","strict")
+          _dp=model_call.pick_provider()
+          providers=[{"name":_dp[0]}] if _dp else []
+          CTX=[]
+          def _ctx(name, body, request):
+              CTX.append((name, body, target, request))
+              return "<<<CTX%d>>>" % (len(CTX)-1)
           if not providers: print("⚠️ No AI keys - skip Phase 1"); sys.exit(0)
           tc = {"light":3,"normal":8,"aggressive":20}.get(mode,8)
           def rf(path,cap=3000):
               try:
-                  with open(os.path.join(rd,path)) as f: return f.read()[:cap]
+                  with open(os.path.join(rd,path)) as f: return _ctx(path, f.read()[:cap], "file "+path)
               except: return "N/A"
           def top_param_urls(path,cap_lines=60,cap_chars=4000):
               # Prioritize URLs that already carry a query parameter (real attack
@@ -4462,7 +4417,7 @@ jobs:
                   if key in seen_keys: continue
                   seen_keys.add(key); out.append(l)
                   if len(out)>=cap_lines: break
-              return "\n".join(out)[:cap_chars] or "N/A"
+              return _ctx(path, "\n".join(out)[:cap_chars], "file "+path) if out else "N/A"
           def top_tech(path,cap=800):
               try:
                   techs=set()
@@ -4475,7 +4430,8 @@ jobs:
                                   if isinstance(v,list): techs.update(str(x) for x in v if x)
                                   elif v: techs.add(str(v))
                           except: continue
-                  return (", ".join(sorted(techs)) or "N/A")[:cap]
+                  _t=(", ".join(sorted(techs)) or "N/A")[:cap]
+                  return _ctx(path, _t, "file "+path) if techs else "N/A"
               except: return "N/A"
           def redact_secrets_for_llm(path, cap_lines=80, cap_chars=2500):
               import hashlib, re as _re
@@ -4509,12 +4465,16 @@ jobs:
           WAF:{waf_fp}|GIT_EXPOSURE:{git_exp}|BACKUPS:{backup}|CONFIGS:{cfg}|DIR_LISTING:{dirlist}|ERROR_DISCLOSURE:{errdisc}|SOURCE_MAPS:{srcmap}
           Mode:{mode} - up to {tc} targets.
           Return JSON ONLY (no markdown code fences, no explanation before/after):{{"target_tech":"","high_value_targets":[{{"url":"","vuln_classes":["XSS","SSTI","SQLi","LFI","SSRF","IDOR","Open_Redirect","Command_Injection"],"parameters":["p"],"methods":["GET","POST"],"priority":1,"reason":""}}],"attack_plan":[{{"vuln_class":"SQLi","target_urls":[""],"technique":"","payloads":[""]}}]}}"""
+          prompt,_nb=model_call.inline_contexts(prompt, CTX, results_dir=rd, plan_hosts=PLAN)
           ok=False
           for p in providers:
               try:
                   print(f"  -> {p['name']}...")
-                  res=call_with_retry(p, prompt)
-                  text=p["extract"](res)
+                  door=model_call.call(results_dir=rd, prompt_text=prompt, contexts=[], plan_hosts=PLAN,
+                                       mode=MODE, provider_name=p["name"], wrapped_blocks=_nb)
+                  if not door.get("answer"):
+                      raise RuntimeError(f"door: {door.get('reason_code','no answer')} {door.get('reason','')}".strip())
+                  text=door["answer"]
                   text=re.sub(r'^```(?:json)?|```$','',text.strip(),flags=re.MULTILINE).strip()
                   # BUGFIX: the old approach (re.search(r'\{.*\}', text, re.DOTALL))
                   # is a greedy match from the FIRST '{' anywhere in the text to the
@@ -4570,7 +4530,7 @@ jobs:
               with open(os.path.join(rd,"meta","ai_provider_used.txt"),"w") as f: f.write("NONE - all providers failed")
               print("❌ All providers failed")
           PYEOF
-          phase_statement "$RD" "ai_target_intel" "providers=$(grep -qE"No AI keys|All providers failed|no provider" "$RD/logs/ai_target_intel.log" 2>/dev/null && echo none || echo ok)"
+          phase_statement "$RD" "ai_target_intel" "providers=$(grep -qE"No AI keys|All providers failed|no provider|door: " "$RD/logs/ai_target_intel.log" 2>/dev/null && echo none || echo ok) door_mode=${BBCI_MODEL_DOOR_MODE:-strict}"
           phase_require_statement "$RD" "ai_target_intel" "the step ended without stating whether its provider answered"
       - name: "☢️ AI Agent Phase 2: Payload Injection"
         id: s_ai_agent_phase_2_payload_injection

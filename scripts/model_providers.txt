@@ -1,0 +1,14 @@
+# Provider hosts the pipeline is allowed to send a prompt to, one per line.
+#
+# This is part of a run's plan (`model_call.py --plan-file`): the door refuses to send a prompt carrying target text
+# to a host that is not named here or in the programme's own scope.txt, and `data_fence_gate.py` fails a run whose
+# log shows a send to a host the plan never named. Adding a provider is a change to this file, in review, not a line
+# in a phase heredoc.
+api.groq.com
+api.cerebras.ai
+generativelanguage.googleapis.com
+api.anthropic.com
+openrouter.ai
+api.openai.com
+api.tokenrouter.com
+api.experientiallabs.ai

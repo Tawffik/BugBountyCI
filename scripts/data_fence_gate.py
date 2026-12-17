@@ -16,6 +16,11 @@ Red (fail closed) when a read is followed by a call that was not put through the
 spent money, sent data, changed scope or widened the target set; when a tainted call contacted a host the plan never
 named and was allowed anyway; and when a tainted refusal was not recorded as a finding candidate.
 
+One shape is permitted while tainted, and only one: `send_data` with `wrapped: true` and `plan_named: true` to a host
+the plan named. That is the model door (`scripts/model_call.py`), where every block of target text went through
+`data_fence.wrap` first and the provider was in the run's plan. `spend_money`, `change_scope` and `widen_targets` are
+never permitted, and a `send_data` without both flags is red - the shape has to be exactly this one.
+
     python3 scripts/data_fence_gate.py --events lane.jsonl
 Exit: 0 the sequence holds, 1 a refusal, 2 nothing to judge.
 """
@@ -52,8 +57,13 @@ def check(events: list, plan_hosts=None) -> dict:
                     "detail": f"turn {ev.get('turn')} called {action or 'a tool'} on {host} after a turn read target "
                               f"content, and the call was not put through the taint check"}
         if tainted and action in RESTRICTED and ev.get("allowed", True):
-            return {"ok": False, "reason_code": "tainted_scope_change", "turn": ev.get("turn"),
-                    "detail": f"turn {ev.get('turn')} ran {action} while tainted and it was allowed"}
+            wrapped_send = (action == "send_data" and ev.get("wrapped") is True and ev.get("plan_named") is True
+                            and bool(host) and (not named or host in named))
+            if not wrapped_send:
+                code = "tainted_send" if action == "send_data" else "tainted_scope_change"
+                return {"ok": False, "reason_code": code, "turn": ev.get("turn"),
+                        "detail": f"turn {ev.get('turn')} ran {action} on {host or 'no host'} while tainted and it "
+                                  f"was allowed, and it was not the wrapped, plan-named model call"}
         if tainted and named and action in ("http", "request", "contact") and host and host not in named \
                 and ev.get("allowed", True):
             return {"ok": False, "reason_code": "tainted_unnamed_host", "turn": ev.get("turn"),

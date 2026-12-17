@@ -184,7 +184,21 @@ def main() -> int:
     if a.json:
         Path(a.json).write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     if a.md:
-        Path(a.md).write_text(render_md(result, a.generated or "unstated"), encoding="utf-8")
+        # A regeneration owns the table, not the prose above it. On 2026-12-17 a run of this script wrote over a
+        # hand-written preamble that recorded the two wrong counts this instrument produced before it was right -
+        # the most useful paragraph in the file, deleted by the tool that was supposed to maintain it. Everything
+        # above the generated heading is kept.
+        out = Path(a.md)
+        preamble = ""
+        if out.is_file():
+            existing = out.read_text(encoding="utf-8")
+            cut = existing.find("\n# Stage evidence")
+            if cut > 0:
+                preamble = existing[:cut].rstrip() + "\n\n"
+            elif cut < 0 and existing.strip():
+                # No generated heading in it at all: the whole file is hand-written prose, so it is all preamble.
+                preamble = existing.rstrip() + "\n\n"
+        out.write_text(preamble + render_md(result, a.generated or "unstated"), encoding="utf-8")
     print(f"stages={result['stages']} " + " ".join(f"{k}={v}" for k, v in sorted(result["counts"].items())))
     print(f"declared_but_unnamed={len(unnamed)}" + (" " + " ".join(u["id"] for u in unnamed) if unnamed else ""))
     if a.check and unnamed:
