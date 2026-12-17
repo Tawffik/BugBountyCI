@@ -6277,19 +6277,13 @@ jobs:
           TARGET="${{ inputs.target }}"
           OUT="agent-handoff/${TARGET}"
           mkdir -p "$OUT"
-          _sv=$(python3 -c "import json,sys;d=json.load(open('results/${{ env.TIMESTAMP }}/meta/phases/scope_verify.json'));print(d.get('status','')+' :: '+d.get('detail',''))" 2>/dev/null || echo "refused :: the scope step did not pass and left no phase record")
-          printf '{"verdict":"refused","reason":"%s","programme":"%s","target":"%s","authorised":false,"written_at":"%s"}\n' \
-            "$_sv" "${{ inputs.programme }}" "$TARGET" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$OUT/scope-verdict.json"
-          {
-            echo "# No handoff: this run was not authorised"
-            echo
-            echo "Target: \`$TARGET\`  Programme: \`${{ inputs.programme }}\`  Run: ${{ github.run_id }}"
-            echo
-            echo "The scope step did not pass, so nothing in this artifact is work done on the target."
-            echo
-            echo "Why: $_sv"
-          } > "$OUT/REFUSED.md"
-          echo "refusal record written to $OUT/scope-verdict.json and $OUT/REFUSED.md"
+          # 2026-12-17, defect 21: this used to build scope-verdict.json with printf, pasting the scope phase's
+          # detail in raw. A detail carrying a double quote wrote a file no reader could parse, and that file is
+          # the only trace a refused run leaves. The JSON is now written by a script that tests hold.
+          python3 scripts/write_refusal_record.py \
+            --phase-file "results/${{ env.TIMESTAMP }}/meta/phases/scope_verify.json" \
+            --programme "${{ inputs.programme }}" --target "$TARGET" --out-dir "$OUT" \
+            --run-id "${{ github.run_id }}"
 
       - name: "📤 Upload Results Artifact"
         id: s_upload_results_artifact

@@ -444,3 +444,17 @@ nothing. The 4 hosts appear in neither `recon/S2-live-2026-12-16.tsv` nor the en
 
 **Fix.** A `Rule` for the file with bucket `observed` and a variant that classifies its lines; the nikto step states
 which list it used and how much of it the recon probe file covers.
+
+## 21. The record of a refused run could be written as unparseable JSON
+
+**Symptom.** The refusal step built `agent-handoff/<target>/scope-verdict.json` with `printf`, pasting the scope
+phase's `detail` into the `reason` field raw. A detail carrying a double quote writes a file no reader can parse, and
+that file is the only trace a refused run leaves - the record whose entire purpose is to be readable after the run.
+
+**How it was found.** By walking the 90 stages for evidence of working
+(`docs/STAGE-EVIDENCE-2026-12-17.md`). The refusal record is the one `no-gate` stage that writes files, so it got read.
+
+**Fix.** `scripts/write_refusal_record.py` builds the JSON with `json.dumps` and the markdown beside it, and says out
+loud when the phase record is missing instead of leaving the reason blank. The step calls it.
+`tests/test_write_refusal_record.py` holds a detail with quotes, a newline, an em dash and a backslash, and a missing
+phase file.

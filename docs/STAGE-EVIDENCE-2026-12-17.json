@@ -1,0 +1,1618 @@
+{
+  "counts": {
+    "asserted": 5,
+    "fault-pinned": 5,
+    "gate-only": 71,
+    "no-gate": 9
+  },
+  "rows": [
+    {
+      "declared_outputs": [],
+      "enforced_outputs": [],
+      "fault_cases": [],
+      "gated": false,
+      "id": "s_checkout_repository",
+      "kind": "no-gate",
+      "name": "\ud83d\udce5 Checkout Repository",
+      "named_in_tests": false,
+      "phase": null
+    },
+    {
+      "declared_outputs": [
+        "meta/toolchain.json"
+      ],
+      "enforced_outputs": [
+        "meta/toolchain.json"
+      ],
+      "fault_cases": [],
+      "gated": true,
+      "id": "toolchain_check",
+      "kind": "gate-only",
+      "name": "\ud83d\udd27 Verify Toolchain",
+      "named_in_tests": false,
+      "phase": "toolchain"
+    },
+    {
+      "declared_outputs": [],
+      "enforced_outputs": [],
+      "fault_cases": [],
+      "gated": false,
+      "id": "s_setup_go",
+      "kind": "no-gate",
+      "name": "\u26a1 Setup Go",
+      "named_in_tests": false,
+      "phase": null
+    },
+    {
+      "declared_outputs": [],
+      "enforced_outputs": [],
+      "fault_cases": [],
+      "gated": false,
+      "id": "s_setup_python",
+      "kind": "no-gate",
+      "name": "\ud83d\udc0d Setup Python",
+      "named_in_tests": false,
+      "phase": null
+    },
+    {
+      "declared_outputs": [],
+      "enforced_outputs": [],
+      "fault_cases": [],
+      "gated": true,
+      "id": "s_provision_scope",
+      "kind": "asserted",
+      "name": "\ud83d\udddd\ufe0f Provision the scope records (data, from secrets, never from the tree)",
+      "named_in_tests": true,
+      "phase": "provision_scope"
+    },
+    {
+      "declared_outputs": [],
+      "enforced_outputs": [],
+      "fault_cases": [],
+      "gated": true,
+      "id": "s_verify_target_is_in_authorized_scope",
+      "kind": "asserted",
+      "name": "\ud83d\udd12 Verify Target Is In Authorized Scope",
+      "named_in_tests": true,
+      "phase": "scope_verify"
+    },
+    {
+      "declared_outputs": [],
+      "enforced_outputs": [],
+      "fault_cases": [],
+      "gated": true,
+      "id": "s_environment_validation",
+      "kind": "gate-only",
+      "name": "\u2705 Environment Validation",
+      "named_in_tests": false,
+      "phase": "env_validation"
+    },
+    {
+      "declared_outputs": [],
+      "enforced_outputs": [],
+      "fault_cases": [],
+      "gated": true,
+      "id": "s_setup_tor_proxy_optional_fallback_direct",
+      "kind": "gate-only",
+      "name": "\ud83e\uddc5 Setup Tor Proxy (optional fallback \u2014 DIRECT is primary on sengi)",
+      "named_in_tests": false,
+      "phase": "tor_setup"
+    },
+    {
+      "declared_outputs": [],
+      "enforced_outputs": [],
+      "fault_cases": [],
+      "gated": true,
+      "id": "s_install_system_dependencies",
+      "kind": "gate-only",
+      "name": "\ud83d\udce6 Install System Dependencies",
+      "named_in_tests": false,
+      "phase": "install_system"
+    },
+    {
+      "declared_outputs": [],
+      "enforced_outputs": [],
+      "fault_cases": [],
+      "gated": true,
+      "id": "s_target_health_check",
+      "kind": "gate-only",
+      "name": "\ud83e\ude7a Target Health Check",
+      "named_in_tests": false,
+      "phase": "target_health"
+    },
+    {
+      "declared_outputs": [],
+      "enforced_outputs": [],
+      "fault_cases": [],
+      "gated": false,
+      "id": "tool_cache",
+      "kind": "no-gate",
+      "name": "\ud83d\uddc4\ufe0f Cache Go Toolchain",
+      "named_in_tests": false,
+      "phase": null
+    },
+    {
+      "declared_outputs": [],
+      "enforced_outputs": [],
+      "fault_cases": [],
+      "gated": true,
+      "id": "s_install_go_tools",
+      "kind": "gate-only",
+      "name": "\ud83d\udce6 Install Go Tools",
+      "named_in_tests": false,
+      "phase": "install_go"
+    },
+    {
+      "declared_outputs": [],
+      "enforced_outputs": [],
+      "fault_cases": [],
+      "gated": true,
+      "id": "s_install_python_packages",
+      "kind": "gate-only",
+      "name": "\ud83d\udce6 Install Python Packages",
+      "named_in_tests": false,
+      "phase": "install_python"
+    },
+    {
+      "declared_outputs": [],
+      "enforced_outputs": [],
+      "fault_cases": [
+        "remove-tool"
+      ],
+      "gated": true,
+      "id": "s_verify_tools",
+      "kind": "fault-pinned",
+      "name": "\u2705 Verify Tools",
+      "named_in_tests": false,
+      "phase": "verify_tools"
+    },
+    {
+      "declared_outputs": [],
+      "enforced_outputs": [],
+      "fault_cases": [],
+      "gated": true,
+      "id": "s_recon_stage",
+      "kind": "asserted",
+      "name": "\ud83e\udded Recon stage (S2+S3): the tools, the scope refusal, the artefacts, the coverage",
+      "named_in_tests": true,
+      "phase": "recon_stage"
+    },
+    {
+      "declared_outputs": [
+        "meta/tool_versions.md"
+      ],
+      "enforced_outputs": [
+        "meta/tool_versions.md"
+      ],
+      "fault_cases": [],
+      "gated": true,
+      "id": "s_check_for_newer_tool_versions",
+      "kind": "gate-only",
+      "name": "\ud83d\udd04 Check For Newer Tool Versions",
+      "named_in_tests": false,
+      "phase": "tool_versions"
+    },
+    {
+      "declared_outputs": [
+        "live/live.json",
+        "live/live.txt",
+        "live/ports.txt",
+        "live/tech.json",
+        "live/verified.txt",
+        "live/waf.txt",
+        "nuclei/findings.jsonl",
+        "nuclei/findings_exposure.jsonl",
+        "nuclei/nikto_findings.txt",
+        "nuclei/takeover.jsonl",
+        "subdomains/all_subs.txt",
+        "subdomains/asn_ips.txt",
+        "subdomains/resolved.txt",
+        "urls/all.txt",
+        "urls/gau.txt",
+        "urls/wayback.txt",
+        "waf_bypass/bypass_results.txt",
+        "waf_bypass/ip_spoof_bypass.txt",
+        "waf_bypass/origin_bypass.txt",
+        "waf_bypass/path_bypass.txt",
+        "waf_bypass/waf_fingerprint.txt"
+      ],
+      "enforced_outputs": [
+        "live/live.json",
+        "live/live.txt",
+        "live/ports.txt",
+        "live/tech.json",
+        "live/verified.txt",
+        "live/waf.txt",
+        "nuclei/findings.jsonl",
+        "nuclei/findings_exposure.jsonl",
+        "nuclei/nikto_findings.txt",
+        "nuclei/takeover.jsonl",
+        "subdomains/all_subs.txt",
+        "subdomains/asn_ips.txt",
+        "subdomains/resolved.txt",
+        "urls/all.txt",
+        "urls/gau.txt",
+        "urls/wayback.txt",
+        "waf_bypass/bypass_results.txt",
+        "waf_bypass/ip_spoof_bypass.txt",
+        "waf_bypass/origin_bypass.txt",
+        "waf_bypass/path_bypass.txt",
+        "waf_bypass/waf_fingerprint.txt"
+      ],
+      "fault_cases": [],
+      "gated": true,
+      "id": "s_create_results_directory",
+      "kind": "gate-only",
+      "name": "\ud83d\udcc2 Create Results Directory",
+      "named_in_tests": false,
+      "phase": "results_dir"
+    },
+    {
+      "declared_outputs": [],
+      "enforced_outputs": [],
+      "fault_cases": [],
+      "gated": false,
+      "id": "snapshot_restore",
+      "kind": "no-gate",
+      "name": "\ud83d\uddc4\ufe0f Restore Previous Scan Snapshot (Diff Mode)",
+      "named_in_tests": false,
+      "phase": null
+    },
+    {
+      "declared_outputs": [
+        "meta/dns_resolve_path.txt",
+        "meta/scan_health_warning.txt",
+        "subdomains/all_subs.txt",
+        "subdomains/amass.txt",
+        "subdomains/assetfinder.txt",
+        "subdomains/chaos.txt",
+        "subdomains/crtsh.txt",
+        "subdomains/dns_brute.txt",
+        "subdomains/findomain.txt",
+        "subdomains/permutations_resolved.txt",
+        "subdomains/resolved.txt",
+        "subdomains/subfinder.txt",
+        "subdomains/wildcard_filtered.txt"
+      ],
+      "enforced_outputs": [
+        "meta/dns_resolve_path.txt",
+        "subdomains/all_subs.txt",
+        "subdomains/amass.txt",
+        "subdomains/assetfinder.txt",
+        "subdomains/chaos.txt",
+        "subdomains/crtsh.txt",
+        "subdomains/dns_brute.txt",
+        "subdomains/findomain.txt",
+        "subdomains/permutations_resolved.txt",
+        "subdomains/resolved.txt",
+        "subdomains/subfinder.txt"
+      ],
+      "fault_cases": [],
+      "gated": true,
+      "id": "s_subdomain_enumeration",
+      "kind": "asserted",
+      "name": "\ud83c\udf10 Subdomain Enumeration",
+      "named_in_tests": true,
+      "phase": "subdomain_enum"
+    },
+    {
+      "declared_outputs": [
+        "meta/asn_skipped_reason.txt",
+        "meta/asn_source.txt",
+        "subdomains/asn_cidrs.txt",
+        "subdomains/asn_ips.txt"
+      ],
+      "enforced_outputs": [
+        "meta/asn_skipped_reason.txt",
+        "subdomains/asn_cidrs.txt",
+        "subdomains/asn_ips.txt"
+      ],
+      "fault_cases": [],
+      "gated": true,
+      "id": "s_asn_cidr_discovery",
+      "kind": "gate-only",
+      "name": "\ud83c\udf10 ASN/CIDR Discovery",
+      "named_in_tests": false,
+      "phase": "asn_discovery"
+    },
+    {
+      "declared_outputs": [
+        "nuclei/takeover.jsonl"
+      ],
+      "enforced_outputs": [
+        "nuclei/takeover.jsonl"
+      ],
+      "fault_cases": [],
+      "gated": true,
+      "id": "s_subdomain_takeover_check",
+      "kind": "gate-only",
+      "name": "\ud83c\udfda\ufe0f Subdomain Takeover Check",
+      "named_in_tests": false,
+      "phase": null
+    },
+    {
+      "declared_outputs": [
+        "subdomains/all_subs.txt",
+        "subdomains/resolved.txt"
+      ],
+      "enforced_outputs": [
+        "subdomains/all_subs.txt",
+        "subdomains/resolved.txt"
+      ],
+      "fault_cases": [],
+      "gated": true,
+      "id": "s_scope_membership_re_check_point_of_use",
+      "kind": "gate-only",
+      "name": "\ud83d\udd12 Scope membership re-check (point of use)",
+      "named_in_tests": false,
+      "phase": "scope_use_recheck"
+    },
+    {
+      "declared_outputs": [
+        "live/live.json",
+        "live/live.txt",
+        "live/live_direct.json",
+        "live/unverified.txt",
+        "live/verified.txt",
+        "live/waf.txt",
+        "meta/httpx_verbose_diag.txt",
+        "meta/live_probe_path.txt",
+        "meta/scan_health_warning.txt",
+        "live/live_asn.json"
+      ],
+      "enforced_outputs": [
+        "live/live.json",
+        "live/live.txt",
+        "live/unverified.txt",
+        "live/verified.txt",
+        "live/waf.txt",
+        "meta/live_probe_path.txt"
+      ],
+      "fault_cases": [],
+      "gated": true,
+      "id": "s_live_host_probing_fingerprinting",
+      "kind": "gate-only",
+      "name": "\ud83c\udf0d Live Host Probing & Fingerprinting",
+      "named_in_tests": false,
+      "phase": "live_probe"
+    },
+    {
+      "declared_outputs": [],
+      "enforced_outputs": [],
+      "fault_cases": [
+        "control",
+        "phase-write"
+      ],
+      "gated": true,
+      "id": "s_quality_gate_live_surface",
+      "kind": "fault-pinned",
+      "name": "\ud83d\udea6 Quality Gate \u2014 Live surface",
+      "named_in_tests": false,
+      "phase": "gate_live_statement"
+    },
+    {
+      "declared_outputs": [
+        "waf_bypass/bypass_results.txt",
+        "waf_bypass/path_bypass.txt",
+        "waf_bypass/waf_fingerprint.txt"
+      ],
+      "enforced_outputs": [
+        "waf_bypass/bypass_results.txt",
+        "waf_bypass/path_bypass.txt",
+        "waf_bypass/waf_fingerprint.txt"
+      ],
+      "fault_cases": [],
+      "gated": true,
+      "id": "s_waf_bypass_recon_header_rotation",
+      "kind": "gate-only",
+      "name": "\ud83d\udee1\ufe0f WAF Bypass Recon & Header Rotation",
+      "named_in_tests": false,
+      "phase": "waf_bypass"
+    },
+    {
+      "declared_outputs": [
+        "live/critical_seeds.txt",
+        "live/expensive_targets.txt",
+        "live/hostname_targets.txt",
+        "live/interesting.txt",
+        "live/interesting_ranked.txt",
+        "live/ip_port_candidates.txt",
+        "live/live.txt",
+        "live/nonstandard_live.txt",
+        "live/ports.txt",
+        "live/scan_order.txt",
+        "meta/critical_seeds_note.txt",
+        "meta/live_enrichment_caps.json",
+        "meta/live_probe_path.txt",
+        "meta/resource_caps.json",
+        "subdomains/all_subs.txt",
+        "subdomains/asn_ips.txt",
+        "subdomains/asn_ips_priority.txt"
+      ],
+      "enforced_outputs": [
+        "live/critical_seeds.txt",
+        "live/expensive_targets.txt",
+        "live/hostname_targets.txt",
+        "live/interesting.txt",
+        "live/interesting_ranked.txt",
+        "live/ip_port_candidates.txt",
+        "live/live.txt",
+        "live/nonstandard_live.txt",
+        "live/ports.txt",
+        "live/scan_order.txt",
+        "meta/critical_seeds_note.txt",
+        "meta/live_enrichment_caps.json",
+        "meta/live_probe_path.txt",
+        "meta/resource_caps.json",
+        "subdomains/all_subs.txt",
+        "subdomains/asn_ips.txt"
+      ],
+      "fault_cases": [],
+      "gated": true,
+      "id": "s_port_scanning",
+      "kind": "gate-only",
+      "name": "\ud83d\udd13 Port Scanning",
+      "named_in_tests": false,
+      "phase": "port_scan"
+    },
+    {
+      "declared_outputs": [
+        "meta/tls_absorb_summary.json"
+      ],
+      "enforced_outputs": [
+        "meta/tls_absorb_summary.json"
+      ],
+      "fault_cases": [],
+      "gated": true,
+      "id": "s_absorb_tls_san_hosts_same_run",
+      "kind": "gate-only",
+      "name": "\ud83d\udd10 Absorb TLS SAN hosts (same-run)",
+      "named_in_tests": false,
+      "phase": null
+    },
+    {
+      "declared_outputs": [
+        "meta/archive_cdx_diag.txt",
+        "meta/gau_run.json",
+        "meta/html_extract_status.txt",
+        "urls/admin_panels.txt",
+        "urls/all.txt",
+        "urls/api_urls.txt",
+        "urls/file_uploads.txt",
+        "urls/gau.txt",
+        "urls/gf_categorized.txt",
+        "urls/gospider.txt",
+        "urls/hakrawler.txt",
+        "urls/html_extract.txt",
+        "urls/js_urls.txt",
+        "urls/juicy.txt",
+        "urls/katana.txt",
+        "urls/login_flows.txt",
+        "urls/otx.txt",
+        "urls/params.txt",
+        "urls/robots_sitemap.txt",
+        "urls/sensitive_files.txt",
+        "urls/urlscan.txt",
+        "urls/wayback.txt",
+        "urls/wayback_js.txt",
+        "urls/waymore.txt"
+      ],
+      "enforced_outputs": [
+        "meta/archive_cdx_diag.txt",
+        "meta/gau_run.json",
+        "meta/html_extract_status.txt",
+        "urls/admin_panels.txt",
+        "urls/all.txt",
+        "urls/api_urls.txt",
+        "urls/file_uploads.txt",
+        "urls/gau.txt",
+        "urls/gf_categorized.txt",
+        "urls/gospider.txt",
+        "urls/hakrawler.txt",
+        "urls/html_extract.txt",
+        "urls/js_urls.txt",
+        "urls/juicy.txt",
+        "urls/katana.txt",
+        "urls/login_flows.txt",
+        "urls/otx.txt",
+        "urls/params.txt",
+        "urls/robots_sitemap.txt",
+        "urls/sensitive_files.txt",
+        "urls/urlscan.txt",
+        "urls/wayback.txt",
+        "urls/wayback_js.txt",
+        "urls/waymore.txt"
+      ],
+      "fault_cases": [
+        "kill-ceiling"
+      ],
+      "gated": true,
+      "id": "s_url_collection",
+      "kind": "fault-pinned",
+      "name": "\ud83d\udcdc URL Collection",
+      "named_in_tests": false,
+      "phase": "url_collection"
+    },
+    {
+      "declared_outputs": [],
+      "enforced_outputs": [],
+      "fault_cases": [],
+      "gated": true,
+      "id": "s_quality_gate_url_surface",
+      "kind": "gate-only",
+      "name": "\ud83d\udea6 Quality Gate \u2014 URL surface",
+      "named_in_tests": false,
+      "phase": "gate_urls_statement"
+    },
+    {
+      "declared_outputs": [
+        "meta/url_surface_lanes.json",
+        "urls/surface_historical_interesting.txt",
+        "urls/surface_historical_only.txt",
+        "urls/surface_present_only.txt"
+      ],
+      "enforced_outputs": [
+        "meta/url_surface_lanes.json",
+        "urls/surface_historical_interesting.txt",
+        "urls/surface_historical_only.txt",
+        "urls/surface_present_only.txt"
+      ],
+      "fault_cases": [],
+      "gated": true,
+      "id": "s_url_surface_lanes_present_katana_vs_hist",
+      "kind": "gate-only",
+      "name": "\ud83d\uddfa\ufe0f URL surface lanes \u2014 present (Katana) vs historical (Waymore)",
+      "named_in_tests": false,
+      "phase": "url_surface_lanes"
+    },
+    {
+      "declared_outputs": [
+        "info_disclosure/wayback_important_ext_summary.json",
+        "meta/wayback_important_ext.json",
+        "urls/wayback_important_200.txt",
+        "urls/wayback_important_404.txt",
+        "urls/wayback_important_content_supported.txt",
+        "urls/wayback_important_ext_candidates.txt",
+        "info_disclosure/wayback_important_ext_probes.jsonl"
+      ],
+      "enforced_outputs": [
+        "info_disclosure/wayback_important_ext_summary.json",
+        "meta/wayback_important_ext.json",
+        "urls/wayback_important_200.txt",
+        "urls/wayback_important_404.txt",
+        "urls/wayback_important_content_supported.txt",
+        "urls/wayback_important_ext_candidates.txt",
+        "info_disclosure/wayback_important_ext_probes.jsonl"
+      ],
+      "fault_cases": [],
+      "gated": true,
+      "id": "s_wayback_important_extensions_live_200_40",
+      "kind": "gate-only",
+      "name": "\ud83d\udcc1 Wayback important extensions \u2192 live 200/404 extract",
+      "named_in_tests": false,
+      "phase": null
+    },
+    {
+      "declared_outputs": [
+        "info_disclosure/archive_sensitive_summary.json",
+        "live/blocked_surface.txt",
+        "info_disclosure/archive_sensitive_probes.jsonl"
+      ],
+      "enforced_outputs": [
+        "info_disclosure/archive_sensitive_summary.json",
+        "live/blocked_surface.txt",
+        "info_disclosure/archive_sensitive_probes.jsonl"
+      ],
+      "fault_cases": [],
+      "gated": true,
+      "id": "s_archive_sensitive_probe_early_tips_mile",
+      "kind": "gate-only",
+      "name": "\ud83d\udce6 Archive sensitive probe (early \u2014 Tips mile after URLs)",
+      "named_in_tests": false,
+      "phase": "archive_probe"
+    },
+    {
+      "declared_outputs": [
+        "js/api_endpoints.txt",
+        "js/files.txt",
+        "js/files_discovered.txt",
+        "js/idor_candidates.txt",
+        "js/secrets.txt",
+        "js/secrets_high.txt",
+        "js/secrets_low.txt",
+        "meta/js_download_diag.txt",
+        "meta/url_filter_stats.json",
+        "js/endpoints.txt",
+        "urls/js_derived_urls.txt"
+      ],
+      "enforced_outputs": [
+        "js/api_endpoints.txt",
+        "js/files.txt",
+        "js/files_discovered.txt",
+        "js/idor_candidates.txt",
+        "js/secrets.txt",
+        "js/secrets_high.txt",
+        "js/secrets_low.txt",
+        "meta/js_download_diag.txt",
+        "meta/url_filter_stats.json",
+        "js/endpoints.txt",
+        "urls/js_derived_urls.txt"
+      ],
+      "fault_cases": [],
+      "gated": true,
+      "id": "s_javascript_analysis",
+      "kind": "gate-only",
+      "name": "\ud83d\udce6 JavaScript Analysis",
+      "named_in_tests": false,
+      "phase": null
+    },
+    {
+      "declared_outputs": [],
+      "enforced_outputs": [],
+      "fault_cases": [],
+      "gated": true,
+      "id": "s_graphql_operations_inventory",
+      "kind": "gate-only",
+      "name": "\ud83d\udd78\ufe0f GraphQL Operations (served bundles and documents \u2192 01b-inventory.json)",
+      "named_in_tests": false,
+      "phase": null
+    },
+    {
+      "declared_outputs": [
+        "detection/vulnerable_components_summary.json",
+        "detection/vulnerable_components.jsonl"
+      ],
+      "enforced_outputs": [
+        "detection/vulnerable_components_summary.json"
+      ],
+      "fault_cases": [],
+      "gated": true,
+      "id": "s_vulnerable_components",
+      "kind": "gate-only",
+      "name": "\ud83d\udce6 Vulnerable Components (served manifest \u2192 OSV)",
+      "named_in_tests": false,
+      "phase": null
+    },
+    {
+      "declared_outputs": [
+        "js_deep/cariddi_findings.txt",
+        "js_deep/gitleaks_findings.json",
+        "js_deep/linkfinder_endpoints.txt",
+        "js_deep/linkfinder_summary.json",
+        "js_deep/mantra_findings.txt",
+        "js_deep/secretfinder_secrets.txt",
+        "js_deep/trufflehog_findings.jsonl",
+        "meta/secret_candidates.json",
+        "meta/secret_candidates_si4.json"
+      ],
+      "enforced_outputs": [
+        "js_deep/cariddi_findings.txt",
+        "js_deep/gitleaks_findings.json",
+        "js_deep/linkfinder_endpoints.txt",
+        "js_deep/linkfinder_summary.json",
+        "js_deep/mantra_findings.txt",
+        "js_deep/secretfinder_secrets.txt",
+        "js_deep/trufflehog_findings.jsonl",
+        "meta/secret_candidates.json",
+        "meta/secret_candidates_si4.json"
+      ],
+      "fault_cases": [],
+      "gated": true,
+      "id": "s_js_deep_extraction_linkfinder_mantra_car",
+      "kind": "gate-only",
+      "name": "\ud83e\uddec JS Deep Extraction (LinkFinder + Mantra + Cariddi + TruffleHog + Gitleaks)",
+      "named_in_tests": false,
+      "phase": null
+    },
+    {
+      "declared_outputs": [
+        "targeted/arjun_params.txt",
+        "targeted/corsy_findings.txt",
+        "targeted/crlfuzz_findings.txt",
+        "targeted/dalfox_xss.txt",
+        "targeted/subzy_takeover.txt",
+        "targeted/wafw00f_findings.json"
+      ],
+      "enforced_outputs": [
+        "targeted/arjun_params.txt",
+        "targeted/corsy_findings.txt",
+        "targeted/crlfuzz_findings.txt",
+        "targeted/dalfox_xss.txt",
+        "targeted/subzy_takeover.txt",
+        "targeted/wafw00f_findings.json"
+      ],
+      "fault_cases": [],
+      "gated": true,
+      "id": "s_early_scanners_wafw00f_subzy_arjun_feed",
+      "kind": "gate-only",
+      "name": "\ud83c\udfaf Early scanners (wafw00f + Subzy + Arjun) \u2014 feed surface only",
+      "named_in_tests": false,
+      "phase": "early_scanners"
+    },
+    {
+      "declared_outputs": [],
+      "enforced_outputs": [],
+      "fault_cases": [],
+      "gated": true,
+      "id": "s_information_disclosure_out_of_scope",
+      "kind": "gate-only",
+      "name": "\ud83d\udd13 Information Disclosure: out of scope when its switch is off",
+      "named_in_tests": false,
+      "phase": null
+    },
+    {
+      "declared_outputs": [
+        "info_disclosure/backup_cdn_public_assets.txt",
+        "info_disclosure/backup_files.txt",
+        "info_disclosure/backup_first_party.txt",
+        "info_disclosure/backup_third_party.txt",
+        "info_disclosure/config_files.txt",
+        "info_disclosure/derived_probes_summary.json",
+        "info_disclosure/dir_listing.txt",
+        "info_disclosure/disclosure_lead_class.json",
+        "info_disclosure/error_disclosure.txt",
+        "info_disclosure/git_exposure.txt",
+        "info_disclosure/priority_disclosure_summary.json",
+        "info_disclosure/probe_results.jsonl",
+        "live/blocked_surface.txt",
+        "live/cloud_buckets.txt",
+        "meta/exposure_dataflow_derived.json",
+        "meta/exposure_feed.json",
+        "info_disclosure/derived_probes.jsonl",
+        "info_disclosure/misconfig_content_hits.txt",
+        "info_disclosure/soft_404.txt"
+      ],
+      "enforced_outputs": [
+        "info_disclosure/backup_cdn_public_assets.txt",
+        "info_disclosure/backup_files.txt",
+        "info_disclosure/backup_first_party.txt",
+        "info_disclosure/backup_third_party.txt",
+        "info_disclosure/config_files.txt",
+        "info_disclosure/dir_listing.txt",
+        "info_disclosure/disclosure_lead_class.json",
+        "info_disclosure/error_disclosure.txt",
+        "info_disclosure/git_exposure.txt",
+        "info_disclosure/priority_disclosure_summary.json",
+        "info_disclosure/probe_results.jsonl",
+        "live/blocked_surface.txt",
+        "live/cloud_buckets.txt",
+        "meta/exposure_feed.json"
+      ],
+      "fault_cases": [],
+      "gated": true,
+      "id": "s_information_disclosure_scan_git_backups",
+      "kind": "gate-only",
+      "name": "\ud83d\udd13 Information Disclosure Scan (Git, Backups, Configs)",
+      "named_in_tests": false,
+      "phase": null
+    },
+    {
+      "declared_outputs": [
+        "live/cloud_buckets.txt",
+        "meta/exposure_feed.json",
+        "source_maps/analysis/endpoints.txt",
+        "source_maps/analysis/found.txt",
+        "source_maps/analysis/secrets.txt",
+        "source_maps/endpoints.txt",
+        "source_maps/found.txt",
+        "source_maps/secrets.txt"
+      ],
+      "enforced_outputs": [
+        "live/cloud_buckets.txt",
+        "meta/exposure_feed.json",
+        "source_maps/analysis/endpoints.txt",
+        "source_maps/analysis/found.txt",
+        "source_maps/analysis/secrets.txt",
+        "source_maps/endpoints.txt",
+        "source_maps/found.txt",
+        "source_maps/secrets.txt"
+      ],
+      "fault_cases": [],
+      "gated": true,
+      "id": "s_source_map_analysis",
+      "kind": "gate-only",
+      "name": "\ud83d\uddfa\ufe0f Source Map Analysis",
+      "named_in_tests": false,
+      "phase": "source_maps"
+    },
+    {
+      "declared_outputs": [
+        "ai_infra/admin_panels.txt",
+        "ai_infra/endpoints.json",
+        "ai_infra/endpoints_annotated.txt",
+        "ai_infra/endpoints_live.txt",
+        "ai_infra/models.txt",
+        "ai_infra/prompt_injection.txt",
+        "ai_infra/summary.md",
+        "ai_infra/supply_chain.txt"
+      ],
+      "enforced_outputs": [
+        "ai_infra/admin_panels.txt",
+        "ai_infra/endpoints.json",
+        "ai_infra/endpoints_annotated.txt",
+        "ai_infra/endpoints_live.txt",
+        "ai_infra/models.txt",
+        "ai_infra/prompt_injection.txt",
+        "ai_infra/summary.md",
+        "ai_infra/supply_chain.txt"
+      ],
+      "fault_cases": [],
+      "gated": true,
+      "id": "s_ai_infrastructure_reconnaissance_strix_m",
+      "kind": "gate-only",
+      "name": "\ud83e\udd16 AI Infrastructure Reconnaissance (Strix Methodology)",
+      "named_in_tests": false,
+      "phase": "ai_infra"
+    },
+    {
+      "declared_outputs": [
+        "js/github_recon.txt",
+        "js/github_recon_dropped.txt",
+        "js/github_recon_raw.txt",
+        "live/vhosts.txt",
+        "meta/cloud_url_hints.json",
+        "meta/github_recon_filter_summary.json"
+      ],
+      "enforced_outputs": [
+        "js/github_recon.txt",
+        "js/github_recon_dropped.txt",
+        "js/github_recon_raw.txt",
+        "live/vhosts.txt",
+        "meta/cloud_url_hints.json",
+        "meta/github_recon_filter_summary.json"
+      ],
+      "fault_cases": [
+        "remove-key"
+      ],
+      "gated": true,
+      "id": "s_extended_recon_github_vhosts_cloud_stora",
+      "kind": "fault-pinned",
+      "name": "\ud83d\udd75\ufe0f Extended Recon (GitHub / VHosts / Cloud Storage)",
+      "named_in_tests": false,
+      "phase": "extended_recon"
+    },
+    {
+      "declared_outputs": [
+        "cloud/cloakquest.txt",
+        "cloud/cloudfail.txt"
+      ],
+      "enforced_outputs": [
+        "cloud/cloakquest.txt",
+        "cloud/cloudfail.txt"
+      ],
+      "fault_cases": [],
+      "gated": true,
+      "id": "s_cloud_origin_discovery_cloudfail_cloakqu",
+      "kind": "gate-only",
+      "name": "\ud83c\udf29\ufe0f Cloud Origin Discovery (CloudFail + CloakQuest3r)",
+      "named_in_tests": false,
+      "phase": "cloud_origin"
+    },
+    {
+      "declared_outputs": [
+        "cloud/cloakquest.txt",
+        "cloud/cloudfail.txt",
+        "waf_bypass/origin_bypass.txt"
+      ],
+      "enforced_outputs": [
+        "cloud/cloakquest.txt",
+        "cloud/cloudfail.txt",
+        "waf_bypass/origin_bypass.txt"
+      ],
+      "fault_cases": [],
+      "gated": true,
+      "id": "s_direct_to_origin_ip_probe_signals_only_n",
+      "kind": "gate-only",
+      "name": "\ud83c\udfaf Direct-to-Origin IP Probe (signals only \u2014 not confirmed bypass)",
+      "named_in_tests": false,
+      "phase": "origin_probe"
+    },
+    {
+      "declared_outputs": [
+        "ai_infra/admin_panels.txt",
+        "js/admin.txt",
+        "waf_bypass/ip_spoof_bypass.txt"
+      ],
+      "enforced_outputs": [
+        "ai_infra/admin_panels.txt",
+        "js/admin.txt",
+        "waf_bypass/ip_spoof_bypass.txt"
+      ],
+      "fault_cases": [],
+      "gated": true,
+      "id": "s_ip_spoofing_header_bypass_optional_legac",
+      "kind": "gate-only",
+      "name": "\ud83c\udfad IP-Spoofing Header Bypass (optional/legacy \u2014 prefer Smart 403)",
+      "named_in_tests": false,
+      "phase": "ip_spoof"
+    },
+    {
+      "declared_outputs": [
+        "js/admin.txt",
+        "js/graphql.txt",
+        "js/swagger.txt",
+        "js/swagger_paths.txt"
+      ],
+      "enforced_outputs": [
+        "js/admin.txt",
+        "js/graphql.txt",
+        "js/swagger.txt",
+        "js/swagger_paths.txt"
+      ],
+      "fault_cases": [],
+      "gated": true,
+      "id": "s_api_discovery",
+      "kind": "gate-only",
+      "name": "\ud83d\udd0c API Discovery",
+      "named_in_tests": false,
+      "phase": "api_discovery"
+    },
+    {
+      "declared_outputs": [
+        "fuzzing/discovered.txt",
+        "smart-fuzzing/fallback_status.json"
+      ],
+      "enforced_outputs": [
+        "fuzzing/discovered.txt"
+      ],
+      "fault_cases": [],
+      "gated": true,
+      "id": "s_content_discovery_fuzzing",
+      "kind": "gate-only",
+      "name": "\ud83d\udd0e Content Discovery Fuzzing",
+      "named_in_tests": false,
+      "phase": "smart_fuzzing"
+    },
+    {
+      "declared_outputs": [
+        "detection/parameter_intelligence.json",
+        "meta/parameters.jsonl"
+      ],
+      "enforced_outputs": [
+        "detection/parameter_intelligence.json",
+        "meta/parameters.jsonl"
+      ],
+      "fault_cases": [],
+      "gated": true,
+      "id": "s_parameter_intelligence",
+      "kind": "gate-only",
+      "name": "\ud83d\uddfa\ufe0f Parameter Intelligence",
+      "named_in_tests": false,
+      "phase": null
+    },
+    {
+      "declared_outputs": [
+        "targeted/arjun_params.txt",
+        "targeted/corsy_findings.txt",
+        "targeted/crlfuzz_findings.txt",
+        "targeted/dalfox_xss.txt"
+      ],
+      "enforced_outputs": [
+        "targeted/arjun_params.txt",
+        "targeted/corsy_findings.txt",
+        "targeted/crlfuzz_findings.txt",
+        "targeted/dalfox_xss.txt"
+      ],
+      "fault_cases": [],
+      "gated": true,
+      "id": "s_late_fed_scanners_dalfox_corsy_crlfuzz_a",
+      "kind": "gate-only",
+      "name": "\ud83c\udfaf Late fed scanners (Dalfox + Corsy + CRLFuzz + Arjun API) \u2014 after PI/API",
+      "named_in_tests": false,
+      "phase": "late_scanners"
+    },
+    {
+      "declared_outputs": [
+        "live/blocked_surface.txt",
+        "live/blocked_surface_summary.json",
+        "live/priority_host_status_summary.json",
+        "live/blocked_surface.jsonl",
+        "meta/scope_rejections.jsonl"
+      ],
+      "enforced_outputs": [
+        "live/blocked_surface.txt",
+        "live/blocked_surface_summary.json",
+        "live/priority_host_status_summary.json",
+        "live/blocked_surface.jsonl"
+      ],
+      "fault_cases": [],
+      "gated": true,
+      "id": "s_priority_host_status_blocked_surface",
+      "kind": "gate-only",
+      "name": "\ud83d\udd10 Priority host status \u2192 blocked_surface",
+      "named_in_tests": false,
+      "phase": "blocked_surface"
+    },
+    {
+      "declared_outputs": [],
+      "enforced_outputs": [],
+      "fault_cases": [
+        "swallowed"
+      ],
+      "gated": true,
+      "id": "s_access_control_intelligence_v1",
+      "kind": "fault-pinned",
+      "name": "\ud83d\udd10 Access-Control Intelligence (V1)",
+      "named_in_tests": false,
+      "phase": null
+    },
+    {
+      "declared_outputs": [
+        "detection/smart_403_summary.json",
+        "detection/smart_403_findings.jsonl"
+      ],
+      "enforced_outputs": [
+        "detection/smart_403_summary.json",
+        "detection/smart_403_findings.jsonl"
+      ],
+      "fault_cases": [],
+      "gated": true,
+      "id": "s_smart_403_bypass_bounded_after_access_co",
+      "kind": "gate-only",
+      "name": "\ud83d\udee1\ufe0f Smart 403 Bypass (bounded, after Access-Control)",
+      "named_in_tests": false,
+      "phase": null
+    },
+    {
+      "declared_outputs": [],
+      "enforced_outputs": [],
+      "fault_cases": [],
+      "gated": true,
+      "id": "s_open_redirect_intelligence_v1",
+      "kind": "gate-only",
+      "name": "\ud83c\udf10 Open Redirect Intelligence (V1)",
+      "named_in_tests": false,
+      "phase": null
+    },
+    {
+      "declared_outputs": [
+        "detection/mass_assignment.json"
+      ],
+      "enforced_outputs": [
+        "detection/mass_assignment.json"
+      ],
+      "fault_cases": [],
+      "gated": true,
+      "id": "s_mass_assignment",
+      "kind": "gate-only",
+      "name": "\ud83e\uddec Mass Assignment & Body Authorization",
+      "named_in_tests": false,
+      "phase": "mass_assignment"
+    },
+    {
+      "declared_outputs": [
+        "cors/vulnerable.txt",
+        "files/sensitive.txt"
+      ],
+      "enforced_outputs": [
+        "cors/vulnerable.txt",
+        "files/sensitive.txt"
+      ],
+      "fault_cases": [],
+      "gated": true,
+      "id": "s_security_analysis",
+      "kind": "gate-only",
+      "name": "\ud83d\udee1\ufe0f Security Analysis",
+      "named_in_tests": false,
+      "phase": "security_analysis"
+    },
+    {
+      "declared_outputs": [
+        "files/cms_findings.txt"
+      ],
+      "enforced_outputs": [
+        "files/cms_findings.txt"
+      ],
+      "fault_cases": [],
+      "gated": true,
+      "id": "s_cms_fingerprint_wordpress",
+      "kind": "gate-only",
+      "name": "\ud83d\udd0c CMS Fingerprint (WordPress)",
+      "named_in_tests": false,
+      "phase": "cms"
+    },
+    {
+      "declared_outputs": [
+        "screenshots/index.csv"
+      ],
+      "enforced_outputs": [],
+      "fault_cases": [],
+      "gated": true,
+      "id": "s_screenshots",
+      "kind": "gate-only",
+      "name": "\ud83d\udcf8 Screenshots",
+      "named_in_tests": false,
+      "phase": "screenshots"
+    },
+    {
+      "declared_outputs": [
+        "nuclei/findings.jsonl",
+        "nuclei/skipped.txt"
+      ],
+      "enforced_outputs": [
+        "nuclei/findings.jsonl",
+        "nuclei/skipped.txt"
+      ],
+      "fault_cases": [],
+      "gated": true,
+      "id": "s_nuclei_vulnerability_scan",
+      "kind": "gate-only",
+      "name": "\u2622\ufe0f Nuclei Vulnerability Scan",
+      "named_in_tests": false,
+      "phase": null
+    },
+    {
+      "declared_outputs": [
+        "nuclei/nikto_findings.txt"
+      ],
+      "enforced_outputs": [
+        "nuclei/nikto_findings.txt"
+      ],
+      "fault_cases": [],
+      "gated": true,
+      "id": "s_nikto_scan",
+      "kind": "gate-only",
+      "name": "\ud83e\ude79 Nikto Scan",
+      "named_in_tests": false,
+      "phase": "nikto"
+    },
+    {
+      "declared_outputs": [],
+      "enforced_outputs": [],
+      "fault_cases": [],
+      "gated": true,
+      "id": "s_oob_setup_interactsh",
+      "kind": "gate-only",
+      "name": "\ud83d\udd2d OOB Setup (Interactsh)",
+      "named_in_tests": false,
+      "phase": "oob_setup"
+    },
+    {
+      "declared_outputs": [
+        "ai_agent/attack_plan.json",
+        "meta/ai_provider_used.txt"
+      ],
+      "enforced_outputs": [
+        "ai_agent/attack_plan.json",
+        "meta/ai_provider_used.txt"
+      ],
+      "fault_cases": [],
+      "gated": true,
+      "id": "s_ai_agent_phase_1_target_intelligence",
+      "kind": "gate-only",
+      "name": "\ud83e\udde0 AI Agent Phase 1: Target Intelligence",
+      "named_in_tests": false,
+      "phase": "ai_target_intel"
+    },
+    {
+      "declared_outputs": [
+        "ai_agent/injection_findings.json",
+        "ai_agent/injection_findings.txt",
+        "meta/injection_test_summary.txt"
+      ],
+      "enforced_outputs": [
+        "ai_agent/injection_findings.json",
+        "ai_agent/injection_findings.txt",
+        "meta/injection_test_summary.txt"
+      ],
+      "fault_cases": [],
+      "gated": true,
+      "id": "s_ai_agent_phase_2_payload_injection",
+      "kind": "gate-only",
+      "name": "\u2622\ufe0f AI Agent Phase 2: Payload Injection",
+      "named_in_tests": false,
+      "phase": "ai_injection"
+    },
+    {
+      "declared_outputs": [
+        "ai_agent/xxe_findings.txt"
+      ],
+      "enforced_outputs": [
+        "ai_agent/xxe_findings.txt"
+      ],
+      "fault_cases": [],
+      "gated": true,
+      "id": "s_ai_agent_phase_3_xxe_check",
+      "kind": "gate-only",
+      "name": "\ud83d\udd0d AI Agent Phase 3: XXE Check",
+      "named_in_tests": false,
+      "phase": "ai_xxe"
+    },
+    {
+      "declared_outputs": [
+        "ai_agent/graphql_findings.txt"
+      ],
+      "enforced_outputs": [
+        "ai_agent/graphql_findings.txt"
+      ],
+      "fault_cases": [],
+      "gated": true,
+      "id": "s_ai_agent_phase_4_graphql_attacks",
+      "kind": "gate-only",
+      "name": "\ud83d\udd77\ufe0f AI Agent Phase 4: GraphQL Attacks",
+      "named_in_tests": false,
+      "phase": "ai_graphql"
+    },
+    {
+      "declared_outputs": [
+        "ai_agent/idor_findings.txt"
+      ],
+      "enforced_outputs": [
+        "ai_agent/idor_findings.txt"
+      ],
+      "fault_cases": [],
+      "gated": true,
+      "id": "s_ai_agent_phase_5_idor_testing",
+      "kind": "gate-only",
+      "name": "\ud83d\udd04 AI Agent Phase 5: IDOR Testing",
+      "named_in_tests": false,
+      "phase": "ai_idor"
+    },
+    {
+      "declared_outputs": [],
+      "enforced_outputs": [],
+      "fault_cases": [],
+      "gated": true,
+      "id": "s_ssrf_intelligence_v1",
+      "kind": "gate-only",
+      "name": "\ud83c\udfaf SSRF Intelligence (V1)",
+      "named_in_tests": false,
+      "phase": "ssrf"
+    },
+    {
+      "declared_outputs": [
+        "detection/metrics.json"
+      ],
+      "enforced_outputs": [
+        "detection/metrics.json"
+      ],
+      "fault_cases": [],
+      "gated": true,
+      "id": "s_metrics_baseline",
+      "kind": "gate-only",
+      "name": "\ud83d\udcca Metrics Baseline",
+      "named_in_tests": false,
+      "phase": null
+    },
+    {
+      "declared_outputs": [
+        "ai_agent/oob_findings.txt"
+      ],
+      "enforced_outputs": [
+        "ai_agent/oob_findings.txt"
+      ],
+      "fault_cases": [],
+      "gated": true,
+      "id": "s_oob_check_interactsh",
+      "kind": "gate-only",
+      "name": "\ud83d\udd2d OOB Check (Interactsh)",
+      "named_in_tests": false,
+      "phase": "oob_check"
+    },
+    {
+      "declared_outputs": [
+        "ai_agent/chained_analysis.json"
+      ],
+      "enforced_outputs": [
+        "ai_agent/chained_analysis.json"
+      ],
+      "fault_cases": [],
+      "gated": true,
+      "id": "s_ai_agent_phase_6_chain_analysis",
+      "kind": "gate-only",
+      "name": "\ud83e\uddec AI Agent Phase 6: Chain Analysis",
+      "named_in_tests": false,
+      "phase": "ai_chain"
+    },
+    {
+      "declared_outputs": [
+        "ai/security_report.md"
+      ],
+      "enforced_outputs": [
+        "ai/security_report.md"
+      ],
+      "fault_cases": [],
+      "gated": true,
+      "id": "s_ai_final_security_report",
+      "kind": "gate-only",
+      "name": "\ud83d\udccb AI Final Security Report",
+      "named_in_tests": false,
+      "phase": "ai_report_statement"
+    },
+    {
+      "declared_outputs": [],
+      "enforced_outputs": [],
+      "fault_cases": [],
+      "gated": true,
+      "id": "count_findings",
+      "kind": "gate-only",
+      "name": "\ud83d\udd22 Count Total Findings",
+      "named_in_tests": false,
+      "phase": "count_findings"
+    },
+    {
+      "declared_outputs": [
+        "diff/diff.md",
+        "diff/new_nuclei.txt",
+        "meta/previous_run_counts.json"
+      ],
+      "enforced_outputs": [
+        "diff/diff.md",
+        "diff/new_nuclei.txt",
+        "meta/previous_run_counts.json"
+      ],
+      "fault_cases": [],
+      "gated": true,
+      "id": "s_diff_against_previous_scan",
+      "kind": "gate-only",
+      "name": "\ud83c\udd9a Diff Against Previous Scan",
+      "named_in_tests": false,
+      "phase": null
+    },
+    {
+      "declared_outputs": [
+        "js/files.txt",
+        "js/secrets_high.txt",
+        "live/interesting.txt",
+        "live/live.txt",
+        "smart-fuzzing/strategy_outcome.json",
+        "subdomains/all_subs.txt",
+        "subdomains/asn_ips.txt",
+        "urls/all.txt"
+      ],
+      "enforced_outputs": [
+        "js/files.txt",
+        "js/secrets_high.txt",
+        "live/interesting.txt",
+        "live/live.txt",
+        "smart-fuzzing/strategy_outcome.json",
+        "subdomains/all_subs.txt",
+        "subdomains/asn_ips.txt",
+        "urls/all.txt"
+      ],
+      "fault_cases": [],
+      "gated": true,
+      "id": "s_save_current_scan_snapshot",
+      "kind": "gate-only",
+      "name": "\ud83d\udcbe Save Current Scan Snapshot",
+      "named_in_tests": false,
+      "phase": "snapshot"
+    },
+    {
+      "declared_outputs": [],
+      "enforced_outputs": [],
+      "fault_cases": [],
+      "gated": false,
+      "id": "s_save_snapshot_cache",
+      "kind": "no-gate",
+      "name": "\ud83d\udcbe Save Snapshot Cache",
+      "named_in_tests": false,
+      "phase": null
+    },
+    {
+      "declared_outputs": [
+        "info_disclosure/historical_pivot_summary.json"
+      ],
+      "enforced_outputs": [
+        "info_disclosure/historical_pivot_summary.json"
+      ],
+      "fault_cases": [],
+      "gated": true,
+      "id": "s_historical_404_url_pivot_offline_correla",
+      "kind": "gate-only",
+      "name": "\ud83d\udcdc Historical 404/URL Pivot (offline correlation)",
+      "named_in_tests": false,
+      "phase": null
+    },
+    {
+      "declared_outputs": [
+        "info_disclosure/historical_validation_summary.json"
+      ],
+      "enforced_outputs": [
+        "info_disclosure/historical_validation_summary.json"
+      ],
+      "fault_cases": [],
+      "gated": true,
+      "id": "s_historical_pivot_bounded_validation_hunt",
+      "kind": "gate-only",
+      "name": "\ud83d\udd17 Historical Pivot Bounded Validation \u2192 Hunter",
+      "named_in_tests": false,
+      "phase": null
+    },
+    {
+      "declared_outputs": [
+        "info_disclosure/representation_summary.json"
+      ],
+      "enforced_outputs": [
+        "info_disclosure/representation_summary.json"
+      ],
+      "fault_cases": [],
+      "gated": true,
+      "id": "s_representation_differential_accept_html",
+      "kind": "gate-only",
+      "name": "\ud83d\udd00 Representation Differential (Accept html vs json)",
+      "named_in_tests": false,
+      "phase": null
+    },
+    {
+      "declared_outputs": [
+        "meta/anchor_check.json",
+        "meta/pipeline_health.md"
+      ],
+      "enforced_outputs": [
+        "meta/anchor_check.json",
+        "meta/pipeline_health.md"
+      ],
+      "fault_cases": [],
+      "gated": true,
+      "id": "s_pipeline_health_report",
+      "kind": "gate-only",
+      "name": "\ud83c\udfe5 Pipeline Health Report",
+      "named_in_tests": false,
+      "phase": null
+    },
+    {
+      "declared_outputs": [
+        "triage/LEADS.md",
+        "triage/findings.jsonl",
+        "triage/leads-refused.jsonl",
+        "triage/leads.jsonl",
+        "triage/triage.md",
+        "triage/triage_summary.json"
+      ],
+      "enforced_outputs": [
+        "triage/LEADS.md",
+        "triage/findings.jsonl",
+        "triage/leads-refused.jsonl",
+        "triage/leads.jsonl",
+        "triage/triage.md",
+        "triage/triage_summary.json"
+      ],
+      "fault_cases": [],
+      "gated": true,
+      "id": "triage",
+      "kind": "asserted",
+      "name": "\ud83d\udccb Triage & Prioritization",
+      "named_in_tests": true,
+      "phase": null
+    },
+    {
+      "declared_outputs": [
+        "manual_followup/commands.md"
+      ],
+      "enforced_outputs": [
+        "manual_followup/commands.md"
+      ],
+      "fault_cases": [],
+      "gated": true,
+      "id": "s_manual_follow_up_commands_credential_sql",
+      "kind": "gate-only",
+      "name": "\ud83d\udd11 Manual Follow-up Commands (credential/SQLi candidates)",
+      "named_in_tests": false,
+      "phase": "manual_followup"
+    },
+    {
+      "declared_outputs": [
+        "report/final_report.html"
+      ],
+      "enforced_outputs": [
+        "report/final_report.html"
+      ],
+      "fault_cases": [],
+      "gated": true,
+      "id": "s_professional_report_export",
+      "kind": "gate-only",
+      "name": "\ud83d\udcc4 Professional Report Export",
+      "named_in_tests": false,
+      "phase": null
+    },
+    {
+      "declared_outputs": [
+        "meta/integration_quality.json"
+      ],
+      "enforced_outputs": [
+        "meta/integration_quality.json"
+      ],
+      "fault_cases": [],
+      "gated": true,
+      "id": "s_integration_quality_check_q_bar",
+      "kind": "gate-only",
+      "name": "\ud83d\udccf Integration quality check (Q-bar)",
+      "named_in_tests": false,
+      "phase": "qbar"
+    },
+    {
+      "declared_outputs": [],
+      "enforced_outputs": [],
+      "fault_cases": [],
+      "gated": true,
+      "id": "s_redact_secret_shaped_values_before_artif",
+      "kind": "gate-only",
+      "name": "\ud83d\udd12 Redact secret-shaped values before artifact upload",
+      "named_in_tests": false,
+      "phase": "redact"
+    },
+    {
+      "declared_outputs": [],
+      "enforced_outputs": [],
+      "fault_cases": [],
+      "gated": true,
+      "id": "s_prune_heavy_paths_before_artifact_upload",
+      "kind": "gate-only",
+      "name": "\ud83e\uddf9 Prune heavy paths before artifact upload",
+      "named_in_tests": false,
+      "phase": "prune"
+    },
+    {
+      "declared_outputs": [],
+      "enforced_outputs": [],
+      "fault_cases": [],
+      "gated": true,
+      "id": "artifact_preflight",
+      "kind": "gate-only",
+      "name": "\ud83d\udce6 Artifact preflight (quota guard)",
+      "named_in_tests": false,
+      "phase": "artifact_preflight"
+    },
+    {
+      "declared_outputs": [
+        "run-summary.json"
+      ],
+      "enforced_outputs": [
+        "run-summary.json"
+      ],
+      "fault_cases": [],
+      "gated": true,
+      "id": "s_export_agent_handoff",
+      "kind": "gate-only",
+      "name": "\ud83e\uddec Export Agent handoff",
+      "named_in_tests": false,
+      "phase": "export_handoff"
+    },
+    {
+      "declared_outputs": [],
+      "enforced_outputs": [],
+      "fault_cases": [],
+      "gated": false,
+      "id": "s_refusal_record",
+      "kind": "no-gate",
+      "name": "\ud83d\udeab Refusal record (a refused run must leave a trace)",
+      "named_in_tests": false,
+      "phase": null
+    },
+    {
+      "declared_outputs": [],
+      "enforced_outputs": [],
+      "fault_cases": [],
+      "gated": false,
+      "id": "s_upload_results_artifact",
+      "kind": "no-gate",
+      "name": "\ud83d\udce4 Upload Results Artifact",
+      "named_in_tests": false,
+      "phase": null
+    },
+    {
+      "declared_outputs": [],
+      "enforced_outputs": [],
+      "fault_cases": [],
+      "gated": true,
+      "id": "s_discord_notification",
+      "kind": "gate-only",
+      "name": "\ud83d\udce3 Discord Notification",
+      "named_in_tests": false,
+      "phase": "discord"
+    },
+    {
+      "declared_outputs": [],
+      "enforced_outputs": [],
+      "fault_cases": [],
+      "gated": false,
+      "id": "s_phase_failure_gate",
+      "kind": "no-gate",
+      "name": "\ud83d\udea6 Phase Failure Gate",
+      "named_in_tests": false,
+      "phase": null
+    }
+  ],
+  "stages": 90
+}
