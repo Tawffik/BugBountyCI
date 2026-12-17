@@ -168,12 +168,33 @@ def collect_phase_integrity_flags(results_dir: str, run_cancelled: bool = False)
     return flags
 
 
+def run_cancelled_from_steps(path: str) -> bool:
+    """Whether the steps context says the run was cancelled.
+
+    The health report reads these flags from this CLI, not from phase_gate, so the cancellation
+    has to be readable here too - otherwise the informational half of the never_ran state exists
+    only inside the gate and the report still calls a cancelled stage absent.
+    """
+    try:
+        steps = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    return any(str((v or {}).get("conclusion") or (v or {}).get("outcome") or "").lower() == "cancelled"
+               for v in (steps or {}).values() if isinstance(v, dict))
+
+
 def main() -> int:
-    rd = sys.argv[1] if len(sys.argv) > 1 else ""
+    args = [a for a in sys.argv[1:]]
+    steps = ""
+    if "--steps" in args:
+        i = args.index("--steps")
+        steps = args[i + 1] if i + 1 < len(args) else ""
+        del args[i:i + 2]
+    rd = args[0] if args else ""
     if not rd:
-        print("usage: collect_phase_integrity_flags.py <results_dir>", file=sys.stderr)
+        print("usage: collect_phase_integrity_flags.py <results_dir> [--steps steps.json]", file=sys.stderr)
         return 2
-    for f in collect_phase_integrity_flags(rd):
+    for f in collect_phase_integrity_flags(rd, run_cancelled=run_cancelled_from_steps(steps) if steps else False):
         print(f)
     return 0
 
