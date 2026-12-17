@@ -158,6 +158,11 @@ def _aggregate_basis(bases, rps):
         for basis, quote, as_of in bases:
             if basis == "published":
                 return "published", quote, as_of
+        # No programme published this number: an owner recorded a pacing on a page that publishes none (ifood).
+        # The basis stays none_published so the reader can see where the number came from.
+        for basis, quote, as_of in bases:
+            if basis == "none_published":
+                return "none_published", quote, as_of
         return "published", None, None
     for basis, quote, as_of in bases:
         if (basis or "unread") == "unread":

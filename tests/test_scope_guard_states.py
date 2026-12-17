@@ -85,3 +85,18 @@ def test_a_recorded_pacing_survives_a_none_published_basis(monkeypatch):
 def test_the_default_is_not_a_published_limit():
     """0.5 is the estate default, and the only place a programme gets it is a recorded none_published."""
     assert scope_guard.DEFAULT_RPS == 0.5
+
+def test_state_returns_the_reason_as_a_word_not_a_sentence(monkeypatch):
+    """A report prints this. If the state were only in the message, the report would have to parse prose - which is
+    how the terms report came to carry its own copy of the rule and drift three programmes out of step."""
+    _terms(monkeypatch, automation="manual_only", rate_limit_basis="none_published",
+           rate_limit_quote="Automated tools are not permitted.", rate_limit_as_of="2026-12-17")
+    v = scope_guard.state("x.example", "unused.yaml")
+    assert v["allowed"] is False and v["state"] == "manual_only"
+    _terms(monkeypatch, rate_limit_basis="unread")
+    assert scope_guard.state("x.example", "unused.yaml")["state"] == "unread"
+    _terms(monkeypatch, rate_limit_basis="none_published", rate_limit_quote="no number published",
+           rate_limit_as_of="2026-12-17", automation="allowed")
+    v = scope_guard.state("x.example", "unused.yaml")
+    assert v["allowed"] is True and v["state"] == "none_published" and v["rps"] == scope_guard.DEFAULT_RPS
+

@@ -63,7 +63,16 @@ def authority_path() -> str:
 
 
 class ScopeTermsError(RuntimeError):
-    """The authority does not carry usable request terms for this host."""
+    """The authority does not carry usable request terms for this host.
+
+    `state` is the reason as a word, so a second reader of these terms reports the same state the guard decided
+    instead of matching on the sentence: not_in_authority, manual_only, unread, no_pacing, no_headers,
+    header_shape, prose_user_agent, no_user_agent.
+    """
+
+    def __init__(self, message, state="refused"):
+        super().__init__(message)
+        self.state = state
 
 
 def _check_lanes():
@@ -135,24 +144,24 @@ def require_terms(target: str, authority: str | None = None) -> dict:
     t = terms(target, authority)
     h, programs = t["host"], t["programs"]
     if not programs:
-        raise ScopeTermsError(f"{h}: not in the authority - refusing")
+        raise ScopeTermsError(f"{h}: not in the authority - refusing", state="not_in_authority")
     label = ", ".join(programs)
     if t.get("automation") == "manual_only":
         raise ScopeTermsError(
             f"{h}: {label} is manual_only - {_quote(t)} No automated run, at any rate: the programme's own "
-            f"words forbid the thing, and a slow scan is still the thing.")
+            f"words forbid the thing, and a slow scan is still the thing.", state="manual_only")
     basis = t.get("rate_limit_basis") or ("published" if t["rate_limit_rps"] is not None else "unread")
     if basis == "unread":
         raise ScopeTermsError(
             f"{h}: {label} records rate_limit_basis unread - its policy has not been read, and unread is not "
             f"'no limit'. Read the programme's own page, then record the basis, the quote and the date in "
-            f"scope/authoritative_scope.yaml before probing.")
+            f"scope/authoritative_scope.yaml before probing.", state="unread")
     if basis == "none_published":
         if not (t.get("rate_limit_quote") and t.get("rate_limit_as_of")):
             raise ScopeTermsError(
                 f"{h}: {label} records rate_limit_basis none_published with no quote and date. A claim that a "
                 f"policy publishes no number is only as good as the words it was read from; record both, or the "
-                f"basis is unread.")
+                f"basis is unread.", state="unread")
         # The programme publishes no number. If the owner recorded a pacing anyway, that pacing stands - the guard
         # does not change a number someone chose. Otherwise the estate default applies, and the terms say so.
         if t["rate_limit_rps"] is None:
@@ -164,12 +173,12 @@ def require_terms(target: str, authority: str | None = None) -> dict:
         raise ScopeTermsError(
             f"{h}: {label} records no rate_limit_rps and no basis. Record the pacing the policy allows, or the "
             f"basis that says it publishes none, in scope/authoritative_scope.yaml before probing; an empty "
-            f"field is not 'no limit'.")
+            f"field is not 'no limit'.", state="no_pacing")
     if not t["required_headers"]:
         raise ScopeTermsError(
             f"{h}: {label} records no required_headers. Record what the programme's policy "
             f"requires in scope/authoritative_scope.yaml before probing; an empty field is not "
-            f"'none required'.")
+            f"'none required'.", state="no_headers")
     return t
 
 
@@ -198,21 +207,21 @@ def headers_for(target: str, base: dict | None = None, authority: str | None = N
     for entry in t["required_headers"]:
         pair = _split_header(entry)
         if not pair:
-            raise ScopeTermsError(f"{t['host']}: required_headers entry {entry!r} is not 'Name: value'")
+            raise ScopeTermsError(f"{t['host']}: required_headers entry {entry!r} is not 'Name: value'", state="header_shape")
         name, value = pair
         if not value:
-            raise ScopeTermsError(f"{t['host']}: required header {name!r} has no value recorded")
+            raise ScopeTermsError(f"{t['host']}: required header {name!r} has no value recorded", state="header_shape")
         if name.lower() == "user-agent":
             if " " in value and "/" not in value:
                 raise ScopeTermsError(
                     f"{t['host']}: the recorded User-Agent {value!r} is a description, not a value "
-                    f"that can be sent. Record the literal string the policy names.")
+                    f"that can be sent. Record the literal string the policy names.", state="prose_user_agent")
             ua = value
         out[name] = value
     if ua is None:
         raise ScopeTermsError(
             f"{t['host']}: required_headers records no User-Agent, and a request without one from "
-            f"the authority does not run.")
+            f"the authority does not run.", state="no_user_agent")
     out["User-Agent"] = ua
     return out
 
@@ -221,6 +230,28 @@ def pace(target: str, authority: str | None = None) -> float:
     authority = authority or authority_path()
     """Requests per second the owner approved for this host. Raises rather than defaulting."""
     return float(require_terms(target, authority)["rate_limit_rps"])
+
+
+def state(target: str, authority: str | None = None) -> dict:
+    """The guard's verdict for a host, as data.
+
+    This is what a report should print. A second implementation of these rules - a report that decides for itself
+    which programmes pass - drifts the moment the rule changes, and 2026-12-17 it did: the terms report still counted
+    a literal rate_limit_rps and a literal User-Agent and so refused three programmes the guard had begun allowing.
+    One rule, one reader.
+    """
+    authority = authority or authority_path()
+    try:
+        t = require_terms(target, authority)
+    except ScopeTermsError as e:
+        return {"host": host_of(target), "allowed": False, "state": getattr(e, "state", "refused"),
+                "rps": None, "paced_by": None, "programs": [], "quote": None, "as_of": None,
+                "message": str(e)}
+    return {"host": t["host"], "allowed": True,
+            "state": t.get("rate_limit_basis") or "published",
+            "rps": t["rate_limit_rps"], "paced_by": t.get("paced_by"),
+            "programs": t["programs"], "quote": t.get("rate_limit_quote"),
+            "as_of": t.get("rate_limit_as_of"), "message": None}
 
 
 def headers_or_exit(target: str, base: dict | None = None, authority: str | None = None) -> dict:
