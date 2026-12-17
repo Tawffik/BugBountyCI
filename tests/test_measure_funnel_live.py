@@ -24,8 +24,12 @@ def _results(tmp_path):
     (r / "recon" / "S2-live-2026-12-16.tsv").write_text(
         "host\tverdict\ttechnique\tstatus\tdetail\n" + "".join(f"h{i}.example.com\tlive\thttpx\t200\tok\n" for i in range(2)),
         encoding="utf-8")
+    # Two rows name a path and three are a bare host root: a host that answered is not an endpoint, and the funnel
+    # counts the two apart rather than calling all five "endpoints".
     (r / "recon" / "S3-endpoints-2026-12-16.tsv").write_text(
-        "endpoint\ttakes\treturns\tsource\n" + "".join(f"https://h{i}.example.com\tnone\tnone\tkatana\n" for i in range(5)),
+        "endpoint\ttakes\treturns\tsource\n"
+        + "".join(f"https://h{i}.example.com/api\tnone\tnone\tkatana\n" for i in range(2))
+        + "".join(f"https://h{i}.example.com\tnone\tnone\tkatana\n" for i in range(2, 5)),
         encoding="utf-8")
     (r / "live" / "verified.txt").write_text("".join(f"https://h{i}.example.com\n" for i in range(3)), encoding="utf-8")
     (r / "live" / "live.txt").write_text("".join(f"http://1.2.3.{i}\n" for i in range(7)), encoding="utf-8")
@@ -38,7 +42,10 @@ def test_live_is_the_recon_stages_measurement_and_the_others_are_named(tmp_path)
     assert out["live"]["instrument"].startswith("recon/S2-live"), out["live"]
     assert "scope-passing" in out["live"]["definition"], out["live"]
     assert out["hosts_in_scope"]["value"] == 4
-    assert out["endpoints"]["value"] == 5
+    assert out["endpoints"]["value"] == 2, out["endpoints"]
+    assert out["endpoints"]["host_roots"] == 3, out["endpoints"]
+    assert out["endpoints"]["rows"] == 5, out["endpoints"]
+    assert "host root" in out["endpoints"]["definition"], out["endpoints"]
     named = out["named_not_live"]
     assert named["live/verified.txt"]["value"] == 3
     assert named["live/live.txt"]["value"] == 7

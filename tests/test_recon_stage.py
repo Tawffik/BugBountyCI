@@ -99,8 +99,15 @@ def test_the_three_artefacts_are_named_for_the_stage_that_wrote_them(tmp_path):
     assert hosts[0].split("\t") == ["host", "source", "scope"]
     assert any(line.startswith("good.example\t") and "subfinder" in line for line in hosts[1:])
     eps = (tmp_path / "out" / "S3-endpoints-2026-12-15.tsv").read_text().splitlines()
-    assert eps[0].split("\t") == ["endpoint", "takes", "returns", "source", "bundle_sha256", "bundle_date"]
+    assert eps[0].split("\t") == ["endpoint", "takes", "returns", "source", "bundle_sha256", "bundle_date",
+                                   "invocation", "host_status", "endpoint_kind"]
     assert any("id=1" in line and "id" in line.split("\t")[1] for line in eps[1:])
+    # The row says which run printed it and what kind of row it is: two katana invocations feed this pipeline and
+    # a bare host root is not a path anyone asked for.
+    katana = [l.split("\t") for l in eps[1:] if "katana" in l]
+    assert katana and all(c[6].startswith("katana(live-hosts)") for c in katana), katana
+    assert all(c[7] in ("live", "probed, no live answer", "not probed") for c in katana), katana
+    assert all(c[8] in ("path", "host root") for c in katana), katana
 
 
 def test_a_missing_tool_stops_the_run_and_names_itself(tmp_path):

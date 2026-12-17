@@ -505,7 +505,10 @@ def main(argv=None) -> int:
 
     # 4. endpoint inventory: what it takes and what it returns
     with open(endpoints_file, "w", encoding="utf-8") as fh:
-        fh.write("endpoint\ttakes\treturns\tsource\tbundle_sha256\tbundle_date\n")
+        fh.write("endpoint\ttakes\treturns\tsource\tbundle_sha256\tbundle_date"
+                     "\tinvocation\thost_status\tendpoint_kind\n")
+        probed_hosts = set(capped)
+        host_root_rows = 0
         urls: dict[str, set[str]] = {}
         for name, template in URL_SOURCES:
             if not shutil.which(name):
@@ -538,7 +541,14 @@ def main(argv=None) -> int:
                                              "kind": kind, "sources": sorted(urls[u]), "sent": 0})
                 continue
             takes = _takes(u)
-            fh.write(f"{u}\t{takes}\tnot measured\t{','.join(sorted(urls[u]))}\t\t\n")
+            # Two katana runs feed this pipeline: this stage crawls the live host list, the URL-surface
+            # stage crawls the collected URL list. Both printed "katana", so a reader checking
+            # urls/katana.txt found 103 of 106 rows missing and could not tell which run they came from.
+            invocation = ",".join(sorted(f"{n}(live-hosts)" if n == "katana" else n for n in urls[u]))
+            kind = _endpoint_kind(u)
+            host_root_rows += 1 if kind == "host root" else 0
+            fh.write(f"{u}\t{takes}\tnot measured\t{','.join(sorted(urls[u]))}\t\t\t"
+                     f"{invocation}\t{_host_status(_host_of(u), live_hosts, probed_hosts)}\t{kind}\n")
 
     # 4b. client code: the bundles themselves, hashed and dated, and every path found inside them
     bundles = sorted({u.split("#")[0] for u in urls if u.split("?")[0].lower().endswith(".js")})
@@ -566,8 +576,15 @@ def main(argv=None) -> int:
                                     "read_on": date, "paths": len(paths)})
         with open(endpoints_file, "a", encoding="utf-8") as fh:
             for path in paths:
-                fh.write(f"{path}\t{_takes(path)}\tnot measured\tclient code\t{digest[:16]}\t{date}\n")
+                host_root_rows += 1 if _endpoint_kind(path) == "host root" else 0
+                fh.write(f"{path}\t{_takes(path)}\tnot measured\tclient code\t{digest[:16]}\t{date}"
+                         f"\tcurl(bundle)\t{_host_status(_host_of(path), live_hosts, probed_hosts)}"
+                         f"\t{_endpoint_kind(path)}\n")
 
+    if host_root_rows:
+        coverage["notes"].append(
+            f"{host_root_rows} inventory row(s) are a bare host root - a host that answered, not a path anyone "
+            f"asked for. Counted apart from paths in the funnel, because a host root is not an endpoint.")
     # 5. coverage, in both shapes a reader needs
     coverage["refusals"] = _merge_refusals(coverage["refusals"])
     cov_json = os.path.join(out, f"COVERAGE-{date}.json")
@@ -642,6 +659,29 @@ def _paths_in(body: str, bundle_host: str, rows) -> list[str]:
         if host and scope_verdict(host, rows)[0]:
             found.add(url)
     return sorted(found)
+
+
+def _endpoint_kind(url: str) -> str:
+    """A host root is not an endpoint: it names the host, not a path anyone asked for.
+
+    The inventory counted 33 of 138 rows of run 49923903214 that were a bare host root, and every downstream
+    reader that counted "endpoints" counted them. The row stays - the host did answer - but it says what it is.
+    """
+    try:
+        from urllib.parse import urlparse
+        path = urlparse(url).path or ""
+        return "host root" if path in ("", "/") else "path"
+    except Exception:  # noqa: BLE001
+        return "unreadable"
+
+
+def _host_status(host: str, live_hosts, probed_hosts) -> str:
+    """Whether the row's host was probed at all, and whether it answered. `not probed` is not `not live`."""
+    if host in live_hosts:
+        return "live"
+    if host in probed_hosts:
+        return "probed, no live answer"
+    return "not probed"
 
 
 def _takes(url: str) -> str:

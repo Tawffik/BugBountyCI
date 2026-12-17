@@ -126,6 +126,56 @@ def _tsv_rows(path: str):
         return None
 
 
+def endpoint_split(path: str, probed_hosts=None) -> dict:
+    """Split endpoint-inventory rows by what each row actually is.
+
+    Run 49923903214 wrote 138 rows: 33 were a bare host root, and 12 named a host that was never probed. Every
+    reader that counted "endpoints" counted all 138, so the number named an inventory size while it read like a
+    count of paths someone could ask for. The kind comes from the row's own `endpoint_kind` column when the run
+    wrote one, and from the URL when the artifact predates it.
+    """
+    rows = []
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            for line in f:
+                if not line.strip():
+                    continue
+                rows.append(line.rstrip("\n").split("\t"))
+    except OSError:
+        return {"paths": None, "host_roots": None, "host_not_probed": None, "rows": None}
+    if rows and rows[0] and rows[0][0].strip().lower() == "endpoint":
+        rows = rows[1:]
+    paths = host_roots = not_probed = 0
+    for cells in rows:
+        url = (cells[0] if cells else "").strip()
+        if not url:
+            continue
+        kind = cells[8].strip() if len(cells) > 8 and cells[8].strip() else ""
+        if not kind:
+            try:
+                from urllib.parse import urlparse
+                kind = "host root" if (urlparse(url).path or "") in ("", "/") else "path"
+            except Exception:  # noqa: BLE001
+                kind = "path"
+        if kind == "host root":
+            host_roots += 1
+        else:
+            paths += 1
+        status = cells[7].strip() if len(cells) > 7 else ""
+        if status == "not probed":
+            not_probed += 1
+        elif probed_hosts is not None and status == "":
+            # Artifacts written before the host_status column: ask the run's own probe file instead. A host the
+            # probe file never mentions was not probed, and "not probed" is not "not live".
+            try:
+                from urllib.parse import urlparse
+                if (urlparse(url).netloc or "").lower() not in probed_hosts:
+                    not_probed += 1
+            except Exception:  # noqa: BLE001
+                pass
+    return {"paths": paths, "host_roots": host_roots, "host_not_probed": not_probed, "rows": len(rows)}
+
+
 def funnel_from_artifact(results: str) -> dict:
     """The funnel numbers, each with the file that produced it and the definition it is a count of.
 
@@ -149,12 +199,34 @@ def funnel_from_artifact(results: str) -> dict:
     for key, prefix, definition in (
         ("hosts_in_scope", "S2-hosts", "a host that passed the programme's deny list and the scope check"),
         ("live", "S2-live", "an httpx answer matched to a scope-passing host"),
-        ("endpoints", "S3-endpoints", "katana endpoint rows"),
     ):
         path = pick(prefix)
         if path:
             out[key] = {"value": _tsv_rows(path), "instrument": os.path.relpath(path, results),
                         "definition": definition}
+    ep_path = pick("S3-endpoints")
+    if ep_path:
+        live_path = pick("S2-live")
+        probed = None
+        if live_path:
+            try:
+                with open(live_path, encoding="utf-8", errors="replace") as f:
+                    probed = {line.split("\t")[0].strip().lower() for line in f if line.strip()}
+                probed.discard("host")
+            except OSError:
+                probed = None
+        split = endpoint_split(ep_path, probed)
+        out["endpoints"] = {
+            "value": split["paths"],
+            "instrument": os.path.relpath(ep_path, results),
+            "definition": ("path-bearing endpoint rows: a row whose URL names a path. Rows that are a bare host "
+                           "root are counted apart (host_roots), and so are rows whose host was never probed "
+                           "(host_not_probed), because a host that answered is not a path anyone asked for and a "
+                           "host nobody probed is not a host that had nothing"),
+            "host_roots": split["host_roots"],
+            "host_not_probed": split["host_not_probed"],
+            "rows": split["rows"],
+        }
 
     # Which kind of nothing the lead stage produced. A zero from a stage with no signal sources is not a statement
     # about the target, and the run's own summary already knows the difference - it just was not being read here.

@@ -415,3 +415,19 @@ control still green and the five fault cases still red on their own faults.
 dalfox `--skip-headless`, corsy fed on stdin, crlfuzz's millisecond exit read as `error`. The four states and
 `findings` are now decided in one place, `scripts/late_scanner_states.py:classify()`, and the record carries the tool's
 own sentence. Measured in `docs/MEASUREMENT-2026-12-17-scanner-batch.md`. Defects open: 18 -> 15.
+
+## 19. The endpoint inventory named the tool, not the run, and called hosts endpoints
+
+**Symptom.** `recon/S3-endpoints-2026-12-16.tsv` of run 49923903214 held 138 rows, every reader counted 138 as
+"endpoints", and the row carried only the tool's name as provenance.
+
+**Measured 2026-12-17** (`docs/MEASUREMENT-2026-12-17-endpoint-inventory.md`): 105 rows name a path, 33 are a bare host
+root, 44 name a host the run's own probe file never mentions, and of the 106 rows labelled `katana` only 3 appear in
+`urls/katana.txt` - because two different katana invocations feed this pipeline and both wrote the same word.
+
+**Why it matters.** "Endpoints: 138" read as 138 paths someone could ask for. It was 105 paths, 33 hosts, and 44 rows
+about hosts nobody probed. A host that answered is not an endpoint, and a host nobody probed is not a host that had
+nothing - the same distinction the rest of this lane exists to keep.
+
+**Fix.** `invocation`, `host_status` and `endpoint_kind` columns; `measure_funnel.endpoint_split()` counts paths, host
+roots and never-probed hosts apart and says which is which in the definition.
