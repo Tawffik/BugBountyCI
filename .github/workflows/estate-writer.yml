@@ -1,0 +1,123 @@
+name: estate writer - turn one queue row into a testable spec, committed back
+
+# Why this exists. The estate's writer, `scripts/zt_plan.py`, decides per queue row whether there is
+# anything to test at all, and writes `_shared/plans/<id>.json` when there is. It has only ever run on
+# a laptop, which means it runs when someone remembers, and the queue does not move when nobody does.
+# A GitHub runner can hold the estate's token and commit the result back, so the writer runs where the
+# rest of the machine runs.
+#
+# Same shape as `request.yml`: dispatch-only. It never runs on push, on a schedule, or because another
+# workflow called it, so nothing here fires by itself. It writes to the private estate and nowhere else.
+#
+# The script refuses rather than invents: a row whose plan block or pinned scope object is missing
+# exits non-zero with NOT-MEASURED and the reason. That refusal is the output, so this job fails with
+# it rather than turning it into a green tick.
+
+on:
+  workflow_dispatch:
+    inputs:
+      row:
+        description: "queue row id, as it appears in submissions/_QUEUE-TRIAGE.md (e.g. TRI-102)"
+        required: true
+        type: string
+      dry_run:
+        description: "run the writer and print the verdict, commit nothing"
+        required: false
+        default: "false"
+        type: choice
+        options: ["false", "true"]
+
+concurrency:
+  group: estate-writer
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  write:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: "📥 Checkout the private estate record"
+        uses: actions/checkout@v7
+        with:
+          repository: Tawffik/bounty-targets
+          token: ${{ secrets.HARNESS_TOKEN }}
+          path: estate
+
+      - name: "🧭 Show the row, the plan block and the scope object before anything runs"
+        run: |
+          set -euo pipefail
+          ROW="${{ github.event.inputs.row }}"
+          echo "row: $ROW"
+          grep -n "$ROW" estate/submissions/_QUEUE-TRIAGE.md | head -5 || echo "::warning::$ROW is not in the queue file"
+          echo "--- plan block:"
+          ls -l "estate/_shared/plans/$ROW.md" 2>/dev/null || echo "::warning::no plan block at _shared/plans/$ROW.md"
+          echo "--- existing spec:"
+          ls -l "estate/_shared/plans/$ROW.json" 2>/dev/null || echo "no spec yet"
+
+      - name: "✍️ Run the writer"
+        id: write
+        run: |
+          set -euo pipefail
+          ROW="${{ github.event.inputs.row }}"
+          set +e
+          OUT=$(cd estate && python3 scripts/zt_plan.py --repo . --row "$ROW" 2>&1)
+          RC=$?
+          set -e
+          printf '%s\n' "$OUT"
+          {
+            echo "verdict<<WRITER_EOF"
+            printf '%s\n' "$OUT"
+            echo "WRITER_EOF"
+          } >> "$GITHUB_OUTPUT"
+          echo "exit=$RC" >> "$GITHUB_OUTPUT"
+          if [ "$RC" -ne 0 ]; then
+            # The writer refusing is a measurement, not a crash: name it and stop.
+            echo "::error::the writer refused row $ROW (exit $RC). Its own words are above; nothing was committed."
+            exit 1
+          fi
+
+      - name: "📄 What it wrote"
+        if: ${{ steps.write.outputs.exit == '0' }}
+        run: |
+          set -euo pipefail
+          ROW="${{ github.event.inputs.row }}"
+          git -C estate status --porcelain
+          ls -l "estate/_shared/plans/$ROW.json"
+          echo "--- spec:"
+          cat "estate/_shared/plans/$ROW.json"
+
+      - name: "💾 Commit the spec back to the estate"
+        if: ${{ steps.write.outputs.exit == '0' && github.event.inputs.dry_run != 'true' }}
+        run: |
+          set -euo pipefail
+          ROW="${{ github.event.inputs.row }}"
+          git -C estate config user.name "estate writer (workflow)"
+          git -C estate config user.email "estate-writer@users.noreply.github.com"
+          git -C estate add "_shared/plans/$ROW.json"
+          if git -C estate diff --cached --quiet; then
+            echo "nothing to commit: the spec for $ROW was already in the record and unchanged"
+            exit 0
+          fi
+          git -C estate commit \
+            -m "writer: spec for $ROW" \
+            -m "Produced by .github/workflows/estate-writer.yml in BugBountyCI, dispatch-only, run ${{ github.run_id }}. The writer decides per row whether there is anything to test; this commit is its output, not a decision."
+          git -C estate push
+          echo "committed and pushed: $(git -C estate rev-parse --short HEAD)"
+
+      - name: "🧾 Summary"
+        if: always()
+        run: |
+          {
+            echo "### estate writer"
+            echo ""
+            echo "- row: \`${{ github.event.inputs.row }}\`"
+            echo "- dry run: \`${{ github.event.inputs.dry_run }}\`"
+            echo "- writer exit: \`${{ steps.write.outputs.exit }}\`"
+            echo ""
+            echo '```'
+            printf '%s\n' "${{ steps.write.outputs.verdict }}"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
