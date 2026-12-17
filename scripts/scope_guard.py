@@ -11,7 +11,11 @@ An empty field is not "none required". It is "not recorded", and that difference
 request is allowed. So this module refuses rather than defaulting:
 
   host not in the authority                   -> refuse
-  programme with no rate_limit_rps            -> refuse, naming the programme and the field
+  programme recorded manual_only              -> refuse: the policy forbids the run, at any rate
+  programme recorded rate_limit_basis unread  -> refuse, saying unread and not "no limit"
+  basis none_published without quote and date -> refuse: the claim has nothing behind it
+  basis none_published, quote and date there  -> allow, paced at the estate default (DEFAULT_RPS)
+  programme with a published rate             -> allow, at that rate
   programme with no required_headers          -> refuse, naming the programme and the field
   no User-Agent among the required headers    -> refuse
   a User-Agent that is a description          -> refuse (a value that cannot be sent verbatim is
@@ -42,6 +46,11 @@ import json
 import os
 import sys
 import urllib.parse
+
+# The pacing for a programme whose own policy publishes no number. It is not a published limit and is never
+# recorded as one: it is the estate default, applied only where `rate_limit_basis` says none was published and the
+# words that say so are recorded beside it. A programme that publishes a number is paced at its number.
+DEFAULT_RPS = 0.5
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "scope"))
@@ -93,7 +102,12 @@ def terms(target: str, authority: str | None = None) -> dict:
             info = by_id
     return {"host": h, "programs": info.get("programs") or [],
             "rate_limit_rps": info.get("rate_limit_rps"),
-            "required_headers": list(info.get("required_headers") or [])}
+            "required_headers": list(info.get("required_headers") or []),
+            "rate_limit_basis": info.get("rate_limit_basis"),
+            "rate_limit_quote": info.get("rate_limit_quote"),
+            "rate_limit_as_of": info.get("rate_limit_as_of"),
+            "rate_limit_note": info.get("rate_limit_note"),
+            "automation": info.get("automation")}
 
 
 def _terms_by_programme(pid: str, authority: str) -> dict:
@@ -123,16 +137,49 @@ def require_terms(target: str, authority: str | None = None) -> dict:
     if not programs:
         raise ScopeTermsError(f"{h}: not in the authority - refusing")
     label = ", ".join(programs)
-    if t["rate_limit_rps"] is None:
+    if t.get("automation") == "manual_only":
         raise ScopeTermsError(
-            f"{h}: {label} records no rate_limit_rps. Record the pacing the policy allows in "
-            f"scope/authoritative_scope.yaml before probing; an empty field is not 'no limit'.")
+            f"{h}: {label} is manual_only - {_quote(t)} No automated run, at any rate: the programme's own "
+            f"words forbid the thing, and a slow scan is still the thing.")
+    basis = t.get("rate_limit_basis") or ("published" if t["rate_limit_rps"] is not None else "unread")
+    if basis == "unread":
+        raise ScopeTermsError(
+            f"{h}: {label} records rate_limit_basis unread - its policy has not been read, and unread is not "
+            f"'no limit'. Read the programme's own page, then record the basis, the quote and the date in "
+            f"scope/authoritative_scope.yaml before probing.")
+    if basis == "none_published":
+        if not (t.get("rate_limit_quote") and t.get("rate_limit_as_of")):
+            raise ScopeTermsError(
+                f"{h}: {label} records rate_limit_basis none_published with no quote and date. A claim that a "
+                f"policy publishes no number is only as good as the words it was read from; record both, or the "
+                f"basis is unread.")
+        # The programme publishes no number. If the owner recorded a pacing anyway, that pacing stands - the guard
+        # does not change a number someone chose. Otherwise the estate default applies, and the terms say so.
+        if t["rate_limit_rps"] is None:
+            t = dict(t, rate_limit_rps=DEFAULT_RPS,
+                     paced_by=f"estate default {DEFAULT_RPS} rps, none published")
+        else:
+            t = dict(t, paced_by="the owner's recorded pacing, none published")
+    elif t["rate_limit_rps"] is None:
+        raise ScopeTermsError(
+            f"{h}: {label} records no rate_limit_rps and no basis. Record the pacing the policy allows, or the "
+            f"basis that says it publishes none, in scope/authoritative_scope.yaml before probing; an empty "
+            f"field is not 'no limit'.")
     if not t["required_headers"]:
         raise ScopeTermsError(
             f"{h}: {label} records no required_headers. Record what the programme's policy "
             f"requires in scope/authoritative_scope.yaml before probing; an empty field is not "
             f"'none required'.")
     return t
+
+
+def _quote(t: dict) -> str:
+    """The programme's own words, with the date they were read, for a refusal to show its work."""
+    quote = (t.get("rate_limit_quote") or "").strip()
+    as_of = (t.get("rate_limit_as_of") or "").strip()
+    if not quote:
+        return "(no quote recorded)"
+    return f'"{quote}"' + (f" (read {as_of})" if as_of else "") + "."
 
 
 def _split_header(entry: str):

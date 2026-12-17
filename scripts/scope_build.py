@@ -180,6 +180,11 @@ def migrate(authority_path, out_path):
             "evidence": prog.get("evidence"),
             "source": prog.get("source"),
             "rate_limit_rps": prog.get("rate_limit_rps"),
+            "rate_limit_basis": prog.get("rate_limit_basis"),
+            "rate_limit_quote": prog.get("rate_limit_quote"),
+            "rate_limit_as_of": prog.get("rate_limit_as_of"),
+            "rate_limit_note": prog.get("rate_limit_note"),
+            "automation": prog.get("automation"),
             "required_headers": prog.get("required_headers") or [],
             "records": [],          # filled by hand after the migration: which records this approval covers
             "records_missing": [],
@@ -203,6 +208,14 @@ def migrate(authority_path, out_path):
         "#   exceptions      an enabled pattern the record does not name, with the reason. An exception is a\n"
         "#                   finding for the owner, not a convenience.\n"
         "#   rate_limit_rps  the pacing the owner approved; the build never invents or changes one\n"
+        "#   rate_limit_basis  published | none_published | unread - what the programme's page says about pacing.\n"
+        "#                   `published` carries the number above; `none_published` carries the quote and the date\n"
+        "#                   it was read and is paced at the estate default; `unread` is refused by name until\n"
+        "#                   someone reads it.\n"
+        "#   rate_limit_quote, rate_limit_as_of  the programme's own words and the date they were read\n"
+        "#   automation      manual_only | allowed | unknown - what the page says about automated testing, which\n"
+        "#                   is a separate question from pacing: a policy can allow automation and publish no\n"
+        "#                   rate at all\n"
     )
     with open(out_path, "w", encoding="utf-8") as fh:
         fh.write(head)
@@ -277,6 +290,12 @@ def build(approvals_path, records_dir, records_ref=None):
                 "checked against it; %s" % ", ".join(unverifiable))
         if prog.get("rate_limit_rps") is not None:
             entry["rate_limit_rps"] = prog["rate_limit_rps"]
+        # The basis, the words it was read from and the date, and the programme's own verdict on automation. A
+        # number without its basis cannot be told from the estate default, and `unread` without a name cannot be
+        # told from `none published` - the two states this field used to carry at once.
+        for field in ("rate_limit_basis", "rate_limit_quote", "rate_limit_as_of", "rate_limit_note", "automation"):
+            if prog.get(field) is not None:
+                entry[field] = prog[field]
         headers, ua_source = effective_headers(prog.get("required_headers"))
         entry["required_headers"] = headers
         entry["user_agent_source"] = ua_source

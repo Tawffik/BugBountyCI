@@ -116,6 +116,7 @@ def limits_for(host, path=None):
     d = yaml.safe_load(open(path, encoding="utf-8"))
     h = host.strip().lower()
     rps, headers, programs = None, [], []
+    bases, automations = [], []
     for p in d.get("programs", []):
         if not p.get("live"):
             continue
@@ -129,7 +130,42 @@ def limits_for(host, path=None):
             if r is not None:
                 rps = r if rps is None else min(rps, r)
             headers += p.get("required_headers", [])
-    return {"programs": programs, "rate_limit_rps": rps, "required_headers": headers}
+            bases.append((p.get("rate_limit_basis"), p.get("rate_limit_quote"), p.get("rate_limit_as_of")))
+            automations.append(p.get("automation"))
+    basis, quote, as_of = _aggregate_basis(bases, rps)
+    automation = ("manual_only" if "manual_only" in automations
+                  else ("allowed" if "allowed" in automations else "unknown"))
+    note = next((q.get("rate_limit_note") for q in d.get("programs", [])
+                 if q.get("id") in programs and q.get("rate_limit_note")), None)
+    return {"programs": programs, "rate_limit_rps": rps, "required_headers": headers,
+            "rate_limit_basis": basis, "rate_limit_quote": quote, "rate_limit_as_of": as_of,
+            "rate_limit_note": note, "automation": automation}
+
+
+BASIS_RANK = {"published": 0, "none_published": 1, "unread": 2}
+
+
+def _aggregate_basis(bases, rps):
+    """The strictest basis among the programmes that allow this host.
+
+    A number any programme published wins: the strictest rate is the one that will be used, and it is
+    published. With no number the basis is `unread` if any matching programme's terms were never read - a
+    host whose policy nobody read is not a host whose policy sets no limit - and `none_published` only when
+    every programme says so, carrying the first quote that says it. A programme record with no basis field
+    at all is `unread`: that is what an empty field has always meant here.
+    """
+    if rps is not None:
+        for basis, quote, as_of in bases:
+            if basis == "published":
+                return "published", quote, as_of
+        return "published", None, None
+    for basis, quote, as_of in bases:
+        if (basis or "unread") == "unread":
+            return "unread", quote, as_of
+    for basis, quote, as_of in bases:
+        if basis == "none_published":
+            return "none_published", quote, as_of
+    return "unread", None, None
 
 
 def self_check(path=None):

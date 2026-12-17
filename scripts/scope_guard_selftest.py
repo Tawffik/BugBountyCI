@@ -11,6 +11,11 @@ The cases are the ones that decide whether the guard is a guard:
   4 a recorded User-Agent that is a description is refused
   5 a programme with a rate but no headers is refused
   6 the CLI exits 2, not 0, when it cannot read the authority
+  8 a programme whose words forbid automation is refused on automation, not on the empty rate field
+  9 a programme that publishes no number, with the quote and the date, is paced at the estate default
+ 10 the same claim without the quote and the date is refused
+ 11 a programme recorded unread is refused by name
+ 12 a programme with a quote but no basis is unread: words without a basis are not a basis
 """
 import os
 import subprocess
@@ -53,6 +58,56 @@ programs:
   live: true
   in_scope:
   - pattern: unrecorded.example
+- id: fixture-manual-only
+  approved: true
+  live: true
+  automation: manual_only
+  rate_limit_basis: none_published
+  rate_limit_quote: Automated tools or scripts designed to overload our infrastructure are not permitted for use in testing.
+  rate_limit_as_of: '2026-12-17'
+  required_headers:
+  - 'User-Agent: BugBountyCI-fixture/1.0'
+  in_scope:
+  - pattern: manualonly.example
+- id: fixture-none-published
+  approved: true
+  live: true
+  automation: allowed
+  rate_limit_basis: none_published
+  rate_limit_quote: Do not DDoS or otherwise disrupt, interrupt or degrade our internal or external services.
+  rate_limit_as_of: '2026-12-17'
+  required_headers:
+  - 'User-Agent: BugBountyCI-fixture/1.0'
+  in_scope:
+  - pattern: nonepublished.example
+- id: fixture-none-published-bare
+  approved: true
+  live: true
+  automation: allowed
+  rate_limit_basis: none_published
+  required_headers:
+  - 'User-Agent: BugBountyCI-fixture/1.0'
+  in_scope:
+  - pattern: nonepublishedbare.example
+- id: fixture-unread-named
+  approved: true
+  live: true
+  automation: unknown
+  rate_limit_basis: unread
+  required_headers:
+  - 'User-Agent: BugBountyCI-fixture/1.0'
+  in_scope:
+  - pattern: unreadnamed.example
+- id: fixture-quote-no-basis
+  approved: true
+  live: true
+  automation: allowed
+  rate_limit_quote: Do not DDoS or otherwise disrupt our services.
+  rate_limit_as_of: '2026-12-17'
+  required_headers:
+  - 'User-Agent: BugBountyCI-fixture/1.0'
+  in_scope:
+  - pattern: quotenobasis.example
 """
 
 fails = 0
@@ -74,12 +129,15 @@ def main():
     tmp.close()
     auth = tmp.name
     try:
-        # 1 an unrecorded live programme
+        # 1 an unrecorded live programme - refused, and the refusal says unread rather than "no limit"
         try:
             g.headers_for("unrecorded.example", authority=auth)
             no("unrecorded programme refused", "it was allowed")
-        except g.ScopeTermsError:
-            ok("unrecorded programme refused")
+        except g.ScopeTermsError as e:
+            if "unread" in str(e):
+                ok("unrecorded programme refused, and the refusal says unread")
+            else:
+                no("unrecorded programme refused", str(e))
 
         # 2 outside the authority
         try:
@@ -132,6 +190,59 @@ def main():
                             "--check", "https://unrecorded.example/", "--authority", auth],
                            capture_output=True, text=True)
         (ok if r.returncode == 1 else no)("CLI refuses an unrecorded host")
+
+        # 8 a programme whose own words forbid automation is refused on automation, not on the empty rate field
+        try:
+            g.headers_for("manualonly.example", authority=auth)
+            no("manual_only refused", "it was allowed")
+        except g.ScopeTermsError as e:
+            if "manual_only" in str(e) and "rate_limit_rps" not in str(e):
+                ok("manual_only refused on automation, not on pacing")
+            else:
+                no("manual_only refused on automation, not on pacing", str(e))
+
+        # 9 a programme that publishes no number, with the words that say so, is paced at the estate default
+        try:
+            paced = g.pace("nonepublished.example", authority=auth)
+            t = g.require_terms("nonepublished.example", authority=auth)
+            if paced == g.DEFAULT_RPS and "estate default" in (t.get("paced_by") or ""):
+                ok("none_published paced at the estate default")
+            else:
+                no("none_published paced at the estate default", repr((paced, t.get("paced_by"))))
+            g.headers_for("nonepublished.example", authority=auth)
+            ok("none_published passes the header gate too")
+        except g.ScopeTermsError as e:
+            no("none_published paced at the estate default", str(e))
+
+        # 10 the same claim with no quote and no date is refused: the words are the evidence
+        try:
+            g.headers_for("nonepublishedbare.example", authority=auth)
+            no("none_published without quote and date refused", "it was allowed")
+        except g.ScopeTermsError as e:
+            if "quote and date" in str(e):
+                ok("none_published without quote and date refused")
+            else:
+                no("none_published without quote and date refused", str(e))
+
+        # 12 words without a basis are not a basis: the state is unread, whatever the quote says
+        try:
+            g.headers_for("quotenobasis.example", authority=auth)
+            no("a quote with no basis refused as unread", "it was allowed")
+        except g.ScopeTermsError as e:
+            if "unread" in str(e):
+                ok("a quote with no basis refused as unread")
+            else:
+                no("a quote with no basis refused as unread", str(e))
+
+        # 11 a programme recorded unread is refused by name
+        try:
+            g.headers_for("unreadnamed.example", authority=auth)
+            no("named unread refused", "it was allowed")
+        except g.ScopeTermsError as e:
+            if "unread" in str(e):
+                ok("named unread refused")
+            else:
+                no("named unread refused", str(e))
     finally:
         os.unlink(auth)
     print()

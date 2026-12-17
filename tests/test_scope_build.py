@@ -118,6 +118,71 @@ def test_build_passes_when_the_record_names_the_pattern(tmp_path):
 
 
 @needs_data
+def test_build_carries_the_rate_basis_the_words_and_the_automation_verdict(tmp_path):
+    """A number without its basis cannot be told from the estate default, and unread from none published."""
+    approvals, records = _fixture(tmp_path, "demo.example")
+    doc = yaml.safe_load(approvals.read_text(encoding="utf-8"))
+    prog = doc["programs"][0]
+    prog.pop("rate_limit_rps")
+    prog.update({
+        "rate_limit_basis": "none_published",
+        "rate_limit_quote": "Do not DDoS or otherwise disrupt, interrupt or degrade our services.",
+        "rate_limit_as_of": "2026-12-17",
+        "automation": "allowed",
+    })
+    approvals.write_text(yaml.safe_dump(doc, sort_keys=False), encoding="utf-8")
+    built, _findings, _r = scope_build.build(str(approvals), str(records))
+    out = built["programs"][0]
+    assert "rate_limit_rps" not in out, "none published must not acquire a number in the authority"
+    assert out["rate_limit_basis"] == "none_published"
+    assert out["rate_limit_as_of"] == "2026-12-17"
+    assert "DDoS" in out["rate_limit_quote"]
+    assert out["automation"] == "allowed"
+
+
+@needs_data
+def test_a_rate_basis_is_always_one_of_the_three_states():
+    """Shape, not coverage. Every basis present must be one of the three, and a none_published claim must carry
+    the words and the date it was read from. Whether every live programme has been classified yet is a separate
+    question, and one the guard answers safely: a record with no basis is read as unread and refused."""
+    doc = load()
+    for prog in doc["programs"]:
+        if not prog.get("live"):
+            continue
+        basis = prog.get("rate_limit_basis")
+        if basis is not None:
+            assert basis in ("published", "none_published", "unread"), (prog["id"], basis)
+        if basis == "none_published":
+            assert prog.get("rate_limit_quote") and prog.get("rate_limit_as_of"), (
+                "%s: none published needs the words and the date" % prog["id"])
+        if basis == "published":
+            assert prog.get("rate_limit_rps") is not None, prog["id"]
+        assert prog.get("automation") in ("manual_only", "allowed", "unknown", None), (
+            prog["id"], prog.get("automation"))
+
+
+@needs_data
+def test_the_seven_refused_programmes_now_state_their_basis():
+    """The pass of 2026-12-17 read these seven pages. Two forbid automation, three publish no number, two were
+    not readable - and each of those is a different state, which is why one field could not hold them all."""
+    doc = load()
+    by_id = {p["id"]: p for p in doc["programs"]}
+    expect = {
+        "paypal": ("manual_only", "none_published"),
+        "slack": ("manual_only", "none_published"),
+        "github": ("allowed", "none_published"),
+        "classdojo": ("allowed", "none_published"),
+        "perlego": ("allowed", "none_published"),
+        "coinbase": ("unknown", "unread"),
+        "bbci-measurement": ("unknown", "unread"),
+    }
+    for pid, (automation, basis) in expect.items():
+        prog = by_id[pid]
+        assert prog.get("automation") == automation, (pid, prog.get("automation"))
+        assert prog.get("rate_limit_basis") == basis, (pid, prog.get("rate_limit_basis"))
+
+
+@needs_data
 def test_build_reports_a_pattern_the_record_stops_naming(tmp_path):
     approvals, records = _fixture(tmp_path, "other.example")
     doc, findings, _ = scope_build.build(str(approvals), str(records))
