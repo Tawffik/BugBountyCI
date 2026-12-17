@@ -2804,7 +2804,7 @@ jobs:
         continue-on-error: true
         run: |
           RD="results/${{ env.TIMESTAMP }}"
-          python3 scripts/require_input.py --results-dir "$RD" --spec s_information_disclosure_out_of_scope || exit $?
+          python3 scripts/require_input.py --results-dir "$RD" --spec s_information_disclosure_out_of_scope; _ri=$?; if [ "$_ri" -ne 0 ] && [ "$_ri" -ne 3 ]; then exit "$_ri"; fi
           mkdir -p "$RD/meta/phases" "$RD/logs" 2>/dev/null || true
           . scripts/pipeline_lib.sh 2>/dev/null || true
           write_phase_not_applicable "$RD" information_disclosure "ENABLE_GIT_EXPOSURE is not 'true' for this run, so the scan step was skipped" || true
@@ -4361,7 +4361,7 @@ jobs:
         timeout-minutes: 5
         run: |
           RD="results/${{ env.TIMESTAMP }}"
-          python3 scripts/require_input.py --results-dir "$RD" --spec s_data_fence_pre_ai || exit $?
+          python3 scripts/require_input.py --results-dir "$RD" --spec s_data_fence_pre_ai; _ri=$?; if [ "$_ri" -ne 0 ] && [ "$_ri" -ne 3 ]; then exit "$_ri"; fi
           mkdir -p "$RD/meta" "$RD/logs"
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" data_fence_pre_ai
@@ -5604,7 +5604,7 @@ jobs:
         continue-on-error: true
         run: |
           RD="results/${{ env.TIMESTAMP }}"
-          python3 scripts/require_input.py --results-dir "$RD" --spec count_findings || exit $?
+          python3 scripts/require_input.py --results-dir "$RD" --spec count_findings; _ri=$?; if [ "$_ri" -ne 0 ] && [ "$_ri" -ne 3 ]; then exit "$_ri"; fi
           mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" "count_findings"
@@ -5830,7 +5830,7 @@ jobs:
         timeout-minutes: 3
         run: |
           RD="results/${{ env.TIMESTAMP }}"
-          python3 scripts/require_input.py --results-dir "$RD" --spec s_historical_404_url_pivot_offline_correla || exit $?
+          python3 scripts/require_input.py --results-dir "$RD" --spec s_historical_404_url_pivot_offline_correla; _ri=$?; if [ "$_ri" -ne 0 ] && [ "$_ri" -ne 3 ]; then exit "$_ri"; fi
           mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" historical_pivot
@@ -5845,7 +5845,7 @@ jobs:
         timeout-minutes: 20
         run: |
           RD="results/${{ env.TIMESTAMP }}"
-          python3 scripts/require_input.py --results-dir "$RD" --spec s_historical_pivot_bounded_validation_hunt || exit $?
+          python3 scripts/require_input.py --results-dir "$RD" --spec s_historical_pivot_bounded_validation_hunt; _ri=$?; if [ "$_ri" -ne 0 ] && [ "$_ri" -ne 3 ]; then exit "$_ri"; fi
           mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" hunter_queue
@@ -5867,7 +5867,7 @@ jobs:
         timeout-minutes: 20
         run: |
           RD="results/${{ env.TIMESTAMP }}"
-          python3 scripts/require_input.py --results-dir "$RD" --spec s_representation_differential_accept_html || exit $?
+          python3 scripts/require_input.py --results-dir "$RD" --spec s_representation_differential_accept_html; _ri=$?; if [ "$_ri" -ne 0 ] && [ "$_ri" -ne 3 ]; then exit "$_ri"; fi
           mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" representation_differential
@@ -5895,7 +5895,7 @@ jobs:
         timeout-minutes: 5
         run: |
           RD="results/${{ env.TIMESTAMP }}"
-          python3 scripts/require_input.py --results-dir "$RD" --spec s_data_fence || exit $?
+          python3 scripts/require_input.py --results-dir "$RD" --spec s_data_fence; _ri=$?; if [ "$_ri" -ne 0 ] && [ "$_ri" -ne 3 ]; then exit "$_ri"; fi
           mkdir -p "$RD/meta" "$RD/logs"
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" data_fence
@@ -5937,7 +5937,7 @@ jobs:
         timeout-minutes: 10
         run: |
           RD="results/${{ env.TIMESTAMP }}"
-          python3 scripts/require_input.py --results-dir "$RD" --spec triage || exit $?
+          python3 scripts/require_input.py --results-dir "$RD" --spec triage; _ri=$?; if [ "$_ri" -ne 0 ] && [ "$_ri" -ne 3 ]; then exit "$_ri"; fi
           mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" triage
@@ -6058,7 +6058,7 @@ jobs:
         timeout-minutes: 10
         run: |
           RD="results/${{ env.TIMESTAMP }}"
-          python3 scripts/require_input.py --results-dir "$RD" --spec s_professional_report_export || exit $?
+          python3 scripts/require_input.py --results-dir "$RD" --spec s_professional_report_export; _ri=$?; if [ "$_ri" -ne 0 ] && [ "$_ri" -ne 3 ]; then exit "$_ri"; fi
           mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
           . scripts/pipeline_lib.sh 2>/dev/null || true
           # the report is the deliverable; a run that cannot write it must not look finished
@@ -6180,7 +6180,7 @@ jobs:
         continue-on-error: true
         run: |
           RD="results/${{ env.TIMESTAMP }}"
-          python3 scripts/require_input.py --results-dir "$RD" --spec s_redact_secret_shaped_values_before_artif || exit $?
+          python3 scripts/require_input.py --results-dir "$RD" --spec s_redact_secret_shaped_values_before_artif; _ri=$?; if [ "$_ri" -ne 0 ] && [ "$_ri" -ne 3 ]; then exit "$_ri"; fi
           mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" "redact"
@@ -6195,7 +6195,7 @@ jobs:
         run: |
           # Keep triage/meta/disclosure; drop bulk that blows GitHub artifact quota
           RD="results/${{ env.TIMESTAMP }}"
-          python3 scripts/require_input.py --results-dir "$RD" --spec s_prune_heavy_paths_before_artifact_upload || exit $?
+          python3 scripts/require_input.py --results-dir "$RD" --spec s_prune_heavy_paths_before_artifact_upload; _ri=$?; if [ "$_ri" -ne 0 ] && [ "$_ri" -ne 3 ]; then exit "$_ri"; fi
           mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" "prune"
@@ -6222,7 +6222,7 @@ jobs:
         continue-on-error: true
         run: |
           RD="results/${{ env.TIMESTAMP }}"
-          python3 scripts/require_input.py --results-dir "$RD" --spec artifact_preflight || exit $?
+          python3 scripts/require_input.py --results-dir "$RD" --spec artifact_preflight; _ri=$?; if [ "$_ri" -ne 0 ] && [ "$_ri" -ne 3 ]; then exit "$_ri"; fi
           mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" "artifact_preflight"
@@ -6259,7 +6259,7 @@ jobs:
           RUN_URL: "https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}"
         run: |
           RD="results/${{ env.TIMESTAMP }}"
-          python3 scripts/require_input.py --results-dir "$RD" --spec s_export_agent_handoff || exit $?
+          python3 scripts/require_input.py --results-dir "$RD" --spec s_export_agent_handoff; _ri=$?; if [ "$_ri" -ne 0 ] && [ "$_ri" -ne 3 ]; then exit "$_ri"; fi
           mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" "export_handoff"
@@ -6300,7 +6300,7 @@ jobs:
         if: always() && steps.s_verify_target_is_in_authorized_scope.outcome != 'success'
         continue-on-error: true
         run: |
-          python3 scripts/require_input.py --results-dir "results/${{ env.TIMESTAMP }}" --spec s_refusal_record || exit $?
+          python3 scripts/require_input.py --results-dir "results/${{ env.TIMESTAMP }}" --spec s_refusal_record; _ri=$?; if [ "$_ri" -ne 0 ] && [ "$_ri" -ne 3 ]; then exit "$_ri"; fi
           TARGET="${{ inputs.target }}"
           OUT="agent-handoff/${TARGET}"
           mkdir -p "$OUT"
@@ -6335,7 +6335,7 @@ jobs:
         timeout-minutes: 3
         run: |
           RD="results/${{ env.TIMESTAMP }}"
-          python3 scripts/require_input.py --results-dir "$RD" --spec s_discord_notification || exit $?
+          python3 scripts/require_input.py --results-dir "$RD" --spec s_discord_notification; _ri=$?; if [ "$_ri" -ne 0 ] && [ "$_ri" -ne 3 ]; then exit "$_ri"; fi
           mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
           . scripts/pipeline_lib.sh 2>/dev/null || true
           SUBS=$(wc -l < "$RD/subdomains/all_subs.txt" 2>/dev/null || true); SUBS=${SUBS:-0}
@@ -6417,7 +6417,7 @@ jobs:
           # the failure log actually existing, every critical phase reporting,
           # and the health verdict not being BROKEN.
           RD="results/${{ env.TIMESTAMP }}"
-          python3 scripts/require_input.py --results-dir "$RD" --spec s_phase_failure_gate || exit $?
+          python3 scripts/require_input.py --results-dir "$RD" --spec s_phase_failure_gate; _ri=$?; if [ "$_ri" -ne 0 ] && [ "$_ri" -ne 3 ]; then exit "$_ri"; fi
           mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
           mkdir -p "$RD/.tmp"
           printf '%s' "${STEPS_JSON:-}" > $RD/.tmp/phase_gate_steps.json

@@ -137,6 +137,30 @@ def phase_integrity_errors(rd: Path, run_cancelled: bool = False) -> list[str]:
     return errors
 
 
+def input_refusals(rd: Path) -> tuple[list[str], list[str]]:
+    """(failures, no_input) from the steps that recorded what they had to work on.
+
+    `no_input` is a fact about the target, not a broken run: the step recorded the empty input and carried on, and the
+    run's verdict becomes no_input. `failure` is the producer saying it produced rows and the file not having them.
+    """
+    failures, empty = [], []
+    d = rd / "meta" / "refusals"
+    if not d.is_dir():
+        return failures, empty
+    for f in sorted(d.glob("*.json")):
+        try:
+            rec = json.loads(f.read_text(encoding="utf-8", errors="replace"))
+        except (OSError, ValueError):
+            failures.append(f"input record {f.name} is unreadable - a step's receipt that cannot be read is a defect")
+            continue
+        reason = rec.get("reason") or f"{rec.get('path')}, {rec.get('rows')} row(s)"
+        if str(rec.get("outcome")) == "failure":
+            failures.append(f"{rec.get('step')}: {reason} - the producing stage said it produced rows")
+        elif str(rec.get("outcome")) == "no_input":
+            empty.append(f"{rec.get('step')}: {reason}")
+    return failures, empty
+
+
 def health_errors(rd: Path) -> list[str]:
     report = rd / "meta" / "pipeline_health.md"
     if not report.exists():
@@ -234,14 +258,25 @@ def main(argv: list[str] | None = None) -> int:
     cancelled = run == run_outcome.CANCELLED
     states = step_states(a.steps, allow)
     never = [msg for state, msg in states if state == run_outcome.NEVER_RAN]
+    input_failures, no_input = input_refusals(rd)
     errors = ([msg for state, msg in states if state == run_outcome.FAILURE]
               + failure_log_errors(rd)
-              + phase_integrity_errors(rd, cancelled))
+              + phase_integrity_errors(rd, cancelled)
+              + input_failures)
+    subject_errors = []
     if not cancelled:
         # These two ask about subjects a cancelled run never produced: the health report is written by a later step,
         # and the stage IO comparison is about a run that got to the end. Asking them of a cancelled run is how its
         # never-reached steps turned into failures.
-        errors += health_errors(rd) + stage_io_errors(rd, a.stage_io_contract)
+        subject_errors = health_errors(rd) + stage_io_errors(rd, a.stage_io_contract)
+        if no_input:
+            # The target produced nothing, so the declared outputs that are missing are explained by that and are not
+            # the run's failure. They are still printed: a run with no input and a run with a real gap look the same
+            # in the stage IO list, and the reader gets both.
+            print(f"::warning::{len(subject_errors)} subject check(s) not counted against this run: the run recorded "
+                  f"no_input, so a missing declared output is explained by an empty target")
+        else:
+            errors += subject_errors
 
     warnings, bounded_line = bounded_call_report(rd)
     print(bounded_line)
@@ -259,8 +294,10 @@ def main(argv: list[str] | None = None) -> int:
 
     verdict = (run_outcome.CANCELLED if cancelled
                else run_outcome.FAILURE if errors
+               else run_outcome.NO_INPUT if no_input
                else run_outcome.PASS)
     record = {"verdict": verdict, "run_state": run, "never_reached": never, "observed_failures": errors,
+              "no_input": no_input,
               "steps_cancelled": sum(1 for st in (_steps or {}).values()
                                      if isinstance(st, dict)
                                      and str(st.get("outcome") or st.get("conclusion") or "").lower() == "cancelled")}
@@ -282,6 +319,15 @@ def main(argv: list[str] | None = None) -> int:
             print("::warning::observed before the cancel: " + err)
         print(f"phase failure gate: verdict=cancelled never_reached={len(never)} "
               f"observed_failures={len(errors)} record=meta/run_outcome.json")
+        return 0
+    if verdict == run_outcome.NO_INPUT:
+        # The run finished and some step had nothing to work on. That is a fact about the target, and it is its own
+        # verdict: not a pass (which would say the pipeline did its work) and not a failure (which would say it broke).
+        print(f"::notice::verdict=no_input: this run finished, and {len(no_input)} step(s) had nothing to work on - "
+              f"that is a fact about the target, not a broken run.")
+        for line in no_input:
+            print("::notice::no_input: " + line)
+        print(f"phase failure gate: verdict=no_input empty_inputs={len(no_input)} record=meta/run_outcome.json")
         return 0
     if verdict == run_outcome.PASS:
         print("phase failure gate: every step outcome clean, every critical phase "

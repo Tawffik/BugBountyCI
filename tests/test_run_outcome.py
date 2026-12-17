@@ -74,3 +74,35 @@ def test_the_same_failures_in_a_run_that_finished_are_a_failure(tmp_path):
                              failures="report_guard: the exported report still reads like a template\n")
     assert proc.returncode == 1, proc.stdout + proc.stderr
     assert record["verdict"] == "failure"
+
+
+def _gate_with_no_input(tmp_path, produce_rows=0):
+    """A finished run whose only notable fact is that one step had nothing to work on."""
+    rd = tmp_path / "results" / "1-2"
+    (rd / "logs").mkdir(parents=True)
+    (rd / "logs" / "phase_failures.txt").write_text("", encoding="utf-8")
+    (rd / "meta" / "refusals").mkdir(parents=True)
+    (rd / "meta" / "refusals" / "s_export_agent_handoff.json").write_text(json.dumps(
+        {"step": "s_export_agent_handoff", "path": "live/live.txt", "rows": 0, "state": "empty",
+         "expected_rows": produce_rows, "outcome": "failure" if produce_rows else "no_input",
+         "reason": f"no input: live/live.txt, 0 row(s)"}), encoding="utf-8")
+    (rd / "meta" / "pipeline_health.md").write_text("## Overall: OK\n", encoding="utf-8")
+    steps = tmp_path / "steps.json"
+    steps.write_text(json.dumps({"a": {"outcome": "success"}}), encoding="utf-8")
+    proc = subprocess.run([sys.executable, str(REPO / "scripts/phase_gate.py"), "--results-dir", str(rd),
+                           "--steps", str(steps)], capture_output=True, text=True, cwd=str(REPO))
+    return proc, json.loads((rd / "meta" / "run_outcome.json").read_text(encoding="utf-8"))
+
+
+def test_an_empty_target_is_no_input_not_a_failure(tmp_path):
+    proc, record = _gate_with_no_input(tmp_path)
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert record["verdict"] == "no_input", record
+    assert record["no_input"] and "live/live.txt" in record["no_input"][0]
+    assert "no_input" in proc.stdout
+
+
+def test_the_same_empty_file_is_a_failure_when_the_producer_promised_rows(tmp_path):
+    proc, record = _gate_with_no_input(tmp_path, produce_rows=42)
+    assert proc.returncode == 1, proc.stdout + proc.stderr
+    assert record["verdict"] == "failure", record

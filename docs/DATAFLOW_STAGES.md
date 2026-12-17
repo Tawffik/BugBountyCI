@@ -23,7 +23,7 @@ candidate is a `[HAND]` output, which was checked against the artifact by hand.
 
 - **Dead outputs: 154** — a stage writes a file no later stage reads. The quiet
   defect: nothing fails, the file looks like work, and no finding can come from it.
-- **Phantom inputs: 75** — a stage reads a file no stage writes and the file
+- **Phantom inputs: 77** — a stage reads a file no stage writes and the file
   was absent at the end of the run. The stage either invented its input or failed silently.
 - **Order violations: 4** — a stage reads a file a later stage writes.
 - **Writer unresolved: 0** — read, present in the artifact, no producing
@@ -262,6 +262,8 @@ candidate is a `[HAND]` output, which was checked against the artifact by hand.
 | s_representation_differential_accept_html | `smart-fuzzing/response_ranking.json` |
 | s_pipeline_health_report | `recon/S2-live-*.tsv` |
 | s_data_fence | `meta/fence-events.jsonl` |
+| s_context_budget | `meta/context-tokens.json` |
+| s_context_budget | `meta/fence-events.jsonl` |
 | s_integration_quality_check_q_bar | `dorking/summary.json` |
 | s_integration_quality_check_q_bar | `github_exposure/summary.json` |
 | s_integration_quality_check_q_bar | `live/services.jsonl` |
@@ -603,6 +605,8 @@ Recorded 2026-12-17 from run `n/a`. Each line below is a file a stage says it us
 | s_pipeline_health_report | reads | `recon/S2-live-*.tsv` | a run in which s_pipeline_health_report reaches it |
 | s_data_fence | declares | `meta/data_fence_gate.json` | a run in which s_data_fence reaches it |
 | s_data_fence | reads | `meta/fence-events.jsonl` | a run in which s_data_fence reaches it |
+| s_context_budget | reads | `meta/context-tokens.json` | a run in which s_context_budget reaches it |
+| s_context_budget | reads | `meta/fence-events.jsonl` | a run in which s_context_budget reaches it |
 | triage | declares | `triage/LEADS.md` | a run in which triage reaches it |
 | triage | declares | `triage/findings.jsonl` | a run in which triage reaches it |
 | triage | declares | `triage/leads-refused.jsonl` | a run in which triage reaches it |
@@ -1804,7 +1808,9 @@ Writes:
 
 id `s_context_budget`
 
-No declared IO.
+Reads:
+- `meta/context-tokens.json` ← NOBODY WRITES IT
+- `meta/fence-events.jsonl` ← NOBODY WRITES IT
 
 ### 81. 📋 Triage & Prioritization
 

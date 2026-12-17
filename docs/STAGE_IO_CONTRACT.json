@@ -9490,7 +9490,34 @@
         "conclusion": null
       },
       "outputs": [],
-      "inputs": []
+      "inputs": [
+        {
+          "path": "meta/context-tokens.json",
+          "producer": null,
+          "kind": "phantom",
+          "enforce": "warn",
+          "evidence": "",
+          "counted": null,
+          "last_run": {
+            "bytes": 0,
+            "lines": 0,
+            "absent": true
+          }
+        },
+        {
+          "path": "meta/fence-events.jsonl",
+          "producer": null,
+          "kind": "phantom",
+          "enforce": "warn",
+          "evidence": "",
+          "counted": null,
+          "last_run": {
+            "bytes": 0,
+            "lines": 0,
+            "absent": true
+          }
+        }
+      ]
     },
     {
       "order": 81,

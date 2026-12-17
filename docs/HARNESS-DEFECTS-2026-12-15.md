@@ -572,6 +572,13 @@ shell body calls it with its own id at the top of its run block. `required` spec
 is absent or empty; `observe` specs print and record the count and carry on. The record names the path and the number
 of rows, not only the verdict: "no live hosts to export: live/live.txt, 0 rows".
 
+An empty input has two meanings and the helper keeps them apart, because treating both as a broken run teaches
+everyone to read red as noise: `no_input` (nothing was produced for this step to work on - recorded with the path and
+the row count, the step carries on, and the run's verdict becomes `no_input`) and `failure` (the stage that produces
+this input said it produced rows and the file does not have them). `phase_gate.py` reads `meta/refusals/*.json`, gives
+the run the `no_input` verdict when that is the only notable fact, and stops counting a missing declared output
+against a run whose target produced nothing. Red stays reserved for the producer that promised rows.
+
 Coverage: 17 of the 19 steps that carried `always()` when this landed have a shell body and call the helper;
 `s_save_snapshot_cache` and `s_upload_results_artifact` are `uses:` steps with no shell body, so they carry a spec and
 no call, and `tests/test_require_input.py` names them rather than letting them disappear. The context budget step that

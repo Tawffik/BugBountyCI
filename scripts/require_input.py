@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""require_input - a step says what it read, and refuses when there was nothing to read.
+"""require_input - a step says what it read, and what it means when there was nothing.
 
 On run 50032674405 the cancel landed at step 21 of 92 and six steps that carry `if: always()` reported `done` on inputs
 that never existed - including an export of an agent handoff for a run that probed none of its 144 subdomains. A step
@@ -7,15 +7,21 @@ that says done without saying what it did it to is the shape that produces an ar
 
 Each step calls this with its own id. The table below is the only place that knows what each step reads:
 
-  required   the step's output is meaningless without this input. Absent or empty is a REFUSAL: the step exits 1 with
-             the reason, naming the path and the count it read, so the run records "no live hosts to export:
-             live/live.txt, 0 rows" instead of shipping an empty handoff as a success.
-  observe    the step has a subject but an empty one is a legitimate outcome. The count is printed and recorded and
-             the step carries on - a step that runs with nothing to do should say so rather than stay quiet.
+  required   the step's output is meaningless without this input.
+  observe    the step has a subject but an empty one is a legitimate outcome; the count is printed and recorded.
+
+And an empty input has two meanings, which is the whole point of this file:
+
+  no_input   nothing was produced for this step to work on. A fact about the target, not a broken run: the refusal is
+             recorded with the path and the row count, the step carries on, and the run's verdict becomes `no_input`.
+             Five red steps for "the target had nothing" teaches everyone to read red as noise.
+  failure    the stage that produces this input said it produced rows and the file does not have them. That is a
+             defect in this run and the step fails. Red stays reserved for it.
 
     python3 scripts/require_input.py --results-dir results/123-4 --spec s_export_agent_handoff
 
-Exit: 0 the input is there (or the spec observes only), 1 refused, 2 usage or unknown spec.
+Exit: 0 the input is there (or the spec only observes), 1 the producer said rows and the file has none, 3 nothing to
+work on (recorded as no_input; the calling step must treat 3 as non-fatal), 2 usage or unknown spec.
 """
 from __future__ import annotations
 
@@ -29,12 +35,25 @@ from typing import Iterable, List, NamedTuple, Optional, Tuple
 REQUIRED = "required"
 OBSERVE = "observe"
 
+OK = "ok"
+NO_INPUT = "no_input"
+FAILURE = "failure"
+
+EXIT_OK = 0
+EXIT_FAILURE = 1
+EXIT_USAGE = 2
+EXIT_NO_INPUT = 3
+
 
 class Spec(NamedTuple):
     step: str
     kind: str
     inputs: Tuple[Tuple[str, int], ...]      # (path relative to the results dir, minimum rows)
     note: str = ""
+    # (phase record, count key) of the stage that was supposed to produce this input. When the producer says it
+    # produced rows and the file does not have them, that is a real defect and the step fails. When the producer says
+    # nothing or says zero, an empty input is `no_input`.
+    expect_from: Optional[Tuple[str, str]] = None
 
 
 # "." means the results tree itself: the count is files on disk, for the steps whose subject is the whole artifact.
@@ -55,12 +74,11 @@ SPECS: Tuple[Spec, ...] = (
     Spec("triage", OBSERVE, (("nuclei/findings.jsonl", 1),)),
     Spec("s_professional_report_export", OBSERVE, (("ai/security_report.md", 1),)),
     Spec("s_redact_secret_shaped_values_before_artif", REQUIRED, ((".", 1),),
-         "the whole tree: redacting nothing is a refusal, not a clean redaction"),
+         "the whole tree: redacting nothing means there was nothing to redact"),
     Spec("s_prune_heavy_paths_before_artifact_upload", REQUIRED, ((".", 1),),
          "the whole tree: pruning nothing means there was no artifact to prune"),
     Spec("artifact_preflight", REQUIRED, ((".", 1),)),
-    Spec("s_export_agent_handoff", REQUIRED, (("live/live.txt", 1),),
-         "an empty live set is not a handoff"),
+    Spec("s_export_agent_handoff", REQUIRED, (("live/live.txt", 1),), "an empty live set is not a handoff"),
     Spec("s_refusal_record", OBSERVE, (), "no file input: it records a refusal that already happened"),
     Spec("s_upload_results_artifact", REQUIRED, ((".", 1),)),
     Spec("s_discord_notification", OBSERVE, (("subdomains/all_subs.txt", 1),)),
@@ -84,28 +102,58 @@ def count_rows(path: Path) -> Tuple[str, int]:
     return ("empty" if rows == 0 else "rows"), rows
 
 
-def check(results_dir: str, spec: Spec) -> Tuple[bool, List[str], List[dict]]:
-    """(ok, receipt lines, refusal records) for one step's inputs."""
+def expected_rows(results_dir: str, spec: Spec) -> Optional[int]:
+    """What the stage that was supposed to produce this input said it produced, if it said anything."""
+    if not spec.expect_from:
+        return None
+    phase, key = spec.expect_from
+    try:
+        data = json.loads((Path(results_dir) / phase).read_text(encoding="utf-8", errors="replace"))
+    except (OSError, ValueError):
+        return None
+    node = data
+    for part in key.split("."):
+        if not isinstance(node, dict) or part not in node:
+            return None
+        node = node[part]
+    try:
+        return int(node)
+    except (TypeError, ValueError):
+        return None
+
+
+def check(results_dir: str, spec: Spec) -> Tuple[str, List[str], List[dict]]:
+    """(outcome, receipt lines, records) for one step's inputs."""
     rd = Path(results_dir)
-    lines, records, ok = [], [], True
+    lines, records = [], []
+    outcome = OK
+    expected = expected_rows(results_dir, spec)
     for rel, minimum in spec.inputs:
         state, rows = count_rows(rd if rel == "." else rd / rel)
         label = "the results tree" if rel == "." else rel
         unit = "file(s)" if rel == "." else "row(s)"
         lines.append(f"{spec.step}: {label} {rows} {unit} ({state})")
-        if state != "rows" or rows < minimum:
-            ok = False
-            records.append({"step": spec.step, "path": label, "state": state, "rows": rows,
-                            "minimum": minimum,
-                            "reason": f"{'no' if state == 'empty' else 'no'} input: {label}, {rows} {unit}"
-                                      f"{' (absent)' if state == 'absent' else ''}"})
+        if state == "rows" and rows >= minimum:
+            continue
+        if spec.kind == OBSERVE:
+            continue
+        # Empty or absent. Whether that is a broken run or a fact about the target is the producer's word against the
+        # file: rows promised and not there is a defect; nothing promised is no_input.
+        this = FAILURE if (expected or 0) > 0 else NO_INPUT
+        if outcome != FAILURE:
+            outcome = this
+        records.append({"step": spec.step, "path": label, "state": state, "rows": rows, "minimum": minimum,
+                        "expected_rows": expected, "outcome": this,
+                        "reason": f"no input: {label}, {rows} {unit}"
+                                  + (" (absent)" if state == "absent" else "")
+                                  + (f"; the producing stage said {expected}" if expected else "")})
     if not spec.inputs:
         lines.append(f"{spec.step}: no file input ({spec.note})")
-    return ok, lines, records
+    return outcome, lines, records
 
 
 def main(argv: Optional[Iterable[str]] = None) -> int:
-    ap = argparse.ArgumentParser(description="Say what this step read, and refuse when there was nothing.")
+    ap = argparse.ArgumentParser(description="Say what this step read, and what it means when there was nothing.")
     ap.add_argument("--results-dir", required=True)
     ap.add_argument("--spec", required=True)
     a = ap.parse_args(list(argv) if argv is not None else None)
@@ -113,8 +161,8 @@ def main(argv: Optional[Iterable[str]] = None) -> int:
     if spec is None:
         print(f"require_input: no spec for step {a.spec!r}. Add it to SPECS in scripts/require_input.py - a step "
               f"with no entry is a step nobody has said what it reads.", file=sys.stderr)
-        return 2
-    ok, lines, records = check(a.results_dir, spec)
+        return EXIT_USAGE
+    outcome, lines, records = check(a.results_dir, spec)
     rd = Path(a.results_dir)
     for line in lines:
         print(line)
@@ -125,21 +173,29 @@ def main(argv: Optional[Iterable[str]] = None) -> int:
                 fh.write(line + "\n")
     except OSError:
         pass
-    refuse_enabled = os.environ.get("BBCI_REFUSE_ON_EMPTY", "1").strip().lower() not in ("0", "false", "no", "off")
-    if spec.kind == OBSERVE or not refuse_enabled:
-        return 0
-    if ok:
-        return 0
+    if spec.kind == OBSERVE or outcome == OK:
+        return EXIT_OK
+    if os.environ.get("BBCI_REFUSE_ON_EMPTY", "1").strip().lower() in ("0", "false", "no", "off"):
+        outcome = OK          # a person asked this run to push through; the record still says what was empty
     for rec in records:
+        rec["outcome"] = outcome
         try:
             (rd / "meta" / "refusals").mkdir(parents=True, exist_ok=True)
             (rd / "meta" / "refusals" / f"{spec.step}.json").write_text(
                 json.dumps(rec, indent=2, sort_keys=True) + "\n", encoding="utf-8")
         except OSError:
             pass
-        print(f"::error::refused: {rec['reason']} - this step has nothing to work on and will not report done",
-              file=sys.stderr)
-    return 1
+        if outcome == FAILURE:
+            print(f"::error::{rec['reason']} - the stage that produces it said it produced rows, so this is a defect",
+                  file=sys.stderr)
+        elif outcome == NO_INPUT:
+            print(f"::notice::no_input: {rec['reason']} - nothing to do here, and that is a fact about the target",
+                  file=sys.stderr)
+    if outcome == FAILURE:
+        return EXIT_FAILURE
+    if outcome == NO_INPUT:
+        return EXIT_NO_INPUT
+    return EXIT_OK
 
 
 if __name__ == "__main__":

@@ -11,6 +11,9 @@ the Phase Failure Gate concluded `failure` - a verdict the run did not earn.
     failure     ran and did not finish clean
     never_ran   never ran because the run stopped first - neither a pass nor a failure
     cancelled   the run itself was cancelled
+    no_input    the run finished, and a step had nothing to work on: the target produced nothing, which is a fact
+                about the target and not a broken run. Red stays for the case where the upstream stage said it
+                produced rows and the file does not have them.
 
 `never_ran` is a stage state; `cancelled` is the run's. A cancelled run reports `cancelled` and names what it never
 reached, and its stages that never ran are `never_ran`. Everything else keeps `failure`.
@@ -23,8 +26,9 @@ PASS = "pass"
 FAILURE = "failure"
 NEVER_RAN = "never_ran"
 CANCELLED = "cancelled"
+NO_INPUT = "no_input"
 
-_STATES = (PASS, FAILURE, NEVER_RAN, CANCELLED)
+_STATES = (PASS, FAILURE, NEVER_RAN, CANCELLED, NO_INPUT)
 
 
 def _outcome(step: object) -> str:
