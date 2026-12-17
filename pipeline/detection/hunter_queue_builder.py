@@ -165,7 +165,13 @@ def _target_host_path_key(target: str) -> str:
         host = (u.hostname or "").lower()
         path = u.path or "/"
         q = u.query or ""
-        return f"{host}|{path}|{q}"
+        # The fragment carries the operation on a GraphQL endpoint: #getPastes and
+        # #CreatePaste are different operations on the same host|path|query, and
+        # dropping it collapsed them into one row before ranking began. Normalised
+        # the same way the path is (lowercase, no trailing slash) so #getPastes and
+        # #GetPastes do not become two rows by accident.
+        frag = (u.fragment or "").lower().rstrip("/")
+        return f"{host}|{path}|{q}|{frag}"
     except Exception:
         return raw.lower()
 

@@ -145,6 +145,36 @@ def test_against_real_run_data():
         shutil.rmtree(tmp)
 
 
+
+def test_fragment_distinguishes_graphql_operations():
+    """#getPastes and #CreatePaste are different operations on one endpoint.
+
+    Before the fix, host, path and query alone made the key, so every operation on a
+    GraphQL endpoint collapsed into a single row before ranking began and a GraphQL
+    target could never be planned operation by operation.
+    """
+    from pipeline.detection.hunter_queue_builder import _target_host_path_key
+    keys = [
+        _target_host_path_key("https://host/graphql#getPastes"),
+        _target_host_path_key("https://host/graphql#CreatePaste"),
+        _target_host_path_key("https://host/graphql"),
+    ]
+    assert len(set(keys)) == 3, f"expected three distinct keys, got {keys}"
+    print(f"  \u2705 three GraphQL operations on one endpoint key as {len(set(keys))} distinct rows")
+
+
+def test_fragment_key_is_stable_and_normalised():
+    """Same URL twice is one row; case and a trailing slash are not new rows."""
+    from pipeline.detection.hunter_queue_builder import _target_host_path_key
+    url = "https://host/graphql#getPastes"
+    assert _target_host_path_key(url) == _target_host_path_key(url), "same URL twice must be one row"
+    assert _target_host_path_key(url) == _target_host_path_key("https://host/graphql#GetPastes"), \
+        "#getPastes and #GetPastes must not become two rows"
+    assert _target_host_path_key(url) == _target_host_path_key("https://host/graphql#getPastes/"), \
+        "a trailing slash on the fragment must not make a new row"
+    print("  \u2705 the fragment key is stable, case-normalised and trailing-slash-normalised")
+
+
 if __name__ == "__main__":
     tests = [
         test_empty_run_produces_clean_no_signals_message,
@@ -154,6 +184,8 @@ if __name__ == "__main__":
         test_no_idor_findings_placeholder_produces_zero_entries,
         test_missing_files_all_degrade_gracefully,
         test_against_real_run_data,
+        test_fragment_distinguishes_graphql_operations,
+        test_fragment_key_is_stable_and_normalised,
     ]
     failed = 0
     for t in tests:
