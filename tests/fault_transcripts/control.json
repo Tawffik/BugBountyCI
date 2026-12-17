@@ -97,9 +97,9 @@
     "phase failure gate: verdict=pass record=meta/run_outcome.json"
   ],
   "recorded_on": "offline harness (no runner); steps context synthesized from the step's real exit code: failure if non-zero, cancelled if killed",
-  "workflow_sha256": "43bf18cf0cb479772acc615c8c4d5914a794baf06459f7b0f9b51a7e2ea99562",
+  "workflow_sha256": "b591bce8364bd69786fd3fcb030833a9c134609211e568f9a0717aecafee78ac",
   "workflow_pin": {
-    "gate_step_sha256": "cdcba371f0174d039f2a22decbf3072e3bf6eb4b9ae08281bfbd03d986ac6323",
+    "gate_step_sha256": "620780f40252ff19909b9e24e36fd24ad045bf0c80776f6818c74482db0d2006",
     "step_ids_sha256": "127f43e2b058ab9864dc3c2802c8330aff1f241b746d6984fa8aa7b759a73a5d"
   }
 }

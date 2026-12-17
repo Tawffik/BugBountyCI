@@ -205,3 +205,28 @@ def test_the_whole_tree_specs_have_no_producer_to_ask():
         spec = require_input.BY_STEP[step]
         assert spec.inputs[0][0] == "."
         assert require_input.expected_rows("/nonexistent", spec, ".") is None
+
+
+def test_every_call_site_survives_bash_dash_e(tmp_path):
+    """Run 50052180422: the first unattended run failed five steps whose input was empty, because the call site read
+    `python3 require_input.py ...; _ri=$?` and the runner executes `run:` under `bash -e` - the bare command exiting 3
+    aborted the step before `_ri=$?` ran, so every `no_input` became a step failure."""
+    import re
+    import subprocess
+    text = (REPO / ".github/workflows/zero-track-hunter.yml").read_text(encoding="utf-8")
+    calls = [l.strip() for l in text.split("\n") if "require_input.py --results-dir" in l and not l.strip().startswith("#")]
+    assert calls, "no call sites found"
+    for line in calls:
+        spec = re.search(r"--spec (\S+)", line).group(1)
+        # the broken shape is a bare command followed by `; _ri=$?`: under bash -e the command's exit aborts first
+        assert not re.search(r"require_input\.py [^|]*; _ri=\$\?", line), line[:90]
+        if require_input.BY_STEP[spec].kind == require_input.REQUIRED:
+            assert "|| _ri=$?" in line, f"a required spec's call site would abort under bash -e: {line[:90]}"
+
+    # and the shape is proved, not asserted: a script that exits 3 must not stop the caller
+    script = tmp_path / "call.sh"
+    script.write_text("set -e\n_ri=0; python3 -c 'import sys; sys.exit(3)' || _ri=$?; "
+                      "if [ \"$_ri\" -ne 0 ] && [ \"$_ri\" -ne 3 ]; then exit \"$_ri\"; fi\n"
+                      "echo continued\n", encoding="utf-8")
+    proc = subprocess.run(["bash", "-e", str(script)], capture_output=True, text=True)
+    assert proc.returncode == 0 and "continued" in proc.stdout, (proc.returncode, proc.stdout, proc.stderr)

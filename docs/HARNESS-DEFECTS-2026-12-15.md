@@ -583,3 +583,20 @@ Coverage: 17 of the 19 steps that carried `always()` when this landed have a she
 `s_save_snapshot_cache` and `s_upload_results_artifact` are `uses:` steps with no shell body, so they carry a spec and
 no call, and `tests/test_require_input.py` names them rather than letting them disappear. The context budget step that
 landed beside this is the twentieth `always()` step and is wired like the rest.
+
+## 29. `bash -e` turned every `no_input` into a step failure, on the first unattended run
+
+**Symptom.** Run 50052180422 (ifood, the first unattended run) failed at
+`s_historical_404_url_pivot_offline_correla`, `s_historical_pivot_bounded_validation_hunt` and
+`s_representation_differential_accept_html`. Their logs show the guard doing exactly what it was built to do -
+`##[notice]no_input: no input: urls/all.txt, 0 row(s) (absent)` - and then the step ended. Five steps with an empty
+input became five red steps, which is the outcome the `no_input` verdict exists to prevent.
+
+**Cause.** The call site read `python3 scripts/require_input.py ...; _ri=$?; if ...`. GitHub runs `run:` under
+`bash -e`, and `-e` aborts on a failing simple command that is not part of a condition - so the command exiting 3
+ended the step before `_ri=$?` ever ran. Reproduced directly: `bash -e -c 'exit3; _ri=$?; echo reached'` prints
+nothing and exits 3, while `bash -e -c '_ri=0; exit3 || _ri=$?; echo reached'` prints `reached`.
+
+**Fix.** Every call site is `_ri=0; python3 scripts/require_input.py ... || _ri=$?; if ...`, the `||` form being the
+one `-e` exempts. `tests/test_require_input.py::test_every_call_site_survives_bash_dash_e` reads every call site out of
+the workflow, refuses the bare shape, and runs a `bash -e` script that exits 3 to prove the caller continues.
