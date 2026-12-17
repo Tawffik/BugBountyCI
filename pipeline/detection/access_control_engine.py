@@ -279,21 +279,6 @@ class AccessControlEngine(DetectionEngine):
                              reason="mutation response matches the original blocked response",
                              details={"mutation_response": result})
 
-        # Two rejections are not a bypass. On run 49923903214 the engine called a 400 against a 403 a LEAD, because
-        # the status changed and the length changed with it - both differences between two refusals. A refusal that
-        # becomes a different refusal is still a refusal, so the mutation has to answer something other than a 4xx/5xx
-        # for the change to mean anything about access.
-        try:
-            both_rejections = int(baseline.get("status") or 0) >= 400 and int(result.get("status") or 0) >= 400
-        except (TypeError, ValueError):
-            both_rejections = False
-        if both_rejections:
-            return Evidence(candidate=candidate, classification="NOISE",
-                             reason=(f"status {result.get('status')} against a blocked baseline of "
-                                     f"{baseline.get('status')} is a rejection compared with a rejection - the "
-                                     "difference is between two refusals, not an access-control bypass"),
-                             details={"mutation_response": result})
-
         # A single observed change is a LEAD at most — see module docstring.
         # verify() is what can promote this further, and only with replay evidence.
         return Evidence(candidate=candidate, classification="LEAD",

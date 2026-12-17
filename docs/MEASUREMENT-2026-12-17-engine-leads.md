@@ -35,17 +35,3 @@ as stable. Both are fixed, and the fix is why the number went 25 -> 0 rather tha
 **What this leaves for the engine, not for the lead stage.** `pipeline/detection/` still classifies a rate-limit answer
 and a rejection-vs-rejection difference as LEAD. The lead stage is now a filter in front of that, which is the wrong
 place to hold it: the engine should not emit a lead it cannot justify. That is the next fix in this lane.
-
-## The engine half, fixed the same day
-
-The promotion rules that produced those 31 leads now refuse the two shapes at the source, with the real case and a
-positive control beside each other in `tests/test_engine_promotion_rules.py`:
-
-- `pipeline/detection/access_control_engine.py`: a mutation status and a blocked-baseline status that are both 4xx/5xx
-  is a rejection compared with a rejection, and it is NOISE with that sentence. The positive control - a 200 with a
-  4,000-byte JSON body against a 403 - still reaches LEAD, so the rule cannot pass by muting the engine.
-- `pipeline/detection/ssrf_engine.py`: a comparison where either side answered 429 is skipped and counted, and the
-  NOISE sentence says how many were skipped and that a rate limit is not a statement about what the server fetched.
-  A 403-against-200 differential still reaches LEAD.
-
-Suite 641 passed, 54 skipped. Defects open: 14 -> 13 (22 closed at the source, not only filtered in the lead stage).
