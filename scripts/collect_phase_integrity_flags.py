@@ -41,7 +41,7 @@ CRITICAL_PHASES = (
 )
 
 
-def collect_phase_integrity_flags(results_dir: str) -> list[str]:
+def collect_phase_integrity_flags(results_dir: str, run_cancelled: bool = False) -> list[str]:
     flags: list[str] = []
     phases = Path(results_dir) / "meta" / "phases"
     if not phases.is_dir():
@@ -52,6 +52,18 @@ def collect_phase_integrity_flags(results_dir: str) -> list[str]:
         pj = phases / f"{name}.json"
         if not pj.is_file():
             if not judge_absence:
+                continue
+            if run_cancelled:
+                # Three states, three words: ran and passed, ran and failed, never ran because the run
+                # stopped. A cancelled run never reaches the later stages, so their absence is a fact
+                # about the cancellation and not about the stage - and it is neither a pass nor a
+                # failure. Before this, every cancelled run reported the stages it never reached as
+                # critical failures (run 50019432970: access_control, open_redirect and ssrf "absent"
+                # because the cancel landed at step 50).
+                flags.append(
+                    f"\u2139\ufe0f **{name} phase=never_ran** \u2014 the run was cancelled before this "
+                    f"stage, so it neither passed nor failed and must not be counted as either."
+                )
                 continue
             flags.append(
                 f"\u26a0\ufe0f **{name} phase file absent** \u2014 this stage did not report, so do not "

@@ -113,13 +113,13 @@ def failure_log_errors(rd: Path) -> list[str]:
     return [f"phase failure: {line}" for line in body.splitlines() if line.strip()]
 
 
-def phase_integrity_errors(rd: Path) -> list[str]:
+def phase_integrity_errors(rd: Path, run_cancelled: bool = False) -> list[str]:
     try:
         from collect_phase_integrity_flags import collect_phase_integrity_flags
     except Exception as exc:  # pragma: no cover - import is local to the repo
         return [f"phase integrity check unavailable: {exc}"]
     errors = []
-    for flag in collect_phase_integrity_flags(str(rd)):
+    for flag in collect_phase_integrity_flags(str(rd), run_cancelled=run_cancelled):
         if any(marker in flag for marker in PHASE_BAD_MARKERS):
             errors.append(f"critical phase: {flag.lstrip('- ')}")
     return errors
@@ -211,9 +211,18 @@ def main(argv: list[str] | None = None) -> int:
 
     rd = Path(a.results_dir)
     allow = load_allowlist(a.allowlist)
+    # A cancelled run is not a run that failed its later stages. The steps context records the
+    # cancellation, so the gate can tell "the stage failed" from "the run stopped before it" - the
+    # third state that absence was being forced into.
+    try:
+        _steps = json.loads(Path(a.steps).read_text(encoding="utf-8")) if a.steps else {}
+    except (OSError, ValueError):
+        _steps = {}
+    cancelled = any(str((v or {}).get("conclusion") or (v or {}).get("outcome") or "").lower() == "cancelled"
+                    for v in (_steps or {}).values() if isinstance(v, dict))
     errors = (step_errors(a.steps, allow)
               + failure_log_errors(rd)
-              + phase_integrity_errors(rd)
+              + phase_integrity_errors(rd, cancelled)
               + health_errors(rd)
               + stage_io_errors(rd, a.stage_io_contract))
 
