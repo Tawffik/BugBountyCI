@@ -469,20 +469,24 @@ jobs:
             fi
           fi
           pub_gen="python3 scripts/published_scope_from_authority.py"
-          if [[ -n "${{ inputs.programme }}" ]]; then
-            if ! $pub_gen --out "$BB_SCOPE_DATA/published_scope.yaml" --require-programme "${{ inputs.programme }}"; then
-              echo "::error::the authority yields no in_scope row for '${{ inputs.programme }}', so the recon stage would refuse every host it discovers. Refusing before any request."
-              phase_statement "$RD" "provision_scope" "no published row for ${{ inputs.programme }}"
-              phase_require_statement "$RD" "provision_scope" ""
-              exit 1
-            fi
-          else
-            if ! $pub_gen --out "$BB_SCOPE_DATA/published_scope.yaml"; then
-              echo "::error::could not derive published_scope.yaml from the authority."
-              phase_statement "$RD" "provision_scope" "could not derive the published scope from the authority"
-              phase_require_statement "$RD" "provision_scope" ""
-              exit 1
-            fi
+          # `programme` is a REQUIRED dispatch input, so the only way to reach this step without one is a
+          # caller that lost it on the way - and that is precisely the run that must not proceed. Until
+          # 2026-12-17 there was an `else` branch here that generated the whole published scope and carried
+          # on, so an unauthorised run passed provisioning and died later at the basis check with a message
+          # about the scope file rather than about the missing name. Run 50018370203 is that run: this step
+          # went green, step 7 refused, and no request reached the target. A silent fallback for a required
+          # input is an authorisation bypass with good intentions, so there is no fallback now.
+          if [[ -z "${{ inputs.programme }}" ]]; then
+            echo "::error::no programme named. 'programme' is a required input, so a run without one is a run that lost it, and an unnamed run cannot say whose written scope it is using. Refusing before any request."
+            phase_statement "$RD" "provision_scope" "no programme named, so nothing can be authorised"
+            phase_require_statement "$RD" "provision_scope" ""
+            exit 1
+          fi
+          if ! $pub_gen --out "$BB_SCOPE_DATA/published_scope.yaml" --require-programme "${{ inputs.programme }}"; then
+            echo "::error::the authority yields no in_scope row for '${{ inputs.programme }}', so the recon stage would refuse every host it discovers. Refusing before any request."
+            phase_statement "$RD" "provision_scope" "no published row for ${{ inputs.programme }}"
+            phase_require_statement "$RD" "provision_scope" ""
+            exit 1
           fi
           if ! grep -q '^hosts:' "$BB_SCOPE_DATA/published_scope.yaml"; then
             echo "::error::the derived published scope carries no hosts: key, which is the schema recon_stage reads."
@@ -545,7 +549,10 @@ jobs:
           # The sentence this prints is the run's authorisation basis, and the handoff carries it in the file rather
           # than leaving it in the log (2026-12-16: run 49734662723's handoff named a target it had never contacted).
           if ! basis="$(python3 scripts/authorization_basis.py --scope-file "$auth_scope" --program "${{ inputs.programme }}" --authorized)"; then
-            echo "$basis"
+            # As an annotation, not a bare echo: a refusal printed to stdout leaves no trace a reader can find
+            # without downloading the log with a token. Run 50018370203 refused here and its check run carried
+            # zero annotations, so the only account of why was inside the artifact.
+            echo "::error::$basis"
             exit 1
           fi
           echo "$basis"
