@@ -409,3 +409,9 @@ tell that from a run whose artifact had expired.
 and `REFUSED.md`. The upload step now runs `always()`, so a refused run uploads that record and a normal run uploads its
 results. Step count 89 -> 90; the fault transcripts pin the id list and were regenerated in the same commit, with the
 control still green and the five fault cases still red on their own faults.
+
+## Fix batch 1 (2026-12-17): defects 1-3, the late-fed scanners
+
+dalfox `--skip-headless`, corsy fed on stdin, crlfuzz's millisecond exit read as `error`. The four states and
+`findings` are now decided in one place, `scripts/late_scanner_states.py:classify()`, and the record carries the tool's
+own sentence. Measured in `docs/MEASUREMENT-2026-12-17-scanner-batch.md`. Defects open: 18 -> 15.

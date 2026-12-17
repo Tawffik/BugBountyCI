@@ -12,8 +12,11 @@ mkdir -p "$RD/targeted" "$RD/logs" "$RD/feed" "$RD/meta/phases"
 # shared guard before it runs, and prints its result anchored to the feed it read.
 LATE_NOT_RUN=""
 
-python3 "$SCRIPT_DIR/build_scanner_feeds.py" --results-dir "$RD" --target "$TARGET" \
-  2>>"$RD/logs/scanner_feeds.log" || true
+# LATE_FED_SKIP_FEEDS lets a test drive this script with feeds it wrote itself; it is never set in a run.
+if [ -z "${LATE_FED_SKIP_FEEDS:-}" ]; then
+  python3 "$SCRIPT_DIR/build_scanner_feeds.py" --results-dir "$RD" --target "$TARGET" \
+    2>>"$RD/logs/scanner_feeds.log" || true
+fi
 
 DALFOX_AUTH_ARGS=()
 if [ -n "${AUTH_COOKIE:-}" ]; then
@@ -39,9 +42,16 @@ else
   N=$(wc -l < "$RD/feed/dalfox_urls.txt" | tr -d ' ')
   echo "🦊 Dalfox on feed/dalfox_urls.txt ($N URLs) — cycle = list complete"
   rm -f "$RD/.tmp/dalfox.new"
-  dalfox file "$RD/feed/dalfox_urls.txt" --silence --no-color --skip-bav \
+  _df_t0=$(date +%s%N)
+  # --skip-headless (2026-12-17): run 49923903214's dalfox died with "panic: close of closed channel" in
+  # chromedp's ExecAllocator, which is the headless browser dalfox uses for DOM XSS and inJS verification.
+  # The flag exists in v2.8 and v2.9 ("Skipping headless browser base scanning[DOM XSS and inJS verify]").
+  # The trade is real and it is recorded: a scanner that panics covers nothing, and DOM XSS is the price of
+  # covering the rest until the browser path is stable on this runner.
+  dalfox file "$RD/feed/dalfox_urls.txt" --silence --no-color --skip-bav --skip-headless \
     "${DALFOX_AUTH_ARGS[@]}" -o "$RD/.tmp/dalfox.new" \
     >>"$RD/logs/dalfox.stdout.log" 2>>"$RD/logs/dalfox.log" || _df_tool_rc=$?
+  _df_ms=$(( ($(date +%s%N) - _df_t0) / 1000000 ))
   if [ -s "$RD/.tmp/dalfox.new" ]; then mv "$RD/.tmp/dalfox.new" "$RD/targeted/dalfox_xss.txt"; fi
   _df_said="$(cat "$RD/logs/dalfox.stdout.log" "$RD/logs/dalfox.log" 2>/dev/null || true)"
 fi
@@ -55,8 +65,11 @@ _cy_rc=0
 _cy_tool_rc=0
 _cy_said=""
 input_guard "$RD" late_scanners/corsy "$RD/feed/corsy_urls.txt" --output "$RD/targeted/corsy_findings.txt" --unit "feed URLs" || _cy_rc=$?
-if [ ! -f /tmp/Corsy/corsy.py ]; then
-  echo "ℹ️ Corsy skip — /tmp/Corsy not installed"
+if [ ! -f "${CORSY_PY:-/tmp/Corsy/corsy.py}" ]; then
+  echo "ℹ️ Corsy skip — ${CORSY_PY:-/tmp/Corsy/corsy.py} is not installed"
+  # A tool that is not installed did not run: it is not_run, never empty (2026-12-17 - a missing corsy
+  # read as "the target has no CORS misconfiguration" for as long as this branch said nothing).
+  LATE_NOT_RUN="$LATE_NOT_RUN corsy"
 elif [ "$_cy_rc" -ne 0 ]; then
   echo "ℹ️ Corsy skip — the guard refused its feed (see the not_run line above)"
   LATE_NOT_RUN="$LATE_NOT_RUN corsy"
@@ -64,8 +77,14 @@ else
   N=$(wc -l < "$RD/feed/corsy_urls.txt" | tr -d ' ')
   echo "🌐 Corsy on feed/corsy_urls.txt ($N) — API/priority only"
   rm -f /tmp/corsy_out.json
-  python3 /tmp/Corsy/corsy.py -i "$RD/feed/corsy_urls.txt" -o /tmp/corsy_out.json \
+  _cy_t0=$(date +%s%N)
+  # The feed goes on stdin, not -i (2026-12-17). Corsy's own code is `if sys.stdin.isatty(): urls =
+  # create_url_list(target, inp_file) else: urls = create_stdin_list(target, sys.stdin)`, and on a runner
+  # stdin is a pipe, so -i was never read and corsy announced "- No valid URLs to test." over a 23-URL
+  # feed. CORSY_PY is overridable so a test can point at a stub.
+  python3 "${CORSY_PY:-/tmp/Corsy/corsy.py}" -o /tmp/corsy_out.json < "$RD/feed/corsy_urls.txt" \
     >>"$RD/logs/corsy.stdout.log" 2>>"$RD/logs/corsy.log" || _cy_tool_rc=$?
+  _cy_ms=$(( ($(date +%s%N) - _cy_t0) / 1000000 ))
   _cy_said="$(cat "$RD/logs/corsy.stdout.log" "$RD/logs/corsy.log" 2>/dev/null || true)"
   if [ -f /tmp/corsy_out.json ]; then
     python3 -c '
@@ -106,8 +125,10 @@ else
   N=$(wc -l < "$RD/feed/crlf_urls.txt" | tr -d ' ')
   echo "✂️ CRLFuzz on feed/crlf_urls.txt ($N)"
   rm -f "$RD/.tmp/crlfuzz.new"
+  _cf_t0=$(date +%s%N)
   crlfuzz -l "$RD/feed/crlf_urls.txt" -o "$RD/.tmp/crlfuzz.new" \
     >>"$RD/logs/crlfuzz.stdout.log" 2>>"$RD/logs/crlfuzz.log" || _cf_tool_rc=$?
+  _cf_ms=$(( ($(date +%s%N) - _cf_t0) / 1000000 ))
   if [ -s "$RD/.tmp/crlfuzz.new" ]; then mv "$RD/.tmp/crlfuzz.new" "$RD/targeted/crlfuzz_findings.txt"; fi
   _cf_said="$(cat "$RD/logs/crlfuzz.stdout.log" "$RD/logs/crlfuzz.log" 2>/dev/null || true)"
 fi
@@ -134,61 +155,7 @@ else
 fi
 
 LATE_NOT_RUN="$LATE_NOT_RUN" DF_RC="$_df_tool_rc" CY_RC="$_cy_tool_rc" CF_RC="$_cf_tool_rc" \
+DF_MS="${_df_ms:-0}" CY_MS="${_cy_ms:-0}" CF_MS="${_cf_ms:-0}" \
 DF_SAID="$(printf '%s' "${_df_said:-}" | head -c 2000)" CY_SAID="$(printf '%s' "${_cy_said:-}" | head -c 2000)" \
-CF_SAID="$(printf '%s' "${_cf_said:-}" | head -c 2000)" python3 -c "
-import json, os, time
-from pathlib import Path
-rd = Path(r'''$RD''')
-not_run = os.environ.get('LATE_NOT_RUN', '').split()
-def nlines(path, tool):
-    if tool in not_run:
-        return None
-    p = rd / path
-    if not p.is_file():
-        return None
-    return sum(1 for x in p.read_text(encoding='utf-8', errors='replace').splitlines() if x.strip())
-REFUSAL = ('no valid url', 'nothing to test', 'no urls to test', 'no targets', 'no input')
-def state(tool, rc, said, lines):
-    # Four words, because an empty file cannot tell you which one happened (2026-12-16).
-    if tool in not_run:
-        return 'not_run'
-    try:
-        rc = int(rc or 0)
-    except ValueError:
-        rc = 0
-    if rc != 0:
-        return 'error'
-    low = (said or '').lower()
-    if any(p in low for p in REFUSAL):
-        return 'refused'
-    return 'empty' if not lines else 'findings'
-states = {
-  'dalfox': state('dalfox', os.environ.get('DF_RC'), os.environ.get('DF_SAID'), nlines('targeted/dalfox_xss.txt', 'dalfox')),
-  'corsy': state('corsy', os.environ.get('CY_RC'), os.environ.get('CY_SAID'), nlines('targeted/corsy_findings.txt', 'corsy')),
-  'crlfuzz': state('crlfuzz', os.environ.get('CF_RC'), os.environ.get('CF_SAID'), nlines('targeted/crlfuzz_findings.txt', 'crlfuzz')),
-}
-# The env var names do not derive from the tool names: DF_SAID, CY_SAID, CF_SAID. Deriving them
-# (k.upper()[:2] + '_SAID') produced DA_SAID/CO_SAID/CR_SAID, so run 49923903214's record carried the
-# right states with an empty tool_said for all three - the sentences were in the logs and not in the
-# record, which is where the next reader looks (2026-12-17).
-_SAID_ENV = {'dalfox': 'DF_SAID', 'corsy': 'CY_SAID', 'crlfuzz': 'CF_SAID'}
-said = {k: (os.environ.get(_SAID_ENV.get(k, ''), '') or '').strip().splitlines()[-1:] for k in states}
-summary = {
-  'phase': 'late_fed_scanners',
-  'states': states,
-  'tool_said': {k: (v[0] if v else '') for k, v in said.items()},
-  # A stage whose feed was empty did not run; its count is null, not 0.
-  'status': 'not_run' if not_run else 'ok',
-  'detail': {
-    'dalfox': nlines('targeted/dalfox_xss.txt', 'dalfox'),
-    'corsy': nlines('targeted/corsy_findings.txt', 'corsy'),
-    'crlfuzz': nlines('targeted/crlfuzz_findings.txt', 'crlfuzz'),
-    'arjun_params': nlines('targeted/arjun_params.txt', 'arjun'),
-    'not_run': not_run,
-  },
-  'ts': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
-}
-(rd / 'meta' / 'phases').mkdir(parents=True, exist_ok=True)
-(rd / 'meta' / 'phases' / 'late_fed_scanners.json').write_text(json.dumps(summary) + '\n', encoding='utf-8')
-print(json.dumps(summary))
-"
+CF_SAID="$(printf '%s' "${_cf_said:-}" | head -c 2000)" \
+  python3 "$SCRIPT_DIR/late_scanner_states.py" --results-dir "$RD"
