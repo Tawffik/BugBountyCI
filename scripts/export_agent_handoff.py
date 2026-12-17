@@ -180,6 +180,45 @@ def refusal_summary(refused: list) -> str:
     return f"{total} lead(s) refused: " + " and ".join(parts)
 
 
+def read_phase_health_raw(results: Path) -> dict:
+    """Each phase file's own status word, verbatim, so the rollup can never contradict its sources.
+
+    2026-12-17, run 50019432970: `run_meta.json` reported a `phase_health` that disagreed with the phase files in
+    five places - asn_discovery PARTIAL where the file said blocked_by_environment, tls_absorb PARTIAL where it said
+    EMPTY, vulnerable_components PARTIAL where it said not_applicable, scope_use_check ERROR where the file said ok.
+    Four of those five were the coarse map folding a word it did not know into PARTIAL; the fifth was a phase file
+    that is not valid JSON, which the rollup got right for a reason nobody could read. `phase_health` stays the
+    four-state rollup the shared schema allows, and this travels beside it in `x.phase_health_raw` so a reader can
+    see which word the phase actually said. A summary that contradicts its sources is worse than no summary, because
+    it is the one thing a reader trusts without opening anything.
+    """
+    raw = {}
+    phases = results / "meta" / "phases"
+    if not phases.is_dir():
+        return raw
+    for path in sorted(phases.glob("*.json")):
+        try:
+            text = path.read_text(encoding="utf-8", errors="replace")
+        except OSError as exc:
+            # An unreadable phase file is a broken run, not a phase that said nothing, so it must not land in the
+            # same bucket as UNSTATED. It raises, and the message names the file and the errno so the log says
+            # what to fix rather than leaving a reader to guess which of ninety files failed.
+            raise OSError(
+                f"phase file {path} could not be read: errno {exc.errno} ({exc.strerror})") from exc
+        try:
+            data = json.loads(text)
+        except json.JSONDecodeError as exc:
+            # Not ERROR: the file could not be read at all, and those are different facts about the run.
+            raw[path.stem] = f"UNPARSEABLE: {exc.msg} at line {exc.lineno}, column {exc.colno}"
+            continue
+        if isinstance(data, dict):
+            word = str(data.get("status") or data.get("state") or data.get("verdict") or "")
+            raw[path.stem] = word or "UNSTATED: the phase file carries no status, state or verdict"
+        else:
+            raw[path.stem] = "UNSTATED: the phase file is not an object"
+    return raw
+
+
 def build(results: Path, target: str, platform: str, program: str,
           scope_file: Path | None, technologies: list[dict], run_url: str,
           authorized: bool = False, refused_out: list | None = None,
@@ -365,6 +404,7 @@ def build(results: Path, target: str, platform: str, program: str,
         code = r.get("code") or "other"
         refused_by_reason[code] = refused_by_reason.get(code, 0) + 1
     phase_health = read_phase_health(results)
+    phase_health_raw = read_phase_health_raw(results)
     if assets_truncated:
         # A truncated inventory would refuse leads as "not an asset of this run" for a reason that is ours, not
         # theirs. The phase says so rather than letting the refusal read as a fact about the target.
@@ -396,7 +436,8 @@ def build(results: Path, target: str, platform: str, program: str,
             "x": {"observed_rows": observed_rows, "lead_stage": triage,
                   "assets_truncated": assets_truncated, "refused_by_reason": refused_by_reason,
                   "assets_out_of_scope": len(out_of_scope),
-                  "assets_unresolved": len(unresolved)},
+                  "assets_unresolved": len(unresolved),
+                  "phase_health_raw": phase_health_raw},
             "run_url": run_url,
             "artifact": str(results),
         },

@@ -30,10 +30,8 @@ HERE = Path(__file__).resolve().parent
 # lifecycle schema. Neither is needed to exercise build() or the refusal, and neither ships with this test.
 _stub = types.ModuleType("inventory")
 _stub.read = lambda results: {"hosts": {}}          # replaced per test
-
 # Scoped, not setdefault: leaving this stub in sys.modules for the rest of the session made
-# tests/test_lead_stage.py read an empty inventory and fail when the suite ran together. The
-# stub is only needed while the module under test is imported, so the previous entry goes back.
+# tests/test_lead_stage.py read an empty inventory and fail when the suite ran together.
 _previous_inventory = sys.modules.get("inventory")
 sys.modules["inventory"] = _stub
 try:
@@ -191,6 +189,46 @@ class ScopeSplit(unittest.TestCase):
             self.assertEqual(handoff_mod.asset_scope_status("a.openfinance.example.com", scope, True), "in_scope")
             self.assertEqual(handoff_mod.asset_scope_status("203.0.113.1", scope, True), "out_of_scope")
             self.assertEqual(handoff_mod.asset_scope_status("203.0.113.1", None, False), "unknown")
+
+
+
+
+class PhaseHealthRollup(unittest.TestCase):
+    """The rollup must never contradict the phase file it summarises."""
+
+    def test_raw_carries_the_word_the_phase_said(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            results = Path(tmp) / "results" / "1-1"
+            phases = results / "meta" / "phases"
+            phases.mkdir(parents=True)
+            (phases / "asn_discovery.json").write_text(
+                json.dumps({"phase": "asn_discovery", "status": "blocked_by_environment"}), encoding="utf-8")
+            (phases / "tls_absorb.json").write_text(
+                json.dumps({"phase": "tls_absorb", "status": "EMPTY"}), encoding="utf-8")
+            (phases / "vulnerable_components.json").write_text(
+                json.dumps({"phase": "vulnerable_components", "status": "not_applicable"}), encoding="utf-8")
+            # The ifood run's scope_use_check file: a raw newline inside a JSON string, so it does not parse.
+            (phases / "scope_use_check.json").write_text(
+                '{"phase":"scope_use_check","status":"ok","detail":"candidates=14 kept=14 dropped=0\n0"}',
+                encoding="utf-8")
+            coarse = handoff_mod.read_phase_health(results)
+            raw = handoff_mod.read_phase_health_raw(results)
+            # The four-state rollup the shared schema allows stays what it was.
+            self.assertEqual(coarse["asn_discovery"], "PARTIAL")
+            self.assertEqual(coarse["scope_use_check"], "ERROR")
+            # And the word the phase actually said travels beside it, so the contradiction is readable.
+            self.assertEqual(raw["asn_discovery"], "blocked_by_environment")
+            self.assertEqual(raw["tls_absorb"], "EMPTY")
+            self.assertEqual(raw["vulnerable_components"], "not_applicable")
+            self.assertTrue(raw["scope_use_check"].startswith("UNPARSEABLE:"), raw["scope_use_check"])
+
+    def test_a_phase_file_with_no_status_says_so(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            results = Path(tmp) / "results" / "1-1"
+            phases = results / "meta" / "phases"
+            phases.mkdir(parents=True)
+            (phases / "empty.json").write_text('{"phase":"empty"}', encoding="utf-8")
+            self.assertTrue(handoff_mod.read_phase_health_raw(results)["empty"].startswith("UNSTATED:"))
 
 
 if __name__ == "__main__":
