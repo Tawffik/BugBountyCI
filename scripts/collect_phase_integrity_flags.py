@@ -89,6 +89,15 @@ def collect_phase_integrity_flags(results_dir: str) -> list[str]:
                     f"it is not a failure."
                 )
             continue
+        if stl == "blocked_by_environment":
+            precondition = str(data.get("precondition") or "").strip() or "an environment precondition"
+            detail = data.get("detail") or ""
+            flags.append(
+                f"\u26a0\ufe0f **{name} phase=blocked_by_environment** \u2014 {precondition}. {detail}. "
+                f"This is an environment fact, not a target fact: the stage could not run because a "
+                f"precondition was absent, and it is fixed in settings, not in the target."
+            )
+            continue
         if stl == "not_configured":
             detail = data.get("detail") or ""
             flags.append(
@@ -130,6 +139,14 @@ def collect_phase_integrity_flags(results_dir: str) -> list[str]:
                     f"ℹ️ **{name} phase=not_applicable** — precondition absent: {precondition}. Out of "
                     f"scope for this run; it measured nothing, which is neither a pass nor a failure."
                 )
+            continue
+        if str(data.get("status") or "").lower() == "blocked_by_environment":
+            precondition = str(data.get("precondition") or "").strip() or "an environment precondition"
+            flags.append(
+                f"\u26a0\ufe0f **{name} phase=blocked_by_environment** \u2014 {precondition}. "
+                f"{data.get('detail', '')}. This is an environment fact, not a target fact: the stage "
+                f"could not run because a precondition was absent, and it is fixed in settings."
+            )
             continue
         if str(data.get("status") or "").lower() == "not_configured":
             flags.append(

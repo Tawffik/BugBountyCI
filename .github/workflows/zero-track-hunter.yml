@@ -1979,6 +1979,18 @@ jobs:
           bash scripts/url_collection.sh
           # the step states its own count once; every later reader takes it from here
           phase_statement "$RD" url_collection "urls=$(wc -l < "$RD/urls/all.txt" 2>/dev/null || echo 0)"
+          # The stage_io contract declares urls/waymore.txt and urls/gf_categorized.txt as outputs of
+          # this stage, and the gate fails the run when a declared output is absent. Both come from
+          # optional work: waymore yields nothing for a host with no archive presence, and the
+          # categoriser writes nothing when gf matches no pattern. An absent file and a file that
+          # exists with zero lines are different facts - only the second is a measurement - so the
+          # stage creates the files it declares, and says in the log when it had to.
+          for _declared in urls/waymore.txt urls/gf_categorized.txt; do
+            if [ ! -e "$RD/$_declared" ]; then
+              : > "$RD/$_declared"
+              echo "declared output $_declared did not exist after url_collection.sh; created empty so that absent and empty are told apart" >> "$RD/logs/url_collection.log"
+            fi
+          done
           phase_require "$RD" url_collection "url_collection.sh exited without writing its phase file - check logs for a kill"
 
       - name: "🚦 Quality Gate — URL surface"

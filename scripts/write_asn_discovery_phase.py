@@ -33,14 +33,16 @@ def main() -> int:
     rp = rd / "meta" / "asn_skipped_reason.txt"
     reason = rp.read_text(encoding="utf-8", errors="replace").strip() if rp.is_file() else ""
     if not (cidrs or ips) and ("PDCP_API_KEY not set" in reason or not reason and not os.environ.get("PDCP_API_KEY")):
-        status = "not_configured"
+        status = "blocked_by_environment"
         detail_extra = " - PDCP_API_KEY not set (asnmap needs a free ProjectDiscovery Cloud key)"
+        precondition = "PDCP_API_KEY is not set on this account (asnmap needs a free ProjectDiscovery Cloud key)"
     phase = {
         "schema": "bugbountyci.phase.v1",
         "phase": "asn_discovery",
         "status": status,
         "detail": f"cidrs={cidrs} asn_ips={ips} source={src or 'none'}{detail_extra}",
         "counts": {"asn_cidrs": cidrs, "asn_ips": ips},
+        **({"precondition": precondition} if status == "blocked_by_environment" else {}),
         "note": (
             "Full ASN/CIDR inventory is retained here. Live host and port "
             "promotion are intentionally capped later (meta/resource_caps.json). "

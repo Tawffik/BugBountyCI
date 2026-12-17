@@ -115,8 +115,15 @@ def main(argv=None):
                                   + ", ".join(MANIFEST_PATHS) + " on up to 25 hosts"),
                    "note": "no manifest is not 'no vulnerable components'"}
         (out / "vulnerable_components_summary.json").write_text(json.dumps(summary, indent=1) + "\n")
+        # No manifest served is a fact about the target, not a failure of the
+        # environment: there was nothing to test. not_applicable with a named
+        # precondition is the vocabulary for that, and the phase gate already
+        # reads it as neither a pass nor a failure. not_configured used to carry
+        # this, the missing-secret case and the never-reached case at once, which
+        # is why a run that was mostly fine failed the gate.
         (phases / "vulnerable_components.json").write_text(json.dumps(
-            {"phase": "vulnerable_components", "status": "not_configured",
+            {"phase": "vulnerable_components", "status": "not_applicable",
+             "precondition": summary["unmeasured"],
              "detail": summary["unmeasured"]}) + "\n")
         print(json.dumps(summary))
         return 3
