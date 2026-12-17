@@ -3217,6 +3217,16 @@ applicable, so cross-referencing stays possible.
 5. **Update THIS FILE in the same commit/session as the fix.** Not
    after. Not "later." A fix without a ledger entry is functionally
    invisible to the next session.
+6. **Verify a number against the record in the digits it was sent in.**
+   Every number that reaches the owner is written in Arabic-Indic digits
+   (٢٧٩٠٢, ٢٣٠٠), and every search anyone runs is in ASCII, so a search
+   for `2300` does not match the message that carried it. On 2026-12-17
+   that made "2,300 endpoints, 3,230 parameters" look unsourced when a
+   lane had counted both from the artifact twenty minutes earlier. Search
+   the record in the digits it was written in, and name what a number
+   counts in the same sentence that gives it - `meta/parameters.jsonl`
+   holds parameters, `urls/params.txt` holds URLs that carry them, and
+   the two names suggest the opposite.
 
 ---
 

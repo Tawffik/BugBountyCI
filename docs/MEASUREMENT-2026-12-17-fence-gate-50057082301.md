@@ -139,6 +139,9 @@ lane holding it, by counting lines in the two files named.
   `scripts/write_pipeline_exports.py:948` writes from the parameter-intelligence store.
 - **3,230** is the count of records in `meta/parameters.jsonl` (schema `bugbountyci.parameter.v1`), written by the
   same step from the same store - the distinct-parameter figure.
+
+Both files' schemas are pinned in `scripts/validate_pipeline_exports.py:18-19`, so a reader can go from either number
+to its producer in one step instead of searching the tree for digits.
 - **846** is the count of unique query-bearing URL lines in `urls/params.txt`, which `scripts/url_collection.sh:434`
   writes as `grep -E '=' urls/all.txt | sort -u`. It counts URLs, not parameters.
 - **146,955** is the count of query-bearing URL lines in `urls/priority_params.txt`, which
