@@ -93,15 +93,16 @@
   "expected_gate_exit": 1,
   "expected_gate_line": "pipeline health verdict: \ud83d\udd34 BROKEN \u2014 critical stage failure",
   "gate_stdout": [
+    "s_phase_failure_gate: no file input (no file input: it judges the steps context)",
     "bounded tool calls: no record (logs/timeouts.tsv missing)",
     "::error::this run did not measure what it reports:",
     "::error::pipeline health verdict: \ud83d\udd34 BROKEN \u2014 critical stage failure",
     "phase failure gate: verdict=failure 1 reason(s) - see above"
   ],
   "recorded_on": "offline harness (no runner); steps context synthesized from the step's real exit code: failure if non-zero, cancelled if killed",
-  "workflow_sha256": "11755d3f91ab0657184b52e45c4f87d4134e89506c8fc37d78c255f71c91b6d7",
+  "workflow_sha256": "c5ed7c11dea3f60687b6785001d263c0030937d65c103f0f74d8d8f7023ece4d",
   "workflow_pin": {
-    "gate_step_sha256": "6e7d39eba44a1cd8855d0915bc1b249bb47ce47872bb85d832a5520740bf8db8",
-    "step_ids_sha256": "ddec9650be2cc6e3ca38f6daf1a39343f56a822c54b18a07cd9c0406e796673e"
+    "gate_step_sha256": "43e02ed92968de39cfe486709bf698b71ca56907231e66d194bf9b3e41dc0619",
+    "step_ids_sha256": "127f43e2b058ab9864dc3c2802c8330aff1f241b746d6984fa8aa7b759a73a5d"
   }
 }

@@ -7,7 +7,7 @@ A step with `continue-on-error: true` does not fail the job. It is visible only 
 writes to `logs/phase_failures.txt` (which `scripts/phase_gate.py` reads) or carries a
 written reason in its own run block (`# allowed-failure: <reason>`).
 
-- steps in the workflow: **92**
+- steps in the workflow: **93**
 - steps with `continue-on-error: true`: **82**
 - of those, visible: **11**
 - of those, invisible: **71**

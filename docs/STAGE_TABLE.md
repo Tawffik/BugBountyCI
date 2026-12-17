@@ -14,7 +14,7 @@ Four facts per stage, read from that run rather than from the YAML's intentions:
    reads it in this workflow: a dead output.
 4. **Phase record** — what the stage said about itself, verbatim status and detail.
 
-82 of the 92 steps carry `continue-on-error: true`, so a stage that failed still shows a green tick at the job level. The phase record and this table are the only places that failure is visible.
+82 of the 93 steps carry `continue-on-error: true`, so a stage that failed still shows a green tick at the job level. The phase record and this table are the only places that failure is visible.
 
 | # | Stage | Declares | On disk | Next reader | Phase record | Run verdict |
 |---|-------|----------|---------|-------------|--------------|-------------|
@@ -98,20 +98,21 @@ Four facts per stage, read from that run rather than from the YAML's intentions:
 | 77 | 🔀 Representation Differential (Accept html vs… | 1 | ABSENT ×1 | — | — | n/a |
 | 78 | 🏥 Pipeline Health Report | 2 | ABSENT ×2 | s_phase_failure_gate | — | n/a |
 | 79 | 🧱 Data fence (a target's words are data, and … | 1 | ABSENT ×1 | — | — | n/a |
-| 80 | 📋 Triage & Prioritization | 6 | ABSENT ×6 | — | — | n/a |
-| 81 | 🔑 Manual Follow-up Commands (credential/SQLi … | 1 | ABSENT ×1 | — | `manual_followup`: no record | n/a |
-| 82 | 📄 Professional Report Export | 1 | ABSENT ×1 | — | — | n/a |
-| 83 | 📏 Integration quality check (Q-bar) | 1 | ABSENT ×1 | — | `qbar`: no record | n/a |
-| 84 | 🔒 Redact secret-shaped values before artifact… | — | no declared IO | — | `redact`: no record | n/a |
-| 85 | 🧹 Prune heavy paths before artifact upload | — | no declared IO | — | `prune`: no record | n/a |
-| 86 | 📦 Artifact preflight (quota guard) | — | no declared IO | — | `artifact_preflight`: no record | n/a |
-| 87 | 🧬 Export Agent handoff | 1 | ABSENT ×1 | — | `export_handoff`: no record | n/a |
-| 88 | 🚫 Refusal record (a refused run must leave a … | — | no declared IO | — | — | n/a |
-| 89 | 📤 Upload Results Artifact | — | no declared IO | — | — | n/a |
-| 90 | 📣 Discord Notification | — | no declared IO | — | `discord`: no record | n/a |
-| 91 | 🚦 Phase Failure Gate | — | no declared IO | — | — | n/a |
+| 80 | 📏 Context budget (the largest context one mod… | — | no declared IO | — | — | n/a |
+| 81 | 📋 Triage & Prioritization | 6 | ABSENT ×6 | — | — | n/a |
+| 82 | 🔑 Manual Follow-up Commands (credential/SQLi … | 1 | ABSENT ×1 | — | `manual_followup`: no record | n/a |
+| 83 | 📄 Professional Report Export | 1 | ABSENT ×1 | — | — | n/a |
+| 84 | 📏 Integration quality check (Q-bar) | 1 | ABSENT ×1 | — | `qbar`: no record | n/a |
+| 85 | 🔒 Redact secret-shaped values before artifact… | — | no declared IO | — | `redact`: no record | n/a |
+| 86 | 🧹 Prune heavy paths before artifact upload | — | no declared IO | — | `prune`: no record | n/a |
+| 87 | 📦 Artifact preflight (quota guard) | — | no declared IO | — | `artifact_preflight`: no record | n/a |
+| 88 | 🧬 Export Agent handoff | 1 | ABSENT ×1 | — | `export_handoff`: no record | n/a |
+| 89 | 🚫 Refusal record (a refused run must leave a … | — | no declared IO | — | — | n/a |
+| 90 | 📤 Upload Results Artifact | — | no declared IO | — | — | n/a |
+| 91 | 📣 Discord Notification | — | no declared IO | — | `discord`: no record | n/a |
+| 92 | 🚦 Phase Failure Gate | 1 | ABSENT ×1 | — | — | n/a |
 
-256 declared outputs are unconfirmed: the reference run never produced them, so the gate warns rather than fails, and `docs/DATAFLOW_STAGES.md` lists each one as a work item with the run that would settle it.
+257 declared outputs are unconfirmed: the reference run never produced them, so the gate warns rather than fails, and `docs/DATAFLOW_STAGES.md` lists each one as a work item with the run that would settle it.
 
 
 ## How to read the On disk column

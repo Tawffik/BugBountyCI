@@ -25,16 +25,16 @@ nothing in the contract, which is why defect 21 below was invisible to this inst
 
 # Stage evidence, 2026-12-17
 
-92 stages in `docs/STAGE_IO_CONTRACT.json`. Instrument: `scripts/stage_evidence.py`, which reads the
+93 stages in `docs/STAGE_IO_CONTRACT.json`. Instrument: `scripts/stage_evidence.py`, which reads the
 contract for the ids and declared outputs, the workflow for the gate calls inside each step, `tests/`
 for a test that names the stage, and `tests/fault_transcripts/` for a fault case that pins it.
 
 | evidence | stages |
 | --- | --- |
-| asserted | 9 |
+| asserted | 13 |
 | fault-pinned | 5 |
-| gate-only | 69 |
-| no-gate | 9 |
+| gate-only | 67 |
+| no-gate | 8 |
 
 A gate is a claim that a file is present. It is not a claim that its contents are right, which is
 why it is counted apart from a test and never added to it.
@@ -107,22 +107,19 @@ why it is counted apart from a test and never added to it.
 | `s_ssrf_intelligence_v1` | gate-only | yes | none |
 | `s_metrics_baseline` | gate-only | yes | `detection/metrics.json` |
 | `s_oob_check_interactsh` | gate-only | yes | `ai_agent/oob_findings.txt` |
-| `count_findings` | gate-only | yes | none |
 | `s_diff_against_previous_scan` | gate-only | yes | `diff/diff.md`, `diff/new_nuclei.txt`, `meta/previous_run_counts.json` |
 | `s_save_current_scan_snapshot` | gate-only | yes | `js/files.txt`, `js/secrets_high.txt`, `live/interesting.txt` (+5) |
-| `s_save_snapshot_cache` | no-gate | no | none |
 | `s_historical_404_url_pivot_offline_correla` | gate-only | yes | `info_disclosure/historical_pivot_summary.json` |
 | `s_historical_pivot_bounded_validation_hunt` | gate-only | yes | `info_disclosure/historical_validation_summary.json` |
 | `s_representation_differential_accept_html` | gate-only | yes | `info_disclosure/representation_summary.json` |
 | `s_data_fence` | gate-only | yes | `meta/data_fence_gate.json` |
+| `s_context_budget` | no-gate | no | none |
 | `s_manual_follow_up_commands_credential_sql` | gate-only | yes | `manual_followup/commands.md` |
 | `s_professional_report_export` | gate-only | yes | `report/final_report.html` |
 | `s_integration_quality_check_q_bar` | gate-only | yes | `meta/integration_quality.json` |
 | `s_redact_secret_shaped_values_before_artif` | gate-only | yes | none |
 | `s_prune_heavy_paths_before_artifact_upload` | gate-only | yes | none |
 | `artifact_preflight` | gate-only | yes | none |
-| `s_export_agent_handoff` | gate-only | yes | `run-summary.json` |
 | `s_refusal_record` | no-gate | no | none |
-| `s_upload_results_artifact` | no-gate | no | none |
 | `s_discord_notification` | gate-only | yes | none |
-| `s_phase_failure_gate` | no-gate | no | none |
+| `s_phase_failure_gate` | no-gate | no | `meta/run_outcome.json` |

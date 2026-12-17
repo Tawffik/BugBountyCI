@@ -554,3 +554,25 @@ twin accepts exactly one. How many of the eight win is not the claim. Two more t
   refused" and "the server answered 409" are different answers and only one of them is about the primitive;
 - `_serve` sets `request_queue_size = 64`, because eight simultaneous connections against the default listen backlog
   of five is a refused connection, and a refused connection used to vanish from the results entirely.
+
+## 28. Six `if: always()` steps reported `done` on inputs that never existed
+
+**Symptom.** On run 50032674405 (cancelled at step 21 of 92) `logs/statements.log` records `historical_pivot done`,
+`representation_differential done`, `redact done`, `prune size_mb=` (empty), `artifact_preflight done` and
+`export_handoff done`. Every one of them ran on an input that was absent or empty, said nothing about it, and reported
+success - including an agent handoff exported for a run that probed none of its 144 subdomains. An artefact that looks
+like work is worse than a step that says it had nothing to do.
+
+**How it was found.** Reading the cancelled run's own statements log for
+`docs/MEASUREMENT-2026-12-17-run-50032674405-cancelled.md`.
+
+**Fix.** `scripts/require_input.py` holds one table of what each `always()` step reads, and every step that has a
+shell body calls it with its own id at the top of its run block. `required` specs refuse (exit 1, a
+`meta/refusals/<step>.json` record naming the path and the count, and a `logs/input-receipts.txt` line) when the input
+is absent or empty; `observe` specs print and record the count and carry on. The record names the path and the number
+of rows, not only the verdict: "no live hosts to export: live/live.txt, 0 rows".
+
+Coverage: 17 of the 19 steps that carried `always()` when this landed have a shell body and call the helper;
+`s_save_snapshot_cache` and `s_upload_results_artifact` are `uses:` steps with no shell body, so they carry a spec and
+no call, and `tests/test_require_input.py` names them rather than letting them disappear. The context budget step that
+landed beside this is the twentieth `always()` step and is wired like the rest.

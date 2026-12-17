@@ -21,7 +21,7 @@ output when a loop reads it on every run. Every row below is a candidate: open t
 writer and the reader before calling it a defect. The one class that is not a
 candidate is a `[HAND]` output, which was checked against the artifact by hand.
 
-- **Dead outputs: 153** — a stage writes a file no later stage reads. The quiet
+- **Dead outputs: 154** — a stage writes a file no later stage reads. The quiet
   defect: nothing fails, the file looks like work, and no finding can come from it.
 - **Phantom inputs: 75** — a stage reads a file no stage writes and the file
   was absent at the end of the run. The stage either invented its input or failed silently.
@@ -186,6 +186,7 @@ candidate is a `[HAND]` output, which was checked against the artifact by hand.
 | s_professional_report_export | `report/final_report.html` |
 | s_integration_quality_check_q_bar | `meta/integration_quality.json` |
 | s_export_agent_handoff | `run-summary.json` |
+| s_phase_failure_gate | `meta/run_outcome.json` |
 
 ### Phantom inputs
 
@@ -617,6 +618,7 @@ Recorded 2026-12-17 from run `n/a`. Each line below is a file a stage says it us
 | s_integration_quality_check_q_bar | reads | `meta/tls_san_summary.json` | a run in which s_integration_quality_check_q_bar reaches it |
 | s_integration_quality_check_q_bar | reads | `smart-fuzzing/operator_summary.json` | a run in which s_integration_quality_check_q_bar reaches it |
 | s_export_agent_handoff | declares | `run-summary.json` | a run in which s_export_agent_handoff reaches it |
+| s_phase_failure_gate | declares | `meta/run_outcome.json` | a run in which s_phase_failure_gate reaches it |
 
 ## Per stage
 
@@ -1798,7 +1800,13 @@ Reads:
 Writes:
 - `meta/data_fence_gate.json` → NOBODY READS IT (absent; expect present; not seen in run n/a)
 
-### 80. 📋 Triage & Prioritization
+### 80. 📏 Context budget (the largest context one model call carried)
+
+id `s_context_budget`
+
+No declared IO.
+
+### 81. 📋 Triage & Prioritization
 
 id `triage` · continue-on-error
 
@@ -1814,7 +1822,7 @@ Writes:
 - `triage/triage.md` → NOBODY READS IT (absent; expect present; not seen in run n/a)
 - `triage/triage_summary.json` → NOBODY READS IT (absent; expect present; not seen in run n/a)
 
-### 81. 🔑 Manual Follow-up Commands (credential/SQLi candidates)
+### 82. 🔑 Manual Follow-up Commands (credential/SQLi candidates)
 
 id `s_manual_follow_up_commands_credential_sql` · phase `manual_followup` · continue-on-error
 
@@ -1827,7 +1835,7 @@ Reads:
 Writes:
 - [HAND] `manual_followup/commands.md` → NOBODY READS IT (absent; expect present; hand: not seen in run n/a)
 
-### 82. 📄 Professional Report Export
+### 83. 📄 Professional Report Export
 
 id `s_professional_report_export` · continue-on-error
 
@@ -1837,7 +1845,7 @@ Reads:
 Writes:
 - `report/final_report.html` → NOBODY READS IT (absent; expect present; not seen in run n/a)
 
-### 83. 📏 Integration quality check (Q-bar)
+### 84. 📏 Integration quality check (Q-bar)
 
 id `s_integration_quality_check_q_bar` · phase `qbar` · continue-on-error
 
@@ -1855,7 +1863,7 @@ Reads:
 Writes:
 - `meta/integration_quality.json` → NOBODY READS IT (absent; expect present; not seen in run n/a)
 
-### 84. 🔒 Redact secret-shaped values before artifact upload
+### 85. 🔒 Redact secret-shaped values before artifact upload
 
 id `s_redact_secret_shaped_values_before_artif` · phase `redact` · continue-on-error
 
@@ -1867,32 +1875,32 @@ Reads:
 - `js_deep/secretfinder_secrets.txt` ← s_js_deep_extraction_linkfinder_mantra_car
 - `source_maps/secrets.txt` ← s_source_map_analysis
 
-### 85. 🧹 Prune heavy paths before artifact upload
+### 86. 🧹 Prune heavy paths before artifact upload
 
 id `s_prune_heavy_paths_before_artifact_upload` · phase `prune` · continue-on-error
 
 No declared IO.
 
-### 86. 📦 Artifact preflight (quota guard)
+### 87. 📦 Artifact preflight (quota guard)
 
 id `artifact_preflight` · phase `artifact_preflight` · continue-on-error
 
 No declared IO.
 
-### 87. 🧬 Export Agent handoff
+### 88. 🧬 Export Agent handoff
 
 id `s_export_agent_handoff` · phase `export_handoff` · continue-on-error
 
 Writes:
 - [HAND] `run-summary.json` → NOBODY READS IT (absent; expect present; hand: not seen in run n/a)
 
-### 88. 🚫 Refusal record (a refused run must leave a trace)
+### 89. 🚫 Refusal record (a refused run must leave a trace)
 
 id `s_refusal_record` · continue-on-error
 
 No declared IO.
 
-### 89. 📤 Upload Results Artifact
+### 90. 📤 Upload Results Artifact
 
 id `s_upload_results_artifact` · continue-on-error
 
@@ -1900,7 +1908,7 @@ id `s_upload_results_artifact` · continue-on-error
 
 No declared IO.
 
-### 90. 📣 Discord Notification
+### 91. 📣 Discord Notification
 
 id `s_discord_notification` · phase `discord` · continue-on-error
 
@@ -1920,9 +1928,12 @@ Reads:
 - `subdomains/all_subs.txt` ← s_create_results_directory
 - `waf_bypass/bypass_results.txt` ← s_create_results_directory
 
-### 91. 🚦 Phase Failure Gate
+### 92. 🚦 Phase Failure Gate
 
 id `s_phase_failure_gate`
 
 Reads:
 - `meta/pipeline_health.md` ← s_pipeline_health_report
+
+Writes:
+- `meta/run_outcome.json` → NOBODY READS IT (absent; expect present; not seen in run n/a)

@@ -1,9 +1,9 @@
 {
   "counts": {
-    "asserted": 9,
+    "asserted": 13,
     "fault-pinned": 5,
-    "gate-only": 69,
-    "no-gate": 9
+    "gate-only": 67,
+    "no-gate": 8
   },
   "rows": [
     {
@@ -1080,9 +1080,9 @@
       "fault_cases": [],
       "gated": true,
       "id": "count_findings",
-      "kind": "gate-only",
+      "kind": "asserted",
       "name": "\ud83d\udd22 Count Total Findings",
-      "named_in_tests": false,
+      "named_in_tests": true,
       "phase": "count_findings"
     },
     {
@@ -1126,9 +1126,9 @@
       "fault_cases": [],
       "gated": false,
       "id": "s_save_snapshot_cache",
-      "kind": "no-gate",
+      "kind": "asserted",
       "name": "\ud83d\udcbe Save Snapshot Cache",
-      "named_in_tests": false,
+      "named_in_tests": true,
       "phase": null
     },
     {
@@ -1194,6 +1194,17 @@
       "id": "s_data_fence",
       "kind": "gate-only",
       "name": "\ud83e\uddf1 Data fence (a target's words are data, and the run says so)",
+      "named_in_tests": false,
+      "phase": null
+    },
+    {
+      "declared_outputs": [],
+      "enforced_outputs": [],
+      "fault_cases": [],
+      "gated": false,
+      "id": "s_context_budget",
+      "kind": "no-gate",
+      "name": "\ud83d\udccf Context budget (the largest context one model call carried)",
       "named_in_tests": false,
       "phase": null
     },
@@ -1295,9 +1306,9 @@
       "fault_cases": [],
       "gated": true,
       "id": "s_export_agent_handoff",
-      "kind": "gate-only",
+      "kind": "asserted",
       "name": "\ud83e\uddec Export Agent handoff",
-      "named_in_tests": false,
+      "named_in_tests": true,
       "phase": "export_handoff"
     },
     {
@@ -1317,9 +1328,9 @@
       "fault_cases": [],
       "gated": false,
       "id": "s_upload_results_artifact",
-      "kind": "no-gate",
+      "kind": "asserted",
       "name": "\ud83d\udce4 Upload Results Artifact",
-      "named_in_tests": false,
+      "named_in_tests": true,
       "phase": null
     },
     {
@@ -1334,7 +1345,9 @@
       "phase": "discord"
     },
     {
-      "declared_outputs": [],
+      "declared_outputs": [
+        "meta/run_outcome.json"
+      ],
       "enforced_outputs": [],
       "fault_cases": [],
       "gated": false,
@@ -1345,5 +1358,5 @@
       "phase": null
     }
   ],
-  "stages": 92
+  "stages": 93
 }
