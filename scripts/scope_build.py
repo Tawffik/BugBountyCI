@@ -56,6 +56,43 @@ def authority_path() -> str:
 def approvals_path() -> str:
     return scope_paths.approvals()
 
+# A programme that asks for no particular agent still has to send one, and an empty field cannot be told apart
+# from "nobody read the terms yet" - which is how 53 of 55 programmes came to have no User-Agent and no run could
+# start on any of them (measurements/instruments/2026-12-16-ua-gate.md). The default is self-identifying and
+# recorded, and the entry says which one it is so nobody reads a default as the programme's own requirement.
+DEFAULT_UA = "BugBountyCI/1.0 (+https://github.com/Tawffik/BugBountyCI)"
+
+
+def _header_name(header):
+    """The header's name, in either shape the authority uses: "Name: value" or {name, value}.
+
+    The live authority writes headers as strings ("User-Agent: Mozilla/5.0 ..."), and the first version of this
+    function read only dicts - so it saw no User-Agent anywhere and appended the default to the two programmes that
+    do record one. Reading only one of the two shapes is how a fix quietly overwrites the thing it was meant to
+    preserve.
+    """
+    if isinstance(header, dict):
+        return str(header.get("name") or "")
+    if isinstance(header, str):
+        return header.split(":", 1)[0].strip()
+    return ""
+
+
+def effective_headers(required_headers):
+    """The headers a run will actually send, and where the User-Agent came from.
+
+    A programme that names its own agent keeps it, byte for byte and in whatever shape and case the record used. A
+    programme that names none gets DEFAULT_UA and says so, because "we recorded nothing" and "no agent is required"
+    are different facts and only one of them can be acted on.
+    """
+    headers = list(required_headers or [])
+    for h in headers:
+        if _header_name(h).lower() == "user-agent":
+            return headers, "programme"
+    headers.append("User-Agent: %s" % DEFAULT_UA)
+    return headers, "default-self-identifying"
+
+
 HOST_RE = re.compile(r"^(?:\*\.)?[a-z0-9][a-z0-9.-]*\.[a-z]{2,}$")
 HOST_FIELDS = ("covers", "tier", "asset", "host", "url", "entity", "target")
 
@@ -240,8 +277,9 @@ def build(approvals_path, records_dir, records_ref=None):
                 "checked against it; %s" % ", ".join(unverifiable))
         if prog.get("rate_limit_rps") is not None:
             entry["rate_limit_rps"] = prog["rate_limit_rps"]
-        if prog.get("required_headers"):
-            entry["required_headers"] = prog["required_headers"]
+        headers, ua_source = effective_headers(prog.get("required_headers"))
+        entry["required_headers"] = headers
+        entry["user_agent_source"] = ua_source
         if approved and record_hosts_all:
             entry["record_hosts"] = record_hosts_all
         if approved and not_enabled:

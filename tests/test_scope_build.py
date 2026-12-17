@@ -296,3 +296,43 @@ def test_a_rebuild_that_narrows_is_not_refused(tmp_path):
     rc = scope_build.main(["--approvals", str(approvals), "--records", str(records),
                            "--records-ref", "test", "--out", str(out)])
     assert rc == 0, "taking a host out of scope cannot hurt anyone and must not be refused"
+
+
+# --- the recorded default User-Agent (2026-12-17) ------------------------------------------------------------
+# 52 of 56 programmes recorded no User-Agent and the gate refuses to start a run without one, so the build now
+# records a default for them. These cases need no checkout: they are the rule, applied to the shapes the live
+# authority actually uses.
+
+def test_a_programme_that_names_an_agent_in_a_string_keeps_it():
+    own = "User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/126.0.0.0"
+    headers, source = scope_build.effective_headers([own])
+    assert source == "programme"
+    assert headers == [own], "a programme's own agent must survive byte for byte"
+    assert len(headers) == 1, "and it must not gain a second User-Agent beside it"
+
+
+def test_a_programme_that_names_an_agent_in_a_dict_keeps_it():
+    own = {"name": "User-Agent", "value": "BugBounty/42 (YWH)"}
+    headers, source = scope_build.effective_headers([own])
+    assert source == "programme"
+    assert headers == [own]
+
+
+def test_the_name_match_is_case_insensitive():
+    headers, source = scope_build.effective_headers(["user-agent: something"])
+    assert source == "programme"
+    assert headers == ["user-agent: something"]
+
+
+def test_a_programme_that_names_none_gets_the_recorded_default():
+    headers, source = scope_build.effective_headers([])
+    assert source == "default-self-identifying"
+    assert headers == ["User-Agent: %s" % scope_build.DEFAULT_UA]
+    assert "BugBountyCI/1.0" in scope_build.DEFAULT_UA
+
+
+def test_other_headers_are_left_alone_and_the_default_is_appended():
+    headers, source = scope_build.effective_headers(["X-Intigriti-Username: researcher"])
+    assert source == "default-self-identifying"
+    assert headers[0] == "X-Intigriti-Username: researcher"
+    assert headers[-1].startswith("User-Agent: ")
