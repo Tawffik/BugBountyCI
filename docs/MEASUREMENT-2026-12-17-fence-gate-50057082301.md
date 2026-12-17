@@ -127,3 +127,30 @@ All three changes in "What I would change" are in the tree:
 
 The recon migration is on the backlog in `docs/BACKLOG.md` with the sentence that it would buy taint tracking for the
 binaries' reads and would not change what a model sees.
+
+## The run's counts, each naming what it counts
+
+Written 2026-12-17 16:41 EET, after the figures were repeated once without their instrument. The counts below come
+from the artifact's own files; the endpoints and parameters figures were read off the artifact at 16:13:15 by the
+lane holding it, by counting lines in the two files named.
+
+- **27,902** is the count of lines in `urls/all.txt`.
+- **2,300** is the count of records in `meta/endpoints.jsonl` (schema `bugbountyci.endpoint.v1`), which
+  `scripts/write_pipeline_exports.py:948` writes from the parameter-intelligence store.
+- **3,230** is the count of records in `meta/parameters.jsonl` (schema `bugbountyci.parameter.v1`), written by the
+  same step from the same store - the distinct-parameter figure.
+- **846** is the count of unique query-bearing URL lines in `urls/params.txt`, which `scripts/url_collection.sh:434`
+  writes as `grep -E '=' urls/all.txt | sort -u`. It counts URLs, not parameters.
+- **146,955** is the count of query-bearing URL lines in `urls/priority_params.txt`, which
+  `scripts/url_priority_filter.py:210` writes from all.txt plus wayback, gau, waymore, katana, html_extract, otx and
+  urlscan. It counts URLs across eight sources, which is why it is larger than the 846 that look at all.txt alone.
+
+Two of these are parameter-shaped and only one of them counts parameters. A number that does not name what it counts
+in the same sentence will be read as something else, and was.
+
+## One instrument that went red without a measurement
+
+Step 82, "Context budget", also failed on this run - on a run where no model call could have happened, because the
+fence gate at step 62 stopped it ten steps earlier. A gate that goes green without checking and an instrument that
+goes red without a measurement are the same defect pointing opposite ways: both make the run's verdict unreadable.
+Not fixed here; named so the next pass finds it by name.
