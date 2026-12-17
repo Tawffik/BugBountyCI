@@ -109,7 +109,7 @@
     "::error::critical phase: \u2139\ufe0f **github_recon phase=not_configured** \u2014 token missing. This stage was never invoked, which is not the same fact as a stage that ran and found nothing.",
     "::error::critical phase: \u2139\ufe0f **dorking_optional phase=not_configured** \u2014 no token. This stage was never invoked, which is not the same fact as a stage that ran and found nothing.",
     "::error::critical phase: \u2139\ufe0f **github_exposure_slice phase=not_configured** \u2014 no token. This stage was never invoked, which is not the same fact as a stage that ran and found nothing.",
-    "phase failure gate: 3 reason(s) - see above"
+    "phase failure gate: verdict=failure 3 reason(s) - see above"
   ],
   "recorded_on": "offline harness (no runner); steps context synthesized from the step's real exit code: failure if non-zero, cancelled if killed",
   "workflow_sha256": "11755d3f91ab0657184b52e45c4f87d4134e89506c8fc37d78c255f71c91b6d7",

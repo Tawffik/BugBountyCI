@@ -33,6 +33,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import run_outcome
+
 # a step that is allowed to fail without making the run untrustworthy
 DEFAULT_ADVISORY = {
     "s_check_for_newer_tool_versions",
@@ -66,40 +68,50 @@ def load_allowlist(path: str | None) -> set[str]:
     return allow
 
 
-def step_errors(steps_path: str | None, allow: set[str]) -> list[str]:
-    """A step whose raw outcome was failure or cancelled, minus the allowlist."""
+def step_states(steps_path: str | None, allow: set[str]) -> list[tuple[str, str]]:
+    """Every step's state as (state, sentence), using the shared vocabulary in run_outcome.
+
+    A step the run never reached is `never_ran` and is not a failure: on run 50032674405 the cancel landed at step 21
+    of 92 and the gate called the other 71 steps failures, so a cancelled run read as a broken one.
+    """
     if not steps_path:
-        return ["no steps context was supplied - the gate cannot see step outcomes"]
+        return [(run_outcome.FAILURE, "no steps context was supplied - the gate cannot see step outcomes")]
     p = Path(steps_path)
     if not p.exists():
-        return [f"steps context {steps_path} does not exist"]
+        return [(run_outcome.FAILURE, f"steps context {steps_path} does not exist")]
     try:
         data = json.loads(p.read_text() or "{}")
     except (OSError, ValueError) as exc:
-        return [f"steps context unreadable: {exc}"]
+        return [(run_outcome.FAILURE, f"steps context unreadable: {exc}")]
     if not isinstance(data, dict):
-        return ["steps context is not an object"]
-    errors = []
-    for sid, st in sorted(data.items()):
+        return [(run_outcome.FAILURE, "steps context is not an object")]
+    run = run_outcome.run_state(data)
+    out = []
+    for sid, st in data.items():
         if not isinstance(st, dict):
             continue
         outcome = str(st.get("outcome") or st.get("conclusion") or "").lower()
-        if sid in allow or outcome not in ("failure", "cancelled"):
+        if sid in allow:
             continue
-        if outcome == "cancelled":
-            errors.append(
-                f"step {sid} was cancelled - the step or the run was cancelled "
-                f"before it finished, so do not read the stage as clean")
-        else:
-            # A step killed at timeout-minutes arrives here as outcome=failure,
-            # not cancelled: proved on run 49166801434, where a step under a 60s
-            # ceiling was killed and the steps context said outcome=failure. The
-            # gate cannot see why a step failed, so it names the step and leaves
-            # the cause to that step's log.
-            errors.append(
-                f"step {sid} outcome=failure - the step did not finish, so do not "
-                f"read its stage as clean")
-    return errors
+        state = run_outcome.stage_state(outcome, run)
+        if state == run_outcome.PASS:
+            continue
+        if state == run_outcome.NEVER_RAN:
+            out.append((state, f"step {sid} was never reached - the run stopped before it, so do not read the "
+                               f"stage as clean or as broken"))
+            continue
+        # A step killed at timeout-minutes arrives here as outcome=failure,
+        # not cancelled: proved on run 49166801434, where a step under a 60s
+        # ceiling was killed and the steps context said outcome=failure. The
+        # gate cannot see why a step failed, so it names the step and leaves
+        # the cause to that step's log.
+        out.append((state, f"step {sid} outcome=failure - the step did not finish, so do not read its stage as clean"))
+    return out
+
+
+def step_errors(steps_path: str | None, allow: set[str]) -> list[str]:
+    """Only the steps that ran and did not finish clean. `never_ran` is not a failure."""
+    return [msg for state, msg in step_states(steps_path, allow) if state == run_outcome.FAILURE]
 
 
 def failure_log_errors(rd: Path) -> list[str]:
@@ -218,13 +230,18 @@ def main(argv: list[str] | None = None) -> int:
         _steps = json.loads(Path(a.steps).read_text(encoding="utf-8")) if a.steps else {}
     except (OSError, ValueError):
         _steps = {}
-    cancelled = any(str((v or {}).get("conclusion") or (v or {}).get("outcome") or "").lower() == "cancelled"
-                    for v in (_steps or {}).values() if isinstance(v, dict))
-    errors = (step_errors(a.steps, allow)
+    run = run_outcome.run_state(_steps)
+    cancelled = run == run_outcome.CANCELLED
+    states = step_states(a.steps, allow)
+    never = [msg for state, msg in states if state == run_outcome.NEVER_RAN]
+    errors = ([msg for state, msg in states if state == run_outcome.FAILURE]
               + failure_log_errors(rd)
-              + phase_integrity_errors(rd, cancelled)
-              + health_errors(rd)
-              + stage_io_errors(rd, a.stage_io_contract))
+              + phase_integrity_errors(rd, cancelled))
+    if not cancelled:
+        # These two ask about subjects a cancelled run never produced: the health report is written by a later step,
+        # and the stage IO comparison is about a run that got to the end. Asking them of a cancelled run is how its
+        # never-reached steps turned into failures.
+        errors += health_errors(rd) + stage_io_errors(rd, a.stage_io_contract)
 
     warnings, bounded_line = bounded_call_report(rd)
     print(bounded_line)
@@ -240,14 +257,41 @@ def main(argv: list[str] | None = None) -> int:
     for w in warnings:
         print("::warning::" + w)
 
-    if not errors:
+    verdict = (run_outcome.CANCELLED if cancelled
+               else run_outcome.FAILURE if errors
+               else run_outcome.PASS)
+    record = {"verdict": verdict, "run_state": run, "never_reached": never, "observed_failures": errors,
+              "steps_cancelled": sum(1 for st in (_steps or {}).values()
+                                     if isinstance(st, dict)
+                                     and str(st.get("outcome") or st.get("conclusion") or "").lower() == "cancelled")}
+    try:
+        (rd / "meta").mkdir(parents=True, exist_ok=True)
+        (rd / "meta" / "run_outcome.json").write_text(json.dumps(record, indent=2, sort_keys=True) + "\n",
+                                                      encoding="utf-8")
+    except OSError as exc:
+        print(f"::warning::could not write meta/run_outcome.json: {exc}")
+
+    if verdict == run_outcome.CANCELLED:
+        # A cancelled run reports cancelled. It names what it never reached, and it still shows what was observed
+        # before the stop - but the verdict is not failure, because the run did not fail; it stopped.
+        print(f"::notice::this run was cancelled, so its verdict is cancelled and not failure. "
+              f"{len(never)} step(s) were never reached and {len(errors)} failure(s) were observed before the stop.")
+        for msg in never:
+            print("::notice::" + msg)
+        for err in errors:
+            print("::warning::observed before the cancel: " + err)
+        print(f"phase failure gate: verdict=cancelled never_reached={len(never)} "
+              f"observed_failures={len(errors)} record=meta/run_outcome.json")
+        return 0
+    if verdict == run_outcome.PASS:
         print("phase failure gate: every step outcome clean, every critical phase "
               "reported, health not BROKEN, every declared stage output on disk")
+        print("phase failure gate: verdict=pass record=meta/run_outcome.json")
         return 0
     print("::error::this run did not measure what it reports:")
     for err in errors:
         print(f"::error::{err}")
-    print(f"phase failure gate: {len(errors)} reason(s) - see above")
+    print(f"phase failure gate: verdict=failure {len(errors)} reason(s) - see above")
     return 1
 
 

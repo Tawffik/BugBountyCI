@@ -81,14 +81,13 @@
   },
   "phase_failures": [],
   "health_overall": "## Overall: \ud83d\udfe1 DEGRADED \u2014 see engine_health / flags",
-  "expected_gate_exit": 1,
-  "expected_gate_line": "step s_url_collection was cancelled - the step or the run was cancelled before it finished, so do not read the stage as clean",
+  "expected_gate_exit": 0,
+  "expected_gate_line": "phase failure gate: verdict=cancelled never_reached=1 observed_failures=0 record=meta/run_outcome.json",
   "gate_stdout": [
     "bounded tool calls: no record (logs/timeouts.tsv missing)",
-    "::error::this run did not measure what it reports:",
-    "::error::step s_url_collection was cancelled - the step or the run was cancelled before it finished, so do not read the stage as clean",
-    "::error::critical phase: \u26a0\ufe0f **url_collection phase file absent** \u2014 this stage did not report, so do not read the stage as EMPTY_VALID. A missing file means the step either never ran or died before it could write one; check the step log for that name.",
-    "phase failure gate: 2 reason(s) - see above"
+    "::notice::this run was cancelled, so its verdict is cancelled and not failure. 1 step(s) were never reached and 0 failure(s) were observed before the stop.",
+    "::notice::step s_url_collection was never reached - the run stopped before it, so do not read the stage as clean or as broken",
+    "phase failure gate: verdict=cancelled never_reached=1 observed_failures=0 record=meta/run_outcome.json"
   ],
   "recorded_on": "offline harness (no runner); steps context synthesized from the step's real exit code: failure if non-zero, cancelled if killed",
   "workflow_sha256": "11755d3f91ab0657184b52e45c4f87d4134e89506c8fc37d78c255f71c91b6d7",

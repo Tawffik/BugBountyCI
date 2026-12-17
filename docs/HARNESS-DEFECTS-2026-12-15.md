@@ -518,3 +518,21 @@ exists anywhere in the tree.
 **Fix.** `_repo_file` reads a file this repo owns from the checkout rather than through the results directory, and
 prints `methodology file absent: <path>` when it is missing, so the absence reaches the run's log instead of an empty
 string reaching the prompt. The methodology itself is not this lane's to write.
+
+## 26. The phase failure gate called a cancelled run a failure
+
+**Symptom.** Run 50032674405 was cancelled at step 21 of 92 and its own conclusion is `cancelled`. Its Phase Failure
+Gate (step 92) concluded `failure`. Three separate things fed that verdict: the 71 steps the run never reached arrived
+as `outcome=skipped` and were counted as absences, the health report the run never wrote counted as "check 4 had no
+subject", and the one real refusal (`report_guard`, about a report that was never filled in) counted as a phase
+failure. A cancelled run reading as a broken one is the same shape as a skipped stage reading as a pass.
+
+**How it was found.** By reading the cancelled run's artifact for `docs/MEASUREMENT-2026-12-17-run-50032674405-cancelled.md`
+and asking what the gate's own `failure` meant.
+
+**Fix.** `scripts/run_outcome.py` holds the four words the gate and the collector now share: `pass`, `failure`,
+`never_ran`, `cancelled`. `phase_gate.py` splits step states with it, stops asking a cancelled run for a health report
+it never wrote, and reports `verdict=cancelled` with the steps it never reached and the failures observed before the
+stop, written to `meta/run_outcome.json`. Everything else keeps `failure`, and
+`tests/test_run_outcome.py::test_the_same_failures_in_a_run_that_finished_are_a_failure` is the failing twin: the
+identical failure log without the cancel still fails the run.

@@ -12,6 +12,10 @@ import json
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import run_outcome  # noqa: E402 - the shared four-state vocabulary (run_outcome.NEVER_RAN and friends)
+
 # A phase file that never appears is a finding of its own, but only when the run
 # was supposed to reach that stage. Until 2026-12-13 the loop below skipped a
 # missing file silently, which is how a step that exited 1 (Information
@@ -61,7 +65,7 @@ def collect_phase_integrity_flags(results_dir: str, run_cancelled: bool = False)
                 # critical failures (run 50019432970: access_control, open_redirect and ssrf "absent"
                 # because the cancel landed at step 50).
                 flags.append(
-                    f"\u2139\ufe0f **{name} phase=never_ran** \u2014 the run was cancelled before this "
+                    f"\u2139\ufe0f **{name} phase={run_outcome.NEVER_RAN}** \u2014 the run was cancelled before this "
                     f"stage, so it neither passed nor failed and must not be counted as either."
                 )
                 continue
