@@ -1,2 +1,2 @@
-vinted
-Run for: the Vinted handover already written - sandbox target argued from their own rules, throttle 1 req/s because their policy says throttle without a number. Marker _shared/ACTIVE-TARGET.json now says vinted; can_submit is yes in the ranked table.
+ifood
+Run for: ifood is the only ranked row that passes both gates - board rank 8 can_submit yes with 24 in-scope hosts, authority status approved and live. Marker _shared/ACTIVE-TARGET.json now names it; the hunt runs alone.
