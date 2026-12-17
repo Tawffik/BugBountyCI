@@ -411,7 +411,7 @@ if [ ! -s "$RD/urls/all.txt" ] && [ -s /tmp/urls_merged.txt ]; then
 fi
 echo "✅ Final all.txt: $(wc -l < "$RD/urls/all.txt" 2>/dev/null || echo 0) URLs"
 
-# gf runs after url_priority_filter (prefer priority_params) — see below
+# gf runs after url_priority_filter (prefer priority_query_urls) — see below
 
 # High-value URL shortlist for hunters (params, admin, api, config, backup, js.map)
 : > "$RD/urls/juicy.txt"
@@ -431,11 +431,11 @@ if [ -s "$RD/urls/all.txt" ]; then
   grep -iE 'admin|dashboard|internal|manage|console|panel' "$RD/urls/all.txt" | sort -u > "$RD/urls/admin_panels.txt" || true
   grep -iE 'upload|file|download|media|attachment' "$RD/urls/all.txt" | sort -u > "$RD/urls/file_uploads.txt" || true
   grep -iE '\.(env|bak|backup|old|sql|log|config|cfg|yml|yaml|pem|key|git|htaccess|zip|tar|gz|dump)(\?|#|$)' "$RD/urls/all.txt" | sort -u > "$RD/urls/sensitive_files.txt" || true
-  grep -E '=' "$RD/urls/all.txt" | sort -u > "$RD/urls/params.txt" || true
+  grep -E '=' "$RD/urls/all.txt" | sort -u > "$RD/urls/query_urls.txt" || true
   for f in js_urls api_urls login_flows admin_panels file_uploads sensitive_files params; do
     [ -f "$RD/urls/${f}.txt" ] && [ ! -s "$RD/urls/${f}.txt" ] && rm -f "$RD/urls/${f}.txt" || true
   done
-  echo "📁 Classified: js=$(wc -l < "$RD/urls/js_urls.txt" 2>/dev/null || echo 0) api=$(wc -l < "$RD/urls/api_urls.txt" 2>/dev/null || echo 0) admin=$(wc -l < "$RD/urls/admin_panels.txt" 2>/dev/null || echo 0) login=$(wc -l < "$RD/urls/login_flows.txt" 2>/dev/null || echo 0) sensitive=$(wc -l < "$RD/urls/sensitive_files.txt" 2>/dev/null || echo 0) params=$(wc -l < "$RD/urls/params.txt" 2>/dev/null || echo 0)"
+  echo "📁 Classified: js=$(wc -l < "$RD/urls/js_urls.txt" 2>/dev/null || echo 0) api=$(wc -l < "$RD/urls/api_urls.txt" 2>/dev/null || echo 0) admin=$(wc -l < "$RD/urls/admin_panels.txt" 2>/dev/null || echo 0) login=$(wc -l < "$RD/urls/login_flows.txt" 2>/dev/null || echo 0) sensitive=$(wc -l < "$RD/urls/sensitive_files.txt" 2>/dev/null || echo 0) params=$(wc -l < "$RD/urls/query_urls.txt" 2>/dev/null || echo 0)"
 fi
 # Wide-collect priority filter (keep important paths; does not shrink all.txt)
 if [ -s "$RD/urls/all.txt" ] || [ -s "$RD/urls/wayback.txt" ]; then
@@ -456,11 +456,11 @@ if command -v katana >/dev/null && [ -s "$RD/urls/priority_high.txt" ]; then
   fi
 fi
 
-echo "🎯 gf patterns on priority_params (fallback: capped all.txt)..."
+echo "🎯 gf patterns on priority_query_urls (fallback: capped all.txt)..."
 : > "$RD/urls/gf_categorized.txt"
 GF_SRC=""
-if [ -s "$RD/urls/priority_params.txt" ]; then
-  GF_SRC="$RD/urls/priority_params.txt"
+if [ -s "$RD/urls/priority_query_urls.txt" ]; then
+  GF_SRC="$RD/urls/priority_query_urls.txt"
 elif [ -s "$RD/urls/priority_high.txt" ]; then
   head -n 50000 "$RD/urls/priority_high.txt" > /tmp/gf_src.txt 2>/dev/null || true
   GF_SRC=/tmp/gf_src.txt

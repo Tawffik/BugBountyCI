@@ -80,11 +80,11 @@ if juicy in c and "📁 Classified:" not in c:
         "            grep -iE 'admin|dashboard|internal|manage|console|panel' \"$RD/urls/all.txt\" | sort -u > \"$RD/urls/admin_panels.txt\" || true\n"
         "            grep -iE 'upload|file|download|media|attachment' \"$RD/urls/all.txt\" | sort -u > \"$RD/urls/file_uploads.txt\" || true\n"
         "            grep -iE '\\.(env|bak|backup|old|sql|log|config|cfg|yml|yaml|pem|key|git|htaccess|zip|tar|gz|dump)(\\?|#|$)' \"$RD/urls/all.txt\" | sort -u > \"$RD/urls/sensitive_files.txt\" || true\n"
-        "            grep -E '=' \"$RD/urls/all.txt\" | sort -u > \"$RD/urls/params.txt\" || true\n"
+        "            grep -E '=' \"$RD/urls/all.txt\" | sort -u > \"$RD/urls/query_urls.txt\" || true\n"
         '            for f in js_urls api_urls login_flows admin_panels file_uploads sensitive_files params; do\n'
         '              [ -f "$RD/urls/${f}.txt" ] && [ ! -s "$RD/urls/${f}.txt" ] && rm -f "$RD/urls/${f}.txt" || true\n'
         '            done\n'
-        '            echo "📁 Classified: js=$(wc -l < "$RD/urls/js_urls.txt" 2>/dev/null || echo 0) api=$(wc -l < "$RD/urls/api_urls.txt" 2>/dev/null || echo 0) admin=$(wc -l < "$RD/urls/admin_panels.txt" 2>/dev/null || echo 0) login=$(wc -l < "$RD/urls/login_flows.txt" 2>/dev/null || echo 0) sensitive=$(wc -l < "$RD/urls/sensitive_files.txt" 2>/dev/null || echo 0) params=$(wc -l < "$RD/urls/params.txt" 2>/dev/null || echo 0)"\n'
+        '            echo "📁 Classified: js=$(wc -l < "$RD/urls/js_urls.txt" 2>/dev/null || echo 0) api=$(wc -l < "$RD/urls/api_urls.txt" 2>/dev/null || echo 0) admin=$(wc -l < "$RD/urls/admin_panels.txt" 2>/dev/null || echo 0) login=$(wc -l < "$RD/urls/login_flows.txt" 2>/dev/null || echo 0) sensitive=$(wc -l < "$RD/urls/sensitive_files.txt" 2>/dev/null || echo 0) params=$(wc -l < "$RD/urls/query_urls.txt" 2>/dev/null || echo 0)"\n'
         '          fi',
         "URL classification",
     )

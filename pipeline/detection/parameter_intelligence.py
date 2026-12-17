@@ -8,7 +8,7 @@ Workflow order: run AFTER Content Discovery / Smart Fuzzing so vocabulary and di
 
 Sources (all optional; missing files are skipped):
   - targeted/arjun_params.txt
-  - urls/params.txt
+  - urls/query_urls.txt
   - js/api_endpoints.txt
   - js/swagger.txt / js/graphql.txt (path hints)
   - urls/gf_categorized.txt (lines that look like URLs with query strings)
@@ -188,8 +188,8 @@ def build(results_dir: str, target_domain: str | None = None) -> dict[str, Any]:
         if line and "?" not in line and "://" not in line:
             _add(store, "_global", line, "passive_params")
 
-    # urls/params.txt — mixed formats
-    for line in _read_lines(os.path.join(rd, "urls", "params.txt")):
+    # urls/query_urls.txt — mixed formats
+    for line in _read_lines(os.path.join(rd, "urls", "query_urls.txt")):
         for m in URL_RE.findall(line):
             ep = _norm_endpoint(m)
             if not ep:
@@ -227,7 +227,7 @@ def build(results_dir: str, target_domain: str | None = None) -> dict[str, Any]:
 
     # Priority URL layers (wide-collect filter) — feed params/api before generic noise
     for fname, src in (
-        ("priority_params.txt", "urls/priority_params"),
+        ("priority_query_urls.txt", "urls/priority_query_urls"),
         ("priority_high.txt", "urls/priority_high"),
         ("priority_api.txt", "urls/priority_api"),
     ):

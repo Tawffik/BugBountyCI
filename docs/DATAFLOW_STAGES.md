@@ -197,13 +197,13 @@ candidate is a `[HAND]` output, which was checked against the artifact by hand.
 | s_absorb_tls_san_hosts_same_run | `subdomains/tls_sans.txt` |
 | s_url_collection | `meta/url_sources_health.json` |
 | s_url_collection | `urls/priority_high.txt` |
-| s_url_collection | `urls/priority_params.txt` |
+| s_url_collection | `urls/priority_query_urls.txt` |
 | s_archive_sensitive_probe_early_tips_mile | `fuel/content_leads.jsonl` |
 | s_archive_sensitive_probe_early_tips_mile | `fuel/sensitive_paths.txt` |
 | s_javascript_analysis | `urls/priority_api.txt` |
 | s_javascript_analysis | `urls/priority_high.txt` |
 | s_javascript_analysis | `urls/priority_inventory.txt` |
-| s_javascript_analysis | `urls/priority_params.txt` |
+| s_javascript_analysis | `urls/priority_query_urls.txt` |
 | s_graphql_operations_inventory | `graphql/01b-inventory.json` |
 | s_js_deep_extraction_linkfinder_mantra_car | `js_deep/linkfinder_normalized.jsonl` |
 | s_early_scanners_wafw00f_subzy_arjun_feed | `targeted/passive_params.jsonl` |
@@ -380,7 +380,7 @@ Recorded 2026-12-17 from run `n/a`. Each line below is a file a stage says it us
 | s_url_collection | declares | `urls/katana.txt` | a run in which s_url_collection reaches it |
 | s_url_collection | declares | `urls/login_flows.txt` | a run in which s_url_collection reaches it |
 | s_url_collection | declares | `urls/otx.txt` | a run in which s_url_collection reaches it |
-| s_url_collection | declares | `urls/params.txt` | a run in which s_url_collection reaches it |
+| s_url_collection | declares | `urls/query_urls.txt` | a run in which s_url_collection reaches it |
 | s_url_collection | declares | `urls/robots_sitemap.txt` | a run in which s_url_collection reaches it |
 | s_url_collection | declares | `urls/sensitive_files.txt` | a run in which s_url_collection reaches it |
 | s_url_collection | declares | `urls/urlscan.txt` | a run in which s_url_collection reaches it |
@@ -389,7 +389,7 @@ Recorded 2026-12-17 from run `n/a`. Each line below is a file a stage says it us
 | s_url_collection | declares | `urls/waymore.txt` | a run in which s_url_collection reaches it |
 | s_url_collection | reads | `meta/url_sources_health.json` | a run in which s_url_collection reaches it |
 | s_url_collection | reads | `urls/priority_high.txt` | a run in which s_url_collection reaches it |
-| s_url_collection | reads | `urls/priority_params.txt` | a run in which s_url_collection reaches it |
+| s_url_collection | reads | `urls/priority_query_urls.txt` | a run in which s_url_collection reaches it |
 | s_url_surface_lanes_present_katana_vs_hist | declares | `meta/url_surface_lanes.json` | a run in which s_url_surface_lanes_present_katana_vs_hist reaches it |
 | s_url_surface_lanes_present_katana_vs_hist | declares | `urls/surface_historical_interesting.txt` | a run in which s_url_surface_lanes_present_katana_vs_hist reaches it |
 | s_url_surface_lanes_present_katana_vs_hist | declares | `urls/surface_historical_only.txt` | a run in which s_url_surface_lanes_present_katana_vs_hist reaches it |
@@ -421,7 +421,7 @@ Recorded 2026-12-17 from run `n/a`. Each line below is a file a stage says it us
 | s_javascript_analysis | reads | `urls/priority_api.txt` | a run in which s_javascript_analysis reaches it |
 | s_javascript_analysis | reads | `urls/priority_high.txt` | a run in which s_javascript_analysis reaches it |
 | s_javascript_analysis | reads | `urls/priority_inventory.txt` | a run in which s_javascript_analysis reaches it |
-| s_javascript_analysis | reads | `urls/priority_params.txt` | a run in which s_javascript_analysis reaches it |
+| s_javascript_analysis | reads | `urls/priority_query_urls.txt` | a run in which s_javascript_analysis reaches it |
 | s_graphql_operations_inventory | reads | `graphql/01b-inventory.json` | a run in which s_graphql_operations_inventory reaches it |
 | s_vulnerable_components | declares | `detection/vulnerable_components_summary.json` | a run in which s_vulnerable_components reaches it |
 | s_vulnerable_components | declares | `detection/vulnerable_components.jsonl` | a run in which s_vulnerable_components reaches it |
@@ -968,9 +968,9 @@ Reads:
 - `urls/katana.txt` ← s_url_collection
 - `urls/login_flows.txt` ← s_url_collection
 - `urls/otx.txt` ← s_url_collection
-- `urls/params.txt` ← s_url_collection
+- `urls/query_urls.txt` ← s_url_collection
 - `urls/priority_high.txt` ← NOBODY WRITES IT
-- `urls/priority_params.txt` ← NOBODY WRITES IT
+- `urls/priority_query_urls.txt` ← NOBODY WRITES IT
 - `urls/robots_sitemap.txt` ← s_url_collection
 - `urls/sensitive_files.txt` ← s_url_collection
 - `urls/urlscan.txt` ← s_url_collection
@@ -996,7 +996,7 @@ Writes:
 - `urls/katana.txt` → s_javascript_analysis (absent; expect present; not seen in run n/a)
 - `urls/login_flows.txt` → NOBODY READS IT (absent; expect present; not seen in run n/a)
 - `urls/otx.txt` → NOBODY READS IT (absent; expect present; not seen in run n/a)
-- `urls/params.txt` → s_parameter_intelligence (absent; expect present; not seen in run n/a)
+- `urls/query_urls.txt` → s_parameter_intelligence (absent; expect present; not seen in run n/a)
 - `urls/robots_sitemap.txt` → NOBODY READS IT (absent; expect present; not seen in run n/a)
 - `urls/sensitive_files.txt` → s_information_disclosure_scan_git_backups (absent; expect present; not seen in run n/a)
 - `urls/urlscan.txt` → NOBODY READS IT (absent; expect present; not seen in run n/a)
@@ -1075,7 +1075,7 @@ Reads:
 - `urls/priority_api.txt` ← NOBODY WRITES IT
 - `urls/priority_high.txt` ← NOBODY WRITES IT
 - `urls/priority_inventory.txt` ← NOBODY WRITES IT
-- `urls/priority_params.txt` ← NOBODY WRITES IT
+- `urls/priority_query_urls.txt` ← NOBODY WRITES IT
 - `urls/wayback.txt` ← s_create_results_directory
 - `urls/wayback_js.txt` ← s_url_collection
 
@@ -1380,7 +1380,7 @@ Reads:
 - `targeted/arjun_params.txt` ← s_early_scanners_wafw00f_subzy_arjun_feed
 - `targeted/passive_params.txt` ← NOBODY WRITES IT
 - `urls/gf_categorized.txt` ← s_url_collection
-- `urls/params.txt` ← s_url_collection
+- `urls/query_urls.txt` ← s_url_collection
 
 Writes:
 - [HAND] `detection/parameter_intelligence.json` → s_late_fed_scanners_dalfox_corsy_crlfuzz_a (absent; expect present; hand: not seen in run n/a)
@@ -1404,7 +1404,7 @@ Reads:
 - `targeted/corsy_findings.txt` ← s_late_fed_scanners_dalfox_corsy_crlfuzz_a
 - `targeted/passive_params.txt` ← NOBODY WRITES IT
 - `urls/gf_categorized.txt` ← s_url_collection
-- `urls/params.txt` ← s_url_collection
+- `urls/query_urls.txt` ← s_url_collection
 
 Writes:
 - `feed/corsy_urls.txt` → NOBODY READS IT (absent; expect present; not seen in run n/a)

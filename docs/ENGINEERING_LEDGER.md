@@ -481,7 +481,7 @@ Internal (runs #190/#192) + code: juicy→high and broad RE_PATH could keep high
 Scope → Subs/ASN → resolve → Live(httpx -td)
   → Ports(naabu → services.jsonl → tls_sans)
   → absorb_tls → live/hostname_targets
-  → URLs wide → priority_filter → katana(priority) → priority_filter again → gf(priority_params)
+  → URLs wide → priority_filter → katana(priority) → priority_filter again → gf(priority_query_urls)
   → archive/JS/disclosure(priority) → Arjun(priority hosts) → PI(priority_*)
   → Easy-Wins + GATE + Desk + Hunter queue
   → nuclei = NOT_RUN (VulnRadar)
@@ -545,7 +545,7 @@ If Q5 always ERROR: **fix token scopes**, not expand dork registry.
 ### Code
 - `scripts/tls_san_enrich.py` after port service: IPs → **tlsx** SAN/CN → `subdomains/tls_sans.txt` (merge all_subs); install **tlsx**
 - Arjun seed prefers **priority_api / priority_high / login_flows** hosts before hostname_targets
-- **gf** runs on **priority_params** (fallback capped all) after `url_priority_filter`
+- **gf** runs on **priority_query_urls** (fallback capped all) after `url_priority_filter`
 - Bounded **katana** depth-2 on ≤8 priority hosts → `katana_priority.txt` merge into all
 
 ### Contracts
@@ -1026,7 +1026,7 @@ Live run 38780752972 still on 4ff3db7 (pre #41–#45) — need new dispatch for 
 Walked 74 Zero Track steps; compared producer→consumer timing vs capital.com artifacts.
 
 ### New findings fixed
-**#43** API Discovery ran *after* Content Discovery → swagger empty during vocabulary/smart-fuzz. Reordered. vocabulary also reads urls/params.txt.
+**#43** API Discovery ran *after* Content Discovery → swagger empty during vocabulary/smart-fuzz. Reordered. vocabulary also reads urls/query_urls.txt.
 
 ### Already fixed earlier in chain
 #41 structural predictions · #42 hostname hunter rank · #17–#40 caps/scope/integrity

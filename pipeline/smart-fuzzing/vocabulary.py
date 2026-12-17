@@ -99,7 +99,7 @@ def main():
         add(vocab, tokenize(line), "js")
 
     urls_all = read_lines(os.path.join(rd, "urls", "all.txt"))
-    for _extra in ("priority_high.txt", "priority_params.txt", "params.txt"):
+    for _extra in ("priority_high.txt", "priority_query_urls.txt", "query_urls.txt"):
         urls_all = list(dict.fromkeys(urls_all + read_lines(os.path.join(rd, "urls", _extra))))
     urls_gf = read_lines(os.path.join(rd, "urls", "gf_categorized.txt"))
     for line in urls_all + urls_gf:
@@ -114,8 +114,8 @@ def main():
         for line in read_lines(os.path.join(rd, "js", f)):
             add(vocab, tokenize(line), source)
 
-    # urls/params.txt is often richer than arjun alone (wayback/gau query keys)
-    for line in read_lines(os.path.join(rd, "urls", "params.txt")):
+    # urls/query_urls.txt is often richer than arjun alone (wayback/gau query keys)
+    for line in read_lines(os.path.join(rd, "urls", "query_urls.txt")):
         for tok in line.replace("&", " ").replace("=", " ").split():
             param_name = tok.strip().lower()
             if param_name and param_name not in STOPWORDS and 3 <= len(param_name) <= MAX_WORD_LEN:

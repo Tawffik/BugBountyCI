@@ -18,7 +18,7 @@ def _results(tmp_path, arjun_lines=()):
     rd = tmp_path / "results" / "run"
     (rd / "urls").mkdir(parents=True)
     (rd / "targeted").mkdir(parents=True)
-    (rd / "urls" / "params.txt").write_text(
+    (rd / "urls" / "query_urls.txt").write_text(
         "https://api.example.com/v1/search?q=x&lang=en\n"
         "https://api.example.com/v1/items?page=2&sort=desc\n"
         "plain_name\n", encoding="utf-8")

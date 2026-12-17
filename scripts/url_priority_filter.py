@@ -5,7 +5,7 @@ Does NOT delete urls/all.txt. Writes priority layers so heavy phases can
 prefer sensitive paths without treating the entire archive as high.
 
 Outputs under urls/:
-  priority_high.txt, priority_params.txt, priority_api.txt
+  priority_high.txt, priority_query_urls.txt, priority_api.txt
   priority_inventory.txt (non-high remainder sample / bulk)
 meta/url_filter_stats.json
 """
@@ -207,7 +207,7 @@ def main() -> int:
         return len(rows)
 
     n_high = wlines(os.path.join(urls_dir, "priority_high.txt"), high_u)
-    n_params = wlines(os.path.join(urls_dir, "priority_params.txt"), params)
+    n_params = wlines(os.path.join(urls_dir, "priority_query_urls.txt"), params)
     n_api = wlines(os.path.join(urls_dir, "priority_api.txt"), api)
     n_inv = wlines(os.path.join(urls_dir, "priority_inventory.txt"), inventory)
 
@@ -218,7 +218,7 @@ def main() -> int:
         "priority_high": n_high,
         "priority_high_before_cap": high_before_cap,
         "priority_high_cap": PRIORITY_HIGH_CAP,
-        "priority_params": n_params,
+        "priority_query_urls": n_params,
         "priority_api": n_api,
         "priority_inventory": n_inv,
         "note": (

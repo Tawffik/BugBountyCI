@@ -140,9 +140,9 @@ def selftest():
     joined = os.path.join(jroot, "joined.jsonl")
     open(joined, "w").write(
         '{"url": "https://api.example/api/v2/basesites?fields=x&lang=en&curr=USD", "host": "api.example", '
-        '"route": "/api/v2/basesites", "param": "fields", "source_file": "urls/priority_params.txt"}\n'
+        '"route": "/api/v2/basesites", "param": "fields", "source_file": "urls/priority_query_urls.txt"}\n'
         '{"url": "https://api.example/api/v2/basesites?next=https://evil.example/", "host": "api.example", '
-        '"route": "/api/v2/basesites", "param": "next", "source_file": "urls/priority_params.txt"}\n')
+        '"route": "/api/v2/basesites", "param": "next", "source_file": "urls/priority_query_urls.txt"}\n')
     jrows = [row_for(r, "joined.jsonl") for r in parse_jsonl(joined)]
     jact = [r for r in jrows if r["state"] == "actionable"]
     good = len(jrows) == 2 and len(jact) == 1 and jact[0]["kind"] == "fetch_parameter"

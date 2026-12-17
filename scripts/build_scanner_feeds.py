@@ -139,7 +139,7 @@ def main() -> int:
             if url:
                 dalfox.append(url)
     # URLs that already have query params
-    for rel in ("urls/priority_params.txt", "urls/priority_api.txt", "urls/all.txt"):
+    for rel in ("urls/priority_query_urls.txt", "urls/priority_api.txt", "urls/all.txt"):
         for url in _lines(rd / rel, 2000):
             if "?" in url and "=" in url:
                 host = _host_of(url)

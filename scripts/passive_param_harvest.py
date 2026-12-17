@@ -43,8 +43,8 @@ def main() -> int:
         names.append(n)
 
     for rel in (
-        "urls/priority_params.txt",
-        "urls/params.txt",
+        "urls/priority_query_urls.txt",
+        "urls/query_urls.txt",
         "urls/gf_categorized.txt",
         "urls/priority_api.txt",
     ):

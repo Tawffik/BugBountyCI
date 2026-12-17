@@ -22,7 +22,7 @@ def test_build_from_fixtures():
         os.makedirs(os.path.join(td, "js"))
         with open(os.path.join(td, "targeted", "arjun_params.txt"), "w") as f:
             f.write("https://api.example.com/orders?orderId=1&userId=2\n")
-        with open(os.path.join(td, "urls", "params.txt"), "w") as f:
+        with open(os.path.join(td, "urls", "query_urls.txt"), "w") as f:
             f.write("https://api.example.com/orders?format=json\n")
             f.write("callback\n")
         with open(os.path.join(td, "js", "api_endpoints.txt"), "w") as f:
