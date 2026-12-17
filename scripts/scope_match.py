@@ -53,6 +53,19 @@ def in_scope(doc, target):
     named = _assets(doc)
     if not named:
         return False, "the scope document names no assets, and an empty list is not permission"
+    # The exclusion list is checked first, and this was the defect until 2026-12-17: `out_of_scope_hosts` was
+    # written by every record that has one and read by nothing here, so a wildcard authorised hosts the programme
+    # had explicitly refused - doctolib's `*.doctolib.fr` covered `dmp.doctolib.fr`, which its own page excludes.
+    # A refusal that the matcher cannot see is not a refusal, and an allow-list with an inert deny-list is the
+    # shape that lets a run touch a forbidden host while every gate reads green.
+    for x in doc.get("out_of_scope_hosts") or []:
+        ex = _norm(x.get("host") if isinstance(x, dict) else x)
+        if not ex:
+            continue
+        if ex.startswith("*.") and host.endswith("." + ex[2:]):
+            return False, "excluded by the programme: %s is named out of scope" % ex
+        if host == ex:
+            return False, "excluded by the programme: %s is named out of scope" % ex
     for h, p in named:
         if h.startswith("*."):
             base = h[2:]
