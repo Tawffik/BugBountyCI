@@ -1,8 +1,8 @@
 {
   "counts": {
-    "asserted": 13,
+    "asserted": 16,
     "fault-pinned": 5,
-    "gate-only": 67,
+    "gate-only": 64,
     "no-gate": 8
   },
   "rows": [
@@ -1271,9 +1271,9 @@
       "fault_cases": [],
       "gated": true,
       "id": "s_redact_secret_shaped_values_before_artif",
-      "kind": "gate-only",
+      "kind": "asserted",
       "name": "\ud83d\udd12 Redact secret-shaped values before artifact upload",
-      "named_in_tests": false,
+      "named_in_tests": true,
       "phase": "redact"
     },
     {
@@ -1282,9 +1282,9 @@
       "fault_cases": [],
       "gated": true,
       "id": "s_prune_heavy_paths_before_artifact_upload",
-      "kind": "gate-only",
+      "kind": "asserted",
       "name": "\ud83e\uddf9 Prune heavy paths before artifact upload",
-      "named_in_tests": false,
+      "named_in_tests": true,
       "phase": "prune"
     },
     {
@@ -1293,9 +1293,9 @@
       "fault_cases": [],
       "gated": true,
       "id": "artifact_preflight",
-      "kind": "gate-only",
+      "kind": "asserted",
       "name": "\ud83d\udce6 Artifact preflight (quota guard)",
-      "named_in_tests": false,
+      "named_in_tests": true,
       "phase": "artifact_preflight"
     },
     {

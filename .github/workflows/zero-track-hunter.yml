@@ -3130,8 +3130,21 @@ jobs:
           cat "$tmp_ai"/*.json 2>/dev/null | grep -v '^\s*$' > "$RD/ai_infra/endpoints.json" || : > "$RD/ai_infra/endpoints.json"
           rm -rf "$tmp_ai"
 
-          jq -r 'select(.status_code==200 or .status_code==401 or .status_code==403) | .url' "$RD/ai_infra/endpoints.json" 2>/dev/null | sort -u > "$RD/ai_infra/endpoints_live.txt" || true
-          jq -r 'select(.status_code==200 or .status_code==401 or .status_code==403) | "[\(.status_code)] \(.url) | \(.title // \"no-title\")"' "$RD/ai_infra/endpoints.json" 2>/dev/null > "$RD/ai_infra/endpoints_annotated.txt" || true
+          # The list the later phases iterate. Its jq failure used to be swallowed by `|| true`, which is how a
+          # filter that stopped working stays invisible: the run says "0 endpoints" and nobody can tell that from a
+          # target with none. A failure now says so in the log, and does not take the run down for a list that the
+          # section below no longer depends on.
+          if ! jq -r 'select(.status_code==200 or .status_code==401 or .status_code==403) | .url' \
+               "$RD/ai_infra/endpoints.json" 2>"$RD/logs/ai_infra_jq.log" | sort -u > "$RD/ai_infra/endpoints_live.txt"; then
+            echo "::warning::phase ai_infra/jq: the endpoints filter failed - see logs/ai_infra_jq.log; the list may be empty for a reason that is not the target"
+          fi
+          # endpoints_annotated.txt is kept for anything that still reads it, and its failure is visible for the same
+          # reason. On run 49923903214 it was 0 bytes while this same filter printed 10 rows by hand: cause unknown,
+          # recorded as an open defect rather than closed by this change.
+          if ! jq -r 'select(.status_code==200 or .status_code==401 or .status_code==403) | "[\(.status_code)] \(.url) | \(.content_length // "?")B"' \
+               "$RD/ai_infra/endpoints.json" 2>>"$RD/logs/ai_infra_jq.log" > "$RD/ai_infra/endpoints_annotated.txt"; then
+            echo "::warning::phase ai_infra/jq: the annotated endpoint list failed - see logs/ai_infra_jq.log"
+          fi
           echo "✅ AI endpoints responding: $(wc -l < "$RD/ai_infra/endpoints_live.txt" 2>/dev/null || echo 0)"
 
           echo "🧪 Phase 2: Model Enumeration..."
@@ -3214,8 +3227,13 @@ jobs:
           {
             echo "# 🤖 AI Infrastructure Reconnaissance Report"
             echo ""
-            echo "## Live AI Endpoints"
-            cat "$RD/ai_infra/endpoints_live.txt" 2>/dev/null || echo "_None found_"
+            # A heading may not assert existence unless the status behind the row is not a block page. On run
+            # 49923903214 this section headed ten URLs "Live AI Endpoints" and every one of them was the same
+            # 151-byte bot-management body on two hosts; the section is now built from endpoints.json with the
+            # status, the body length and the tech, and a (status, length) shared by several paths prints once as a
+            # host-level answer that says how many paths it stands for.
+            python3 scripts/ai_infra_section.py --results-dir "$RD" 2>/dev/null \
+              || printf '## AI Endpoints Probed\n\nnone: endpoints.json is missing\n' 
             echo ""
             echo "## Exposed Models"
             cat "$RD/ai_infra/models.txt" 2>/dev/null || echo "_None found_"

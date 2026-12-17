@@ -31,9 +31,9 @@ for a test that names the stage, and `tests/fault_transcripts/` for a fault case
 
 | evidence | stages |
 | --- | --- |
-| asserted | 13 |
+| asserted | 16 |
 | fault-pinned | 5 |
-| gate-only | 67 |
+| gate-only | 64 |
 | no-gate | 8 |
 
 A gate is a claim that a file is present. It is not a claim that its contents are right, which is
@@ -117,9 +117,6 @@ why it is counted apart from a test and never added to it.
 | `s_manual_follow_up_commands_credential_sql` | gate-only | yes | `manual_followup/commands.md` |
 | `s_professional_report_export` | gate-only | yes | `report/final_report.html` |
 | `s_integration_quality_check_q_bar` | gate-only | yes | `meta/integration_quality.json` |
-| `s_redact_secret_shaped_values_before_artif` | gate-only | yes | none |
-| `s_prune_heavy_paths_before_artifact_upload` | gate-only | yes | none |
-| `artifact_preflight` | gate-only | yes | none |
 | `s_refusal_record` | no-gate | no | none |
 | `s_discord_notification` | gate-only | yes | none |
 | `s_phase_failure_gate` | no-gate | no | `meta/run_outcome.json` |

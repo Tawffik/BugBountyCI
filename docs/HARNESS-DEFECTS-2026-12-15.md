@@ -600,3 +600,33 @@ nothing and exits 3, while `bash -e -c '_ri=0; exit3 || _ri=$?; echo reached'` p
 **Fix.** Every call site is `_ri=0; python3 scripts/require_input.py ... || _ri=$?; if ...`, the `||` form being the
 one `-e` exempts. `tests/test_require_input.py::test_every_call_site_survives_bash_dash_e` reads every call site out of
 the workflow, refuses the bare shape, and runs a `bash -e` script that exits 3 to prove the caller continues.
+
+## 30. `ai_infra/summary.md` headed ten bot-wall responses "Live AI Endpoints"
+
+**Symptom.** On run 49923903214 the report carried `## Live AI Endpoints` and then ten URLs. Read against the run's own
+`ai_infra/endpoints.json`: five were the same 151-byte 401 on `push.doctolib.fr` and five the same 263-byte 403 on
+`mta-sts.doctolib.fr`, every one with `Cloudflare Bot Management` in its tech list. Two host-level answers, no
+path-level evidence, under a heading that asserted ten endpoints. `endpoints_live.txt` kept them because its filter
+was `status_code in (200,401,403)`, and the summary catted that file, which carries no statuses at all.
+
+**Fix.** `scripts/ai_infra_section.py` builds the section from `endpoints.json` with the status, the body length and
+the tech per row. A row is evidence about a path only when its `(status, content_length)` is not shared with other
+paths on the same host; a shared pair prints once as a host-level answer and says how many paths it stands for. The
+heading is `## AI Endpoints Probed`, which asserts nothing. Measured on that artifact: the ten rows become
+`mta-sts.doctolib.fr: 5 paths returned the same 403 (263 bytes, Cloudflare Bot Management)` and
+`push.doctolib.fr: 5 paths returned the same 401 (151 bytes, ...)`.
+
+**Also fixed here:** the two `jq` calls that build those lists ended `|| true`, so a filter that stopped working was
+invisible - the run would say "0 endpoints" and nobody could tell that from a target with none. Both now write their
+failure to `logs/ai_infra_jq.log` and a `::warning::`, and the annotated list prints the body length rather than
+`title`, which no row has.
+
+## 31. `ai_infra/endpoints_annotated.txt` is empty on a run whose filter works by hand (OPEN, cause unknown)
+
+**Symptom.** Run 49923903214: `endpoints_annotated.txt` is 0 bytes, while `endpoints.json` holds 10 rows and the exact
+`jq` from the workflow prints all ten when run against it. The file is written in exactly one place in the workflow.
+
+**Status: open, cause unknown.** It is not a quoting bug - that was my first explanation and it is wrong, nested
+quotes inside a jq interpolation are legal and the program compiles. Either the file was written before
+`endpoints.json` had rows and nothing rewrote it, or something later emptied it; neither is established.
+`scripts/ai_infra_section.py` removes the summary's dependency on this file, which is not the same as explaining it.
