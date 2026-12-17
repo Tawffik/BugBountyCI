@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""A stage without its key must say UNCONFIGURED, not 0.
+"""A stage without its key must say BLOCKED_BY_ENVIRONMENT, not 0.
 
 On run 49539146847 the ASN/CIDR stage had no PDCP_API_KEY, wrote a reason file no row
 read, and printed `0` in the funnel. A missing key and a target with no ASN ranges
@@ -33,18 +33,18 @@ def _run(tmp_path: Path, monkeypatch, reason: str | None, key: str | None) -> di
     return json.loads((rd / "meta" / "phases" / "asn_discovery.json").read_text())
 
 
-def test_missing_key_is_not_configured_not_empty(tmp_path, monkeypatch):
+def test_missing_key_is_blocked_by_environment_not_empty(tmp_path, monkeypatch):
     rec = _run(
         tmp_path,
         monkeypatch,
         reason="PDCP_API_KEY not set - asnmap requires a free ProjectDiscovery Cloud account",
         key=None,
     )
-    assert rec["status"] == "not_configured"
+    assert rec["status"] == "blocked_by_environment"
     assert "PDCP_API_KEY" in rec["detail"]
 
 
-def test_a_target_with_no_asn_is_empty_not_unconfigured(tmp_path, monkeypatch):
+def test_a_target_with_no_asn_is_empty_not_blocked_by_environment(tmp_path, monkeypatch):
     rec = _run(
         tmp_path,
         monkeypatch,
