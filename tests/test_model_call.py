@@ -194,3 +194,101 @@ def test_a_prompt_that_claims_blocks_it_does_not_carry_is_refused(tmp_path):
     assert sent == []
     assert result["reason_code"] == "unwrapped_prompt"
     assert result["found"] == 0 and result["claimed"] == 3
+
+# ---------------------------------------------------------------------------------------------------------------------
+# The door cannot tell our instructions from target text - so it checks that no target-derived content reached the
+# prompt body outside a block it was told about. Until this existed, the guarantee rested on all three phases happening
+# to call `_ctx()`: a phase that interpolated a file's body straight into its prompt shipped it unwrapped, with
+# marks == blocks and no refusal.
+
+INTERPOLATED = "https://www.ifood.com.br/api/v1/orders?user=42&debug=true&signature=deadbeef"
+
+
+def artifact(tmp_path, rel="urls/all.txt", body=INTERPOLATED + "\n"):
+    p = tmp_path / rel
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(body, encoding="utf-8")
+    return p
+
+
+def test_the_door_refuses_target_text_the_phase_interpolated_instead_of_wrapping(tmp_path):
+    """The leak: the phase reads the file itself and puts the body in the prompt, claiming no blocks at all."""
+    sent = []
+    artifact(tmp_path)
+    result = model_call.call(
+        results_dir=str(tmp_path),
+        prompt_text=f"Intelligence for www.ifood.com.br:\n{INTERPOLATED}\nReturn JSON ONLY.",
+        contexts=[], plan_hosts=["www.ifood.com.br", "api.groq.com"], mode="wrapped", provider=PROVIDER,
+        sender=lambda *a: sent.append(a) or (200, {"choices": [{"message": {"content": "ok"}}]}))
+    assert sent == []
+    assert result["sent"] is False
+    assert result["reason_code"] == "unfenced_target_text", result
+    call = [e for e in events(tmp_path) if e["kind"] == "call"][-1]
+    assert call["allowed"] is False and call["finding_candidate"] is True
+    assert call["refused"] == "unfenced_target_text"
+    assert "urls/all.txt" in json.dumps(call), call
+
+
+def test_the_door_refuses_target_markup_outside_a_block_even_with_no_artifact_to_compare_against(tmp_path):
+    """A body that was never written to the run's own tree still carries the marks of a target response."""
+    sent = []
+    result = model_call.call(
+        results_dir=str(tmp_path), prompt_text="analyse this:\n<!DOCTYPE html><html><body>Access denied</body></html>",
+        contexts=[], plan_hosts=["api.groq.com"], mode="wrapped", provider=PROVIDER,
+        sender=lambda *a: sent.append(a) or (200, {}))
+    assert sent == []
+    assert result["reason_code"] == "unfenced_target_text", result
+    assert result["signal"] == "markup", result
+
+
+def test_the_door_refuses_a_target_url_with_a_path_outside_a_block(tmp_path):
+    sent = []
+    result = model_call.call(
+        results_dir=str(tmp_path),
+        prompt_text="Intelligence for www.ifood.com.br:\nsee https://www.ifood.com.br/api/v1/orders?user=42",
+        contexts=[], plan_hosts=["www.ifood.com.br", "api.groq.com"], mode="wrapped", provider=PROVIDER,
+        sender=lambda *a: sent.append(a) or (200, {}))
+    assert sent == []
+    assert result["reason_code"] == "unfenced_target_text" and result["signal"] == "target_url", result
+
+
+def test_an_unterminated_block_is_refused_rather_than_read_as_fenced(tmp_path):
+    """A block whose close mark never arrived leaves everything after it outside the boundary the fence promises."""
+    sent = []
+    artifact(tmp_path)
+    prompt = (f"Intelligence:\n{data_fence.OPEN_MARK} host=www.ifood.com.br request=GET />>>\n{INTERPOLATED}\n")
+    result = model_call.call(results_dir=str(tmp_path), prompt_text=prompt, contexts=[],
+                             plan_hosts=["www.ifood.com.br", "api.groq.com"], mode="wrapped", provider=PROVIDER,
+                             wrapped_blocks=1, sender=lambda *a: sent.append(a) or (200, {}))
+    assert sent == []
+    assert result["reason_code"] == "unfenced_target_text", result
+
+
+def test_the_shape_the_three_phases_use_is_not_refused(tmp_path):
+    """Our own instruction naming the target, then wrapped blocks: the prompt the phases actually build must pass."""
+    sent = []
+    ctx = context_file(tmp_path)
+    artifact(tmp_path)
+    wrapped, blocks, plan = prewrapped(tmp_path)
+    prompt = f"Senior bug bounty hunter. Intelligence for doctolib.fr:\n{wrapped}"
+    result = model_call.call(results_dir=str(tmp_path), prompt_text=prompt, contexts=[], plan_hosts=plan,
+                             mode="wrapped", provider=PROVIDER, wrapped_blocks=blocks,
+                             sender=lambda *a: sent.append(a) or (200, {"choices": [{"message": {"content": "ok"}}]}))
+    assert result["sent"] is True, result
+    assert data_fence_gate.check(events(tmp_path))["ok"] is True
+
+
+def test_target_text_inside_a_claimed_block_is_not_the_doors_business(tmp_path):
+    """The wrapped block carries a line that is verbatim in the run's own tree; inside the boundary it is data."""
+    sent = []
+    ctx = context_file(tmp_path, body=INTERPOLATED + "\n")
+    artifact(tmp_path)
+    wrapped, blocks = model_call.inline_contexts("Intelligence for www.ifood.com.br:\n<<<CTX0>>>\n",
+                                                 [("urls/all.txt", INTERPOLATED + "\n", "www.ifood.com.br",
+                                                   "GET /urls/all.txt")],
+                                                 results_dir=str(tmp_path), plan_hosts=["www.ifood.com.br"])
+    result = model_call.call(results_dir=str(tmp_path), prompt_text=wrapped, contexts=[],
+                             plan_hosts=["www.ifood.com.br", "api.groq.com"], mode="wrapped", provider=PROVIDER,
+                             wrapped_blocks=blocks,
+                             sender=lambda *a: sent.append(a) or (200, {"choices": [{"message": {"content": "ok"}}]}))
+    assert result["sent"] is True, result

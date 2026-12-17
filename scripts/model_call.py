@@ -14,6 +14,13 @@ this file's to make:
                     tainted (data_fence.py RESTRICTED). The door composes the prompt, records the refusal as a finding
                     candidate, and does not send. A run in this mode either analyses no target text or goes red - which
                     is the honest state of the rule today.
+  A third refusal sits above both modes, because neither mark counting nor block counting can see it: a prompt whose
+  target-derived content is NOT inside a claimed block is refused as `unfenced_target_text`. A phase that read a file
+  itself and interpolated the body used to ship it unwrapped with marks == blocks and no refusal; all three phases use
+  `_ctx` today, so that path was closed by convention. `find_unfenced_target_text` closes it with a check - a line
+  verbatim from the run's own artifact, or the marks of a response body (markup, an HTTP status line, a cookie or
+  content-type header, a long base64 blob, a URL to a plan host carrying a path) in the unfenced part of the prompt.
+
   wrapped           permitted shape, narrow: every context block is wrapped by `data_fence.wrap` first, the provider
                     host must be named in the plan file, and the call is recorded as `send_data` with
                     `wrapped: true, plan_named: true`. `scripts/data_fence_gate.py` accepts exactly that shape and
@@ -57,6 +64,98 @@ PROVIDERS = [
     ("experiential", "https://api.experientiallabs.ai/v1/chat/completions", "EXPERIENTIAL_LABS_API_KEY",
      "EXPERIENTIAL_MODEL_NAME", "deepseek-v4-flash"),
 ]
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Target text that never went through a block.
+#
+# The door could verify that a block a caller CLAIMED is wrapped, and nothing else: a phase that read a file itself and
+# interpolated the body into its prompt shipped that body unwrapped, with marks == blocks and no refusal, because a
+# prompt carrying no blocks also carries no unwrapped marks. All three phases use `_ctx` today, so that path was closed
+# by convention rather than by a check. This is the check.
+
+# A fenced block is the fence's own boundary; everything outside one is text the caller presents as ours.
+_FENCED_BLOCK = re.compile(re.escape(data_fence.OPEN_MARK) + r".*?" + re.escape(data_fence.CLOSE_MARK), re.S)
+
+# What a target's own words look like. Deliberately narrow: each is something our instructions do not produce and a
+# response body, an endpoint list or a bundle does.
+TARGET_SIGNALS = (
+    ("markup", re.compile(r"<(?:!doctype\s+html|html|head|body|script|form|iframe|title)[\s>/]", re.I)),
+    ("http_response", re.compile(r"HTTP/1\.[01]\s+\d{3}|\bSet-Cookie\s*:|\bContent-Type\s*:", re.I)),
+    ("base64_blob", re.compile(r"[A-Za-z0-9+/]{120,}={0,2}")),
+)
+_ABSOLUTE_URL = re.compile(r"https?://([^\s/\"'<>)\]]+)([^\s\"'<>)\]]*)", re.I)
+_ARTIFACT_MIN_LINE = 40
+
+
+def unfenced_text(prompt: str) -> str:
+    """The prompt minus every fenced block. A block that never closed leaves its body here, which is the point."""
+    return _FENCED_BLOCK.sub("\n", prompt or "")
+
+
+def _artifact_lines(results_dir: str, max_bytes: int = 8_000_000, max_files: int = 4000) -> dict:
+    """Lines of this run's own artifact, long enough that a match says where a prompt line came from."""
+    index: dict = {}
+    if not results_dir or not os.path.isdir(results_dir):
+        return index
+    budget, seen = max_bytes, 0
+    for root, _dirs, names in os.walk(results_dir):
+        for name in names:
+            if budget <= 0 or seen >= max_files:
+                return index
+            path = os.path.join(root, name)
+            try:
+                if os.path.getsize(path) > 2_000_000:
+                    continue
+                with open(path, encoding="utf-8", errors="replace") as fh:
+                    data = fh.read(2_000_000)
+            except OSError:
+                continue
+            seen += 1
+            budget -= len(data)
+            for line in data.splitlines():
+                s = line.strip()
+                if len(s) >= _ARTIFACT_MIN_LINE and s not in index:
+                    index[s] = os.path.relpath(path, results_dir)
+    return index
+
+
+def find_unfenced_target_text(prompt: str, results_dir: str = "", plan_hosts=()) -> Optional[dict]:
+    """Target-derived content in the prompt body that is not inside a block the caller claimed, or None.
+
+    Two readings, because either one alone leaves a hole:
+
+      provenance  a line of the prompt body that is verbatim a line of a file in this run's own artifact. That is the
+                  shape of a phase that read a file itself and interpolated the body instead of passing it through
+                  `_ctx`/`inline_contexts`: the text came from the run's tree, and the tree still says so.
+      signals     what a response body or an endpoint list looks like - markup, an HTTP status line, a cookie or
+                  content-type header, a long base64 blob, or a URL to a plan host that carries a path. This catches a
+                  body that was never written to the artifact, and content re-serialised onto one line.
+
+    It is not a proof. Text a phase transformed past recognition before interpolating it (a summary, a re-rendered
+    object with different whitespace) can still pass. These two readings are the cheapest checks that hold for the
+    shapes this pipeline actually builds, and they are a check rather than a convention.
+    """
+    body = unfenced_text(prompt)
+    if not body.strip():
+        return None
+    index = _artifact_lines(results_dir)
+    if index:
+        for raw in body.splitlines():
+            line = raw.strip()
+            if len(line) >= _ARTIFACT_MIN_LINE and line in index:
+                return {"signal": "artifact_line", "where": index[line], "excerpt": line[:200]}
+    for name, rx in TARGET_SIGNALS:
+        m = rx.search(body)
+        if m:
+            return {"signal": name, "where": "prompt body", "excerpt": m.group(0)[:200]}
+    named = set(plan_hosts or ())
+    if named:
+        for m in _ABSOLUTE_URL.finditer(body):
+            host = m.group(1).lower().split(":")[0]
+            if host in named and m.group(2) not in ("", "/"):
+                return {"signal": "target_url", "where": "prompt body", "excerpt": m.group(0)[:200]}
+    return None
 
 
 def host_of(url: str) -> str:
@@ -198,6 +297,19 @@ def call(*, results_dir: str, prompt_text: str, contexts: List[str] = (), plan_h
                                               "finding_candidate": True, "claimed": blocks, "found": marks})
         return {"sent": False, "reason_code": "unwrapped_prompt", "claimed": blocks, "found": marks,
                 "prompt_bytes": len(prompt), "context_tokens": context_tokens, "wrapped_blocks": blocks}
+    unfenced = find_unfenced_target_text(prompt, results_dir=results_dir, plan_hosts=plan_hosts)
+    if unfenced:
+        # Target-derived content reached the prompt body without going through a block, so no block count and no mark
+        # count can see it. Refused rather than sent, and recorded as a finding candidate: the phase that built this
+        # prompt read a target itself and put the body in front of a model.
+        data_fence.append_event(results_dir, {"kind": "call", "action": "send_data", "context_tokens": context_tokens,
+                                              "host": "", "taint_checked": True, "allowed": False,
+                                              "refused": "unfenced_target_text", "finding_candidate": True,
+                                              "signal": unfenced["signal"], "where": unfenced["where"],
+                                              "excerpt": unfenced["excerpt"]})
+        return {"sent": False, "reason_code": "unfenced_target_text", "signal": unfenced["signal"],
+                "where": unfenced["where"], "excerpt": unfenced["excerpt"], "prompt_bytes": len(prompt),
+                "context_tokens": context_tokens, "wrapped_blocks": blocks}
     if blocks:
         # Whoever wrapped the blocks, the prompt now carries target text: the turn is tainted, and the door treats it
         # exactly as if it had composed the blocks itself. Without this, a caller that wrapped the text in its own
