@@ -328,11 +328,24 @@ def producer_count(rd: Path, relpath: str) -> tuple[int, str] | None:
     return best
 
 
-def _not_run_message(relpath: str, status: str, producer: tuple[int, str] | None) -> str:
-    was = f"{producer[0]} at collection" if producer else "never counted by a producer"
+def _not_run_message(relpath: str, status: str, producer: tuple[int, str] | None,
+                     blocked_by: str = "") -> str:
+    """Say which of the two absences this is, because only one of them is about the target.
+
+    2026-12-17, runs 50052180422 and 50052612582: both died at scope provisioning, and the run then reported
+    `no_input: live/live.txt, 0 row(s) (absent) - nothing to do here, and that is a fact about the target`. The state
+    was right and the sentence was false: live/live.txt was absent because the step that produces it never ran, not
+    because the target has nothing. A producer that ran and recorded zero is a result; a producer that never ran is
+    the absence of one, and a reader who cannot tell them apart will read the second as the first.
+    """
     now = "0 now" if status == "empty" else "absent now"
     what = "empty" if status == "empty" else "missing"
-    return f"not_run: input {relpath} is {what} ({was}, {now})"
+    if producer:
+        return (f"not_run: input {relpath} is {what} (the producer counted {producer[0]} at collection, {now}) - "
+                f"the producer ran, so the zero is a fact about the target")
+    stopped = f" - {blocked_by} never produced it" if blocked_by else ""
+    return (f"not_run: input {relpath} is {what} and no producer ever counted it{stopped}. This says nothing "
+            f"about the target: the run never collected it")
 
 
 # ------------------------------------------------------------------ commands
@@ -390,7 +403,13 @@ def check(
     producer = producer_count(rd, detail_input) if detail_input else None
     message = ""
     if verdict != "ok":
-        message = _not_run_message(detail_input, verdict, producer)
+        # Name the step that stopped it, when the ledger knows one that failed before this stage ran.
+        blocked_by = ""
+        for prior in read_ledger(rd):
+            if prior.get("kind") == "result" and prior.get("status") in ("not_run", "error"):
+                blocked_by = str(prior.get("stage") or "")
+                break
+        message = _not_run_message(detail_input, verdict, producer, blocked_by)
 
     row = {
         "schema": SCHEMA,

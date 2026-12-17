@@ -145,6 +145,39 @@ def expected_rows(results_dir: str, spec: Spec, rel: str = "") -> Optional[int]:
         return None
 
 
+def _recorded(rd: Path, label: str) -> bool:
+    """Whether a producer recorded this path at all, whatever it recorded. Zero is a record; silence is not."""
+    if input_guard is None or not label:
+        return False
+    rel = label
+    try:
+        for row in input_guard.read_ledger(rd):
+            if row.get("kind") == "record" and row.get("path") == rel:
+                return True
+    except Exception:  # noqa: BLE001 - an unreadable ledger is "nobody said"
+        return False
+    return False
+
+
+def _stopped_by(rd: Path) -> str:
+    """The step that failed before this one ran, from the run's own ledger, or "".
+
+    2026-12-17, runs 50052180422 and 50052612582: scope provisioning failed at step 6, and the run then printed
+    `no_input: live/live.txt, 0 row(s) (absent) - nothing to do here, and that is a fact about the target`. The state
+    was right and the sentence was false. A notice that cannot say which cause it had is not allowed to say the
+    target had nothing.
+    """
+    if input_guard is None:
+        return ""
+    try:
+        for row in input_guard.read_ledger(rd):
+            if row.get("kind") == "result" and row.get("status") in ("not_run", "error"):
+                return str(row.get("stage") or "")
+    except Exception:  # noqa: BLE001 - an unreadable ledger is "nobody said", not a crash here
+        return ""
+    return ""
+
+
 def check(results_dir: str, spec: Spec) -> Tuple[str, List[str], List[dict]]:
     """(outcome, receipt lines, records) for one step's inputs."""
     rd = Path(results_dir)
@@ -212,8 +245,21 @@ def main(argv: Optional[Iterable[str]] = None) -> int:
             print(f"::error::{rec['reason']} - the stage that produces it said it produced rows, so this is a defect",
                   file=sys.stderr)
         elif outcome == NO_INPUT:
-            print(f"::notice::no_input: {rec['reason']} - nothing to do here, and that is a fact about the target",
-                  file=sys.stderr)
+            # Two absences, two sentences. A producer that ran and recorded zero is a fact about the target; a file
+            # no producer ever counted says nothing about the target at all, and names the step that stopped it.
+            # `expected_rows` is None for a producer that recorded 0 as well as for one that never spoke, because
+            # `input_guard.producer_count` only counts a positive record as history ("a later stage reporting the
+            # same path as 0 is the symptom, not the history"). So the branch is decided by whether a record row for
+            # this path exists at all, which is the only thing that says the producer ran.
+            recorded = _recorded(rd, rec.get("path") or "")
+            if rec.get("expected_rows") is not None or recorded:
+                cause = ("the stage that produces it ran and recorded %s, so the zero is a fact about the target"
+                         % (rec.get("expected_rows") if rec.get("expected_rows") is not None else 0))
+            else:
+                stopped = _stopped_by(rd)
+                cause = ("no producer ever counted it, so this says nothing about the target: the run never "
+                         "collected it" + (f" - {stopped} failed before this step ran" if stopped else ""))
+            print(f"::notice::no_input: {rec['reason']} - {cause}", file=sys.stderr)
     if outcome == FAILURE:
         return EXIT_FAILURE
     if outcome == NO_INPUT:

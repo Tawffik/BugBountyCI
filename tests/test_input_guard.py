@@ -47,7 +47,7 @@ def test_empty_input_names_the_path_and_what_the_producer_counted(tmp_path):
     rd = make_run(tmp_path, urls=0)
     row = ig.check(rd, "js_analysis", ["urls/all.txt"])
     assert row["status"] == "empty"
-    assert row["message"] == "not_run: input urls/all.txt is empty (661 at collection, 0 now)"
+    assert row["message"] == "not_run: input urls/all.txt is empty (the producer counted 661 at collection, 0 now) - the producer ran, so the zero is a fact about the target"
     assert row["producer"] == {"count": 661, "source": "phase url_collection detail urls=661"}
 
 
@@ -62,7 +62,7 @@ def test_a_recorded_producer_count_is_used_when_a_phase_record_is_absent(tmp_pat
         p.unlink()
     row = ig.check(rd, "js_deep/linkfinder", ["js/bodies"])
     assert row["status"] == "empty"
-    assert row["message"] == "not_run: input js/bodies is empty (40 at collection, 0 now)"
+    assert row["message"] == "not_run: input js/bodies is empty (the producer counted 40 at collection, 0 now) - the producer ran, so the zero is a fact about the target"
 
 
 def argparse_ns(**kw):
@@ -103,7 +103,7 @@ def test_the_guard_returns_the_not_run_exit_code_through_the_shell_wrapper(tmp_p
         capture_output=True, text=True,
     )
     assert "rc=3" in out.stdout, out.stdout + out.stderr
-    assert "not_run: input urls/all.txt is empty (661 at collection, 0 now)" in out.stdout
+    assert "not_run: input urls/all.txt is empty (the producer counted 661 at collection, 0 now) - the producer ran, so the zero is a fact about the target" in out.stdout
 
 
 def test_the_shell_wrapper_forwards_flags_after_the_inputs(tmp_path):
@@ -177,7 +177,7 @@ def test_anchor_reports_not_run_for_a_stage_that_read_an_emptied_file(tmp_path):
     result = ig.anchor(rd)
     stage = result["stages"]["js_analysis"]
     assert stage["status"] == "not_run"
-    assert stage["message"] == "not_run: input urls/all.txt is empty (661 at collection, 0 now)"
+    assert stage["message"] == "not_run: input urls/all.txt is empty (the producer counted 661 at collection, 0 now) - the producer ran, so the zero is a fact about the target"
     assert result["summary"]["not_run"] == 1
 
 

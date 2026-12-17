@@ -230,3 +230,33 @@ def test_every_call_site_survives_bash_dash_e(tmp_path):
                       "echo continued\n", encoding="utf-8")
     proc = subprocess.run(["bash", "-e", str(script)], capture_output=True, text=True)
     assert proc.returncode == 0 and "continued" in proc.stdout, (proc.returncode, proc.stdout, proc.stderr)
+
+def _notice(rd):
+    import subprocess, sys
+    p = subprocess.run([sys.executable, "scripts/require_input.py", "--results-dir", str(rd),
+                        "--spec", "s_representation_differential_accept_html"],
+                       capture_output=True, text=True)
+    return next((l for l in (p.stdout + p.stderr).splitlines() if "no_input" in l), "")
+
+
+def test_a_producer_that_ran_and_recorded_zero_is_a_fact_about_the_target(tmp_path):
+    """2026-12-17: `live/live.txt` was absent and the notice said 'nothing to do here, and that is a fact about the
+    target' - in a run whose scope provisioning had failed at step 6. Two absences, two sentences."""
+    import json
+    (tmp_path / "meta").mkdir()
+    (tmp_path / "meta" / "stage_inputs.jsonl").write_text(
+        json.dumps({"kind": "record", "path": "live/live.txt", "count": 0, "stage": "live"}) + "\n")
+    notice = _notice(tmp_path)
+    assert "the stage that produces it ran and recorded 0" in notice
+    assert "says nothing about the target" not in notice
+
+
+def test_a_producer_that_never_ran_names_the_step_and_says_nothing_about_the_target(tmp_path):
+    import json
+    (tmp_path / "meta").mkdir()
+    (tmp_path / "meta" / "stage_inputs.jsonl").write_text(
+        json.dumps({"kind": "result", "stage": "s_provision_scope", "status": "not_run"}) + "\n")
+    notice = _notice(tmp_path)
+    assert "no producer ever counted it" in notice
+    assert "says nothing about the target" in notice
+    assert "s_provision_scope" in notice
