@@ -20,6 +20,15 @@ import sys
 PROVIDER_HOSTS = ("api.groq.com", "api.cerebras.ai", "generativelanguage.googleapis.com", "api.anthropic.com",
                   "openrouter.ai", "api.openai.com", "api.tokenrouter.com", "api.experientiallabs.ai")
 
+# Steps that are known to reach a model, by the words in their name. A step in this list that names no provider
+# host and calls no door is the shape this audit could not see before 2026-12-17: `if not hosts and not door:
+# continue` dropped it from the table entirely, so `--check` passed while a model step reached a model some other
+# way. Naming them makes "no row" a failure instead of a silence.
+MODEL_STEP_MARKERS = ("AI Agent Phase", "AI Final Security Report", "Chain Analysis", "Target Intelligence")
+
+# Every spelling that reaches the door: the Python call, the CLI the workflow invokes, and either import form.
+DOOR_PATTERNS = ("model_call.call(", "model_call.py", "from model_call import", "import model_call")
+
 
 def steps(path: str) -> list:
     lines = open(path, encoding="utf-8").read().split("\n")
@@ -44,13 +53,22 @@ def audit(path: str) -> list:
     for s in steps(path):
         body = "\n".join(s["body"])
         hosts = sorted({h for h in PROVIDER_HOSTS if h in body})
-        door = body.count("model_call.call(")
-        if not hosts and not door:
+        # Two spellings reach the same module: the Python call a phase makes, and the CLI the workflow invokes
+        # (`python3 scripts/model_call.py --prompt-file ...`). Counting only the first made every step that uses the
+        # CLI look like a step that names no door and no host - which the old `continue` then dropped from the table,
+        # so `--check` passed without ever having decided anything about it.
+        door = sum(body.count(p) for p in DOOR_PATTERNS)
+        expects_model = any(m.lower() in s["name"].lower() for m in MODEL_STEP_MARKERS)
+        if not hosts and not door and not expects_model:
             continue
         rows.append({"step": s["id"] or s["name"][:40], "name": s["name"][:60], "line": s["line"],
-                     "door_calls": door, "provider_hosts": hosts,
+                     "door_calls": door, "provider_hosts": hosts, "expects_model": expects_model,
                      "verdict": ("door" if door and not hosts else
-                                 "both" if door and hosts else "direct")})
+                                 "both" if door and hosts else
+                                 "direct" if hosts else
+                                 # Named as a model step, with no door call and no host named: nothing in this
+                                 # audit can say how it reaches a model.
+                                 "unrouted")})
     return rows
 
 
@@ -73,8 +91,13 @@ def main() -> int:
         return 2
     if a.check and direct:
         for r in direct:
-            print(f"::error::{r['step']} calls a provider itself ({len(r['provider_hosts'])} host(s)); "
-                  f"no gate at a step number can see that call", file=sys.stderr)
+            if r["verdict"] == "unrouted":
+                print(f"::error::{r['step']} (line {r['line']}) is a model step that neither calls the door nor "
+                      f"names a provider host; nothing in this audit can say how it reaches a model, so it cannot "
+                      f"be counted as routed", file=sys.stderr)
+            else:
+                print(f"::error::{r['step']} calls a provider itself ({len(r['provider_hosts'])} host(s)); "
+                      f"no gate at a step number can see that call", file=sys.stderr)
         return 1
     return 0
 
