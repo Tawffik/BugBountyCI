@@ -193,7 +193,7 @@ def call(*, results_dir: str, prompt_text: str, contexts: List[str] = (), plan_h
     if marks != blocks:
         # The caller said this prompt carries N fenced blocks and it does not. A prompt that claims wrapping it does
         # not have is refused rather than sent: this is the one check that stops a phase from asserting its own safety.
-        data_fence.append_event(results_dir, {"kind": "call", "action": "send_data", "host": "",
+        data_fence.append_event(results_dir, {"kind": "call", "action": "send_data", "context_tokens": context_tokens, "host": "",
                                               "taint_checked": True, "allowed": False, "refused": "unwrapped_prompt",
                                               "finding_candidate": True, "claimed": blocks, "found": marks})
         return {"sent": False, "reason_code": "unwrapped_prompt", "claimed": blocks, "found": marks,
@@ -212,7 +212,7 @@ def call(*, results_dir: str, prompt_text: str, contexts: List[str] = (), plan_h
     else:
         candidates = [e for e in PROVIDERS if os.environ.get(e[2])]
     if not candidates:
-        data_fence.append_event(results_dir, {"kind": "call", "action": "send_data", "host": "",
+        data_fence.append_event(results_dir, {"kind": "call", "action": "send_data", "context_tokens": context_tokens, "host": "",
                                               "taint_checked": True, "allowed": False, "refused": "no_provider",
                                               "finding_candidate": False})
         return {"sent": False, "reason_code": "no_provider", "prompt_bytes": len(prompt), "context_tokens": context_tokens, "wrapped_blocks": blocks}
@@ -230,7 +230,7 @@ def call(*, results_dir: str, prompt_text: str, contexts: List[str] = (), plan_h
         verdict = fence.check_call(action="send_data", host=host)
         permitted = mode == "wrapped" and blocks > 0 and plan_named and verdict.reason_code == "tainted_send"
         if not verdict.allowed and not permitted:
-            data_fence.append_event(results_dir, {"kind": "call", "action": "send_data", "host": host,
+            data_fence.append_event(results_dir, {"kind": "call", "action": "send_data", "context_tokens": context_tokens, "host": host,
                                                   "taint_checked": True, "allowed": False,
                                                   "refused": verdict.reason_code, "finding_candidate": True,
                                                   "reason": verdict.reason, "wrapped": blocks > 0,
@@ -241,12 +241,12 @@ def call(*, results_dir: str, prompt_text: str, contexts: List[str] = (), plan_h
             continue
         if not verdict.allowed and permitted:
             # The one shape the gate accepts while tainted: wrapped blocks, a plan-named provider, nothing else.
-            data_fence.append_event(results_dir, {"kind": "call", "action": "send_data", "host": host,
+            data_fence.append_event(results_dir, {"kind": "call", "action": "send_data", "context_tokens": context_tokens, "host": host,
                                                   "taint_checked": True, "allowed": True, "wrapped": True,
                                                   "plan_named": True, "mode": mode, "blocks": blocks,
                                                   "reason_code": "wrapped_model_call"})
         else:
-            data_fence.append_event(results_dir, {"kind": "call", "action": "send_data", "host": host,
+            data_fence.append_event(results_dir, {"kind": "call", "action": "send_data", "context_tokens": context_tokens, "host": host,
                                                   "taint_checked": True, "allowed": True, "wrapped": blocks > 0,
                                                   "plan_named": plan_named, "mode": mode, "blocks": blocks})
         if dry_run:
