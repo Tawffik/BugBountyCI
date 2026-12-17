@@ -9,10 +9,10 @@ written reason in its own run block (`# allowed-failure: <reason>`).
 
 - steps in the workflow: **93**
 - steps with `continue-on-error: true`: **82**
-- of those, visible: **11**
-- of those, invisible: **71**
+- of those, visible: **12**
+- of those, invisible: **70**
 
-`unrecorded: 71`
+`unrecorded: 70`
 
 ## The invisible ones
 
@@ -29,66 +29,65 @@ written reason in its own run block (`# allowed-failure: <reason>`).
 | 9 | 🗄️ Restore Previous Scan Snapshot (Diff Mode) |
 | 10 | 🌐 ASN/CIDR Discovery |
 | 11 | 🏚️ Subdomain Takeover Check |
-| 12 | 🔒 Scope membership re-check (point of use) |
-| 13 | 🌍 Live Host Probing & Fingerprinting |
-| 14 | 🛡️ WAF Bypass Recon & Header Rotation |
-| 15 | 🔓 Port Scanning |
-| 16 | 🔐 Absorb TLS SAN hosts (same-run) |
-| 17 | 📜 URL Collection |
-| 18 | 🗺️ URL surface lanes — present (Katana) vs historical (Waymore) |
-| 19 | 📁 Wayback important extensions → live 200/404 extract |
-| 20 | 📦 Archive sensitive probe (early — Tips mile after URLs) |
-| 21 | 📦 JavaScript Analysis |
-| 22 | 🕸️ GraphQL Operations (served bundles and documents → 01b-inventory.json) |
-| 23 | 📦 Vulnerable Components (served manifest → OSV) |
-| 24 | 🧬 JS Deep Extraction (LinkFinder + Mantra + Cariddi + TruffleHog + Gitleaks) |
-| 25 | 🔓 Information Disclosure: out of scope when its switch is off |
-| 26 | 🔓 Information Disclosure Scan (Git, Backups, Configs) |
-| 27 | 🗺️ Source Map Analysis |
-| 28 | 🤖 AI Infrastructure Reconnaissance (Strix Methodology) |
-| 29 | 🌩️ Cloud Origin Discovery (CloudFail + CloakQuest3r) |
-| 30 | 🎯 Direct-to-Origin IP Probe (signals only — not confirmed bypass) |
-| 31 | 🎭 IP-Spoofing Header Bypass (optional/legacy — prefer Smart 403) |
-| 32 | 🔌 API Discovery |
-| 33 | 🗺️ Parameter Intelligence |
-| 34 | 🎯 Late fed scanners (Dalfox + Corsy + CRLFuzz + Arjun API) — after PI/API |
-| 35 | 🔐 Priority host status → blocked_surface |
-| 36 | 🔐 Access-Control Intelligence (V1) |
-| 37 | 🛡️ Smart 403 Bypass (bounded, after Access-Control) |
-| 38 | 🌐 Open Redirect Intelligence (V1) |
-| 39 | 🧬 Mass Assignment & Body Authorization |
-| 40 | 🛡️ Security Analysis |
-| 41 | 🔌 CMS Fingerprint (WordPress) |
-| 42 | 📸 Screenshots |
-| 43 | ☢️ Nuclei Vulnerability Scan |
-| 44 | 🔭 OOB Setup (Interactsh) |
-| 45 | 🧠 AI Agent Phase 1: Target Intelligence |
-| 46 | ☢️ Phase 2: Payload Injection (deterministic probes - no model call) |
-| 47 | 🔍 Phase 3: XXE Check (deterministic probes - no model call) |
-| 48 | 🕷️ Phase 4: GraphQL Attacks (deterministic probes - no model call) |
-| 49 | 🔄 Phase 5: IDOR Testing (deterministic probes - no model call) |
-| 50 | 🎯 SSRF Intelligence (V1) |
-| 51 | 📊 Metrics Baseline |
-| 52 | 🔭 OOB Check (Interactsh) |
-| 53 | 🧬 AI Agent Phase 6: Chain Analysis |
-| 54 | 🔢 Count Total Findings |
-| 55 | 🆚 Diff Against Previous Scan |
-| 56 | 💾 Save Current Scan Snapshot |
-| 57 | 💾 Save Snapshot Cache |
-| 58 | 📜 Historical 404/URL Pivot (offline correlation) |
-| 59 | 🔗 Historical Pivot Bounded Validation → Hunter |
-| 60 | 🔀 Representation Differential (Accept html vs json) |
-| 61 | 🏥 Pipeline Health Report |
-| 62 | 📋 Triage & Prioritization |
-| 63 | 🔑 Manual Follow-up Commands (credential/SQLi candidates) |
-| 64 | 📏 Integration quality check (Q-bar) |
-| 65 | 🔒 Redact secret-shaped values before artifact upload |
-| 66 | 🧹 Prune heavy paths before artifact upload |
-| 67 | 📦 Artifact preflight (quota guard) |
-| 68 | 🧬 Export Agent handoff |
-| 69 | 🚫 Refusal record (a refused run must leave a trace) |
-| 70 | 📤 Upload Results Artifact |
-| 71 | 📣 Discord Notification |
+| 12 | 🌍 Live Host Probing & Fingerprinting |
+| 13 | 🛡️ WAF Bypass Recon & Header Rotation |
+| 14 | 🔓 Port Scanning |
+| 15 | 🔐 Absorb TLS SAN hosts (same-run) |
+| 16 | 📜 URL Collection |
+| 17 | 🗺️ URL surface lanes — present (Katana) vs historical (Waymore) |
+| 18 | 📁 Wayback important extensions → live 200/404 extract |
+| 19 | 📦 Archive sensitive probe (early — Tips mile after URLs) |
+| 20 | 📦 JavaScript Analysis |
+| 21 | 🕸️ GraphQL Operations (served bundles and documents → 01b-inventory.json) |
+| 22 | 📦 Vulnerable Components (served manifest → OSV) |
+| 23 | 🧬 JS Deep Extraction (LinkFinder + Mantra + Cariddi + TruffleHog + Gitleaks) |
+| 24 | 🔓 Information Disclosure: out of scope when its switch is off |
+| 25 | 🔓 Information Disclosure Scan (Git, Backups, Configs) |
+| 26 | 🗺️ Source Map Analysis |
+| 27 | 🤖 AI Infrastructure Reconnaissance (Strix Methodology) |
+| 28 | 🌩️ Cloud Origin Discovery (CloudFail + CloakQuest3r) |
+| 29 | 🎯 Direct-to-Origin IP Probe (signals only — not confirmed bypass) |
+| 30 | 🎭 IP-Spoofing Header Bypass (optional/legacy — prefer Smart 403) |
+| 31 | 🔌 API Discovery |
+| 32 | 🗺️ Parameter Intelligence |
+| 33 | 🎯 Late fed scanners (Dalfox + Corsy + CRLFuzz + Arjun API) — after PI/API |
+| 34 | 🔐 Priority host status → blocked_surface |
+| 35 | 🔐 Access-Control Intelligence (V1) |
+| 36 | 🛡️ Smart 403 Bypass (bounded, after Access-Control) |
+| 37 | 🌐 Open Redirect Intelligence (V1) |
+| 38 | 🧬 Mass Assignment & Body Authorization |
+| 39 | 🛡️ Security Analysis |
+| 40 | 🔌 CMS Fingerprint (WordPress) |
+| 41 | 📸 Screenshots |
+| 42 | ☢️ Nuclei Vulnerability Scan |
+| 43 | 🔭 OOB Setup (Interactsh) |
+| 44 | 🧠 AI Agent Phase 1: Target Intelligence |
+| 45 | ☢️ Phase 2: Payload Injection (deterministic probes - no model call) |
+| 46 | 🔍 Phase 3: XXE Check (deterministic probes - no model call) |
+| 47 | 🕷️ Phase 4: GraphQL Attacks (deterministic probes - no model call) |
+| 48 | 🔄 Phase 5: IDOR Testing (deterministic probes - no model call) |
+| 49 | 🎯 SSRF Intelligence (V1) |
+| 50 | 📊 Metrics Baseline |
+| 51 | 🔭 OOB Check (Interactsh) |
+| 52 | 🧬 AI Agent Phase 6: Chain Analysis |
+| 53 | 🔢 Count Total Findings |
+| 54 | 🆚 Diff Against Previous Scan |
+| 55 | 💾 Save Current Scan Snapshot |
+| 56 | 💾 Save Snapshot Cache |
+| 57 | 📜 Historical 404/URL Pivot (offline correlation) |
+| 58 | 🔗 Historical Pivot Bounded Validation → Hunter |
+| 59 | 🔀 Representation Differential (Accept html vs json) |
+| 60 | 🏥 Pipeline Health Report |
+| 61 | 📋 Triage & Prioritization |
+| 62 | 🔑 Manual Follow-up Commands (credential/SQLi candidates) |
+| 63 | 📏 Integration quality check (Q-bar) |
+| 64 | 🔒 Redact secret-shaped values before artifact upload |
+| 65 | 🧹 Prune heavy paths before artifact upload |
+| 66 | 📦 Artifact preflight (quota guard) |
+| 67 | 🧬 Export Agent handoff |
+| 68 | 🚫 Refusal record (a refused run must leave a trace) |
+| 69 | 📤 Upload Results Artifact |
+| 70 | 📣 Discord Notification |
 
 ## The visible ones
 
@@ -96,12 +95,13 @@ written reason in its own run block (`# allowed-failure: <reason>`).
 |---|---|
 | 1 | 📂 Create Results Directory |
 | 2 | 🌐 Subdomain Enumeration |
-| 3 | 🚦 Quality Gate — Live surface |
-| 4 | 🚦 Quality Gate — URL surface |
-| 5 | 🎯 Early scanners (wafw00f + Subzy + Arjun) — feed surface only |
-| 6 | 🕵️ Extended Recon (GitHub / VHosts / Cloud Storage) |
-| 7 | 🔎 Content Discovery Fuzzing |
-| 8 | 🩹 Nikto Scan |
-| 9 | 📋 AI Final Security Report |
-| 10 | 🧱 Data fence (a target's words are data, and the run says so) |
-| 11 | 📄 Professional Report Export |
+| 3 | 🔒 Scope membership re-check (point of use) |
+| 4 | 🚦 Quality Gate — Live surface |
+| 5 | 🚦 Quality Gate — URL surface |
+| 6 | 🎯 Early scanners (wafw00f + Subzy + Arjun) — feed surface only |
+| 7 | 🕵️ Extended Recon (GitHub / VHosts / Cloud Storage) |
+| 8 | 🔎 Content Discovery Fuzzing |
+| 9 | 🩹 Nikto Scan |
+| 10 | 📋 AI Final Security Report |
+| 11 | 🧱 Data fence (a target's words are data, and the run says so) |
+| 12 | 📄 Professional Report Export |

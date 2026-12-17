@@ -541,7 +541,15 @@ jobs:
           else
             echo "::warning::BB_PUBLISHED_SCOPE_B64 is empty: the published scope is derived from the authority only, so there is no cross-check against the copy the estate holds."
           fi
-          phase_statement "$RD" "provision_scope" "authority patterns=$(grep -c 'pattern:' "$BB_SCOPE_DATA/authoritative_scope.yaml" || true) published_rows=$(grep -c '^  - asset:' "$BB_SCOPE_DATA/published_scope.yaml" 2>/dev/null || echo 0) dir=$BB_SCOPE_DATA"
+          # Two defects in one number, both found on run 50057082301 (2026-12-17). `grep -c` prints "0" AND
+          # exits 1 when nothing matches, so `|| echo 0` fires as well and the value becomes "0\n0"; and the
+          # pattern was stale - published_scope.yaml is generated as `hosts:` with `- host:` rows, so
+          # '^  - asset:' could never match it and published_rows was 0 whatever the file held. The estate
+          # documents this trap at the count_findings step and simply never migrated the scope statements.
+          _auth_patterns=$(grep -c 'pattern:' "$BB_SCOPE_DATA/authoritative_scope.yaml" 2>/dev/null || true); _auth_patterns=${_auth_patterns:-0}
+          _pub_rows=$(grep -c '^- host:' "$BB_SCOPE_DATA/published_scope.yaml" 2>/dev/null || true); _pub_rows=${_pub_rows:-0}
+          _pub_in_scope=$(grep -c '^  in_scope: true' "$BB_SCOPE_DATA/published_scope.yaml" 2>/dev/null || true); _pub_in_scope=${_pub_in_scope:-0}
+          phase_statement "$RD" "provision_scope" "authority patterns=$_auth_patterns published_rows=$_pub_rows published_in_scope=$_pub_in_scope dir=$BB_SCOPE_DATA"
           phase_require_statement "$RD" "provision_scope" "the step ended without stating its result"
 
       - name: "🔒 Verify Target Is In Authorized Scope"
@@ -1807,16 +1815,27 @@ jobs:
           for f in "$RD/subdomains/all_subs.txt" "$RD/subdomains/resolved.txt"; do
             [ -s "$f" ] && AFTER=$((AFTER + $(wc -l < "$f")))
           done
-          DROPPED=$(grep -c '^scope_drop ' "$RD/logs/scope_use_check.log" 2>/dev/null || echo 0)
-          printf '{"phase":"scope_use_check","status":"%s","detail":"candidates=%s kept=%s dropped=%s","ts":"%s"}\n' \
-            "$([ "$DROPPED" -gt 0 ] && echo ok || echo ok)" "$BEFORE" "$AFTER" "$DROPPED" \
-            "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$RD/meta/phases/scope_use_check.json"
+          # `grep -c ... || echo 0` yields "0\n0" when nothing matches, and that value was printf'd raw into a
+          # JSON string: on run 50057082301 the phase file carried a newline inside it, so the gate reported
+          # `scope_use_check phase file malformed` and was right. One number, and json.dumps writes it.
+          DROPPED=$(grep -c '^scope_drop ' "$RD/logs/scope_use_check.log" 2>/dev/null || true); DROPPED=${DROPPED:-0}
+          python3 -c 'import json,sys; print(json.dumps({"phase":"scope_use_check","status":"ok","detail":"candidates=%s kept=%s dropped=%s" % (sys.argv[1],sys.argv[2],sys.argv[3]),"ts":sys.argv[4]}))' \
+            "$BEFORE" "$AFTER" "$DROPPED" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$RD/meta/phases/scope_use_check.json"
           echo "scope re-check at point of use: candidates=$BEFORE kept=$AFTER dropped=$DROPPED"
           if [ "$DROPPED" -gt 0 ]; then
             echo "::warning::$DROPPED candidate host(s) were outside the authority and were removed before probing"
           fi
 
-          phase_statement "$RD" "scope_use_recheck" "dropped=${DROPPED:-0}"
+          # What it examined, named. The bare `dropped=0` read like a clean bill of health for the whole run
+          # when it was a statement about the subdomain surface alone (one host on run 50057082301), and the
+          # URL surface is filtered later, inside url_collection. A recheck with nothing to examine refuses.
+          phase_statement "$RD" "scope_use_recheck" "subdomains_dropped=$DROPPED of candidates=$BEFORE kept=$AFTER from subdomains/*.txt"
+          if [ "${BEFORE:-0}" -eq 0 ]; then
+            echo "::error::the scope re-check had no candidate hosts to examine: subdomains/*.txt is empty or was never written, so dropped=$DROPPED says nothing"
+            echo "phase scope_use_recheck examined nothing: candidates=0" >> "$RD/logs/phase_failures.txt"
+            phase_require_statement "$RD" "scope_use_recheck" "the re-check examined nothing"
+            exit 1
+          fi
           phase_require_statement "$RD" "scope_use_recheck" "the step ended without stating its result"
       - name: "🌍 Live Host Probing & Fingerprinting"
         id: s_live_host_probing_fingerprinting
@@ -2064,6 +2083,12 @@ jobs:
               print("::error::scope filter kept 0 of %d URLs - see logs/phase_failures.txt" % len(urls))
           FILTER
           fi
+          # The filter's own numbers in the phase record, not only in a log line. On run 50057082301 it dropped
+          # 250 of 27,902 URLs and no statement carried that, so the run's record could not say what surface it
+          # had filtered down to - and the next stage read the collected file anyway (fixed in the JS step).
+          _surf_all=$(wc -l < "$RD/urls/all.txt" 2>/dev/null || true); _surf_all=${_surf_all:-0}
+          _surf_kept=$(wc -l < "$RD/urls/all_in_scope.txt" 2>/dev/null || true); _surf_kept=${_surf_kept:-0}
+          phase_statement "$RD" url_collection "url surface: urls=$_surf_all in_scope=$_surf_kept dropped=$((_surf_all - _surf_kept)) file=urls/all_in_scope.txt"
           # Single source: the URL Collection step stated its own count. The gate reads
           # that statement instead of counting the file a second time, because a number
           # computed twice can disagree with itself and the disagreement is invisible.
@@ -2174,7 +2199,15 @@ jobs:
           mkdir -p "$RD/.tmp"
           . scripts/pipeline_lib.sh 2>/dev/null || true
           phase_begin "$RD" javascript_analysis
-          INPUT="$RD/urls/all.txt"
+          # Read the file the scope step wrote, not the collected surface (2026-12-17, run 50057082301): the
+          # filter wrote urls/all_in_scope.txt, this stage opened urls/all.txt, so the filter had no effect on
+          # the traffic and one out-of-scope fetch went out (js/files.txt carries one URL on the bare apex
+          # ifood.com.br). Lab mode is the one exception - the authority has no entry for a loopback target.
+          INPUT="$RD/urls/all_in_scope.txt"
+          if [ ! -s "$INPUT" ] && { [ "${LAB_MODE:-}" = "true" ] || [ "${BBCI_LAB_MODE:-}" = "true" ]; }; then
+            INPUT="$RD/urls/all.txt"
+            echo "ℹ️ lab mode: the scope filter is skipped by design, so this stage reads the collected surface"
+          fi
           mode="${HUNTING_MODE:-normal}"
           cap=$({ [ "$mode" = "light" ] && echo 100; } || { [ "$mode" = "aggressive" ] && echo 500; } || echo 200)
           # The guard, not `[ -s ]`. An input that was emptied after its producer counted it
@@ -2183,6 +2216,22 @@ jobs:
           # reported "JS files found: 0" as if the target had no JavaScript.
           _ja_rc=0
           input_guard "$RD" js_analysis "$INPUT" --output "$RD/js/files.txt" --unit URLs || _ja_rc=$?
+          # The guard recorded which file this stage opened; compare that record with the file the scope step
+          # wrote. A stage that declares one file and opens another is the failure mode, so the file comes from
+          # the ledger and not from this step's own word.
+          _si_rc=0
+          python3 scripts/scope_input_check.py --results-dir "$RD" --stage js_analysis \
+            --scope-file "$RD/urls/all_in_scope.txt" --json-out "$RD/meta/scope_input_js_analysis.json" || _si_rc=$?
+          if [ "$_si_rc" -eq 1 ]; then
+            _si_sentence=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["sentence"])' "$RD/meta/scope_input_js_analysis.json" 2>/dev/null || echo "the scope input check refused, and its record could not be read")
+            echo "::error::$_si_sentence"
+            phase_statement "$RD" javascript_analysis "scope input check refused: $_si_sentence"
+            phase_require_statement "$RD" javascript_analysis ""
+            exit 1
+          fi
+          if [ "$_si_rc" -eq 3 ]; then
+            echo "::warning::the scope input check had nothing to measure for js_analysis: urls/all_in_scope.txt has no rows"
+          fi
           if [ "$_ja_rc" -eq 0 ]; then
             # Raise caps: more JS = more endpoints/secrets signal (recon depth)
             cap=$({ [ "$mode" = "light" ] && echo 150; } || { [ "$mode" = "aggressive" ] && echo 800; } || echo 400)
@@ -6498,6 +6547,22 @@ jobs:
           _ri=0; python3 scripts/require_input.py --results-dir "$RD" --spec s_phase_failure_gate || _ri=$?; if [ "$_ri" -ne 0 ] && [ "$_ri" -ne 3 ]; then exit "$_ri"; fi
           mkdir -p "$RD"/{subdomains,live,urls,js,graphql,nuclei,cors,files,ai,ai_agent,logs,cloud,waf_bypass,info_disclosure,source_maps,js_deep,targeted,ai_infra,detection,fuzzing,smart-fuzzing,meta/phases,triage,report,.tmp}
           mkdir -p "$RD/.tmp"
+          # Every guarded stage that read a URL surface must have read the file the scope step wrote. On run
+          # 50057082301 (2026-12-17) the filter wrote urls/all_in_scope.txt and the JS stage opened
+          # urls/all.txt, so the filter had no effect and one out-of-scope fetch went out. This walks the
+          # guard's ledger, so it covers every stage with a row - katana, httpx, nuclei, dalfox, corsy,
+          # crlfuzz, JS - rather than the one stage that failed today, and it names the stages it could not
+          # see: a fetching stage with no ledger row has told this check nothing.
+          _sc_rc=0
+          python3 scripts/scope_input_check.py --results-dir "$RD" --all-stages \
+            --scope-file "$RD/urls/all_in_scope.txt" --json-out "$RD/meta/scope_input_all.json" || _sc_rc=$?
+          if [ "$_sc_rc" -eq 1 ]; then
+            _sc_sentence=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["sentence"])' "$RD/meta/scope_input_all.json" 2>/dev/null || echo "the scope input check refused, and its record could not be read")
+            echo "::error::$_sc_sentence"
+            printf 'scope input: %s\n' "$_sc_sentence" >> "$RD/logs/phase_failures.txt"
+          elif [ "$_sc_rc" -eq 3 ]; then
+            echo "::warning::the scope input check had nothing to compare: no stage recorded reading a URL surface"
+          fi
           printf '%s' "${STEPS_JSON:-}" > $RD/.tmp/phase_gate_steps.json
           python3 scripts/phase_gate.py \
             --results-dir "$RD" \

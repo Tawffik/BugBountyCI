@@ -92,14 +92,16 @@
   "expected_gate_line": "phase failure gate: every step outcome clean, every critical phase reported, health not BROKEN, every declared stage output on disk",
   "gate_stdout": [
     "s_phase_failure_gate: no file input (no file input: it judges the steps context)",
+    "no stage recorded reading a URL surface, so this check compared nothing against results/99001-7/urls/all_in_scope.txt",
+    "::warning::the scope input check had nothing to compare: no stage recorded reading a URL surface",
     "bounded tool calls: no record (logs/timeouts.tsv missing)",
     "phase failure gate: every step outcome clean, every critical phase reported, health not BROKEN, every declared stage output on disk",
     "phase failure gate: verdict=pass record=meta/run_outcome.json"
   ],
   "recorded_on": "offline harness (no runner); steps context synthesized from the step's real exit code: failure if non-zero, cancelled if killed",
-  "workflow_sha256": "f021f47f119dc5e44244780dd7ee22774ee6c5226234a4a4601fe96cba685c87",
+  "workflow_sha256": "a1c9ef7b84e7cb493b2e83630a5a097f9b3ce4c7e8841d50b63278ae6d416625",
   "workflow_pin": {
-    "gate_step_sha256": "620780f40252ff19909b9e24e36fd24ad045bf0c80776f6818c74482db0d2006",
+    "gate_step_sha256": "f79a09fac7a729632cace416833ae8ad1dcccf8900f511c476a4586efc89c777",
     "step_ids_sha256": "127f43e2b058ab9864dc3c2802c8330aff1f241b746d6984fa8aa7b759a73a5d"
   }
 }
