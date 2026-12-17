@@ -30,6 +30,30 @@ from pathlib import Path
 
 # `program: <slug>` on a published-scope row. Anchored so a nested `programs:` key or a note is not mistaken for one.
 PROGRAM_LINE = re.compile(r"^\s*program:\s*(.+?)\s*$")
+# `in_scope: true|false` on a published-scope row. 2026-12-17: the guard printed "authorised: 26 scope entries
+# for ifood" on a list holding 16 in scope and 10 excluded, because it counted every row the programme owned.
+# The number is read by a person to decide whether a run may start, so it prints the split and keeps the
+# excluded count visible: a programme whose exclusions are growing is worth seeing.
+IN_SCOPE_LINE = re.compile(r"^\s*in_scope:\s*(true|false)\s*$", re.I)
+
+
+def _in_scope_split(lines, name):
+    """(in_scope, excluded) for the named programme's rows, or None when the rows carry no flag."""
+    current = None
+    inside = excluded = seen = 0
+    for ln in lines:
+        m = PROGRAM_LINE.match(ln)
+        if m:
+            current = m.group(1).strip().strip("'\"").lower()
+            continue
+        m = IN_SCOPE_LINE.match(ln)
+        if m and current == name.lower():
+            seen += 1
+            if m.group(1).lower() == "true":
+                inside += 1
+            else:
+                excluded += 1
+    return (inside, excluded) if seen else None
 
 
 def verdict(scope_file: str | None, program: str | None, authorized: bool) -> tuple[bool, str]:
@@ -63,7 +87,12 @@ def verdict(scope_file: str | None, program: str | None, authorized: bool) -> tu
             return False, (f"the scope file {path} carries no entry for programme '{name}': it holds {len(programs)} "
                            f"entries for {len(others)} other programme(s) ({sample}). A name was supplied; this is not "
                            f"that programme's scope.")
-        return True, f"authorised: {mine} scope entries for {name} from {path}"
+        split = _in_scope_split(lines, name)
+        if split is None:
+            return True, f"authorised: {mine} scope entries for {name} from {path}"
+        inside, excluded = split
+        return True, (f"authorised: {mine} scope entries for {name}: {inside} in scope, {excluded} excluded, "
+                      f"from {path}")
     # A file with no `program:` rows cannot be attributed to a programme at all. It is still accepted when the caller
     # declared it as the programme's own written scope, but the verdict says so rather than implying attribution.
     return True, (f"authorised: {len(lines)} scope entries for {name} from {path} (this file carries no per-programme "

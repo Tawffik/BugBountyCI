@@ -204,14 +204,21 @@ jobs:
               print("note: the board alone would have picked `%s`; the marker names `%s` and the marker wins"
                     % (board_pick, active))
 
-          print("chose #%d %s (%s) - %s hosts, band: %s, from %s" % (
-              row["rank"], active, meta.get("slug"), meta.get("hosts"), meta.get("band_class"), marker_path))
+          # The host count in this line is the board's, and on 2026-12-17 the board said 24 for a programme the
+          # authority carries 16 in scope. Two numbers for one fact, from two files, is how this morning's
+          # divergence happened: the number is labelled as the board's here, and the authority's own count is
+          # printed by the next step, which is the one that governs.
+          print("chose #%d %s (%s) - board records %s hosts (the authority's count is printed by the next step), "
+                "band: %s, from %s" % (row["rank"], active, meta.get("slug"), meta.get("hosts"),
+                                       meta.get("band_class"), marker_path))
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
               fh.write("slug=%s\n" % meta.get("slug"))
               fh.write("programme=%s\n" % active)
+              fh.write("board_hosts=%s\n" % (meta.get("hosts") or ""))
           PY
 
       - name: "🔒 Check the chosen programme against the scope authority"
+        id: scope
         env:
           SCOPE_AUTHORITY_B64: ${{ secrets.BB_SCOPE_AUTHORITY_B64 || '' }}
         run: |
@@ -232,9 +239,9 @@ jobs:
           fi
           rm -f "$RUNNER_TEMP/scope-data/authority.raw"
           echo "authority: $(wc -c < "$RUNNER_TEMP/scope-data/authoritative_scope.yaml") bytes"
-          python3 - "$RUNNER_TEMP/scope-data/authoritative_scope.yaml" "${{ steps.pick.outputs.slug }}" <<'PY'
+          python3 - "$RUNNER_TEMP/scope-data/authoritative_scope.yaml" "${{ steps.pick.outputs.slug }}" "${{ steps.pick.outputs.board_hosts }}" <<'PY'
           import sys, yaml
-          path, slug = sys.argv[1], sys.argv[2]
+          path, slug, board_hosts = sys.argv[1], sys.argv[2], sys.argv[3]
           doc = yaml.safe_load(open(path, encoding="utf-8")) or {}
           progs = doc.get("programs") or []
           entry = None
@@ -255,7 +262,18 @@ jobs:
               print("::error::%s has no in-scope pattern recorded - an empty list is not permission" % slug)
               sys.exit(1)
           print("scope: %s resolves to authority entry %r, %d in-scope pattern(s)" % (slug, entry.get("id"), len(hosts)))
+          print("counts: board.json says %s hosts; the authority says %d in scope and %d excluded - the authority governs"
+                % (board_hosts or "(none recorded)", len(hosts), len(entry.get("excluded") or [])))
           PY
+
+          # The hunter scans a host, and the chooser knows a programme. Until 2026-12-17 this step handed the
+          # programme id to the hunter as `target` and the hunter refused it in seventeen seconds - correctly.
+          # The host is chosen by scripts/pick_host.py's written rule, not by whichever row comes first, and the
+          # rule and the authority line it came from are printed here so the run's log says which host and why.
+          host="$(python3 scripts/pick_host.py \
+                    --authority "$RUNNER_TEMP/scope-data/authoritative_scope.yaml" \
+                    --programme "${{ steps.pick.outputs.slug }}" --host-only)"
+          echo "host=$host" >> "$GITHUB_OUTPUT"
 
       - name: "🚦 Refuse to stack a run behind one that is still going"
         id: inflight
@@ -282,7 +300,7 @@ jobs:
           DRY_RUN: ${{ github.event.inputs.dry_run || 'false' }}
         run: |
           set -euo pipefail
-          echo "target: ${{ steps.pick.outputs.slug }} (${{ steps.pick.outputs.programme }})"
+          echo "target: ${{ steps.scope.outputs.host }} (${{ steps.pick.outputs.programme }}, programme id ${{ steps.pick.outputs.slug }})"
           if [ "${DRY_RUN}" = "true" ]; then
             echo "dry run: nothing dispatched"
             exit 0
@@ -291,7 +309,7 @@ jobs:
           # using is refused by the hunter's own scope step before any request. The first dispatch from this
           # workflow left it out and the hunter refused in 19 seconds, which is the gate working.
           gh workflow run zero-track-hunter.yml --repo "${{ github.repository }}" \
-             -f target="${{ steps.pick.outputs.slug }}" \
+             -f target="${{ steps.scope.outputs.host }}" \
              -f programme="${{ steps.pick.outputs.slug }}" \
              -f hunting_mode=normal
           echo "dispatched; the run id is on the Actions page for zero-track-hunter.yml"

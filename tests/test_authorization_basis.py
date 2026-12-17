@@ -88,3 +88,20 @@ def test_a_scope_file_with_no_per_programme_rows_says_so(tmp_path):
     ok, reason = ab.verdict(str(scope), "example", True)
     assert ok, reason
     assert "not attributable" in reason, reason
+
+
+def test_the_count_says_the_split_and_keeps_the_exclusions_visible(tmp_path):
+    # 2026-12-17, run 50055378509: the guard printed "authorised: 26 scope entries for ifood" on an authority
+    # holding 16 in scope and 10 excluded. True sentence, false reading, on the one line a person checks to know
+    # whether a run may start. The split prints, and the excluded count stays visible.
+    scope = tmp_path / "published_scope.yaml"
+    rows = []
+    for i in range(16):
+        rows.append("- host: h%d.ifood.example\n  program: ifood\n  in_scope: true\n" % i)
+    for i in range(10):
+        rows.append("- host: x%d.ifood.example\n  program: ifood\n  in_scope: false\n" % i)
+    scope.write_text("hosts:\n" + "".join(rows))
+    ok, reason = ab.verdict(str(scope), "ifood", True)
+    assert ok, reason
+    assert "26 scope entries for ifood" in reason, reason
+    assert "16 in scope" in reason and "10 excluded" in reason, reason
