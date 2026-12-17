@@ -9,19 +9,45 @@ So the rule is a test rather than an eye: nothing tracked may be a symlink whose
 absolute path outside the repository, and nothing tracked may be named `results` - that name is a
 run output directory, and the repository keeps none.
 """
+import os
+import subprocess
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
 
 
+def _index():
+    """Every path the repository actually carries, as (mode, path) from the index.
+
+    The rule below is about what the repository carries. Reading the working tree instead made this test fail on
+    files nobody committed - the venv or node_modules a checkout builds for itself - while its message claimed to
+    be about tracked paths (2026-12-17: two symlinks in a local `.venv` failed it). The index is the question the
+    rule asks, and a symlink staged but not yet committed is in the index, so the check still fires before a push.
+    """
+    out = subprocess.run(["git", "-C", str(REPO), "ls-files", "-s", "-z"],
+                         capture_output=True, text=True)
+    assert out.returncode == 0, (
+        "cannot read the index: `git ls-files -s` failed in %s (%s)" % (REPO, out.stderr.strip()))
+    entries = []
+    for entry in out.stdout.split("\0"):
+        if not entry:
+            continue
+        meta, _, path = entry.partition("\t")
+        fields = meta.split()
+        if len(fields) < 3:
+            continue
+        entries.append((fields[0], path))
+    return entries
+
+
 def _tracked_symlinks():
     out = []
-    for path in REPO.rglob("*"):
-        if ".git" in path.parts or not path.is_symlink():
+    for mode, path in _index():
+        if mode != "120000":
             continue
-        target = path.readlink()
-        if target.is_absolute():
-            out.append((path.relative_to(REPO).as_posix(), str(target)))
+        target = os.readlink(REPO / path)
+        if os.path.isabs(target):
+            out.append((path, target))
     return out
 
 
@@ -33,6 +59,5 @@ def test_no_tracked_symlink_points_outside_the_repository():
 
 
 def test_no_tracked_path_is_named_results():
-    offenders = [p.relative_to(REPO).as_posix() for p in REPO.rglob("results")
-                 if ".git" not in p.parts and p.is_file() or (p.is_symlink() and ".git" not in p.parts)]
+    offenders = [path for _mode, path in _index() if path.split("/")[-1] == "results"]
     assert not offenders, "a run-output path is tracked: %s" % ", ".join(offenders)
