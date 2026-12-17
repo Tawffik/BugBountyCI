@@ -65,3 +65,16 @@ def test_the_dispatch_hands_the_hunter_a_host_and_not_a_programme_id():
     assert '-f target="${{ steps.pick.outputs.slug }}"' not in workflow, \
         'the programme id is not a scan target: this is the 50055378509 defect'
     assert 'scripts/pick_host.py' in workflow
+
+
+def test_the_chooser_job_checks_out_the_repository_it_calls_into():
+    # 2026-12-17, chooser run 50056702158: the job checked out bounty-targets into estate/ and nothing else,
+    # so `python3 scripts/pick_host.py` ran against an empty directory - `No such file or directory`, exit 2,
+    # and the dispatch it guards never happened. A step that calls a file is only a step if the file is there.
+    import yaml
+    doc = yaml.safe_load((ROOT / '.github/workflows/scheduled-hunt.yml').read_text(encoding='utf-8'))
+    steps = doc['jobs']['pick-and-dispatch']['steps']
+    checkouts = [s for s in steps if 'checkout' in str(s.get('uses', ''))]
+    assert checkouts, 'the job checks nothing out at all'
+    assert any('repository' not in (s.get('with') or {}) for s in checkouts), \
+        'no self-checkout: every scripts/... path in this job resolves against an empty directory'

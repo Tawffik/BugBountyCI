@@ -71,6 +71,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
+      # This repository was never checked out here: the job only checked out the estate record, so every
+      # `scripts/...` path in it resolved against an empty directory. The host rule lives in
+      # scripts/pick_host.py, so the job now checks itself out - and the test in tests/test_pick_host.py
+      # fails if this checkout is ever removed while the script is still called.
+      - name: "📥 Checkout this repository (scripts/pick_host.py lives here)"
+        uses: actions/checkout@v7
+
       - name: "📥 Checkout the estate record (the board lives there)"
         uses: actions/checkout@v7
         with:
