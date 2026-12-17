@@ -50,7 +50,14 @@ def summarise(handoff, target, run_url):
     meta = _load_json(os.path.join(handoff, "run_meta.json")) or {}
     profile = _load_json(os.path.join(handoff, "target_profile.json")) or {}
     evidence = _load_json(os.path.join(handoff, "evidence.json"))
-    phases = meta.get("phases") or profile.get("phases") or {}
+    # `phases` is a key no producer writes. scripts/export_agent_handoff.py writes `phase_health` and
+    # `x.phase_health_raw`, so `meta.get("phases")` was always absent and `or {}` turned that absence into a zero:
+    # run 50057082301 printed "phases": 0 beside 36 phase records, and beside leads: 0 and evidence: 0 that read as
+    # the same kind of fact. Count what the exporter does write, and keep None for "nobody recorded it" - a key no
+    # producer writes says nothing about the run.
+    phases = meta.get("phases") or profile.get("phases")
+    if phases is None:
+        phases = meta.get("phase_health") or (meta.get("x") or {}).get("phase_health_raw")
     if isinstance(phases, list):
         phases = {p.get("name", "?"): p.get("status", "?") for p in phases if isinstance(p, dict)}
     return {
@@ -68,7 +75,9 @@ def summarise(handoff, target, run_url):
 
 def render_markdown(row):
     def n(v):
-        return "-" if v is None else str(v)
+        # A count nobody recorded is not a zero: on run 50057082301 `leads: 0, evidence: 0, phases: 0` read as three
+        # facts and only two of them were.
+        return "not recorded" if v is None else str(v)
     link = row["run_url"] or ""
     return "| %s | %s | %s | %s | %s | %s | %s |" % (
         row["run"] or "-", row["target"], n(row["assets"]), n(row["leads"]), n(row["evidence"]),
