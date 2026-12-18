@@ -267,6 +267,19 @@ def build(approvals_path, records_dir, records_ref=None):
             findings.append(
                 "%s: enabled but not named by its record: %s" % (prog["id"], ", ".join(drift)))
 
+        # Absence is a failure, not a pass. An approval that carries an enabled set and
+        # no record cannot be checked against anything, so every check in the estate
+        # passed it by not reading it - the shape that hid coinbase, paypal and slack
+        # until 2026-12-19. An offline fixture is not live traffic and is exempt.
+        if approved and enabled and not slugs and not prog.get("fixture"):
+            findings.append(
+                "%s: approved with %d enabled pattern(s) and no record - absence is a failure, not a pass"
+                % (prog["id"], len(enabled)))
+        if approved and enabled and slugs and not record_hosts_all and not prog.get("fixture"):
+            findings.append(
+                "%s: approved with %d enabled pattern(s) and its record names no host - nothing to check against"
+                % (prog["id"], len(enabled)))
+
         entry = {
             "id": prog["id"],
             "approved": approved,
