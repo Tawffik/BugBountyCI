@@ -6336,7 +6336,8 @@ jobs:
       - name: "📦 Artifact preflight (quota guard)"
         id: artifact_preflight
         if: always()
-        continue-on-error: true
+        # H-14: this is the refusal step. With continue-on-error a failing preflight skipped the upload and the run
+        # stayed green - no artifact, no error, nothing to read. It now fails the job instead.
         run: |
           RD="results/${{ env.TIMESTAMP }}"
           # `|| _ri=$?`, not `; _ri=$?`: the runner runs this under `bash -e`, and a bare command that exits 3
@@ -6439,8 +6440,9 @@ jobs:
         id: s_upload_results_artifact
         # Uploads whether or not the scope passed (2026-12-17, defect 18). A refused run carries the
         # refusal record above; a normal run carries its results. Either way the run is visible.
+        # H-14 and H-15: not continue-on-error, and no files found is an error - a run that carries neither
+        # results nor a refusal record has to read red rather than green with an empty artifact.
         if: always()
-        continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
           name: results-${{ env.TIMESTAMP }}-${{ env.TARGET }}
@@ -6449,7 +6451,7 @@ jobs:
             agent-handoff/${{ env.TARGET }}/
           retention-days: 5
           compression-level: 9
-          if-no-files-found: warn
+          if-no-files-found: error
 
       - name: "📣 Discord Notification"
         id: s_discord_notification

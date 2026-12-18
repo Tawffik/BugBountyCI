@@ -262,3 +262,31 @@ def test_the_workflow_is_still_a_workflow():
     # from this workflow, so the honest assertion is that the two agree about which stages
     # exist: delete a step and this names the stage that vanished, without anyone regenerating
     # anything first.
+
+
+def _steps(workflow: Path):
+    data = yaml.safe_load(workflow.read_text(encoding="utf-8"))
+    for job in (data.get("jobs") or {}).values():
+        for step in job.get("steps") or []:
+            yield step
+
+
+def test_upload_gate_cannot_fail_silently():
+    """H-14 and H-15: a run that produced nothing must not read green.
+
+    The refusal step is the preflight that decides whether to upload at all, and the upload itself. If either is
+    `continue-on-error`, a failure there uploads nothing and says nothing - the silent zero. And
+    `if-no-files-found: warn` lets two empty paths succeed with no artifact behind them.
+    """
+    preflight = [s for s in _steps(MAIN) if s.get("id") == "artifact_preflight"]
+    assert preflight, "the artifact preflight step is gone: nothing decides whether to upload"
+    assert not preflight[0].get("continue-on-error"), (
+        "the artifact preflight is continue-on-error: a failing preflight skips the upload and the run stays green")
+
+    upload = [s for s in _steps(MAIN) if "upload-artifact" in str(s.get("uses", ""))]
+    assert upload, "the results artifact upload is gone"
+    for step in upload:
+        assert not step.get("continue-on-error"), (
+            "the artifact upload is continue-on-error: a failed upload leaves no artifact and no red run")
+        assert step.get("with", {}).get("if-no-files-found") == "error", (
+            "if-no-files-found is not error: empty paths succeed and the run carries no artifact")

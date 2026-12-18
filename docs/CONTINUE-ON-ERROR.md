@@ -8,11 +8,11 @@ writes to `logs/phase_failures.txt` (which `scripts/phase_gate.py` reads) or car
 written reason in its own run block (`# allowed-failure: <reason>`).
 
 - steps in the workflow: **93**
-- steps with `continue-on-error: true`: **82**
+- steps with `continue-on-error: true`: **80**
 - of those, visible: **12**
-- of those, invisible: **70**
+- of those, invisible: **68**
 
-`unrecorded: 70`
+`unrecorded: 68`
 
 ## The invisible ones
 
@@ -83,11 +83,9 @@ written reason in its own run block (`# allowed-failure: <reason>`).
 | 63 | 📏 Integration quality check (Q-bar) |
 | 64 | 🔒 Redact secret-shaped values before artifact upload |
 | 65 | 🧹 Prune heavy paths before artifact upload |
-| 66 | 📦 Artifact preflight (quota guard) |
-| 67 | 🧬 Export Agent handoff |
-| 68 | 🚫 Refusal record (a refused run must leave a trace) |
-| 69 | 📤 Upload Results Artifact |
-| 70 | 📣 Discord Notification |
+| 66 | 🧬 Export Agent handoff |
+| 67 | 🚫 Refusal record (a refused run must leave a trace) |
+| 68 | 📣 Discord Notification |
 
 ## The visible ones
 
