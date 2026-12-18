@@ -498,6 +498,17 @@ def main(argv=None):
                          "of the rebuild; the write is refused for every programme not named here")
     args = ap.parse_args(argv)
 
+    # `--approvals` has no default because the path lives with the scope data, not in this repository. Resolving it
+    # here, through the one function that knows where that data is, means an unset BB_SCOPE_DATA produces the
+    # sentence that names it instead of a TypeError from os.path.isfile(None). Found 2026-12-18 by the programmes
+    # lane, whose gate runs this script and read the traceback as the gate's own verdict.
+    if args.approvals is None:
+        try:
+            args.approvals = approvals_path()
+        except scope_paths.ScopeDataMissing as exc:
+            print("error: %s" % exc, file=sys.stderr)
+            return 2
+
     if args.migrate:
         migrate(authority_path(), args.approvals)
         print("wrote %s from %s" % (args.approvals, args.out or authority_path()))
