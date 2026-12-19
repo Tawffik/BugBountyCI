@@ -227,12 +227,56 @@ def migrate(authority_path, out_path):
 
 # ----------------------------------------------------------------------------- build
 
+THIRD_STATE_BASELINE = os.path.join(ROOT, "docs", "SCOPE-THIRD-STATE-BASELINE.json")
+
+
+def third_state_findings(states, path=None):
+    """A record host the approval neither enables nor excludes, refused unless a dated baseline carries it.
+
+    The state is old and, for a few programmes, normal: a record names more than the owner chose to enable. What is
+    refused is a NEW one appearing without a decision, and an entry that has stopped being true - the same shape as
+    the dataflow baseline, because a check that is red from the day it is written is indistinguishable from no check.
+    """
+    path = path or THIRD_STATE_BASELINE
+    today = dt.date.today()
+    try:
+        with open(path, encoding="utf-8") as fh:
+            base = json.load(fh)
+    except FileNotFoundError:
+        return ["third-state baseline not found at %s: %d record host(s) cannot be judged" % (path, len(states))]
+    entries = {(e.get("programme"), e.get("host")): e for e in base.get("entries") or []}
+    out = []
+    for programme, host in states:
+        entry = entries.get((programme, host))
+        if entry is None:
+            out.append("%s: the record names %s and the approval neither enables nor excludes it - enable it, "
+                       "exclude it with a reason, or carry it in docs/SCOPE-THIRD-STATE-BASELINE.json with the "
+                       "reason it stays off" % (programme, host))
+            continue
+        if not str(entry.get("reason") or "").strip():
+            out.append("%s: the baseline entry for %s carries no reason" % (programme, host))
+        try:
+            review = dt.date.fromisoformat(str(entry.get("review")))
+        except ValueError:
+            out.append("%s: the baseline entry for %s has no review date" % (programme, host))
+            continue
+        if review < today:
+            out.append("%s: the baseline entry for %s is past its review date (%s)" % (programme, host, review))
+    current = set(states)
+    for key in sorted(entries):
+        if key not in current:
+            out.append("%s: the baseline carries %s, which is no longer a third state - remove the entry"
+                       % (key[0], key[1]))
+    return out
+
+
 def build(approvals_path, records_dir, records_ref=None):
     with open(approvals_path, encoding="utf-8") as fh:
         approvals = yaml.safe_load(fh)
     records = load_records(records_dir)
 
     out_programs, findings, covered_slugs = [], [], set()
+    third_states = []
     for prog in approvals.get("programs", []):
         approved = bool(prog.get("approved"))
         slugs = list(prog.get("records") or [])
@@ -261,7 +305,17 @@ def build(approvals_path, records_dir, records_ref=None):
                     continue
                 if not named_by(pattern, record_hosts_all):
                     drift.append(pattern)
-        not_enabled = [h for h in record_hosts_all if not named_by(h, enabled)]
+        excluded_patterns = {e["pattern"] for e in prog.get("excluded") or []}
+        not_enabled = [h for h in record_hosts_all
+                       if not named_by(h, enabled) and h not in excluded_patterns]
+        # A record host the approval neither enables nor excludes is a third state: in scope by the programme's own
+        # words, off by our silence, and nothing in the file says which. Counted here so the gate can refuse a new one
+        # against a dated baseline (D-36). An approval that enables nothing is a different, already stated state -
+        # "approved, and nothing enabled" - and is not this.
+        if approved and enabled and record_hosts_all:
+            for host in record_hosts_all:
+                if not named_by(host, enabled) and host not in excluded_patterns:
+                    third_states.append((prog["id"], host))
 
         if drift:
             findings.append(
@@ -383,7 +437,7 @@ def build(approvals_path, records_dir, records_ref=None):
     for key in ("non_host_assets", "pending_decision"):
         if key in previous:
             doc[key] = previous[key]
-    return doc, findings, records
+    return doc, findings, records, third_states
 
 
 def render(doc, findings, records):
@@ -505,6 +559,8 @@ def main(argv=None):
     ap.add_argument("--out", default=None)
     ap.add_argument("--migrate", action="store_true", help="write approvals.yaml from the current authority")
     ap.add_argument("--check", action="store_true", help="do not write; exit 1 on drift")
+    ap.add_argument("--third-state-baseline", default=None, metavar="PATH",
+                    help="the dated list of record hosts that stay off; default docs/SCOPE-THIRD-STATE-BASELINE.json")
     ap.add_argument("--strict", action="store_true", help="with --check, also fail on an unverifiable record")
     ap.add_argument("--accept-widening", action="append", default=[], metavar="PROGRAMME",
                     help="name a programme whose new live hosts are a decision that was taken, not a side effect "
@@ -534,7 +590,8 @@ def main(argv=None):
         print("error: records directory not found: %s" % args.records, file=sys.stderr)
         return 2
 
-    doc, findings, records = build(args.approvals, args.records, args.records_ref)
+    doc, findings, records, third_states = build(args.approvals, args.records, args.records_ref)
+    findings += third_state_findings(third_states, args.third_state_baseline)
     text = render(doc, findings, records)
     print(report(doc, records))
     if findings:
