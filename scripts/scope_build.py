@@ -672,6 +672,12 @@ def main(argv=None):
             print("error: %s" % exc, file=sys.stderr)
             return 2
 
+    # The default output is the authority itself, and it was never filled in: widening_against() got None and
+    # died with a TypeError, so a plain rebuild printed a traceback instead of either writing or refusing. Found
+    # 2026-12-19 by the scope-records lane, which had been passing --out by hand and so never saw it.
+    if args.out is None:
+        args.out = authority_path()
+
     if args.migrate:
         migrate(authority_path(), args.approvals)
         print("wrote %s from %s" % (args.approvals, args.out or authority_path()))
