@@ -98,7 +98,30 @@ def effective_headers(required_headers):
 # original pattern allowed only the first two, so the two dash wildcards in ably's record were
 # parsed as nothing and the build reported the programme as "enabled but not named by its record"
 # when its record named them on line 8 and 9 of its table. Found 2026-12-19.
-HOST_RE = re.compile(r"^(?:\*\.|\*-)?[a-z0-9][a-z0-9.-]*\.[a-z]{2,}$")
+HOST_RE = re.compile(r"^(?:\*\.|\*-|\*)?(?:[a-z0-9*][a-z0-9*-]*\.)+[a-z]{2,}$")
+
+
+def is_host(token):
+    """Whether a record's token is a host pattern, in any of the shapes records use.
+
+    Three shapes are host patterns: a host (`ably.com`), a leading-dot wildcard (`*.ably.com`) and a wildcard
+    inside or in front of a label (`*-realtime.ably.io`, `bugcrowd-*.cloud.mattermost.com`,
+    `*affiliates.backend-capital.com`). The pattern used to accept only the first two, so every other shape
+    was parsed as nothing and a record naming the host read as a record that does not.
+
+    The guard matters as much as the pattern: `*.doctolib` is not a host, and a regex that lets a label be a
+    bare `*` reads it as the host `doctolib` by taking `*` as a label and `doctolib` as the TLD. A bare `*`
+    label is refused here, so a token only counts when every label carries a character.
+    """
+    if not HOST_RE.match(token):
+        return False
+    body = token[2:] if (token.startswith("*.") or token.startswith("*-")) else token.lstrip("*")
+    if "." not in body:
+        return False          # `*.doctolib` is a token, not a host: stripping the wildcard leaves no TLD
+    labels = body.split(".")
+    if any(l in ("", "*") or l.startswith("-") for l in labels):
+        return False
+    return all(re.match(r"^[a-z0-9*][a-z0-9*-]*$", l) for l in labels) and bool(re.search(r"[a-z0-9]", labels[-1]))
 HOST_FIELDS = ("covers", "tier", "asset", "host", "url", "entity", "target")
 
 
@@ -128,7 +151,7 @@ def record_hosts(path):
                 token = token.split("/")[0].lower()
                 if token.startswith(".") and HOST_RE.match(token[1:]):
                     token = "*" + token
-                if HOST_RE.match(token):
+                if is_host(token):
                     hosts.append(token)
     hosts = sorted(set(hosts))
     return hosts, ("hosts" if hosts else "no_hosts")
