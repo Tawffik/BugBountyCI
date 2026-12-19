@@ -138,9 +138,12 @@ def load_records(directory):
         if os.path.isfile(path):
             hosts, kind = record_hosts(path)
             # A repo-relative path: the absolute one on the build box is not a fact about the estate.
+            with open(path, encoding="utf-8") as fh:
+                declared = json.load(fh).get("required_headers") or []
             records[name] = {"slug": name,
                              "path": os.path.join(os.path.basename(os.path.abspath(directory)), name, "scope.json"),
-                             "hosts": hosts, "kind": kind}
+                             "hosts": hosts, "kind": kind,
+                             "required_headers": [h for h in declared if isinstance(h, str) and h.strip()]}
     return records
 
 
@@ -284,13 +287,14 @@ def build(approvals_path, records_dir, records_ref=None):
         covered_slugs.update(slugs)
         covered_slugs.update(missing)
 
-        record_hosts_all, record_notes = [], {}
+        record_hosts_all, record_notes, record_headers = [], {}, []
         for slug in slugs:
             rec = records.get(slug)
             if rec is None:
                 findings.append(f"{prog['id']}: record '{slug}' does not exist")
                 continue
             record_hosts_all += rec["hosts"]
+            record_headers += rec.get("required_headers") or []
             record_notes[slug] = {"path": rec["path"], "hosts": len(rec["hosts"]), "kind": rec["kind"]}
         record_hosts_all = sorted(set(record_hosts_all))
 
@@ -366,9 +370,31 @@ def build(approvals_path, records_dir, records_ref=None):
                       "rate_limit_terms_searched", "automation", "required_headers_unknown"):
             if prog.get(field) is not None:
                 entry[field] = prog[field]
-        headers, ua_source = effective_headers(prog.get("required_headers"))
+        # D-34: the record states what the programme's rules require and the approval states what we send. The
+        # authority is what gets sent, so a requirement the approval does not carry is added here rather than
+        # dropped - and it is named, so a reader can tell an approval's own header from one the record forced in.
+        declared = list(prog.get("required_headers") or [])
+        seen = {_header_name(h).lower() for h in declared}
+        from_record, disagree = [], []
+        for header in record_headers:
+            name = _header_name(header).lower()
+            if name in seen:
+                current = next((h for h in declared if _header_name(h).lower() == name), "")
+                # A record that names the header without a value ("X-intigriti-Username") states a requirement and
+                # not a value; only a record that carries a value can disagree with what the approval sends.
+                if ":" in header and current.strip() != header.strip():
+                    disagree.append({"sent": current, "required": header})
+                continue
+            declared.append(header)
+            seen.add(name)
+            from_record.append(header)
+        headers, ua_source = effective_headers(declared)
         entry["required_headers"] = headers
         entry["user_agent_source"] = ua_source
+        if from_record:
+            entry["required_headers_from_record"] = from_record
+        if disagree:
+            entry["required_headers_disagree"] = disagree
         if approved and record_hosts_all:
             entry["record_hosts"] = record_hosts_all
         if approved and not_enabled:
