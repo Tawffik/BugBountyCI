@@ -640,11 +640,28 @@ def report(doc, records):
         en = len(p.get("in_scope") or [])
         ne = len(p.get("not_enabled_from_record") or [])
         lines.append("%-28s %-13s %6d %8d %6d" % (p["id"], p["status"], rh, en, ne))
-    exc = [(p["id"], e["pattern"]) for p in doc["programs"] for e in (p.get("exceptions") or [])]
-    if exc:
+    # Three states, printed as three: waiting on the owner, accepted by the owner, and removed. The list used to print
+    # every exception under "waiting on the owner", so a decision taken that morning still read as an open question.
+    buckets = {"pending": [], "accepted": [], "removed": []}
+    for p in doc["programs"]:
+        for e in (p.get("exceptions") or []):
+            d = str(e.get("owner_decision") or "").strip().lower()
+            key = "accepted" if d == "accepted" else ("removed" if d.startswith("removed") else "pending")
+            buckets[key].append((p["id"], e["pattern"]))
+    if buckets["pending"]:
         lines.append("")
         lines.append("exceptions - enabled by an approval, not named by its record, each waiting on the owner:")
-        for prog_id, pattern in exc:
+        for prog_id, pattern in buckets["pending"]:
+            lines.append("  %-24s %s" % (prog_id, pattern))
+    if buckets["accepted"]:
+        lines.append("")
+        lines.append("exceptions the owner accepted - enabled although the record does not name them:")
+        for prog_id, pattern in buckets["accepted"]:
+            lines.append("  %-24s %s" % (prog_id, pattern))
+    if buckets["removed"]:
+        lines.append("")
+        lines.append("exceptions removed - the pattern is no longer enabled:")
+        for prog_id, pattern in buckets["removed"]:
             lines.append("  %-24s %s" % (prog_id, pattern))
     return "\n".join(lines)
 
@@ -773,8 +790,15 @@ def main(argv=None):
 
     if args.check:
         unverifiable = [p["id"] for p in doc["programs"] if p.get("verification") == "unverifiable_from_record"]
+        # An exception is pending only while nobody has decided it. `accepted` means the owner took it; a decision that
+        # starts with `removed` means the pattern came off the enabled list - and both were being printed as "waiting on
+        # the owner", which read as three open questions on doctolib that had been answered that morning.
+        def _pending(e):
+            d = str(e.get("owner_decision") or "").strip().lower()
+            return d not in ("accepted",) and not d.startswith("removed")
+
         pending = [(p["id"], e["pattern"]) for p in doc["programs"]
-                   for e in (p.get("exceptions") or []) if e.get("owner_decision") != "accepted"]
+                   for e in (p.get("exceptions") or []) if _pending(e)]
         drift = drift_against_committed(doc)
         if findings:
             print("\nFAIL: an enabled pattern contradicts the record it claims to come from.")
