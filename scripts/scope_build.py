@@ -362,6 +362,20 @@ def third_state_findings(states, path=None):
     return out
 
 
+def entries_without_status(approvals_path):
+    """Approval entries that carry no `status` field.
+
+    `status` is the field the authority publishes and every lane reads. It was being derived from `approved`, so an
+    entry that never said what it is read as approved whenever the boolean said true - silence reading as a value, in
+    the one field where the wrong reading authorises a request. On 2026-12-19 fifteen entries had no status and eleven
+    of them were being published as approved on that derivation alone. The derivation stays as a last resort so a
+    refusal can name every offender at once, but a build that has to use it refuses.
+    """
+    with open(approvals_path, encoding="utf-8") as fh:
+        data = yaml.safe_load(fh) or {}
+    return [p.get("id") for p in data.get("programs") or [] if "status" not in p]
+
+
 def build(approvals_path, records_dir, records_ref=None):
     with open(approvals_path, encoding="utf-8") as fh:
         approvals = yaml.safe_load(fh)
@@ -371,6 +385,10 @@ def build(approvals_path, records_dir, records_ref=None):
     third_states = []
     for prog in approvals.get("programs", []):
         approved = bool(prog.get("approved"))
+        if "status" not in prog:
+            findings.append(
+                "%s: approval entry has no status field - write one (approved / not_approved / closed / fixture). "
+                "Silence is not a value, and this is the field a lane reads before it sends" % prog.get("id"))
         slugs = list(prog.get("records") or [])
         missing = list(prog.get("records_missing") or [])
         covered_slugs.update(slugs)
@@ -431,7 +449,10 @@ def build(approvals_path, records_dir, records_ref=None):
             "id": prog["id"],
             "approved": approved,
             "live": approved,
-            "status": ("fixture" if prog.get("fixture") else ("approved" if approved else "not_approved (entry says no)")),
+            # The entry's own status wins. The derivation below it is what used to stand in for a missing one, and a
+            # build that has to fall back to it refuses before writing (see entries_without_status).
+            "status": (prog.get("status")
+                       or ("fixture" if prog.get("fixture") else ("approved" if approved else "not_approved (entry says no)"))),
             "evidence": prog.get("evidence"),
             "approval": {
                 "by": prog.get("approved_by"),
@@ -597,13 +618,18 @@ def render(doc, findings, records):
 
 def report(doc, records):
     approved = [p for p in doc["programs"] if p["approved"]]
-    refused = [p for p in doc["programs"] if p["status"] == "not_approved"]
+    # The statuses the authority publishes are "not_approved (no entry)" and "not_approved (entry says no)"; an
+    # equality against the bare word counted neither, so the report line read 0 refusals while 38 programmes were
+    # refused. Counted by prefix so a new spelling cannot silently read as an approval.
+    refused = [p for p in doc["programs"] if str(p["status"]).startswith("not_approved")]
+    closed = [p for p in doc["programs"] if p["status"] == "closed"]
     fixtures = [p for p in doc["programs"] if p["status"] == "fixture"]
     unverifiable = [p for p in doc["programs"] if p.get("verification") == "unverifiable_from_record"]
     lines = [
         "programmes in the authority: %d" % len(doc["programs"]),
         "  approved (live traffic):   %d  %s" % (len(approved), ", ".join(p["id"] for p in approved)),
         "  not approved (refused):    %d" % len(refused),
+        "  closed by the owner:       %d  %s" % (len(closed), ", ".join(p["id"] for p in closed)),
         "  offline fixtures:          %d" % len(fixtures),
         "  unverifiable from record:  %d  %s" % (len(unverifiable), ", ".join(p["id"] for p in unverifiable)),
         "",
@@ -775,6 +801,14 @@ def main(argv=None):
         if unverifiable:
             print("  unverifiable from record: %s" % ", ".join(unverifiable))
         return 0
+
+    stateless = entries_without_status(args.approvals)
+    if stateless:
+        print("\nREFUSED: %d approval entr%s carry no status field: %s"
+              % (len(stateless), "y" if len(stateless) == 1 else "ies", ", ".join(sorted(stateless))))
+        print("  status is what a lane reads before it sends. An entry without one was being published as approved "
+              "whenever `approved: true`, which is a default standing in for a value. Nothing was written.")
+        return 1
 
     widened = widening_against(args.out, doc)
     accepted = set(args.accept_widening)
