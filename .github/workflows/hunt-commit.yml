@@ -1,0 +1,108 @@
+name: hunt-commit
+
+# D-18: the hunter uploads its results as an artifact and never commits them, so a hunt that found something and a
+# hunt nobody ran look the same once the artifact expires. This workflow is the committed copy.
+#
+# It is dispatch-only and it writes only under `evidence/`, which are the two facts the estate's rule requires of any
+# workflow with `contents: write` (`tests/test_workflows.py::test_active_workflows_cannot_write_contents`). The rule
+# exists so a compromised workflow cannot rewrite the code, the gates or the workflow it runs under; the hunter cannot
+# meet it (it is `workflow_dispatch` and `workflow_call`, and its results are not evidence paths yet), so the commit
+# is a separate, manual step rather than an automatic one. Manual but recorded beats automatic but outside the rule.
+#
+# Usage: run the hunter, then dispatch this with that run's id. It downloads the run's artifact, writes it under
+# `evidence/hunts/<run_id>/`, writes a LOCATOR that says where the original lives and how long it lives there, and
+# commits both.
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "The hunter run id whose artifact should be committed (e.g. 50052180422)"
+        required: true
+        type: string
+      artifact:
+        description: "Artifact name, if you want one of several; leave empty to take every artifact the run uploaded"
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: hunt-commit-${{ inputs.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  commit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      RUN_ID: ${{ inputs.run_id }}
+      ARTIFACT: ${{ inputs.artifact }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Download the run's artifact
+        run: |
+          set -euo pipefail
+          if [ -z "${RUN_ID:-}" ]; then echo "::error::no run id given"; exit 1; fi
+          mkdir -p download
+          if [ -n "${ARTIFACT:-}" ]; then
+            gh run download "$RUN_ID" -n "$ARTIFACT" -D download
+          else
+            gh run download "$RUN_ID" -D download
+          fi
+          if [ -z "$(ls -A download)" ]; then
+            echo "::error::run $RUN_ID produced no artifact to commit - an empty commit is not a record"
+            exit 1
+          fi
+          du -sh download
+
+      - name: Write the locator and place the evidence
+        run: |
+          set -euo pipefail
+          DEST="evidence/hunts/$RUN_ID"
+          mkdir -p "$DEST"
+          cp -a download/. "$DEST/"
+          RUN_URL="https://github.com/${{ github.repository }}/actions/runs/$RUN_ID"
+          {
+            echo "# Hunt run $RUN_ID"
+            echo
+            echo "This directory is the committed copy of that run's artifact."
+            echo
+            echo "- run: $RUN_URL"
+            echo "- artifact: $(ls download | tr '\n' ' ')"
+            echo "- retention: 5 days in the run's artifact store (see the upload step in \`zero-track-hunter.yml\`),"
+            echo "  which is why this copy exists: after that the artifact is gone and the results with it"
+            echo "- committed by: \`hunt-commit.yml\`, dispatch ${{ github.run_id }}, $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo
+            echo "The original is at the run URL above while the artifact lives. This copy is the record that outlasts it."
+          } > "$DEST/LOCATOR.md"
+          ls -la "$DEST" | head -20
+
+      - name: Commit and push
+        run: |
+          set -uo pipefail
+          git config user.name "hunt-commit"
+          git config user.email "hunt-commit@users.noreply.github.com"
+          git add evidence/hunts/$RUN_ID
+          if git diff --cached --quiet; then
+            echo "::error::nothing staged under evidence/hunts/$RUN_ID - the download produced nothing worth a commit"
+            exit 1
+          fi
+          git commit -q -m "hunt: results for run $RUN_ID (Agent-written: true)"
+          pushed=0
+          for attempt in 1 2 3; do
+            if git pull --rebase -q origin main && git push -q origin HEAD:main; then pushed=1; break; fi
+            echo "push attempt $attempt rejected; retrying"
+            sleep 3
+          done
+          if [ "$pushed" -ne 1 ]; then
+            echo "::error::the results were committed locally and never pushed"
+            exit 1
+          fi
+          echo "committed evidence/hunts/$RUN_ID at $(git rev-parse --short HEAD)"

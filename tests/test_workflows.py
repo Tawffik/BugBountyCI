@@ -290,3 +290,22 @@ def test_upload_gate_cannot_fail_silently():
             "the artifact upload is continue-on-error: a failed upload leaves no artifact and no red run")
         assert step.get("with", {}).get("if-no-files-found") == "error", (
             "if-no-files-found is not error: empty paths succeed and the run carries no artifact")
+
+
+def test_hunt_commit_is_dispatch_only_evidence_only_and_writes_a_locator():
+    """D-18's fix: the hunter cannot commit its own results, so a separate workflow does, and it says where the
+    original lives. The contents-write rule above already refuses the wrong triggers and the wrong add paths; this
+    pins the part the rule cannot see - that the committed copy carries a locator back to the artifact it came from.
+    """
+    path = WF / "hunt-commit.yml"
+    assert path.is_file(), "hunt-commit.yml is gone: nothing commits a hunt's results"
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    on = data.get("on", data.get(True))
+    triggers = set(on) if isinstance(on, dict) else {on}
+    assert triggers == {"workflow_dispatch"}, "hunt-commit must stay dispatch-only: %s" % sorted(triggers)
+    assert "run_id" in (on.get("workflow_dispatch") or {}).get("inputs", {}), (
+        "no run_id input: the workflow cannot name the run whose artifact it commits")
+    text = path.read_text(encoding="utf-8")
+    assert "LOCATOR.md" in text, "no locator: a committed copy that cannot say where the original lives is a dead end"
+    assert "retention" in text.lower(), "the locator does not state the artifact's retention"
+    assert "gh run download" in text, "nothing downloads the run's artifact"
