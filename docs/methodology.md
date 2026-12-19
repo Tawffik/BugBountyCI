@@ -44,4 +44,4 @@ own, and rank what's actually worth a human's time first.
 
 Now analyze the data below using this approach.
 
-- [METHOD-OPERATOR.md](../method/METHOD-OPERATOR.md) - his operating method, in Arabic: the one question, the eight steps, the hard rules and the three-number test. It is his document, not ours: do not edit it in place, corrections go to main.
+- [METHOD-OPERATOR.md](../method/METHOD-OPERATOR.md) - his operating method, in Arabic: the one question, the eight steps, the hard rules and the three-number test. It is his document, not ours: do not edit it in place, corrections go to main. One approved addition (2026-12-19): in section 6, «ادرس الحاجز اللي وقفك» - his text plus one paragraph he approved; everything else is his.
