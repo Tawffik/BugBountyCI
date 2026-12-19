@@ -37,7 +37,7 @@ def build(tmp_path, record):
     result = subprocess.run(
         [sys.executable, str(SCRIPT), "--approvals", str(data / "approvals.yaml"),
          "--records", str(tmp_path / "programmes"), "--out", str(tmp_path / "out.yaml"),
-         "--third-state-baseline", str(tmp_path / "base.json")],
+         "--third-state-baseline", str(tmp_path / "base.json"), "--records-ref", "test-ref"],
         capture_output=True, text=True, env=env, cwd=str(REPO))
     assert result.returncode == 0, result.stdout + result.stderr
     doc = yaml.safe_load((tmp_path / "out.yaml").read_text(encoding="utf-8"))

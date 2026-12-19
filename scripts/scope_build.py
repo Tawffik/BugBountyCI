@@ -586,9 +586,17 @@ def drift_against_committed(doc, path=None):
         committed = yaml.safe_load(open(path, encoding="utf-8"))
     except (OSError, yaml.YAMLError) as exc:
         return ["the committed authority cannot be read (%s), so nothing can be said about coverage" % exc]
+    ref = str((committed.get("generated") or {}).get("records_ref") or "").strip()
+    if not ref or ref.lower() == "unrecorded":
+        out_ref = ["the committed authority cannot say which records state it came from (%s) - a rebuild names the "
+                   "commit it was built from, and without it the file asserts a provenance it does not have"
+                   % (ref or "no records_ref at all")]
+    else:
+        out_ref = []
     have = {p.get("id"): p for p in (committed.get("programs") or [])}
     want = {p.get("id"): p for p in (doc.get("programs") or [])}
     out = []
+    out = list(out_ref)
     for slug in sorted(set(want) - set(have)):
         out.append("%s: the record is on disk and the authority does not name it (a stage holding that record is "
                    "refused as out of scope)" % slug)
@@ -727,6 +735,15 @@ def main(argv=None):
         print("\nwidening accepted on the command line for: %s"
               % ", ".join("%s (%d host(s))" % (pid, sum(1 for p, _ in widened if p == pid))
                           for pid in sorted(accepted & {p for p, _ in widened})))
+
+    # D-35: an authority that cannot say which records state it came from is a file asserting a provenance it does
+    # not have. The write is the moment the ref is known, so it is required here and nowhere earlier - a --check
+    # legitimately runs without one, because it is reading a file that already names its own.
+    if not str(args.records_ref or "").strip():
+        print("\nREFUSED: no --records-ref, so the authority could not say which records state it came from. "
+              "Nothing was written. Pass the commit the records were read at, e.g. "
+              "--records-ref \"$(git -C <bounty-targets> rev-parse --short HEAD)\".")
+        return 1
 
     with open(args.out, "w", encoding="utf-8") as fh:
         fh.write(text)

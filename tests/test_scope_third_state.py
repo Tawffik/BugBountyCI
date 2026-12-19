@@ -49,7 +49,7 @@ def run(tmp_path, data, baseline, check=True):
     env = dict(os.environ, BB_SCOPE_DATA=str(data))
     cmd = [sys.executable, str(SCRIPT), "--approvals", str(data / "approvals.yaml"),
            "--records", str(tmp_path / "programmes"), "--out", str(tmp_path / "out.yaml"),
-           "--third-state-baseline", str(baseline)]
+           "--third-state-baseline", str(baseline), "--records-ref", "test-ref"]
     if check:
         # --check also compares the build with the committed authority, and this fixture's stub authority names no
         # programme - a drift finding that has nothing to do with the third state. The pass case therefore runs the
