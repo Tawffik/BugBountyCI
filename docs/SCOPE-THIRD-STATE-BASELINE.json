@@ -1,7 +1,7 @@
 {
-  "generated": "2026-12-19 (ably's six removed; capital's three, rowi-*.tbank.ru and standoff-365 *-rowi.tbank.ru added; ifood's two store hosts removed - by hand, see leaves; nothing in the tree regenerates this file)",
+  "generated": "2026-12-19 (ably's six removed; capital's three and rowi's host added; ifood's two store hosts removed; dropbox's 19 and vercel's six removed as their records were re-read - by hand, see leaves)",
   "do_not_edit_by_hand": "written by scripts/scope_build.py's states at 2026-12-19; a host leaves this file by being enabled or excluded, not by being deleted",
-  "readme": "Every entry is a record host the programme's approval neither enables nor excludes. They are old and, for a few programmes, normal: the owner enabled part of a record. The gate refuses a NEW one, an entry with no reason, and an entry past its review date - so the state is decided rather than printed. 135 hosts across 16 programmes on the day this was written; the largest are paypal 36, dropbox 22, github 15 and slack 11.",
+  "readme": "Every entry is a record host the programme's approval neither enables nor excludes. They are old and, for a few programmes, normal: the owner enabled part of a record. The gate refuses a NEW one, an entry with no reason, and an entry past its review date - so the state is decided rather than printed. 110 hosts across 16 programmes on the day this was written; the largest are paypal 36, dropbox 22, github 15 and slack 11.",
   "review_by": "2027-01-31",
   "entries": [
     {
@@ -174,90 +174,6 @@
     },
     {
       "programme": "dropbox",
-      "host": "*.dash.ai",
-      "reason": "the approval enables part of this record and not this host, and nothing in the tree records a decision either way - it stays off until someone decides it, which is why it is here rather than enabled",
-      "owner": "scope lane",
-      "review": "2027-01-31"
-    },
-    {
-      "programme": "dropbox",
-      "host": "*.docsend.com",
-      "reason": "the approval enables part of this record and not this host, and nothing in the tree records a decision either way - it stays off until someone decides it, which is why it is here rather than enabled",
-      "owner": "scope lane",
-      "review": "2027-01-31"
-    },
-    {
-      "programme": "dropbox",
-      "host": "*.dropbox.com",
-      "reason": "the approval enables part of this record and not this host, and nothing in the tree records a decision either way - it stays off until someone decides it, which is why it is here rather than enabled",
-      "owner": "scope lane",
-      "review": "2027-01-31"
-    },
-    {
-      "programme": "dropbox",
-      "host": "*.dropboxer.net",
-      "reason": "the approval enables part of this record and not this host, and nothing in the tree records a decision either way - it stays off until someone decides it, which is why it is here rather than enabled",
-      "owner": "scope lane",
-      "review": "2027-01-31"
-    },
-    {
-      "programme": "dropbox",
-      "host": "*.dropboxforum.com",
-      "reason": "the approval enables part of this record and not this host, and nothing in the tree records a decision either way - it stays off until someone decides it, which is why it is here rather than enabled",
-      "owner": "scope lane",
-      "review": "2027-01-31"
-    },
-    {
-      "programme": "dropbox",
-      "host": "*.dropboxpartners.com",
-      "reason": "the approval enables part of this record and not this host, and nothing in the tree records a decision either way - it stays off until someone decides it, which is why it is here rather than enabled",
-      "owner": "scope lane",
-      "review": "2027-01-31"
-    },
-    {
-      "programme": "dropbox",
-      "host": "*.hellofax.com",
-      "reason": "the approval enables part of this record and not this host, and nothing in the tree records a decision either way - it stays off until someone decides it, which is why it is here rather than enabled",
-      "owner": "scope lane",
-      "review": "2027-01-31"
-    },
-    {
-      "programme": "dropbox",
-      "host": "*.hellosign.com",
-      "reason": "the approval enables part of this record and not this host, and nothing in the tree records a decision either way - it stays off until someone decides it, which is why it is here rather than enabled",
-      "owner": "scope lane",
-      "review": "2027-01-31"
-    },
-    {
-      "programme": "dropbox",
-      "host": "*.helloworks.com",
-      "reason": "the approval enables part of this record and not this host, and nothing in the tree records a decision either way - it stays off until someone decides it, which is why it is here rather than enabled",
-      "owner": "scope lane",
-      "review": "2027-01-31"
-    },
-    {
-      "programme": "dropbox",
-      "host": "*.reclaim.ai",
-      "reason": "the approval enables part of this record and not this host, and nothing in the tree records a decision either way - it stays off until someone decides it, which is why it is here rather than enabled",
-      "owner": "scope lane",
-      "review": "2027-01-31"
-    },
-    {
-      "programme": "dropbox",
-      "host": "*.tigrisdata.com",
-      "reason": "the approval enables part of this record and not this host, and nothing in the tree records a decision either way - it stays off until someone decides it, which is why it is here rather than enabled",
-      "owner": "scope lane",
-      "review": "2027-01-31"
-    },
-    {
-      "programme": "dropbox",
-      "host": "*.tigrisdata.io",
-      "reason": "the approval enables part of this record and not this host, and nothing in the tree records a decision either way - it stays off until someone decides it, which is why it is here rather than enabled",
-      "owner": "scope lane",
-      "review": "2027-01-31"
-    },
-    {
-      "programme": "dropbox",
       "host": "com.dropbox.android",
       "reason": "the approval enables part of this record and not this host, and nothing in the tree records a decision either way - it stays off until someone decides it, which is why it is here rather than enabled",
       "owner": "scope lane",
@@ -273,55 +189,6 @@
     {
       "programme": "dropbox",
       "host": "com.dropbox.paper",
-      "reason": "the approval enables part of this record and not this host, and nothing in the tree records a decision either way - it stays off until someone decides it, which is why it is here rather than enabled",
-      "owner": "scope lane",
-      "review": "2027-01-31"
-    },
-    {
-      "programme": "dropbox",
-      "host": "community-dev.dropbox.com",
-      "reason": "the approval enables part of this record and not this host, and nothing in the tree records a decision either way - it stays off until someone decides it, which is why it is here rather than enabled",
-      "owner": "scope lane",
-      "review": "2027-01-31"
-    },
-    {
-      "programme": "dropbox",
-      "host": "community-stage.dropbox.com",
-      "reason": "the approval enables part of this record and not this host, and nothing in the tree records a decision either way - it stays off until someone decides it, which is why it is here rather than enabled",
-      "owner": "scope lane",
-      "review": "2027-01-31"
-    },
-    {
-      "programme": "dropbox",
-      "host": "community.dropbox.com",
-      "reason": "the approval enables part of this record and not this host, and nothing in the tree records a decision either way - it stays off until someone decides it, which is why it is here rather than enabled",
-      "owner": "scope lane",
-      "review": "2027-01-31"
-    },
-    {
-      "programme": "dropbox",
-      "host": "dash.ai",
-      "reason": "the approval enables part of this record and not this host, and nothing in the tree records a decision either way - it stays off until someone decides it, which is why it is here rather than enabled",
-      "owner": "scope lane",
-      "review": "2027-01-31"
-    },
-    {
-      "programme": "dropbox",
-      "host": "dash.dropbox.com",
-      "reason": "the approval enables part of this record and not this host, and nothing in the tree records a decision either way - it stays off until someone decides it, which is why it is here rather than enabled",
-      "owner": "scope lane",
-      "review": "2027-01-31"
-    },
-    {
-      "programme": "dropbox",
-      "host": "docsend.com",
-      "reason": "the approval enables part of this record and not this host, and nothing in the tree records a decision either way - it stays off until someone decides it, which is why it is here rather than enabled",
-      "owner": "scope lane",
-      "review": "2027-01-31"
-    },
-    {
-      "programme": "dropbox",
-      "host": "replay.dropbox.com",
       "reason": "the approval enables part of this record and not this host, and nothing in the tree records a decision either way - it stays off until someone decides it, which is why it is here rather than enabled",
       "owner": "scope lane",
       "review": "2027-01-31"
@@ -894,48 +761,6 @@
       "review": "2027-01-31"
     },
     {
-      "programme": "vercel",
-      "host": "*.vercel.com",
-      "reason": "the approval enables part of this record and not this host, and nothing in the tree records a decision either way - it stays off until someone decides it, which is why it is here rather than enabled",
-      "owner": "scope lane",
-      "review": "2027-01-31"
-    },
-    {
-      "programme": "vercel",
-      "host": "next.js",
-      "reason": "the approval enables part of this record and not this host, and nothing in the tree records a decision either way - it stays off until someone decides it, which is why it is here rather than enabled",
-      "owner": "scope lane",
-      "review": "2027-01-31"
-    },
-    {
-      "programme": "vercel",
-      "host": "v0.app",
-      "reason": "the approval enables part of this record and not this host, and nothing in the tree records a decision either way - it stays off until someone decides it, which is why it is here rather than enabled",
-      "owner": "scope lane",
-      "review": "2027-01-31"
-    },
-    {
-      "programme": "vercel",
-      "host": "v0.dev",
-      "reason": "the approval enables part of this record and not this host, and nothing in the tree records a decision either way - it stays off until someone decides it, which is why it is here rather than enabled",
-      "owner": "scope lane",
-      "review": "2027-01-31"
-    },
-    {
-      "programme": "vercel",
-      "host": "vercel.app",
-      "reason": "the approval enables part of this record and not this host, and nothing in the tree records a decision either way - it stays off until someone decides it, which is why it is here rather than enabled",
-      "owner": "scope lane",
-      "review": "2027-01-31"
-    },
-    {
-      "programme": "vercel",
-      "host": "vercel.com",
-      "reason": "the approval enables part of this record and not this host, and nothing in the tree records a decision either way - it stays off until someone decides it, which is why it is here rather than enabled",
-      "owner": "scope lane",
-      "review": "2027-01-31"
-    },
-    {
       "programme": "vinted",
       "host": "*.integrations.vintedgo.com",
       "reason": "the approval enables part of this record and not this host, and nothing in the tree records a decision either way - it stays off until someone decides it, which is why it is here rather than enabled",
@@ -974,6 +799,47 @@
       ],
       "why": "no longer a third state: they were never hosts of ifood's. The record's cells list app-store URLs (apps.apple.com/.../id..., play.google.com/store/apps/details?id=...) and the parser read the store's host out of the listing. A path on a code host or a store host now names a repository or a listing, not a host, so these stop being hosts at all rather than becoming excluded ones.",
       "by": "scope-records lane, 2026-12-19"
+    },
+    {
+      "date": "2026-12-19",
+      "programme": "dropbox",
+      "hosts": [
+        "*.dash.ai",
+        "*.docsend.com",
+        "*.dropbox.com",
+        "*.dropboxer.net",
+        "*.dropboxforum.com",
+        "*.dropboxpartners.com",
+        "*.hellofax.com",
+        "*.hellosign.com",
+        "*.helloworks.com",
+        "*.reclaim.ai",
+        "*.tigrisdata.com",
+        "*.tigrisdata.io",
+        "community-dev.dropbox.com",
+        "community-stage.dropbox.com",
+        "community.dropbox.com",
+        "dash.ai",
+        "dash.dropbox.com",
+        "docsend.com",
+        "replay.dropbox.com"
+      ],
+      "why": "the record was re-read live from the Intigriti page: the in-scope list, the wildcards and the no-bounty assets are now enabled, and the seven out-of-scope hosts are now excluded in approvals.yaml, so none of them is a third state any more. Before this read the record named six of those seven as IN scope - the baseline was carrying the page's exclusions as undecided hosts.",
+      "by": "main's instruction, 2026-12-19 09:00 EET"
+    },
+    {
+      "date": "2026-12-19",
+      "programme": "vercel",
+      "hosts": [
+        "*.vercel.com",
+        "next.js",
+        "v0.app",
+        "v0.dev",
+        "vercel.app",
+        "vercel.com"
+      ],
+      "why": "the record was re-read live from the policy page and the asset export: the six host rows the table names are enabled, *.vercel.app is excluded (customer applications), and next.js leaves because a repository row is not a host. github.com and nextjs.org were removed from the enabled list as patterns the page does not name.",
+      "by": "main's instruction, 2026-12-19 09:00 EET"
     }
   ]
 }
