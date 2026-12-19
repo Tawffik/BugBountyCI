@@ -380,7 +380,7 @@ def build(approvals_path, records_dir, records_ref=None):
             "id": prog["id"],
             "approved": approved,
             "live": approved,
-            "status": ("fixture" if prog.get("fixture") else ("approved" if approved else "not_approved")),
+            "status": ("fixture" if prog.get("fixture") else ("approved" if approved else "not_approved (entry says no)")),
             "evidence": prog.get("evidence"),
             "approval": {
                 "by": prog.get("approved_by"),
@@ -490,7 +490,7 @@ def build(approvals_path, records_dir, records_ref=None):
             "id": slug,
             "approved": False,
             "live": False,
-            "status": "not_approved",
+            "status": "not_approved (no entry)",
             "records": [slug],
             "record_detail": {slug: {"path": rec["path"], "hosts": len(rec["hosts"]), "kind": rec["kind"]}},
             "record_hosts": rec["hosts"],
