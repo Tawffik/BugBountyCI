@@ -43,3 +43,5 @@ own, and rank what's actually worth a human's time first.
    checking, (d) everything else as background context only.
 
 Now analyze the data below using this approach.
+
+- [METHOD-OPERATOR.md](../method/METHOD-OPERATOR.md) - his operating method, in Arabic: the one question, the eight steps, the hard rules and the three-number test. It is his document, not ours: do not edit it in place, corrections go to main.
