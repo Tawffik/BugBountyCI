@@ -139,11 +139,14 @@ def load_records(directory):
             hosts, kind = record_hosts(path)
             # A repo-relative path: the absolute one on the build box is not a fact about the estate.
             with open(path, encoding="utf-8") as fh:
-                declared = json.load(fh).get("required_headers") or []
+                data = json.load(fh)
+            declared = data.get("required_headers") or []
             records[name] = {"slug": name,
                              "path": os.path.join(os.path.basename(os.path.abspath(directory)), name, "scope.json"),
                              "hosts": hosts, "kind": kind,
-                             "required_headers": [h for h in declared if isinstance(h, str) and h.strip()]}
+                             "required_headers": [h for h in declared if isinstance(h, str) and h.strip()],
+                             "platform": str(data.get("platform") or "").lower(),
+                             "assets": [a for a in (data.get("assets") or []) if isinstance(a, dict)]}
     return records
 
 
@@ -229,6 +232,41 @@ def migrate(authority_path, out_path):
 
 
 # ----------------------------------------------------------------------------- build
+
+def class_word(host, record):
+    """The class word a record gives this host, and which kind of word it is.
+
+    Two platforms, two meanings. An Intigriti record carries `tier` and the word is a brand cluster ("ICI PARIS XL");
+    a HackerOne record carries `type` and the word is an asset type ("URL", "Domain", "Mobile application"). One field
+    holding both would be a word doing two jobs, so the pack records the word and the kind beside it.
+    """
+    platform = (record or {}).get("platform") or ""
+    field = "tier" if "intigriti" in platform else "type"
+    kind = "brand_cluster" if field == "tier" else "asset_type"
+    for asset in (record or {}).get("assets") or []:
+        word = asset.get(field)
+        if not isinstance(word, str) or not word.strip():
+            continue
+        patterns = []
+        for value in (asset.get("covers"), asset.get("identifier")):
+            if isinstance(value, str):
+                patterns += [tok.strip().rstrip(".,").lower() for tok in re.split(r"[\s,;()\[\]<>\"']+", value)]
+        patterns = [p for p in patterns if p]
+        if named_by(host, patterns) or host in patterns:
+            word = word.strip()
+            # The word itself decides what kind it is, because the records already use one field for two things:
+            # "Tier 5", "Tier 5 wildcard" and "Wildcard" are priced tiers, "Marionnaud" and "ICI PARIS XL" are brand
+            # clusters, and "Tier not rendered" is neither - it is the page saying it did not render, and it travels
+            # as its own kind rather than being passed off as a class.
+            if kind == "brand_cluster":
+                low = word.lower()
+                if "not rendered" in low:
+                    kind = "tier_not_rendered"
+                elif low.startswith("tier") or low.startswith("wildcard"):
+                    kind = "priced_tier"
+            return word, kind
+    return None, None
+
 
 THIRD_STATE_BASELINE = os.path.join(ROOT, "docs", "SCOPE-THIRD-STATE-BASELINE.json")
 
@@ -405,8 +443,25 @@ def build(approvals_path, records_dir, records_ref=None):
             if record_hosts_all:
                 entry["record_hosts"] = record_hosts_all
         if prog.get("enabled"):
-            entry["in_scope"] = [{"pattern": e["pattern"], "note": e.get("note", "")}
-                                 for e in prog["enabled"]]
+            entry["in_scope"] = []
+            recs = [records[s] for s in slugs if s in records]
+            for e in prog["enabled"]:
+                item = {"pattern": e["pattern"], "note": e.get("note", "")}
+                word, kind = None, None
+                for rec in recs:
+                    word, kind = class_word(e["pattern"], rec)
+                    if word:
+                        break
+                carries = any(isinstance(a.get("tier") or a.get("type"), str)
+                              for rec in recs for a in (rec.get("assets") or []))
+                if word:
+                    item["asset_class"], item["class_kind"] = word, kind
+                elif carries:
+                    # Not a finding yet: 85 enabled patterns have no class word in their record, and a refusal that
+                    # fires on all of them from the day it is written is the always-red shape. It is marked, so the
+                    # gap is visible and countable, and L-20 carries the dated baseline that turns it into a refusal.
+                    item["class_missing"] = True
+                entry["in_scope"].append(item)
         else:
             entry["in_scope"] = []
         if prog.get("excluded"):
