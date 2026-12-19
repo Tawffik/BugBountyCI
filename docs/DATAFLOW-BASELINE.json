@@ -1,0 +1,686 @@
+{
+  "_review_rule": "An entry whose review date has passed is refused by scripts/dataflow_gate.py, the same rule the estate's other allow-lists use: a debt line that nobody revisits becomes a red.",
+  "_what": "Every dataflow gap this estate knows about, with who owns it and why it is still there. scripts/dataflow_gate.py refuses a gap that is not here, an entry that is no longer a gap, and an entry whose reason is missing or still 'unreviewed'.",
+  "dead_outputs": {
+    ".tmp/cariddi_out": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    ".tmp/oob/client.log": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "ai_agent/chained_analysis.json": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "ai_agent/injection_findings.json": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "ai_infra/endpoints_annotated.txt": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "detection/vulnerable_components_summary.json": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "historical_pivot_summary.json": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "info_disclosure/archive_sensitive_summary.json": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "info_disclosure/backup_cdn_public_assets.txt": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "info_disclosure/backup_first_party.txt": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "info_disclosure/backup_third_party.txt": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "info_disclosure/derived_probes_summary.json": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "info_disclosure/disclosure_lead_class.json": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "info_disclosure/historical_pivot_summary.json": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "info_disclosure/priority_disclosure_summary.json": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "info_disclosure/wayback_important_ext_summary.json": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "js/github_recon_dropped.txt": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "live/blocked_surface.txt": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "live/blocked_surface_summary.json": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "live/ip_port_candidates.txt": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "live/priority_host_status_summary.json": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "live/waf.txt": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "meta/ai_provider_used.txt": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "meta/anchor_check.json": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "meta/archive_cdx_diag.txt": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "meta/cloud_url_hints.json": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "meta/critical_seeds_note.txt": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "meta/cut/corsy.json": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "meta/cut/crlfuzz.json": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "meta/cut/dalfox.json": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "meta/data_fence_gate.json": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "meta/data_fence_pre_ai.json": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "meta/dns_resolve_path.txt": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "meta/exposure_dataflow_derived.json": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "meta/exposure_feed.json": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "meta/gau_run.json": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "meta/github_exposure_rate_limited": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "meta/github_recon_filter_summary.json": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "meta/httpx_verbose_diag.txt": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "meta/injection_test_summary.txt": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "meta/js_download_diag.txt": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "meta/live_enrichment_caps.json": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "meta/model_door_audit.json": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "meta/resource_caps.json": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "meta/run_outcome.json": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "meta/tool_versions.md": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "nuclei/skipped.txt": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "nuclei/takeover.jsonl": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "recon": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "report/final_report.html": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "run-summary.json": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "smart-fuzzing/fallback_status.json": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "smart-fuzzing/strategy_outcome.json": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "subdomains/amass.txt": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "subdomains/assetfinder.txt": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "subdomains/crtsh.txt": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "subdomains/dns_brute.txt": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "subdomains/subfinder.txt": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "targeted/subzy_takeover.txt": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "targeted/wafw00f_findings.json": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "triage/LEADS.md": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "triage/leads-refused.jsonl": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "triage/leads.jsonl": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "triage/triage.md": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "urls/surface_historical_interesting.txt": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "urls/surface_historical_only.txt": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "urls/surface_present_only.txt": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "urls/wayback_important_200.txt": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "urls/wayback_important_404.txt": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "urls/wayback_important_content_supported.txt": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "urls/wayback_important_ext_candidates.txt": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    }
+  },
+  "generated_by": "scripts/dataflow_gate.py --write-baseline",
+  "order_violations": {
+    "live/hostname_targets.txt -> None": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "source_maps/found.txt -> None": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    }
+  },
+  "phantom_inputs": {
+    "...": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    ".tmp": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    ".tmp/arjun_err.txt": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    ".tmp/arjun_seed_hosts.txt": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    ".tmp/arjun_targets.txt": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    ".tmp/cariddi_out.": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    ".tmp/cariddi_out.txt": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    ".tmp/content_disc_hosts.txt": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    ".tmp/info_disc_targets.txt": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    ".tmp/oob/payload.txt": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    ".tmp/oob/session.json": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "ai": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "detection/vulnerable_components.jsonl": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "diff/new_interesting.txt": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "diff/new_js.txt": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "diff/new_live.txt": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "diff/new_secrets_high.txt": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "diff/new_subdomains.txt": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "diff/new_urls.txt": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "dorking/summary.json": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "feed": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "feed/arjun_endpoints.txt": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "feed/corsy_urls.txt": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "feed/crlf_urls.txt": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "feed/dalfox_urls.txt": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "feed/summary.json": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "fuel": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "fuel/403.txt": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "fuel/content_leads.jsonl": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "fuel/sensitive_paths.txt": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "github_exposure": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "github_exposure/summary.json": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "gowitness": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "graphql/01b-inventory.json": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "info_disclosure/derived_probes.jsonl": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "info_disclosure/misconfig_content_hits.txt": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "info_disclosure/wayback_important_ext_probes.jsonl": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "js/bodies": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "js/github_exposure_slice.txt": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "js_deep/linkfinder_urls.txt": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "live/cloud_url_hints.txt": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "live/live_asn.json": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "live/services.jsonl": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "manual_followup/commands.md": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "meta/context-tokens.json": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "meta/cut": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "meta/fence-events.jsonl": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "meta/phases/late_fed_scanners.line": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "meta/phases/url_collection.json": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "meta/seed-hostnames.jsonl": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "meta/stage_inputs.jsonl": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "meta/toolchain.json": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "meta/ua_coverage.json": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "recon/S2-live-*.tsv": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "report": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "screenshots/index.csv": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "subdomains/asn_ips_priority.txt": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "subdomains/tls_sans.txt": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "targeted/passive_params.jsonl": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "urls/all_in_scope.txt": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "urls/js_derived_urls.txt": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    },
+    "urls/params.txt": {
+      "owner": "loop lane",
+      "reason": "the analyzer's candidate for a silent gap: a file a step writes that no later step reads (or reads that nothing writes). Nobody has opened the step yet; the entry exists so a NEW one cannot join it unnoticed",
+      "review": "2027-01-31"
+    }
+  }
+}
