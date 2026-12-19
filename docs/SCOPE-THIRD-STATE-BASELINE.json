@@ -1,7 +1,7 @@
 {
-  "generated": "2026-12-19 (ably's six removed; standoff-365 *-rowi.tbank.ru, capital's three and rowi-*.tbank.ru added as the parser learned each shape - nothing in the tree regenerates this file; see leaves)",
+  "generated": "2026-12-19 (ably's six removed; capital's three, rowi-*.tbank.ru and standoff-365 *-rowi.tbank.ru added; ifood's two store hosts removed - by hand, see leaves; nothing in the tree regenerates this file)",
   "do_not_edit_by_hand": "written by scripts/scope_build.py's states at 2026-12-19; a host leaves this file by being enabled or excluded, not by being deleted",
-  "readme": "Every entry is a record host the programme's approval neither enables nor excludes. They are old and, for a few programmes, normal: the owner enabled part of a record. The gate refuses a NEW one, an entry with no reason, and an entry past its review date - so the state is decided rather than printed. 137 hosts across 16 programmes on the day this was written; the largest are paypal 36, dropbox 22, github 15 and slack 11.",
+  "readme": "Every entry is a record host the programme's approval neither enables nor excludes. They are old and, for a few programmes, normal: the owner enabled part of a record. The gate refuses a NEW one, an entry with no reason, and an entry past its review date - so the state is decided rather than printed. 135 hosts across 16 programmes on the day this was written; the largest are paypal 36, dropbox 22, github 15 and slack 11.",
   "review_by": "2027-01-31",
   "entries": [
     {
@@ -509,20 +509,6 @@
       "review": "2027-01-31"
     },
     {
-      "programme": "ifood",
-      "host": "apps.apple.com",
-      "reason": "the approval enables part of this record and not this host, and nothing in the tree records a decision either way - it stays off until someone decides it, which is why it is here rather than enabled",
-      "owner": "scope lane",
-      "review": "2027-01-31"
-    },
-    {
-      "programme": "ifood",
-      "host": "play.google.com",
-      "reason": "the approval enables part of this record and not this host, and nothing in the tree records a decision either way - it stays off until someone decides it, which is why it is here rather than enabled",
-      "owner": "scope lane",
-      "review": "2027-01-31"
-    },
-    {
       "programme": "paypal",
       "host": "*.braintree-api.com",
       "reason": "the approval enables part of this record and not this host, and nothing in the tree records a decision either way - it stays off until someone decides it, which is why it is here rather than enabled",
@@ -978,6 +964,16 @@
       ],
       "why": "enabled, not deleted: the record was re-read live at https://ably.com/disclosure and names every one of them, so they stopped being third states. Approved by the owner's existing ably approval; the sync is a record sync (approvals.yaml record_sync_2026-12-19) and approved itself is unchanged.",
       "by": "main's instruction, 2026-12-19 08:55 EET"
+    },
+    {
+      "date": "2026-12-19",
+      "programme": "ifood",
+      "hosts": [
+        "apps.apple.com",
+        "play.google.com"
+      ],
+      "why": "no longer a third state: they were never hosts of ifood's. The record's cells list app-store URLs (apps.apple.com/.../id..., play.google.com/store/apps/details?id=...) and the parser read the store's host out of the listing. A path on a code host or a store host now names a repository or a listing, not a host, so these stop being hosts at all rather than becoming excluded ones.",
+      "by": "scope-records lane, 2026-12-19"
     }
   ]
 }

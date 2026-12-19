@@ -124,6 +124,27 @@ def is_host(token):
     return all(re.match(r"^[a-z0-9*][a-z0-9*-]*$", l) for l in labels) and bool(re.search(r"[a-z0-9]", labels[-1]))
 HOST_FIELDS = ("covers", "tier", "asset", "host", "url", "entity", "target")
 
+# A token whose host is one of these and which carries a path names a repository or a store listing, not the
+# code host or the store: `https://github.com/shopify/*` is shopify's source, `apps.apple.com/.../id123` is an
+# app. Reading the host out of it makes github.com an in-scope host for every programme that publishes a repo,
+# and a queue row naming github.com would then pass a gate that should have refused it. The asset in those
+# cells is the repo or the app, and the gate matches those by name.
+SOURCE_OR_LISTING_HOSTS = {
+    "github.com", "gitlab.com", "bitbucket.org", "codeberg.org",
+    "apps.apple.com", "play.google.com", "chromewebstore.google.com",
+    "microsoftedge.microsoft.com", "addons.mozilla.org",
+}
+
+
+def names_a_route(token):
+    """Whether the token carries a path on a host that only ever holds repositories or store listings."""
+    probe = token
+    if "://" in probe:
+        probe = re.sub(r"^[a-z]+://", "", probe)
+    if "/" not in probe:
+        return False
+    return probe.split("/")[0].lower() in SOURCE_OR_LISTING_HOSTS
+
 
 # ----------------------------------------------------------------------------- records
 
@@ -146,10 +167,12 @@ def record_hosts(path):
                 continue
             for token in re.split(r"[\s,;()\[\]<>\"']+", value):
                 token = token.strip().rstrip(".,")
+                if names_a_route(token):
+                    continue      # a repository or a store listing, not a host: the asset is the repo or the app
                 if "://" in token:
                     token = re.sub(r"^[a-z]+://", "", token).split("/")[0]
                 token = token.split("/")[0].lower()
-                if token.startswith(".") and HOST_RE.match(token[1:]):
+                if token.startswith(".") and is_host(token[1:]):
                     token = "*" + token
                 if is_host(token):
                     hosts.append(token)
