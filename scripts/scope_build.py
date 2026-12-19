@@ -93,7 +93,12 @@ def effective_headers(required_headers):
     return headers, "default-self-identifying"
 
 
-HOST_RE = re.compile(r"^(?:\*\.)?[a-z0-9][a-z0-9.-]*\.[a-z]{2,}$")
+# A record names hosts in three shapes: a host, a leading-dot wildcard (`*.ably.com`) and a
+# dash wildcard (`*-realtime.ably.io`, which Ably's policy uses for its regional endpoints). The
+# original pattern allowed only the first two, so the two dash wildcards in ably's record were
+# parsed as nothing and the build reported the programme as "enabled but not named by its record"
+# when its record named them on line 8 and 9 of its table. Found 2026-12-19.
+HOST_RE = re.compile(r"^(?:\*\.|\*-)?[a-z0-9][a-z0-9.-]*\.[a-z]{2,}$")
 HOST_FIELDS = ("covers", "tier", "asset", "host", "url", "entity", "target")
 
 
